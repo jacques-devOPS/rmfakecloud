@@ -1,6 +1,6 @@
 import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
@@ -14,7 +14,7 @@ import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
 
 import styles from "./Documents.module.scss";
-import { moveItems } from "./documentActions";
+import { dropOnFolder, foldersOnly } from "./documentActions";
 
 export default function DocumentList() {
   const [selected, setSelected] = useState(null);
@@ -42,6 +42,10 @@ export default function DocumentList() {
       const node = treeRef.current.get(lastSelectedId.current);
       if (node && node !== selected) {
         setSelected(node);
+      } else if (!node) {
+        // documents are not in the tree: refresh them from the full list
+        const fresh = nodeFor(lastSelectedId.current);
+        if (fresh) setSelected(fresh);
       }
     }
   }, [entries]);
@@ -57,8 +61,13 @@ export default function DocumentList() {
     node.toggle()
   }
 
-  // select from tree. node must extend NodeApi from react-arborist
-  const onSelect = (node) => {
+  // select from the tree (a react-arborist node) or from the file list (a plain
+  // item, given its folder chain here for the breadcrumb)
+  const onSelect = (item) => {
+    let node = item;
+    if (node && typeof node.toggle !== 'function') {
+      node = nodeFor(item.id) || item;
+    }
     setSelected(node);
     toggleNode(node);
 
@@ -77,14 +86,14 @@ export default function DocumentList() {
     setCounter(prev => prev+1);
   };
 
-  // items dropped on a folder of the tree, from the list or the tree itself
-  const onDropItems = async (ids, targetId) => {
-    const failed = await moveItems(entries, ids, targetId);
-    const moved = ids.length - failed.length;
-    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""}`);
-    if (failed.length) toast.error(`Could not move: ${failed.join(", ")}`);
+  // a drop on a folder of the tree: items move, files from the computer upload
+  const onDropTo = async (folderId, dropped) => {
+    await dropOnFolder(entries, folderId, dropped, toast);
     onUpdate();
   };
+
+  // the sidebar shows folders only
+  const treeEntries = useMemo(() => foldersOnly(entries), [entries]);
 
   useEffect(() => {
     // Only auto-select first item if there's no itemId in URL
@@ -186,6 +195,25 @@ export default function DocumentList() {
     return parentNode;
   };
 
+  // a node-like object for an item of the full tree, with its parent chain
+  const nodeFor = (id) => {
+    const result = findItemInEntries(entries, id);
+    if (!result) return null;
+    const { item: foundItem, parent: parentItem } = result;
+    return {
+      id: foundItem.id,
+      data: foundItem,
+      isLeaf: !foundItem.isFolder,
+      children: (foundItem.children || []).map(child => ({
+        id: child.id,
+        data: child,
+        isLeaf: !child.isFolder,
+      })),
+      parent: parentItem ? buildParentChain(parentItem) : null,
+      isRoot: foundItem.id === 'root' || foundItem.id === 'trash',
+    };
+  };
+
   // Handle URL navigation: restore selection from URL parameter
   useEffect(() => {
     // Only proceed if we have entries and an itemId
@@ -256,7 +284,7 @@ export default function DocumentList() {
             </div>}
 
             <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} onDropItems={onDropItems} />
+              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={treeEntries} height={treeHeight} onDropTo={onDropTo} />
             </div>
           </Col>
           <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>

@@ -1,10 +1,10 @@
 import { Tree } from 'react-arborist';
 import FileIcon from './FileIcon';
-import { ROOT_ID, TRASH_ID, draggedIds, isOurDrag } from './documentActions';
+import { ROOT_ID, TRASH_ID, acceptsDrop, readDrop } from './documentActions';
 
 import styles from "./Documents.module.scss"
 
-const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 700, onDropItems }) => {
+const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 700, onDropTo }) => {
 
   const onTreeSelect = (sel) => {
     if (sel.length > 0) {
@@ -13,17 +13,17 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
     }
   }
 
-  // folders, My Files and Trash accept items dragged from the file list
-  const dropProps = (node) => (onDropItems && node.data.isFolder) ? {
+  // every folder (My Files and Trash too) takes items from the list and files from the computer
+  const dropProps = (node) => (onDropTo && node.data.isFolder) ? {
     // our drags stop here: react-arborist's drag backend, listening on the
     // window, would otherwise cancel drags it does not know
     onDragEnter: (e) => {
-      if (!isOurDrag(e)) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
     },
     onDragOver: (e) => {
-      if (!isOurDrag(e)) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
@@ -32,13 +32,12 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
     },
     onDragLeave: (e) => e.currentTarget.classList.remove("drop-target"),
     onDrop: (e) => {
-      const ids = draggedIds(e);
       e.currentTarget.classList.remove("drop-target");
-      if (!ids) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      const moving = ids.filter((id) => id !== node.id);
-      if (moving.length) onDropItems(moving, node.id);
+      const { files, ids } = readDrop(e);
+      onDropTo(node.id, { files, ids: ids.filter((id) => id !== node.id) });
     },
   } : {};
 
@@ -92,9 +91,9 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
         onSelect={onTreeSelect}
         className="documents-tree"
         disableEdit={true}
-        disableDrag={(d) => !onDropItems || d.id === ROOT_ID || d.id === TRASH_ID}
-        disableDrop={({ parentNode }) => !onDropItems || !parentNode || parentNode.isRoot || !parentNode.data.isFolder}
-        onMove={({ dragIds, parentId }) => { if (parentId) onDropItems(dragIds, parentId); }}
+        disableDrag={(d) => !onDropTo || d.id === ROOT_ID || d.id === TRASH_ID}
+        disableDrop={({ parentNode }) => !onDropTo || !parentNode || parentNode.isRoot || !parentNode.data.isFolder}
+        onMove={({ dragIds, parentId }) => { if (parentId) onDropTo(parentId, { files: [], ids: dragIds }); }}
         openByDefault={false}
       >
         {Node}
