@@ -2,11 +2,11 @@ import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
-import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
 import Folder from "./Folder";
 import Navbar from 'react-bootstrap/Navbar';
-import { BsSearch } from "react-icons/bs";
+import { BsSearch, BsLayoutSidebar } from "react-icons/bs";
+import usePanelWidth from "../../hooks/usePanelWidth";
 import Form from 'react-bootstrap/Form';
 import Button from 'react-bootstrap/Button';
 import InputGroup from 'react-bootstrap/InputGroup';
@@ -16,8 +16,29 @@ import { useAuthState } from "../../common/useAuthContext";
 import styles from "./Documents.module.scss";
 import { dropOnFolder, foldersOnly } from "./documentActions";
 
+const SIDEBAR_OPEN_KEY = "rmfc.sidebar.open";
+function readSidebarOpen() {
+  try {
+    return localStorage.getItem(SIDEBAR_OPEN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 export default function DocumentList() {
   const [selected, setSelected] = useState(null);
+  // library sidebar: drag its right edge to resize, button to collapse; both remembered
+  const [sidebarWidth, startSidebarDrag] = usePanelWidth("rmfc.sidebar.width", 280, 160, 600, "left");
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+  const toggleSidebar = () =>
+    setSidebarOpen((o) => {
+      try {
+        localStorage.setItem(SIDEBAR_OPEN_KEY, o ? "0" : "1");
+      } catch {
+        // not saved
+      }
+      return !o;
+    });
   const [term, setTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [counter, setCounter] = useState(0);
@@ -265,35 +286,41 @@ export default function DocumentList() {
   }, [entries, itemId, initialSelectionSet]);
 
   return (
-    <Container fluid style={{height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", padding: "25px 0 20px 0"}}>
-        <Row style={{flex: "1 1 auto", minHeight: 0}}>
-          <Col md={4} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <Navbar style={{flexShrink: 0}}>
-              <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
-              <Button variant="outline" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
-            </Navbar>
+    <div className="docs-layout">
+      {/* kept mounted when hidden: the tree also resolves the selected item */}
+      {(
+        <aside className="docs-sidebar" style={{ width: sidebarWidth, display: sidebarOpen ? undefined : "none" }}>
+          <Navbar style={{flexShrink: 0}}>
+            <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
+            <Button variant="outline" onClick={() => { setShowSearch(!showSearch); setTerm("") }} title="Search"><BsSearch/></Button>
+            <Button variant="outline" onClick={toggleSidebar} title="Hide the folder list"><BsLayoutSidebar/></Button>
+          </Navbar>
 
-            {showSearch && <div style={{flexShrink: 0}}>
-              <InputGroup className="mb-3">
-                <InputGroup.Text>
-                  <BsSearch />
-                </InputGroup.Text>
+          {showSearch && <div style={{flexShrink: 0}}>
+            <InputGroup className="mb-3">
+              <InputGroup.Text>
+                <BsSearch />
+              </InputGroup.Text>
 
-                <Form.Control autoFocus size="sm" type="text" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
-              </InputGroup>
-            </div>}
+              <Form.Control autoFocus size="sm" type="text" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
+            </InputGroup>
+          </div>}
 
-            <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={treeEntries} height={treeHeight} onDropTo={onDropTo} />
-            </div>
-          </Col>
-          <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} onUpdate={onUpdate} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} entries={entries} />}
-            </div>
-          </Col>
-        </Row>
-    </Container>
+          <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
+            <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={treeEntries} height={treeHeight} onDropTo={onDropTo} />
+          </div>
+        </aside>
+      )}
+      {sidebarOpen && <div className="docs-splitter" onMouseDown={startSidebarDrag} title="Drag to resize" role="separator" aria-orientation="vertical" />}
+      {!sidebarOpen && (
+        <div className="docs-rail">
+          <Button variant="outline" onClick={toggleSidebar} title="Show the folder list"><BsLayoutSidebar/></Button>
+        </div>
+      )}
+      <main className="docs-main">
+        {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} onUpdate={onUpdate} />}
+        {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} entries={entries} />}
+      </main>
+    </div>
   );
 }
