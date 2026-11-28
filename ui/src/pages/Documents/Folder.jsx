@@ -9,11 +9,11 @@ import { ToggleButton, ToggleButtonGroup } from "react-bootstrap";
 import apiservice from "../../services/api.service"
 import styles from "./Documents.module.scss"
 
-import Upload from "./Upload"
+import UploadButton from "./Upload"
 import FileList from "./FileList";
 import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
-import { TRASH_ID, findEntry, folderList, isInside, moveItems, saveBlob } from "./documentActions";
+import { TRASH_ID, acceptsDrop, dropOnFolder, findEntry, folderList, hasFiles, isInside, moveItems, readDrop, saveBlob, toItem } from "./documentActions";
 
 export default function Folder({ selection, onSelect, onUpdate, entries }) {
   const [listStyle, setListStyle] = useState("list");
@@ -26,7 +26,9 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
 
   const folder = selection
   const inTrash = folder?.id === TRASH_ID;
-  const children = folder?.children || [];
+  // contents come from the full tree: the sidebar only holds folders
+  const children = (findEntry(entries, folder?.id)?.children || []).map(toItem);
+  const [pageDrop, setPageDrop] = useState(false);
   const nameOf = (id) => children.find((f) => f.id === id)?.data?.name || findEntry(entries, id)?.name || id;
 
   // a selection only applies to the folder it was made in
@@ -179,10 +181,6 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const fileUploaded = () => {
-    onUpdate();
-  }
-
   const handleSelectAll = (ids) => setSelectedIds(ids);
 
   const handleSelectItem = (id) => {
@@ -191,14 +189,32 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
     );
   };
 
-  // drag and drop inside the list
-  const onDropItems = (ids, targetId) => run(async () => {
-    const failed = await moveItems(entries, ids, targetId);
-    const moved = ids.length - failed.length;
-    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""}`);
-    if (failed.length) toast.error(`Could not move: ${failed.join(", ")}`);
+  // one drop gesture: items move, files from the computer upload
+  const onDropTo = (targetId, dropped) => run(async () => {
+    await dropOnFolder(entries, targetId, dropped, toast);
     finish();
   });
+
+  // files dropped anywhere on the page go into this folder
+  const pageDropProps = inTrash ? {} : {
+    onDragOver: (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!pageDrop) setPageDrop(true);
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setPageDrop(false);
+    },
+    onDrop: (e) => {
+      setPageDrop(false);
+      if (!acceptsDrop(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dropped = readDrop(e);
+      if (dropped.files.length) onDropTo(folder.id, { files: dropped.files, ids: [] });
+    },
+  };
 
   // this should generally not happen, but just in case
   if (!folder) {
@@ -206,12 +222,13 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
   }
   const n = selectedIds.length;
   return (
-    <>
+    <div {...pageDropProps} className={pageDrop ? `${styles.folderpage} ${styles.folderpageDrop}` : styles.folderpage}>
       <Navbar style={{ marginLeft: '-12px' }}>
         { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
       </Navbar>
 
       <Navbar className={`${styles.filedivider} ${styles.actionbar}`}>
+        {!inTrash && <UploadButton folderId={selection.id} onUploaded={onUpdate} />}
         {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
         {inTrash && <Button size="sm" variant="outline" onClick={onEmptyTrash} disabled={busy || children.length === 0}>Empty trash</Button>}
         {n > 0 && <span className={styles.selcount}>{n} selected</span>}
@@ -240,7 +257,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
         </ToggleButtonGroup>
       </Navbar>
 
-      {!inTrash && <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>}
+      {!inTrash && children.length === 0 && <p className={styles.emptyhint}>Empty folder. Drop files here or use Upload.</p>}
       <FileList
         listStyle={listStyle}
         files={children}
@@ -248,7 +265,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}
         onSelectAll={handleSelectAll}
-        onDropItems={inTrash ? null : onDropItems}
+        onDropTo={inTrash ? null : onDropTo}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
@@ -301,6 +318,6 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
           <Button variant="primary" onClick={onMove} disabled={busy || !moveTarget}>Move here</Button>
         </Modal.Footer>
       </Modal>
-    </>
+    </div>
   );
 }

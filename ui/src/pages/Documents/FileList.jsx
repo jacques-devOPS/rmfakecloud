@@ -7,7 +7,7 @@ import {
   flexRender,
 } from "@tanstack/react-table";
 import FileIcon from "./FileIcon";
-import { DRAG_TYPE, draggedIds, isOurDrag } from "./documentActions";
+import { DRAG_TYPE, acceptsDrop, readDrop } from "./documentActions";
 import moment from "moment";
 
 // optional: load user-specific locale from config
@@ -34,11 +34,11 @@ function SelectBox({ checked, indeterminate = false, onToggle, className = "" })
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropItems }) {
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropTo }) {
   const [dropTarget, setDropTarget] = useState(null);
 
   // drag: the whole selection when the dragged item is selected, else that item
-  const dragProps = (item) => onDropItems ? {
+  const dragProps = (item) => onDropTo ? {
     draggable: true,
     onDragStart: (e) => {
       e.stopPropagation(); // keep react-arborist's window listener from cancelling it
@@ -49,16 +49,16 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   } : {};
 
   // drop: folders accept items dragged from this list
-  const dropProps = (item) => (onDropItems && !item.isLeaf) ? {
+  const dropProps = (item) => (onDropTo && !item.isLeaf) ? {
     // our drags stop here: react-arborist's drag backend, listening on the
     // window, would otherwise cancel drags it does not know
     onDragEnter: (e) => {
-      if (!isOurDrag(e)) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
     },
     onDragOver: (e) => {
-      if (!isOurDrag(e)) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
@@ -66,13 +66,12 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     },
     onDragLeave: () => setDropTarget((t) => (t === item.id ? null : t)),
     onDrop: (e) => {
-      const ids = draggedIds(e);
       setDropTarget(null);
-      if (!ids) return;
+      if (!acceptsDrop(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      const moving = ids.filter((id) => id !== item.id);
-      if (moving.length) onDropItems(moving, item.id);
+      const { files, ids } = readDrop(e);
+      onDropTo(item.id, { files, ids: ids.filter((id) => id !== item.id) });
     },
   } : {};
   const dropClass = (item) => (dropTarget === item.id ? " drop-target" : "");

@@ -124,3 +124,22 @@
     background: rgba(255, 255, 255, .16) !important;
     font-weight: 600;
 }
+
+// the whole folder page takes dropped files
+.folderpage {
+    min-height: 100%;
+    border-radius: 8px;
+    outline: 2px dashed transparent;
+    outline-offset: -2px;
+}
+
+.folderpageDrop {
+    outline-color: rgba(255, 255, 255, .6);
+    background-color: rgba(255, 255, 255, .05);
+}
+
+.emptyhint {
+    margin: 2em 0;
+    text-align: center;
+    opacity: .7;
+}
