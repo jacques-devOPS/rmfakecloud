@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from 'react-bootstrap/Navbar';
 import { Button, InputGroup, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
@@ -21,6 +21,11 @@ export default function Folder({ selection, onSelect, onUpdate }) {
   const [selectedIds, setSelectedIds] = useState([]);
 
   const folder = selection
+
+  // a selection only applies to the folder it was made in
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [selection.id]);
 
   const onCreateFolderClick = async () => {
     const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
@@ -51,6 +56,8 @@ export default function Folder({ selection, onSelect, onUpdate }) {
   const fileUploaded = () => {
     onUpdate();
   }
+
+  const handleSelectAll = (ids) => setSelectedIds(ids);
 
   const handleSelectItem = (id) => {
     setSelectedIds((prev) =>
@@ -89,6 +96,7 @@ export default function Folder({ selection, onSelect, onUpdate }) {
         onSelect={onSelect}
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}
+        onSelectAll={handleSelectAll}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
