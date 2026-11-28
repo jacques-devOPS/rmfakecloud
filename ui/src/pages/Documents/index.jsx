@@ -14,6 +14,7 @@ import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
 
 import styles from "./Documents.module.scss";
+import { moveItems } from "./documentActions";
 
 export default function DocumentList() {
   const [selected, setSelected] = useState(null);
@@ -74,6 +75,15 @@ export default function DocumentList() {
 
   const onUpdate = () => {
     setCounter(prev => prev+1);
+  };
+
+  // items dropped on a folder of the tree, from the list or the tree itself
+  const onDropItems = async (ids, targetId) => {
+    const failed = await moveItems(entries, ids, targetId);
+    const moved = ids.length - failed.length;
+    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""}`);
+    if (failed.length) toast.error(`Could not move: ${failed.join(", ")}`);
+    onUpdate();
   };
 
   useEffect(() => {
@@ -246,13 +256,13 @@ export default function DocumentList() {
             </div>}
 
             <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} />
+              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} onDropItems={onDropItems} />
             </div>
           </Col>
           <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
             <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
               {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} />}
+              {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} entries={entries} />}
             </div>
           </Col>
         </Row>
