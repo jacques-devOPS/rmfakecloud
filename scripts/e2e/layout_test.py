@@ -1,4 +1,4 @@
-# Browser test of the Documents page layout (issues 52, 65) against a local rmfakecloud.
+# Browser test of the Documents page layout (issues 52, 65, 76) against a local rmfakecloud.
 # Needs: python3 + playwright, Chrome. Start the server on :3999 with a user tester/testpass
 # (see library_test.py), then: python3 scripts/e2e/layout_test.py
 import sys
@@ -54,6 +54,21 @@ with sync_playwright() as p:
     check("collapsed state remembered; folder still shown", not pg.locator(".docs-sidebar").is_visible())
     pg.get_by_title("Show the folder list").click(); pg.wait_for_timeout(300)
     check("expand shows the sidebar and its tree", pg.locator(".docs-sidebar").is_visible() and pg.locator("[role=treeitem]", has_text="My Files").count() == 1)
+
+    # issue 76: phones and foldables
+    for w in (380, 620):
+        pg.set_viewport_size({"width": w, "height": 860}); pg.evaluate("localStorage.removeItem('rmfc.sidebar.open')")
+        pg.goto(BASE + "/documents"); pg.wait_for_selector("text=lay01"); pg.wait_for_timeout(500)
+        over = pg.evaluate("Math.max(document.scrollingElement.scrollWidth, document.querySelector('.docs-main').scrollWidth) - innerWidth")
+        check(f"{w}px: no sideways scrolling ({over})", over <= 0)
+        check(f"{w}px: folder list closed, menu button shown", not pg.locator(".docs-sidebar").is_visible() and pg.locator(".navbar-toggler").is_visible())
+        rows = pg.evaluate("[...document.querySelectorAll('.filelist-item')].filter(r => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }).length")
+        check(f"{w}px: at least 8 items on screen ({rows})", rows >= 8)
+        check(f"{w}px: date column hidden", not pg.locator(".filelist-header-cell.col-lastModified").is_visible())
+        pg.get_by_title("Show the folder list").click(); pg.wait_for_timeout(300)
+        check(f"{w}px: folder list opens as a drawer over the list", pg.locator(".docs-sidebar").is_visible() and pg.locator(".docs-backdrop").is_visible())
+        pg.mouse.click(w - 10, 500); pg.wait_for_timeout(300)
+        check(f"{w}px: tapping beside the drawer closes it", not pg.locator(".docs-sidebar").is_visible())
     b.close()
 
 print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)
