@@ -17,6 +17,9 @@ import apiservice from "../../services/api.service";
 import NameTag from "../../components/NameTag";
 import Properties from "./Properties";
 import Thumbnails from "./Thumbnails";
+import InlineName from "./InlineName";
+import { BsChevronRight } from "react-icons/bs";
+import { toast } from "react-toastify";
 import {
   PAGE_GAP,
   PAGE_PAD,
@@ -58,8 +61,23 @@ function savePrefs(prefs) {
 const isTyping = (el) =>
   el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
 
-export default function FileViewer({ file, onSelect }) {
+export default function FileViewer({ file, onSelect, onUpdate }) {
   const { data } = file;
+  const [renaming, setRenaming] = useState(false);
+  // shown right after a rename, until the refreshed list brings the new name
+  const [shownName, setShownName] = useState(null);
+  useEffect(() => setShownName(null), [data.name, file.id]);
+  const rename = async (name) => {
+    try {
+      await apiservice.updateDocument(file.id, { name });
+      setShownName(name);
+      toast.success(`Renamed to ${name}`);
+      onUpdate && onUpdate();
+    } catch (e) {
+      toast.error(`Rename failed: ${e.message}`);
+      throw e;
+    }
+  };
 
   // fetch the whole export first, then hand the local copy to the viewer:
   // streaming large files into pdf.js stalls behind slow proxies (Cloudflare tunnel)
@@ -233,7 +251,10 @@ export default function FileViewer({ file, onSelect }) {
     const onKey = (e) => {
       if (isTyping(e.target) || !pages) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && (e.key === "+" || e.key === "=")) {
+      if (e.key === "F2") {
+        e.preventDefault();
+        setRenaming(true);
+      } else if (mod && (e.key === "+" || e.key === "=")) {
         e.preventDefault();
         zoomStep(1);
       } else if (mod && e.key === "-") {
@@ -343,7 +364,25 @@ export default function FileViewer({ file, onSelect }) {
   const fitIsPage = prefs.fit === "page";
   return (
     <>
-      <Navbar style={{ marginLeft: "-12px" }}>{file && <div><NameTag node={file} onSelect={onSelect} /></div>}</Navbar>
+      <Navbar style={{ marginLeft: "-12px" }}>
+        {file && (
+          <div className="viewer-crumbs">
+            {file.parent && (
+              <>
+                <NameTag node={file.parent} onSelect={onSelect} />
+                <BsChevronRight />
+              </>
+            )}
+            {renaming ? (
+              <InlineName name={shownName || data.name} onSave={rename} onDone={() => setRenaming(false)} className="crumb-edit" />
+            ) : (
+              <button type="button" className="crumb-name" onClick={() => setRenaming(true)} title="Click to rename (F2)">
+                {shownName || data.name}
+              </button>
+            )}
+          </div>
+        )}
+      </Navbar>
 
       <div className="viewer-toolbar" role="toolbar" aria-label="Document viewer">
         <div className="tb-group">
