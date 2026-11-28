@@ -179,7 +179,15 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     },
   });
 
-  const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
+  // Folders first, then documents; the chosen sort applies inside each group (list and grid).
+  const sortedRows = table.getRowModel().rows;
+  const orderedRows = [
+    ...sortedRows.filter(row => !row.original.isLeaf),
+    ...sortedRows.filter(row => row.original.isLeaf),
+  ];
+  const orderedItems = orderedRows.map(row => row.original);
+
+  const gridFolderItems = orderedItems.filter(file => !file.isLeaf).map(file =>
     <div className={"filegrid-folder-item" + dropClass(file)} key={file.id} {...dragProps(file)} {...dropProps(file)}>
       <SelectBox
         className="filegrid-select"
@@ -193,7 +201,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     </div>
   );
 
-  const gridFileItems = files.filter(file => file.isLeaf).map(file =>
+  const gridFileItems = orderedItems.filter(file => file.isLeaf).map(file =>
     <div className="filegrid-file-item" key={file.id} {...dragProps(file)}>
       <SelectBox
         className="filegrid-select"
@@ -250,7 +258,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
 
             {/* Table body */}
             <Stack gap={1}>
-              {table.getRowModel().rows.map(row => (
+              {orderedRows.map(row => (
                 <div
                   key={row.id}
                   className={"filelist-item p-2" + dropClass(row.original)}
