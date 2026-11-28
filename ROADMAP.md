@@ -22,7 +22,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Rename, move by drag and drop, trash with restore, actions on several items | done (PR #4) |
 | One drop gesture for upload and move; sidebar shows folders only; upload button | done (PR #5) |
 | Folders above documents whatever the sort | done (#7) |
-| Quick rename: from the viewer, right-click in the list | #39 |
+| Quick rename: from the viewer, right-click in the list | done (#39) |
 | Health check: orphaned items and stub files | #8 |
 | Restore from trash to the original folder | #33 |
 
@@ -30,6 +30,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
+| More room for the pages: sidebar collapses, panels, one-line toolbar | #52 |
 | Toolbar modelled on Chrome's PDF viewer, holding the controls below | done (#46) |
 | Bug: image-based PDF drawn small in a corner | #47 |
 | Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | done (#9) |
@@ -84,6 +85,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 |---|---|
 | Print to E-Paper stays compatible | #29 |
 | Folder list for clients | #30 |
+| Bug: documents named with a full Windows path | #53 |
 | Pairing for rM Manager's cloud backend | #31 |
 | Research: tablet SSH features from the web interface | #37 |
 
