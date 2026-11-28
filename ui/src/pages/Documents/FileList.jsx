@@ -9,6 +9,7 @@ import {
 import FileIcon from "./FileIcon";
 import { DRAG_TYPE, acceptsDrop, readDrop } from "./documentActions";
 import moment from "moment";
+import InlineName from "./InlineName";
 
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
@@ -47,11 +48,19 @@ function SelectBox({ checked, indeterminate = false, onToggle, className = "" })
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropTo }) {
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropTo, onRename }) {
   const [dropTarget, setDropTarget] = useState(null);
+  // right-click on a name turns it into a text field (no menu)
+  const [editingId, setEditingId] = useState(null);
+  const startRename = (e, item) => {
+    if (!onRename) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setEditingId(item.id);
+  };
 
   // drag: the whole selection when the dragged item is selected, else that item
-  const dragProps = (item) => onDropTo ? {
+  const dragProps = (item) => (onDropTo && editingId !== item.id) ? {
     draggable: true,
     onDragStart: (e) => {
       e.stopPropagation(); // keep react-arborist's window listener from cancelling it
@@ -130,11 +139,22 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         accessorKey: 'data.name',
         id: 'name',
         header: 'Name',
-        cell: ({ row }) => (
-          <div className={isFolderClassName(row.original)}>
-            {row.original.data.name}
-          </div>
-        ),
+        cell: ({ row }) =>
+          editingId === row.original.id ? (
+            <InlineName
+              name={row.original.data.name}
+              onSave={(name) => onRename(row.original.id, name)}
+              onDone={() => setEditingId(null)}
+            />
+          ) : (
+            <div
+              className={isFolderClassName(row.original)}
+              onContextMenu={(e) => startRename(e, row.original)}
+              title={onRename ? "Right-click to rename" : undefined}
+            >
+              {row.original.data.name}
+            </div>
+          ),
         sortingFn: (rowA, rowB) => {
           // natural order: "Page 2" before "Page 10", case ignored
           return rowA.original.data.name.localeCompare(rowB.original.data.name, undefined, { numeric: true, sensitivity: "base" });
@@ -174,7 +194,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         sortDescFirst: true, // Default to newest first for this column
       },
     ],
-    [selectedIds, onSelectItem, allSelected, someSelected, files, onSelectAll]
+    [selectedIds, onSelectItem, allSelected, someSelected, files, onSelectAll, editingId, onRename]
   );
 
   const [sorting, setSorting] = useState(readSorting);
@@ -215,7 +235,11 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       />
       <div className="filegrid-checkbox-spacer" onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />
-        {file.data.name}
+        {editingId === file.id ? (
+          <InlineName name={file.data.name} onSave={(name) => onRename(file.id, name)} onDone={() => setEditingId(null)} />
+        ) : (
+          <span onContextMenu={(e) => startRename(e, file)}>{file.data.name}</span>
+        )}
       </div>
     </div>
   );
@@ -230,8 +254,12 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       <div className="filegrid-checkbox-spacer fileicon" onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />
       </div>
-      <div className="filename">
-        {file.data.name}
+      <div className="filename" onContextMenu={(e) => startRename(e, file)}>
+        {editingId === file.id ? (
+          <InlineName name={file.data.name} onSave={(name) => onRename(file.id, name)} onDone={() => setEditingId(null)} />
+        ) : (
+          file.data.name
+        )}
       </div>
       <div className="filegrid-metadata">
         <span>{formatBytes(file.data.size)}</span>

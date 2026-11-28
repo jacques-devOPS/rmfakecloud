@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #52 viewer: more room for the pages (sidebar collapses, panels, one-line toolbar). Bug #53: documents named with a full Windows path.
 - 2026-11-28 — #50 build overhaul: build images on GitHub instead of CT 100, lighter web build (icons, type check, dates).
 - 2026-11-28 — #46 viewer toolbar modelled on Chrome's PDF viewer (holds #9, #10, #11, #12, #16); #16 gains "save pages as a new document". Bug #47: image-based PDF drawn small in a corner.
 - 2026-11-28 — display bugs from testing build 0ab4a83: #41 narrow window hides the list, #42 navigation bar overflows, #43 double scrollbars; notes added to #9 (default fit to page) and #24 (dates and breadcrumb on one line).
@@ -15,6 +16,10 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #54 — Rename in place
+- Viewer: click the document name in the breadcrumb (or press F2) to rename it; Enter saves, Esc cancels (#39).
+- List and grid: right-click a name to rename it in place; no menu (#39).
 
 ### PR #49 — Viewer toolbar, zoom, layouts, thumbnails; name order by default
 - One toolbar above the pages: thumbnails, page box (type a number), zoom − / % / +, fit to page ↔ fit to width, rotate, layout, properties, export (#46).

@@ -63,6 +63,18 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
     }
   }
 
+  // rename in place (right-click on a name in the list)
+  const renameItem = async (id, name) => {
+    try {
+      await apiservice.updateDocument(id, { name });
+      toast.success(`Renamed to ${name}`);
+      onUpdate();
+    } catch (e) {
+      toast.error(`Rename failed: ${e.message}`);
+      throw e;
+    }
+  };
+
   // rename
   const openRename = () => {
     if (selectedIds.length !== 1) return;
@@ -266,6 +278,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
         onSelectItem={handleSelectItem}
         onSelectAll={handleSelectAll}
         onDropTo={inTrash ? null : onDropTo}
+        onRename={inTrash ? null : renameItem}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
