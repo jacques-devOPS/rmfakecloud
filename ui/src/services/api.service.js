@@ -139,6 +139,15 @@ class ApiServices {
       body: JSON.stringify({ documentId: id, ...changes }),
     }).then((r) => handleError(r));
   }
+  documentInfo(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${id}/metadata`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
   download(id, exportType) {
     let url = `${constants.ROOT_URL}/documents/${id}`;
     if (exportType) url += `?type=${exportType}`;

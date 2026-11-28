@@ -14,6 +14,17 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #45 — Properties panel in the viewer
+- Info button beside Download opens a panel next to the pages; drag its left edge to resize; open/closed and width are remembered (#12).
+- Document: type, folder, size, pages, created, modified, last opened (and page), favourite, tags.
+- Book (EPUB): title, authors, publisher, date, language.
+- PDF file: title, author, subject, keywords, creating app, producer, dates, page size, PDF version, password protection.
+- reMarkable: tablet model (from page size), orientation, pages written on, typed text, templates, lines format, content format.
+- Server: `GET /ui/api/documents/:id/metadata` returns these (was a stub).
+
+### Verified on the tablet
+- 2026-11-28 — moves, deletes, restores and empty trash made on the web reach the Paper Pro, and the reverse (builds 0ab4a83 and earlier).
+
 ### PR #40 — Folders above documents
 - List and grid show folders first whatever the sort; the sort applies inside each group (#7).
 - Grid view follows the list's sort instead of the server's order.
