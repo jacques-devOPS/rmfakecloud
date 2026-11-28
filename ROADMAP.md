@@ -2,7 +2,24 @@
 
 Work planned for this copy of rmfakecloud. Every item is a GitHub issue; the issue is where details and decisions live. One branch and one pull request per issue; the pull request says `Closes #n`, so merging it closes the issue.
 
+## Goal
+
+Better than upstream rmfakecloud, not just different:
+
+1. **Parity.** Everything upstream does keeps working here, with tests (#55). Upstream changes are merged regularly (#58).
+2. **Better.** The web interface and viewer go well beyond upstream (sections B–F below).
+3. **Easy switch.** Someone running upstream moves to this copy, or back, without losing anything and without knowing Docker (#56). Someone new gets from nothing to a paired tablet with one guide (#57).
+
 Workflow: idea → issue (labelled by area and type) → board column Backlog → Next → In progress → Done.
+
+## 0. Parity and migration
+
+| Item | Status |
+|---|---|
+| Feature parity with upstream: checklist and tests | #55 |
+| Migration from upstream rmfakecloud, for beginners | #56 |
+| Beginner setup guide, including documents from the reMarkable cloud | #57 |
+| Keep up with upstream | #58 |
 
 ## A. Repository and process
 
