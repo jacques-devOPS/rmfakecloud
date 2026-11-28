@@ -562,3 +562,15 @@ main h2 {
   top: var(--folder-head-h, 0);
   z-index: 2;
 }
+
+// back to the folder: the document just closed is highlighted for a moment
+@keyframes just-closed {
+  from { background-color: rgba(232, 130, 58, 0.35); }
+  to { background-color: transparent; }
+}
+.just-closed {
+  animation: just-closed 2.5s ease-out;
+}
+.crumb-back {
+  margin-right: 0.25rem;
+}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
-import { Button, ButtonGroup, Dropdown, ToggleButton, ToggleButtonGroup } from "react-bootstrap";
+import { Button, Dropdown, Form, Modal, ToggleButton, ToggleButtonGroup } from "react-bootstrap";
 import Navbar from "react-bootstrap/Navbar";
-import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus } from "react-icons/fa6";
+import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaArrowLeft } from "react-icons/fa6";
 import { AiOutlineDownload, AiOutlineInfoCircle } from "react-icons/ai";
 import {
   MdFitScreen,
@@ -64,6 +64,13 @@ const isTyping = (el) =>
 export default function FileViewer({ file, onSelect, onUpdate }) {
   const { data } = file;
   const [renaming, setRenaming] = useState(false);
+  // back to the folder the document is in (button, Esc, Backspace)
+  const backToFolder = useCallback(() => {
+    if (file.parent) onSelect(file.parent);
+  }, [file.parent, onSelect]);
+  // "Save pages…" dialog: null = closed
+  const [pagesSpec, setPagesSpec] = useState(null);
+  const [pagesBusy, setPagesBusy] = useState(false);
   // shown right after a rename, until the refreshed list brings the new name
   const [shownName, setShownName] = useState(null);
   useEffect(() => setShownName(null), [data.name, file.id]);
@@ -272,9 +279,13 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
     const onKey = (e) => {
       if (isTyping(e.target) || !pages) return;
       const mod = e.ctrlKey || e.metaKey;
+      if (pagesSpec !== null || renaming || document.querySelector(".dropdown-menu.show")) return;
       if (e.key === "F2") {
         e.preventDefault();
         setRenaming(true);
+      } else if (!mod && (e.key === "Escape" || e.key === "Backspace")) {
+        e.preventDefault();
+        backToFolder();
       } else if (mod && (e.key === "+" || e.key === "=")) {
         e.preventDefault();
         zoomStep(1);
@@ -320,6 +331,36 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   };
   const onDownloadRmdoc = () => {
     apiservice.download(data.id, "rmdoc").then((blob) => triggerDownload(blob, data.name + ".rmdoc")).catch(() => {});
+  };
+
+  const pagesLabel = (spec) => spec.replace(/\s+/g, "");
+  const onSavePage = () => {
+    apiservice
+      .download(data.id, null, String(page))
+      .then((blob) => triggerDownload(blob, `${data.name} - p${page}.pdf`))
+      .catch((e) => toast.error(`Export failed: ${e.message}`));
+  };
+  const onSavePages = async (asDocument) => {
+    const spec = (pagesSpec || "").trim();
+    if (!spec) return;
+    setPagesBusy(true);
+    try {
+      const blob = await apiservice.download(data.id, null, spec);
+      const name = `${data.name} - p${pagesLabel(spec)}`;
+      if (asDocument) {
+        const parent = file.parent && file.parent.id !== "root" ? file.parent.id : "";
+        await apiservice.upload(parent, [new File([blob], `${name}.pdf`, { type: "application/pdf" })]);
+        toast.success(`Saved as ${name}`);
+        onUpdate && onUpdate();
+      } else {
+        triggerDownload(blob, `${name}.pdf`);
+      }
+      setPagesSpec(null);
+    } catch (e) {
+      toast.error(`Export failed: ${e.message}`);
+    } finally {
+      setPagesBusy(false);
+    }
   };
 
   const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
@@ -388,6 +429,11 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
       <Navbar style={{ marginLeft: "-12px" }}>
         {file && (
           <div className="viewer-crumbs">
+            {file.parent && (
+              <Button variant="outline" className="crumb-back" onClick={backToFolder} title="Back to the folder (Esc)" aria-label="Back to the folder">
+                <FaArrowLeft />
+              </Button>
+            )}
             {file.parent && (
               <>
                 <NameTag node={file.parent} onSelect={onSelect} />
@@ -511,6 +557,9 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
             <Dropdown.Menu>
               <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
               <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
+              <Dropdown.Divider />
+              <Dropdown.Item onClick={onSavePage} disabled={!pages}>Save this page as PDF</Dropdown.Item>
+              <Dropdown.Item onClick={() => setPagesSpec(String(page))} disabled={!pages}>Save pages…</Dropdown.Item>
             </Dropdown.Menu>
           </Dropdown>
         </div>
@@ -536,6 +585,34 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
           {prefs.props && <Properties file={file} />}
         </div>
       )}
+      <Modal show={pagesSpec !== null} onHide={() => setPagesSpec(null)}>
+        <Modal.Header closeButton>Save pages</Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={(e) => { e.preventDefault(); onSavePages(false); }}>
+            <Form.Label htmlFor="pages-spec">Pages, e.g. 3 or 1-3, 5 or 7- (of {pages})</Form.Label>
+            <Form.Control
+              id="pages-spec"
+              autoFocus
+              type="text"
+              value={pagesSpec || ""}
+              onChange={(e) => setPagesSpec(e.currentTarget.value)}
+            />
+            <Form.Text muted>
+              Notebook pages are saved with their writing as a PDF. A new document is placed in the same folder and
+              appears on the tablet at the next sync.
+            </Form.Text>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline" onClick={() => setPagesSpec(null)}>Cancel</Button>
+          <Button variant="outline-secondary" onClick={() => onSavePages(true)} disabled={pagesBusy || !(pagesSpec || "").trim()}>
+            Save as new document
+          </Button>
+          <Button variant="primary" onClick={() => onSavePages(false)} disabled={pagesBusy || !(pagesSpec || "").trim()}>
+            Download
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 }

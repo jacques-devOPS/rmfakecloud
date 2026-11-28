@@ -148,12 +148,20 @@ class ApiServices {
       return r.json();
     });
   }
-  download(id, exportType) {
-    let url = `${constants.ROOT_URL}/documents/${id}`;
-    if (exportType) url += `?type=${exportType}`;
+  // pages: optional page selection for a PDF, e.g. "3" or "1-3, 5"
+  download(id, exportType, pages) {
+    const params = new URLSearchParams();
+    if (exportType) params.set("type", exportType);
+    if (pages) params.set("pages", pages);
+    const q = params.toString();
+    const url = `${constants.ROOT_URL}/documents/${id}` + (q ? `?${q}` : "");
     return fetch(url, {
       method: "GET",
-    }).then((r) => {
+    }).then(async (r) => {
+      if (r.status === 400) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || r.statusText);
+      }
       handleError(r);
       return r.blob();
     });

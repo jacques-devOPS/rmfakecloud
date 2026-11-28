@@ -27,6 +27,8 @@ function readSidebarOpen() {
 
 export default function DocumentList() {
   const [selected, setSelected] = useState(null);
+  // document just closed: the folder list scrolls to it and highlights it
+  const [focusId, setFocusId] = useState(null);
   // library sidebar: drag its right edge to resize, button to collapse; both remembered
   const [sidebarWidth, startSidebarDrag] = usePanelWidth("rmfc.sidebar.width", 280, 160, 600, "left");
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
@@ -89,17 +91,19 @@ export default function DocumentList() {
     if (node && typeof node.toggle !== 'function') {
       node = nodeFor(item.id) || item;
     }
+    // remember the document being closed; keep it while the same folder is re-selected
+    // (the tree reports its own selection too)
+    if (selected && selected.isLeaf && node && !node.isLeaf) setFocusId(selected.id);
+    else if (!node || node.isLeaf || node.id !== selected?.id) setFocusId(null);
     setSelected(node);
     toggleNode(node);
 
     // Update URL with selected item ID
     if (node && node.id) {
       // Don't add root and trash to URL, keep as /documents
-      if (node.id === 'root' || node.id === 'trash') {
-        history.push('/documents');
-      } else {
-        history.push(`/documents/${node.id}`);
-      }
+      const path = node.id === 'root' || node.id === 'trash' ? '/documents' : `/documents/${node.id}`;
+      // same address: no new history entry (it would drop the browser's Forward)
+      if (history.location.pathname !== path) history.push(path);
     }
   };
 
@@ -285,6 +289,21 @@ export default function DocumentList() {
     }
   }, [entries, itemId, initialSelectionSet]);
 
+  // browser Back / Forward: show the item of the new address
+  const latest = useRef({});
+  latest.current = { nodeFor, selected };
+  useEffect(() => {
+    return history.listen((location, action) => {
+      if (action !== "POP") return;
+      const m = location.pathname.match(/^\/documents\/([^/]+)/);
+      const { nodeFor: find, selected: current } = latest.current;
+      const node = find(m ? m[1] : "root");
+      if (!node || (current && current.id === node.id)) return;
+      setFocusId(current && current.isLeaf && !node.isLeaf ? current.id : null);
+      setSelected(node);
+    });
+  }, [history]);
+
   return (
     <div className="docs-layout">
       {/* kept mounted when hidden: the tree also resolves the selected item */}
@@ -319,7 +338,7 @@ export default function DocumentList() {
       )}
       <main className="docs-main">
         {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} onUpdate={onUpdate} />}
-        {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} entries={entries} />}
+        {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} entries={entries} focusId={focusId} />}
       </main>
     </div>
   );

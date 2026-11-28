@@ -53,6 +53,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Item | Status |
 |---|---|
 | More room for the pages: sidebar resizes and collapses (done); panels and one-line toolbar (open) | #52 |
+| Back to the folder: button, Esc, browser Back; list returns to the closed document | done (#69) |
 | Toolbar modelled on Chrome's PDF viewer, holding the controls below | done (#46) |
 | Bug: image-based PDF drawn small in a corner | #47 |
 | Bug: zoom changes in continuous scroll | done (#64) |
@@ -68,7 +69,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Item | Status |
 |---|---|
 | Research: notebook edited on the tablet and on the web between syncs | #15 |
-| Export pages: one page or a selection as its own PDF, or as a new document in the library; PDF and notebooks | #16 |
+| Export pages: one page or a selection as its own PDF, or as a new document in the library; PDF and notebooks | done (#16); PNG later |
 | Cut, copy and paste pages | #17 |
 | Delete, reorder, duplicate pages; insert a blank page | #18 |
 
