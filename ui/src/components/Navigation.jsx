@@ -15,7 +15,7 @@ const NavigationBar = () => {
     return user && user.Roles && user.Roles[0] === "Admin";
   }
   return (
-    <Navbar className="sticky-top">
+    <Navbar className="sticky-top" expand="md">
       <Container fluid>
         <Navbar.Brand>
           <Nav.Link as={NavLink} to="/">
