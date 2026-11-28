@@ -15,7 +15,7 @@ import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
 import { TRASH_ID, acceptsDrop, dropOnFolder, findEntry, folderList, hasFiles, isInside, moveItems, readDrop, saveBlob, toItem } from "./documentActions";
 
-export default function Folder({ selection, onSelect, onUpdate, entries }) {
+export default function Folder({ selection, onSelect, onUpdate, entries, focusId }) {
   const [listStyle, setListStyle] = useState("list");
   // height of the pinned breadcrumb + action bar; the list header pins right below it
   const headRef = useRef(null);
@@ -292,6 +292,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
         onSelectAll={handleSelectAll}
         onDropTo={inTrash ? null : onDropTo}
         onRename={inTrash ? null : renameItem}
+        focusId={focusId}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
