@@ -10,7 +10,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 |---|---|
 | Baseline: rendering of firmware 3.x documents, viewer loads the full file first, Node 24 build fix, README notice | done (PR #1) |
 | Roadmap | done (PR #2) |
-| Issue templates and labels | #6 |
+| Issue templates and labels | done (PR #32) |
+| Version in the web interface; working checks; changelog | #34, #35 |
 
 ## B. Library
 
@@ -21,6 +22,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | One drop gesture for upload and move; sidebar shows folders only; upload button | done (PR #5) |
 | Folders above documents whatever the sort | #7 |
 | Health check: orphaned items and stub files | #8 |
+| Restore from trash to the original folder | #33 |
 
 ## C. Viewer
 
