@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Stack } from "react-bootstrap";
 import {
   useReactTable,
@@ -7,6 +7,7 @@ import {
   flexRender,
 } from "@tanstack/react-table";
 import FileIcon from "./FileIcon";
+import { DRAG_TYPE, draggedIds, isOurDrag } from "./documentActions";
 import moment from "moment";
 
 // optional: load user-specific locale from config
@@ -33,7 +34,49 @@ function SelectBox({ checked, indeterminate = false, onToggle, className = "" })
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll }) {
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropItems }) {
+  const [dropTarget, setDropTarget] = useState(null);
+
+  // drag: the whole selection when the dragged item is selected, else that item
+  const dragProps = (item) => onDropItems ? {
+    draggable: true,
+    onDragStart: (e) => {
+      e.stopPropagation(); // keep react-arborist's window listener from cancelling it
+      const ids = selectedIds.includes(item.id) ? selectedIds : [item.id];
+      e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
+      e.dataTransfer.effectAllowed = "move";
+    },
+  } : {};
+
+  // drop: folders accept items dragged from this list
+  const dropProps = (item) => (onDropItems && !item.isLeaf) ? {
+    // our drags stop here: react-arborist's drag backend, listening on the
+    // window, would otherwise cancel drags it does not know
+    onDragEnter: (e) => {
+      if (!isOurDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    onDragOver: (e) => {
+      if (!isOurDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      if (dropTarget !== item.id) setDropTarget(item.id);
+    },
+    onDragLeave: () => setDropTarget((t) => (t === item.id ? null : t)),
+    onDrop: (e) => {
+      const ids = draggedIds(e);
+      setDropTarget(null);
+      if (!ids) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const moving = ids.filter((id) => id !== item.id);
+      if (moving.length) onDropItems(moving, item.id);
+    },
+  } : {};
+  const dropClass = (item) => (dropTarget === item.id ? " drop-target" : "");
+
   const allSelected = files.length > 0 && files.every((f) => selectedIds.includes(f.id));
   const someSelected = !allSelected && files.some((f) => selectedIds.includes(f.id));
   const toggleAll = () => onSelectAll && onSelectAll(allSelected ? [] : files.map((f) => f.id));
@@ -138,7 +181,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   });
 
   const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
-    <div className="filegrid-folder-item" key={file.id}>
+    <div className={"filegrid-folder-item" + dropClass(file)} key={file.id} {...dragProps(file)} {...dropProps(file)}>
       <SelectBox
         className="filegrid-select"
         checked={selectedIds.includes(file.id)}
@@ -152,7 +195,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   );
 
   const gridFileItems = files.filter(file => file.isLeaf).map(file =>
-    <div className="filegrid-file-item" key={file.id}>
+    <div className="filegrid-file-item" key={file.id} {...dragProps(file)}>
       <SelectBox
         className="filegrid-select"
         checked={selectedIds.includes(file.id)}
@@ -211,8 +254,10 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
               {table.getRowModel().rows.map(row => (
                 <div
                   key={row.id}
-                  className="filelist-item p-2"
+                  className={"filelist-item p-2" + dropClass(row.original)}
                   onClick={() => onClickItem(row.original)}
+                  {...dragProps(row.original)}
+                  {...dropProps(row.original)}
                 >
                   <Stack direction="horizontal">
                     {row.getVisibleCells().map(cell => (
