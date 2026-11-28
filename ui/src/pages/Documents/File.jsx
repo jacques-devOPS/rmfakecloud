@@ -2,10 +2,20 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
 import Navbar from 'react-bootstrap/Navbar';
 import { FaChevronRight, FaChevronLeft, } from "react-icons/fa6";
-import { AiOutlineDownload } from "react-icons/ai";
+import { AiOutlineDownload, AiOutlineInfoCircle } from "react-icons/ai";
 
 import apiservice from "../../services/api.service"
 import NameTag from "../../components/NameTag"
+import Properties from "./Properties"
+
+const PROPS_KEY = "rmfc.properties.open";
+function readPropsOpen() {
+  try {
+    return localStorage.getItem(PROPS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 import { pdfjs, Document, Page } from "react-pdf";
 // import 'react-pdf/dist/Page/AnnotationLayer.css';
@@ -20,6 +30,18 @@ import { pdfjs, Document, Page } from "react-pdf";
 
 export default function FileViewer({ file, onSelect }) {
   const { data } = file;
+
+  const [showProps, setShowProps] = useState(readPropsOpen);
+  const toggleProps = () => {
+    setShowProps((v) => {
+      try {
+        localStorage.setItem(PROPS_KEY, v ? "0" : "1");
+      } catch {
+        // not saved
+      }
+      return !v;
+    });
+  };
 
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -126,6 +148,17 @@ export default function FileViewer({ file, onSelect }) {
         )}
         <div style={{ flex: 1 }}></div>
 
+        <Button
+          size="sm"
+          variant={showProps ? "light" : "secondary"}
+          className="me-2"
+          onClick={toggleProps}
+          title="Properties"
+          aria-pressed={showProps}
+        >
+          <AiOutlineInfoCircle />
+        </Button>
+
         <Dropdown align="end">
           <Dropdown.Toggle size="sm" variant="secondary">
             <AiOutlineDownload />
@@ -140,7 +173,8 @@ export default function FileViewer({ file, onSelect }) {
 
 
       {file && (
-        <div ref={parent} style={{height: "95%"}}>
+        <div className="viewer-row">
+        <div ref={parent} className="viewer-pages">
           {loadError && <div>Failed to load document: {loadError}</div>}
           {!pdfUrl && !loadError && <div>Loading…</div>}
           {pdfUrl && (
@@ -153,6 +187,8 @@ export default function FileViewer({ file, onSelect }) {
 						/>
           </Document>
           )}
+        </div>
+        {showProps && <Properties file={file} />}
         </div>
       )}
     </>
