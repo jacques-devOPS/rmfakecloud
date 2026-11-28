@@ -48,7 +48,7 @@ function SelectBox({ checked, indeterminate = false, onToggle, className = "" })
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropTo, onRename }) {
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll, onDropTo, onRename, focusId }) {
   const [dropTarget, setDropTarget] = useState(null);
   // right-click on a name turns it into a text field (no menu)
   const [editingId, setEditingId] = useState(null);
@@ -221,6 +221,20 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   });
 
   // Folders first, then documents; the chosen sort applies inside each group (list and grid).
+  // the document just closed in the viewer: scroll it into view and highlight it.
+  // The scroll is set on the list's scrolling container directly (scrollIntoView
+  // would also scroll the page layout sideways).
+  const listRef = useRef(null);
+  useEffect(() => {
+    if (!focusId || !listRef.current) return;
+    const row = listRef.current.querySelector(`[data-id="${CSS.escape(focusId)}"]`);
+    const scroller = row?.closest(".docs-main");
+    if (!row || !scroller) return;
+    const r = row.getBoundingClientRect();
+    const sr = scroller.getBoundingClientRect();
+    scroller.scrollTop += r.top - sr.top - scroller.clientHeight / 2 + r.height / 2;
+  }, [focusId, files.length, listStyle]);
+
   const sortedRows = table.getRowModel().rows;
   const orderedRows = [
     ...sortedRows.filter(row => !row.original.isLeaf),
@@ -247,7 +261,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   );
 
   const gridFileItems = orderedItems.filter(file => file.isLeaf).map(file =>
-    <div className="filegrid-file-item" key={file.id} {...dragProps(file)}>
+    <div className={"filegrid-file-item" + (file.id === focusId ? " just-closed" : "")} key={file.id} data-id={file.id} {...dragProps(file)}>
       <SelectBox
         className="filegrid-select"
         checked={selectedIds.includes(file.id)}
@@ -272,7 +286,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   return (
     <>
       {files && (listStyle === "list") && (
-        <div>
+        <div ref={listRef}>
           <div style={{ height: '1em', width: '100%' }}></div>
           <div className="filelist">
             {/* Table header */}
@@ -310,7 +324,8 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
               {orderedRows.map(row => (
                 <div
                   key={row.id}
-                  className={"filelist-item p-2" + dropClass(row.original)}
+                  data-id={row.original.id}
+                  className={"filelist-item p-2" + dropClass(row.original) + (row.original.id === focusId ? " just-closed" : "")}
                   onClick={() => onClickItem(row.original)}
                   {...dragProps(row.original)}
                   {...dropProps(row.original)}
@@ -336,7 +351,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       )}
 
       {files && (listStyle === "grid") && (
-        <div>
+        <div ref={listRef}>
           <div style={{ height: '1em', width: '100%' }}></div>
           <div className="filegrid">
             {gridFolderItems}

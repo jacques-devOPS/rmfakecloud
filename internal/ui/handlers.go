@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/integrations"
 	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -281,6 +283,29 @@ func (app *ReactAppWrapper) getDocument(c *gin.Context) {
 	}
 
 	defer reader.Close()
+
+	// ?pages=3 or ?pages=1-3,5: only those pages, as one PDF
+	if spec := c.Query("pages"); spec != "" && exportType == "pdf" {
+		data, err := io.ReadAll(reader)
+		if err != nil {
+			log.Error(err)
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		out, err := exporter.ExtractPages(data, spec)
+		if err != nil {
+			var pe *exporter.PageSpecError
+			if errors.As(err, &pe) {
+				badReq(c, err.Error())
+				return
+			}
+			log.Error(err)
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		c.Data(http.StatusOK, "application/pdf", out)
+		return
+	}
 
 	if exportType == "rmdoc" {
 		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.rmdoc\"", docid))
