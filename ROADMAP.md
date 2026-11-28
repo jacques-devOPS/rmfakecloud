@@ -8,15 +8,15 @@ Status: **done** (merged), **in review** (pull request open), **ready** (code wr
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Baseline: rendering of firmware 3.x documents, viewer loads the full file first, Node 24 build fix, README notice (PR #1) | in review |
+| 1 | Baseline: rendering of firmware 3.x documents, viewer loads the full file first, Node 24 build fix, README notice (PR #1) | done |
 | 2 | Issue template and labels | open |
 
 ## B. Library management
 
 | # | Item | Status |
 |---|---|---|
-| 3 | Select all selects every item of the folder | ready |
-| 4 | Checkbox click area fills its cell (list) or corner (grid) | ready |
+| 3 | Select all selects every item of the folder | done |
+| 4 | Checkbox click area fills its cell (list) or corner (grid) | done |
 | 5 | Rename files and folders | open |
 | 6 | Drag and drop to move, in the list and in the folder tree | open |
 | 7 | Trash with restore, instead of permanent delete | open |
