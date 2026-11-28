@@ -56,76 +56,82 @@ with sync_playwright() as p:
     }""", [files, PDF])
     pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('rmfc.')).forEach(k => localStorage.removeItem(k))")
 
-    # export one page
-    open_doc(pg, "long")
-    pg.locator(".tb-page").fill("5"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
-    n, text = pdf_of(export(pg, "Save this page as PDF"))
-    check(f"save this page: 1 page, page 5 ({n}, {text})", n == 1 and "P5" in text[0])
+    def menu(item):
+        pg.locator(".viewer-toolbar .dropdown-toggle").click()
+        pg.get_by_text(item, exact=True).click()
 
-    # several pages
-    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.get_by_text("Save pages…").click()
-    check("Save pages dialog starts with the current page", pg.locator("#pages-spec").input_value() == "5")
-    pg.locator("#pages-spec").fill("2-4, 9")
-    check("editable notebook format is the default", pg.locator("#pages-editable").is_checked())
-    pg.locator("#pages-pdf").check()
+    def pages_dialog(kind, spec):
+        menu("Copy pages to a new document…" if kind == "copy" else "Download pages…")
+        pg.locator("#pages-spec").fill(spec)
+
+    def new_doc(name):
+        t = pg.evaluate("async () => (await (await fetch('/ui/api/documents')).json())")
+        found = [e for e in t["Entries"] if e["name"] == name]
+        if not found:
+            return None
+        return pg.evaluate("async (id) => (await (await fetch('/ui/api/documents/' + id + '/metadata')).json())", found[0]["id"])
+
+    open_doc(pg, "long")
+    # whole document
+    pg.locator(".viewer-toolbar .dropdown-toggle").click()
+    check("menu is grouped: whole document, pages", pg.locator(".dropdown-header").all_inner_texts() == ["Whole document", "Pages"])
     with pg.expect_download() as dl:
-        pg.locator(".modal-footer").get_by_role("button", name="Download").click()
+        pg.get_by_text("Download for reading anywhere (PDF)").click()
+    n, _ = pdf_of(dl.value)
+    check(f"whole document as PDF ({n} pages)", n == 40)
+
+    # one page, PDF
+    pg.locator(".tb-page").fill("5"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+    menu("Download pages…")
+    check("pages dialog starts with the current page", pg.locator("#pages-spec").input_value() == "5")
+    with pg.expect_download() as dl:
+        pg.get_by_role("button", name="For reading anywhere (PDF)").click()
+    n, text = pdf_of(dl.value)
+    check(f"download page 5 as PDF ({n}, {text})", n == 1 and "P5" in text[0])
+
+    # several pages, PDF
+    pages_dialog("download", "2-4, 9")
+    with pg.expect_download() as dl:
+        pg.get_by_role("button", name="For reading anywhere (PDF)").click()
     n, text = pdf_of(dl.value)
     check(f"pages 2-4, 9 in that order ({text})", n == 4 and [t[:3].strip() for t in text] == ["P2", "P3", "P4", "P9"])
-    check("download file name says the pages", "p2-4,9" in dl.value.suggested_filename)
+    check("file name says the pages", "p2-4,9" in dl.value.suggested_filename)
 
     # wrong selection
-    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.get_by_text("Save pages…").click()
-    pg.locator("#pages-spec").fill("50"); pg.locator(".modal-footer").get_by_role("button", name="Download").click()
-    pg.wait_for_timeout(800)
+    pages_dialog("download", "50")
+    pg.get_by_role("button", name="For reading anywhere (PDF)").click(); pg.wait_for_timeout(800)
     check("page outside the document: error shown, dialog stays", pg.locator(".Toastify").inner_text().find("outside pages 1-40") >= 0 and pg.locator("#pages-spec").count() == 1)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(500)
+    check("Esc closes the dialog and stays in the document", pg.locator(".modal.show").count() == 0 and pg.locator(".viewer-toolbar").count() == 1)
 
-    # as a new document (PDF format still selected)
-    pg.locator("#pages-spec").fill("1-2"); pg.locator(".modal-footer").get_by_role("button", name="Save as new document").click()
-    pg.wait_for_timeout(1500)
-    t = pg.evaluate("async () => (await (await fetch('/ui/api/documents')).json())")
-    new = [e for e in t["Entries"] if e["name"].startswith("long - p1-2")]
-    check("save as new document: created in the same folder", len(new) == 1)
-    if new:
-        info = pg.evaluate("async (id) => (await (await fetch('/ui/api/documents/' + id + '/metadata')).json())", new[0]["id"])
-        check(f"new document has 2 pages ({info.get('pages')})", info.get("pages") == 2)
+    # copy pages of a PDF to a new document
+    pages_dialog("copy", "10-12")
+    check("copy dialog has one action", pg.locator(".modal-footer button").all_inner_texts() == ["Cancel", "Create"])
+    pg.get_by_role("button", name="Create").click(); pg.wait_for_timeout(1500)
+    info = new_doc("long - p10-12")
+    check("copy pages of a PDF: new PDF document with 3 pages", bool(info) and info.get("fileType") == "pdf" and info.get("pages") == 3 and info.get("pdf", {}).get("pages") == 3)
 
-    # notebook page
+    # notebook
     open_doc(pg, "Sketches")
-    n, _ = pdf_of(export(pg, "Save this page as PDF"))
-    check("notebook: save this page gives a 1-page PDF", n == 1)
-
-    # editable: .rmdoc with the strokes
-    pg.locator(".tb-page").fill("2"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
-    dlv = export(pg, "Save this page (.rmdoc, editable)")
-    z = zipfile.ZipFile(dlv.path())
-    names = z.namelist()
+    pages_dialog("download", "2")
+    with pg.expect_download() as dl:
+        pg.get_by_role("button", name="For a reMarkable (.rmdoc)").click()
+    z = zipfile.ZipFile(dl.value.path()); names = z.namelist()
     content = json.loads(z.read([n for n in names if n.endswith(".content")][0]))
-    check(f"editable page: .rmdoc with 1 page and its strokes ({dlv.suggested_filename})",
-          dlv.suggested_filename.endswith(".rmdoc") and content["pageCount"] == 1 and any(n.endswith("a2252521-4421-41ba-b3cb-e69a8d6f76d9.rm") for n in names))
-    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.get_by_text("Save pages…").click()
-    pg.locator("#pages-spec").fill("2"); pg.locator("#pages-editable").check()
-    pg.locator(".modal-footer").get_by_role("button", name="Save as new document").click(); pg.wait_for_timeout(1500)
-    t = pg.evaluate("async () => (await (await fetch('/ui/api/documents')).json())")
-    new = [e for e in t["Entries"] if e["name"] == "Sketches - p2"]
-    check("editable page saved as a new notebook in the library", len(new) == 1)
-    if new:
-        info = pg.evaluate("async (id) => (await (await fetch('/ui/api/documents/' + id + '/metadata')).json())", new[0]["id"])
-        check(f"new notebook: 1 page, strokes kept ({info.get('fileType')}, {info.get('pages')}, {info.get('pagesWithInk')})",
-              info.get("fileType") == "notebook" and info.get("pages") == 1 and info.get("pagesWithInk") == 1)
+    check(f"notebook page as .rmdoc: 1 page with its strokes ({dl.value.suggested_filename})",
+          dl.value.suggested_filename.endswith(".rmdoc") and content["pageCount"] == 1 and any(n.endswith("a2252521-4421-41ba-b3cb-e69a8d6f76d9.rm") for n in names))
+    pages_dialog("download", "1")
+    with pg.expect_download() as dl:
+        pg.get_by_role("button", name="For reading anywhere (PDF)").click()
+    n, _ = pdf_of(dl.value)
+    check("notebook page as PDF: 1 page", n == 1)
+    pages_dialog("copy", "2"); pg.keyboard.press("Enter"); pg.wait_for_timeout(1500)
+    info = new_doc("Sketches - p2")
+    check("copy notebook page (Enter): new notebook, 1 page, strokes kept",
+          bool(info) and info.get("fileType") == "notebook" and info.get("pages") == 1 and info.get("pagesWithInk") == 1)
+    if info:
         open_doc(pg, "Sketches - p2")
         check("new notebook opens in the viewer", pg.locator(".tb-total").inner_text().strip() == "/ 1")
-
-    # editable from a PDF: a PDF document with only those pages
-    open_doc(pg, "long")
-    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.get_by_text("Save pages…").click()
-    pg.locator("#pages-spec").fill("10-12"); pg.locator("#pages-editable").check()
-    pg.locator(".modal-footer").get_by_role("button", name="Save as new document").click(); pg.wait_for_timeout(1500)
-    t = pg.evaluate("async () => (await (await fetch('/ui/api/documents')).json())")
-    new = [e for e in t["Entries"] if e["name"] == "long - p10-12"]
-    if new:
-        info = pg.evaluate("async (id) => (await (await fetch('/ui/api/documents/' + id + '/metadata')).json())", new[0]["id"])
-    check("editable from a PDF: new PDF document with 3 pages", bool(new) and info.get("fileType") == "pdf" and info.get("pages") == 3 and info.get("pdf", {}).get("pages") == 3)
 
     # back to the folder
     open_doc(pg, "zz44")
