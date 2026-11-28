@@ -46,6 +46,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Quick rename: from the viewer, right-click in the list | done (#39) |
 | Health check: orphaned items and stub files | #8 |
 | Restore from trash to the original folder | #33 |
+| Move dialog: create a new folder from it | #67 |
 
 ## C. Viewer
 

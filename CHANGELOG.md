@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #67 Move dialog: create a new folder from it.
 - 2026-11-28 — Bugs from testing 8fbf417: #64 zoom changes in continuous scroll, #65 action bar scrolls away and space unused (both fixed in PR #66). #52 extended to the whole Documents page.
 - 2026-11-28 — #62 keyboard and game controller navigation. #29: Print to E-Paper stays a separate repository; rmfakecloud offers download and pairing from Integrations (proposal).
 - 2026-11-28 — Goal extended: compatible with every tablet and firmware (#60), no bloat (size budgets added to #50).
