@@ -95,7 +95,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Keyboard and game controller navigation | #62 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
-| Bug: drawer cuts the top row | #79 |
+| Bug: drawer tree capped at 25 % height | done (#79) |
 | Bug: action bar scrolls away; space unused | done (#65) |
 | Bug: navigation bar overflows | done (#42) |
 | Bug: double scrollbars | done (#43) |
