@@ -148,11 +148,13 @@ class ApiServices {
       return r.json();
     });
   }
-  // pages: optional page selection for a PDF, e.g. "3" or "1-3, 5"
-  download(id, exportType, pages) {
+  // pages: optional page selection, e.g. "3" or "1-3, 5"; with exportType "rmdoc" it
+  // gives a new editable notebook of those pages, named `name`
+  download(id, exportType, pages, name) {
     const params = new URLSearchParams();
     if (exportType) params.set("type", exportType);
     if (pages) params.set("pages", pages);
+    if (name) params.set("name", name);
     const q = params.toString();
     const url = `${constants.ROOT_URL}/documents/${id}` + (q ? `?${q}` : "");
     return fetch(url, {
