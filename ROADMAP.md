@@ -40,7 +40,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Item | Status |
 |---|---|
 | Research: notebook edited on the tablet and on the web between syncs | #15 |
-| Export pages as PDF or PNG | #16 |
+| Export pages: one page or a selection as its own PDF, PDF and notebooks | #16 |
 | Cut, copy and paste pages | #17 |
 | Delete, reorder, duplicate pages; insert a blank page | #18 |
 
@@ -78,5 +78,6 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Print to E-Paper stays compatible | #29 |
 | Folder list for clients | #30 |
 | Pairing for rM Manager's cloud backend | #31 |
+| Research: tablet SSH features from the web interface | #37 |
 
 Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app.
