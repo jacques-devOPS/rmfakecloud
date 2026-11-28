@@ -17,7 +17,11 @@ import styles from "./Documents.module.scss";
 import { dropOnFolder, foldersOnly } from "./documentActions";
 
 const SIDEBAR_OPEN_KEY = "rmfc.sidebar.open";
+// narrow screens (phones, folded foldables): the folder list is a drawer over the list
+const NARROW = "(max-width: 799px)";
+const isNarrow = () => window.matchMedia && window.matchMedia(NARROW).matches;
 function readSidebarOpen() {
+  if (isNarrow()) return false;
   try {
     return localStorage.getItem(SIDEBAR_OPEN_KEY) !== "0";
   } catch {
@@ -34,6 +38,7 @@ export default function DocumentList() {
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
   const toggleSidebar = () =>
     setSidebarOpen((o) => {
+      if (isNarrow()) return !o; // the drawer state is not remembered
       try {
         localStorage.setItem(SIDEBAR_OPEN_KEY, o ? "0" : "1");
       } catch {
@@ -97,6 +102,8 @@ export default function DocumentList() {
     else if (!node || node.isLeaf || node.id !== selected?.id) setFocusId(null);
     setSelected(node);
     toggleNode(node);
+    // the drawer closes once a folder or document is picked
+    if (isNarrow() && item && typeof item.toggle === "function") setSidebarOpen(false);
 
     // Update URL with selected item ID
     if (node && node.id) {
@@ -305,7 +312,7 @@ export default function DocumentList() {
   }, [history]);
 
   return (
-    <div className="docs-layout">
+    <div className={"docs-layout" + (sidebarOpen ? " sidebar-open" : "")}>
       {/* kept mounted when hidden: the tree also resolves the selected item */}
       {(
         <aside className="docs-sidebar" style={{ width: sidebarWidth, display: sidebarOpen ? undefined : "none" }}>
@@ -325,11 +332,12 @@ export default function DocumentList() {
             </InputGroup>
           </div>}
 
-          <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
+          <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "hidden"}}>
             <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={treeEntries} height={treeHeight} onDropTo={onDropTo} />
           </div>
         </aside>
       )}
+      {sidebarOpen && <div className="docs-backdrop" onClick={toggleSidebar} aria-hidden="true" />}
       {sidebarOpen && <div className="docs-splitter" onMouseDown={startSidebarDrag} title="Drag to resize" role="separator" aria-orientation="vertical" />}
       {!sidebarOpen && (
         <div className="docs-rail">

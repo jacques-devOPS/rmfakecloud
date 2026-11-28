@@ -23,6 +23,12 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #77 — Phones and foldables
+- Below 800 px: navigation collapses into a menu button; the folder list is a drawer over the documents (closed by default, closes after picking a folder or tapping beside it); page margins 8 px instead of 50 px (#76, #42, #41).
+- File list: one line per item, long names end with … (full name on hover); the date column hides below 800 px, the size column below 480 px (#24).
+- No sideways scrolling; the folder tree has a single scrollbar (#43); code on the home page wraps.
+- Done with CSS and the Bootstrap menu already in place: about 75 lines of styles, 15 lines of code, no new library.
+
 ### PR #74 — Clearer export menu
 - Grouped by purpose: Whole document (Download for reading anywhere (PDF) / for a reMarkable, editable (.rmdoc)) and Pages (Copy pages to a new document… / Download pages…) (#73).
 - Copy pages: one action, Create; always an editable notebook that appears on the tablet. Download pages: PDF or .rmdoc buttons, explained in the dialog.
