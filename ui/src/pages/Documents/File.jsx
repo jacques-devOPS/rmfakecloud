@@ -69,9 +69,10 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
     if (file.parent) onSelect(file.parent);
   }, [file.parent, onSelect]);
   // "Save pages…" dialog: null = closed
-  const [pagesSpec, setPagesSpec] = useState(null);
+  // pages dialog: null = closed; mode "copy" (new document) or "download"
+  const [pagesDialog, setPagesDialog] = useState(null);
+  const [pagesSpec, setPagesSpec] = useState("");
   const [pagesBusy, setPagesBusy] = useState(false);
-  const [pagesEditable, setPagesEditable] = useState(true);
   // shown right after a rename, until the refreshed list brings the new name
   const [shownName, setShownName] = useState(null);
   useEffect(() => setShownName(null), [data.name, file.id]);
@@ -278,9 +279,12 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   // keyboard: arrows change page, Ctrl/Cmd + / - / 0 zoom
   useEffect(() => {
     const onKey = (e) => {
-      if (isTyping(e.target) || !pages) return;
+      // keys pressed in a dialog belong to the dialog (Esc closes it, nothing more)
+      // (a dialog may have moved focus to the page body, hence the modal-open check)
+      const inDialog = document.body.classList.contains("modal-open") || (e.target.closest && e.target.closest(".modal"));
+      if (isTyping(e.target) || !pages || inDialog) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (pagesSpec !== null || renaming || document.querySelector(".dropdown-menu.show")) return;
+      if (pagesDialog !== null || renaming || document.querySelector(".dropdown-menu.show")) return;
       if (e.key === "F2") {
         e.preventDefault();
         setRenaming(true);
@@ -335,33 +339,29 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   };
 
   const pagesLabel = (spec) => spec.replace(/\s+/g, "");
-  // editable: a new notebook (.rmdoc) keeping strokes and typed text; else a PDF
-  const exportPages = (spec, editable, name) =>
-    editable ? apiservice.download(data.id, "rmdoc", spec, name) : apiservice.download(data.id, null, spec);
-  const onSavePage = (editable) => {
-    const name = `${data.name} - p${page}`;
-    exportPages(String(page), editable, name)
-      .then((blob) => triggerDownload(blob, `${name}.${editable ? "rmdoc" : "pdf"}`))
-      .catch((e) => toast.error(`Export failed: ${e.message}`));
+  const openPages = (mode) => {
+    setPagesSpec(String(page));
+    setPagesDialog(mode);
   };
-  const onSavePages = async (asDocument) => {
-    const spec = (pagesSpec || "").trim();
+  // editable: .rmdoc keeping strokes and typed text (for a reMarkable); else PDF (for reading anywhere)
+  const runPages = async (editable, asDocument) => {
+    const spec = pagesSpec.trim();
     if (!spec) return;
     setPagesBusy(true);
     try {
       const name = `${data.name} - p${pagesLabel(spec)}`;
-      const ext = pagesEditable ? "rmdoc" : "pdf";
-      const blob = await exportPages(spec, pagesEditable, name);
+      const blob = editable
+        ? await apiservice.download(data.id, "rmdoc", spec, name)
+        : await apiservice.download(data.id, null, spec);
       if (asDocument) {
         const parent = file.parent && file.parent.id !== "root" ? file.parent.id : "";
-        const type = pagesEditable ? "application/zip" : "application/pdf";
-        await apiservice.upload(parent, [new File([blob], `${name}.${ext}`, { type })]);
-        toast.success(`Saved as ${name}`);
+        await apiservice.upload(parent, [new File([blob], `${name}.rmdoc`, { type: "application/zip" })]);
+        toast.success(`Created ${name}`);
         onUpdate && onUpdate();
       } else {
-        triggerDownload(blob, `${name}.${ext}`);
+        triggerDownload(blob, `${name}.${editable ? "rmdoc" : "pdf"}`);
       }
-      setPagesSpec(null);
+      setPagesDialog(null);
     } catch (e) {
       toast.error(`Export failed: ${e.message}`);
     } finally {
@@ -561,12 +561,13 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
               <AiOutlineDownload />
             </Dropdown.Toggle>
             <Dropdown.Menu>
-              <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
-              <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
+              <Dropdown.Header>Whole document</Dropdown.Header>
+              <Dropdown.Item onClick={onDownloadPdf}>Download for reading anywhere (PDF)</Dropdown.Item>
+              <Dropdown.Item onClick={onDownloadRmdoc}>Download for a reMarkable, editable (.rmdoc)</Dropdown.Item>
               <Dropdown.Divider />
-              <Dropdown.Item onClick={() => onSavePage(true)} disabled={!pages}>Save this page (.rmdoc, editable)</Dropdown.Item>
-              <Dropdown.Item onClick={() => onSavePage(false)} disabled={!pages}>Save this page as PDF</Dropdown.Item>
-              <Dropdown.Item onClick={() => setPagesSpec(String(page))} disabled={!pages}>Save pages…</Dropdown.Item>
+              <Dropdown.Header>Pages</Dropdown.Header>
+              <Dropdown.Item onClick={() => openPages("copy")} disabled={!pages}>Copy pages to a new document…</Dropdown.Item>
+              <Dropdown.Item onClick={() => openPages("download")} disabled={!pages}>Download pages…</Dropdown.Item>
             </Dropdown.Menu>
           </Dropdown>
         </div>
@@ -592,49 +593,41 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
           {prefs.props && <Properties file={file} />}
         </div>
       )}
-      <Modal show={pagesSpec !== null} onHide={() => setPagesSpec(null)}>
-        <Modal.Header closeButton>Save pages</Modal.Header>
+      <Modal show={pagesDialog !== null} onHide={() => setPagesDialog(null)}>
+        <Modal.Header closeButton>{pagesDialog === "copy" ? "Copy pages to a new document" : "Download pages"}</Modal.Header>
         <Modal.Body>
-          <Form onSubmit={(e) => { e.preventDefault(); onSavePages(false); }}>
-            <Form.Label htmlFor="pages-spec">Pages, e.g. 3 or 1-3, 5 or 7- (of {pages})</Form.Label>
+          <Form onSubmit={(e) => { e.preventDefault(); if (pagesDialog === "copy") runPages(true, true); }}>
+            <Form.Label htmlFor="pages-spec">Pages (of {pages}): 3, or 1-3, 5, or 7- for 7 to the end</Form.Label>
             <Form.Control
               id="pages-spec"
               autoFocus
               type="text"
-              value={pagesSpec || ""}
+              value={pagesSpec}
               onChange={(e) => setPagesSpec(e.currentTarget.value)}
             />
-            <div className="mt-3">
-              <Form.Check
-                type="radio"
-                id="pages-editable"
-                name="pages-format"
-                label="Notebook (.rmdoc) — strokes and typed text stay editable"
-                checked={pagesEditable}
-                onChange={() => setPagesEditable(true)}
-              />
-              <Form.Check
-                type="radio"
-                id="pages-pdf"
-                name="pages-format"
-                label="PDF — writing drawn into the page"
-                checked={!pagesEditable}
-                onChange={() => setPagesEditable(false)}
-              />
-            </div>
             <Form.Text muted>
-              A new document is placed in the same folder and appears on the tablet at the next sync.
+              {pagesDialog === "copy"
+                ? "Creates an editable notebook in this folder. It appears on the tablet at the next sync."
+                : "Saved to your computer only. PDF opens anywhere, with your writing drawn onto the pages. .rmdoc keeps everything editable, for a reMarkable."}
             </Form.Text>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="outline" onClick={() => setPagesSpec(null)}>Cancel</Button>
-          <Button variant="outline-secondary" onClick={() => onSavePages(true)} disabled={pagesBusy || !(pagesSpec || "").trim()}>
-            Save as new document
-          </Button>
-          <Button variant="primary" onClick={() => onSavePages(false)} disabled={pagesBusy || !(pagesSpec || "").trim()}>
-            Download
-          </Button>
+          <Button variant="outline" onClick={() => setPagesDialog(null)}>Cancel</Button>
+          {pagesDialog === "copy" ? (
+            <Button variant="primary" onClick={() => runPages(true, true)} disabled={pagesBusy || !pagesSpec.trim()}>
+              Create
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline-secondary" onClick={() => runPages(false, false)} disabled={pagesBusy || !pagesSpec.trim()}>
+                For reading anywhere (PDF)
+              </Button>
+              <Button variant="outline-secondary" onClick={() => runPages(true, false)} disabled={pagesBusy || !pagesSpec.trim()}>
+                For a reMarkable (.rmdoc)
+              </Button>
+            </>
+          )}
         </Modal.Footer>
       </Modal>
     </>
