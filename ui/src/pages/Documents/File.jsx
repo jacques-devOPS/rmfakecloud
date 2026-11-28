@@ -168,7 +168,28 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
 
   const layout = prefs.layout;
   const cols = layout === "two" ? 2 : 1;
-  const scale = scaleFor(prefs.fit, prefs.pct, sizeOf(page), view, cols);
+  // what the fit modes fit: the current page in single-page layout; in continuous and
+  // two-page layouts one size for the whole document, so the zoom does not change while
+  // scrolling through pages of different sizes (notebook pages written past the screen
+  // edge are exported larger): the widest page and the most common page height
+  const fitSize = useMemo(() => {
+    if (layout === "single" || sizes.length === 0) return null;
+    const all = sizes.map((s) => rotated(s, rotation));
+    const counts = new Map();
+    let common = all[0];
+    let best = 0;
+    for (const sz of all) {
+      const k = `${Math.round(sz.w)}x${Math.round(sz.h)}`;
+      const n = (counts.get(k) || 0) + 1;
+      counts.set(k, n);
+      if (n > best) {
+        best = n;
+        common = sz;
+      }
+    }
+    return { w: Math.max(...all.map((sz) => sz.w)), h: common.h };
+  }, [layout, sizes, rotation]);
+  const scale = scaleFor(prefs.fit, prefs.pct, fitSize || sizeOf(page), view, cols);
   const pct = percentOf(scale);
 
   useEffect(() => setZoomText(`${pct}%`), [pct]);
