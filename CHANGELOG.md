@@ -24,6 +24,9 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #81 — Folder drawer uses the full height
+- Removed an upstream rule that capped the folder tree at 25 % of the screen height below 769 px; the tree scrolled in a small box and cut its top row (#79).
+
 ### PR #80 — Phone follow-ups
 - Pages taller than the window scroll (home page could not be scrolled) (#78).
 - Below 800 px: viewer toolbar on one row that scrolls sideways, export menu kept on screen; document name on one line in the breadcrumb; narrower sidebar button column (#78).

@@ -67,6 +67,9 @@ with sync_playwright() as p:
         check(f"{w}px: date column hidden", not pg.locator(".filelist-header-cell.col-lastModified").is_visible())
         pg.get_by_title("Show the folder list").click(); pg.wait_for_timeout(300)
         check(f"{w}px: folder list opens as a drawer over the list", pg.locator(".docs-sidebar").is_visible() and pg.locator(".docs-backdrop").is_visible())
+        # issue 79: the tree uses the drawer's height and starts at its top row
+        h = pg.evaluate("(() => { const c = document.querySelector('.docs-sidebar div[class*=treeContainer]'); const l = c.querySelector('[role=tree] > div'); const top = c.querySelector('[role=treeitem]'); return [c.getBoundingClientRect().height, l.getBoundingClientRect().height, top.getBoundingClientRect().top - c.getBoundingClientRect().top]; })()")
+        check(f"{w}px: tree fills the drawer, top row not cut ({h})", abs(h[0] - h[1]) < 2 and h[2] >= 0)
         pg.mouse.click(w - 10, 500); pg.wait_for_timeout(300)
         check(f"{w}px: tapping beside the drawer closes it", not pg.locator(".docs-sidebar").is_visible())
 
@@ -80,9 +83,9 @@ with sync_playwright() as p:
     tb = pg.locator(".viewer-toolbar").bounding_box()
     check(f"viewer toolbar is one line on a phone ({tb['height']:.0f}px)", tb["height"] < 60)
     pg.locator(".viewer-toolbar").evaluate("t => t.scrollLeft = t.scrollWidth")
-    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.wait_for_timeout(300)
+    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.wait_for_selector(".dropdown-menu.show"); pg.wait_for_timeout(600)
     mb = pg.locator(".dropdown-menu.show").bounding_box()
-    check("export menu fully visible", mb and mb["x"] >= 0 and mb["x"] + mb["width"] <= 381 and mb["height"] > 100)
+    check(f"export menu fully visible ({mb})", mb and mb["x"] >= 0 and mb["x"] + mb["width"] <= 381 and mb["height"] > 100)
     b.close()
 
 print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)
