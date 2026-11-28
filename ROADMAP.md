@@ -54,6 +54,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 |---|---|
 | More room for the pages: sidebar resizes and collapses (done); panels and one-line toolbar (open) | #52 |
 | Back to the folder: button, Esc, browser Back; list returns to the closed document | done (#69) |
+| Export menu grouped by purpose | done (#73) |
 | Toolbar modelled on Chrome's PDF viewer, holding the controls below | done (#46) |
 | Bug: image-based PDF drawn small in a corner | #47 |
 | Bug: zoom changes in continuous scroll | done (#64) |
