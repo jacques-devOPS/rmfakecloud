@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Navbar from 'react-bootstrap/Navbar';
 import { Button, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
@@ -17,6 +17,16 @@ import { TRASH_ID, acceptsDrop, dropOnFolder, findEntry, folderList, hasFiles, i
 
 export default function Folder({ selection, onSelect, onUpdate, entries }) {
   const [listStyle, setListStyle] = useState("list");
+  // height of the pinned breadcrumb + action bar; the list header pins right below it
+  const headRef = useRef(null);
+  const [headHeight, setHeadHeight] = useState(0);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeadHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -234,7 +244,9 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
   }
   const n = selectedIds.length;
   return (
-    <div {...pageDropProps} className={pageDrop ? `${styles.folderpage} ${styles.folderpageDrop}` : styles.folderpage}>
+    <div {...pageDropProps} className={pageDrop ? `${styles.folderpage} ${styles.folderpageDrop}` : styles.folderpage} style={{ "--folder-head-h": `${headHeight}px` }}>
+      {/* breadcrumb and actions stay at the top while the list scrolls */}
+      <div className="folder-head" ref={headRef}>
       <Navbar style={{ marginLeft: '-12px' }}>
         { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
       </Navbar>
@@ -268,6 +280,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries }) {
           </ToggleButton>
         </ToggleButtonGroup>
       </Navbar>
+      </div>
 
       {!inTrash && children.length === 0 && <p className={styles.emptyhint}>Empty folder. Drop files here or use Upload.</p>}
       <FileList

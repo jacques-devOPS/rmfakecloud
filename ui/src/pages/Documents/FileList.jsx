@@ -163,6 +163,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       {
         id: 'metadata',
         header: 'Size',
+        size: 110,
         accessorFn: (row) => row.isLeaf ? row.data.size : row.children?.length || 0,
         cell: ({ row }) => (
           <div className="filelist-metadata">
@@ -180,6 +181,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         accessorKey: 'data.lastModified',
         id: 'lastModified',
         header: 'Last Modified',
+        size: 180,
         cell: ({ row }) => (
           <div className="filelist-metadata">
             {moment(row.original.data.lastModified).format('L')}{" "}
