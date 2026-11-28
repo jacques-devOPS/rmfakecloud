@@ -58,9 +58,9 @@ Items 17 and 18 change a document's page list, which the tablet also writes. The
 |---|---|---|
 | 22 | Approve the mockup; add fit to page and continuous scroll to it | open |
 | 23 | File list and grid with page thumbnails | open |
-| 24 | Sidebar tree shows folders only | open |
+| 24 | Sidebar tree shows folders only | done |
 | 25 | Long names truncated, full name on hover | open |
-| 26 | Upload as a button plus drop anywhere, instead of the permanent drop zone | open |
+| 26 | Upload as a button plus drop anywhere, instead of the permanent drop zone | done |
 | 27 | Integrations and Admin pages restyled to match | open |
 
 ## G. Cloud features

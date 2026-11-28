@@ -1,4 +1,4 @@
-# Browser test of the library actions (roadmap 3-8) against a local rmfakecloud.
+# Browser test of the library (roadmap 3-8, 24, 26) against a local rmfakecloud.
 # Needs: python3 + playwright, Chrome. Start the server on :3999 with an empty DATADIR and
 # a user tester/testpass (rmfakecloud setuser -u tester -p testpass -a), then: python3 library_test.py
 """End-to-end check of roadmap items 3-8 against a local rmfakecloud."""
@@ -135,21 +135,60 @@ with sync_playwright() as p:
     t = tree(page)
     check("empty trash deletes the folder and its contents", not t["Trash"] and not find(t["Entries"], "d2") and not find(t["Entries"], "FolderB"))
 
-    # tree to tree: drag a document onto a folder inside the sidebar
-    page.evaluate("""async (pdf) => {
-      await fetch('/ui/api/folders', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:'TreeTarget', parentId:''})});
-      const fd = new FormData(); fd.append('file', new File([pdf], 'treedoc.pdf', {type:'application/pdf'}));
-      await fetch('/ui/api/documents/upload', {method:'POST', body: fd});
-    }""", PDF.decode("latin1"))
+    # sidebar holds folders only; a folder dragged inside the tree moves
+    page.evaluate("""async () => {
+      const mk = (name, parentId) => fetch('/ui/api/folders', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, parentId})}).then(r => r.json());
+      await mk('TreeTarget', ''); await mk('TreeMover', '');
+    }""")
     page.goto(BASE + "/documents")
     page.wait_for_selector("[role=treeitem]:has-text('My Files')", timeout=5000)
-    if page.locator("[role=treeitem]", has_text="treedoc").count() == 0:
+    if page.locator("[role=treeitem]", has_text="TreeMover").count() == 0:
         page.locator("[role=treeitem]", has_text="My Files").click()
-    page.wait_for_selector("[role=treeitem]:has-text('treedoc')", timeout=5000)
-    page.locator("[role=treeitem]", has_text="treedoc").drag_to(page.locator("[role=treeitem]", has_text="TreeTarget"))
+    page.wait_for_selector("[role=treeitem]:has-text('TreeMover')", timeout=5000)
+    check("sidebar shows no documents", page.locator("[role=treeitem]", has_text="d1-renamed").count() == 0 and page.locator("[role=treeitem]", has_text="treedoc").count() == 0)
+    page.locator("[role=treeitem]", has_text="TreeMover").drag_to(page.locator("[role=treeitem]", has_text="TreeTarget"))
     page.wait_for_timeout(800)
     t = tree(page)["Entries"]
-    check("drag inside the tree moves a document into a folder", parent_of(t, "treedoc") == find(t, "TreeTarget")["id"])
+    check("drag a folder inside the tree", parent_of(t, "TreeMover") == find(t, "TreeTarget")["id"])
+
+    # upload button
+    page.locator("[role=treeitem]", has_text="My Files").click()
+    page.wait_for_selector("button:has-text('Upload')", timeout=5000)
+    page.set_input_files("input[type=file]", files=[{"name": "viaButton.pdf", "mimeType": "application/pdf", "buffer": PDF}])
+    page.wait_for_timeout(1200)
+    check("upload button uploads into the open folder", parent_of(tree(page)["Entries"], "viaButton") == "root")
+
+    # files from the computer dropped on a folder row, a tree folder, and the page
+    drop_js = """([sel, name, pdf]) => {
+      const el = document.querySelector(sel) ;
+      const dt = new DataTransfer();
+      dt.items.add(new File([pdf], name, {type: 'application/pdf'}));
+      for (const type of ['dragenter', 'dragover', 'drop']) {
+        el.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: dt}));
+      }
+    }"""
+    page.evaluate("""() => { for (const r of document.querySelectorAll('.filelist-item')) if (r.textContent.includes('TreeTarget')) r.id = 'row-target'; }""")
+    page.evaluate(drop_js, ["#row-target", "onRow.pdf", PDF.decode("latin1")])
+    page.wait_for_timeout(1200)
+    t = tree(page)["Entries"]
+    check("file dropped on a folder row uploads into it", parent_of(t, "onRow") == find(t, "TreeTarget")["id"])
+    if page.locator("[role=treeitem]", has_text="TreeTarget").count() == 0:
+        page.locator("[role=treeitem]", has_text="My Files").click()
+        page.wait_for_selector("[role=treeitem]:has-text('TreeTarget')", timeout=5000)
+    page.evaluate("""() => { for (const r of document.querySelectorAll('[role=treeitem] .treeitem-nodename')) if (r.textContent.includes('TreeTarget')) r.id = 'tree-target'; }""")
+    page.evaluate(drop_js, ["#tree-target", "onTree.pdf", PDF.decode("latin1")])
+    page.wait_for_timeout(1200)
+    t = tree(page)["Entries"]
+    check("file dropped on a sidebar folder uploads into it", parent_of(t, "onTree") == find(t, "TreeTarget")["id"])
+    page.evaluate("""() => { const h = document.querySelector('.navbar + .navbar') || document.body; h.id = 'page-area'; }""")
+    page.evaluate(drop_js, ["#page-area", "onPage.pdf", PDF.decode("latin1")])
+    page.wait_for_timeout(1200)
+    check("file dropped on the page uploads into the open folder", parent_of(tree(page)["Entries"], "onPage") == "root")
+
+    # opening a document from the list shows its breadcrumb
+    page.locator(".filelist-item", has_text="viaButton").locator(".filelist-header-cell, div").nth(3).click()
+    page.wait_for_timeout(1000)
+    check("document opens from the list", page.locator("text=Page").count() > 0 or page.locator("canvas").count() > 0)
 
     pass
     b.close()
