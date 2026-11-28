@@ -35,6 +35,11 @@ func (d *backend10) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
 	}, nil
 }
 
+// ExportRmDocPages: not available with the old sync protocol
+func (d *backend10) ExportRmDocPages(uid, docID, spec, name string) ([]byte, error) {
+	return nil, models.ErrExtractNotSupported
+}
+
 func (d *backend10) Sync(uid string) {
 	//nop
 }

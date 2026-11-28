@@ -51,6 +51,10 @@ func (b *backend15) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
 	return b.blobHandler.DocumentInfo(uid, docID)
 }
 
+func (b *backend15) ExportRmDocPages(uid, docID, spec, name string) ([]byte, error) {
+	return b.blobHandler.ExportRmDocPages(uid, docID, spec, name)
+}
+
 func (b *backend15) Sync(uid string) {
 	b.h.NotifySync(uid, uuid.NewString())
 }
