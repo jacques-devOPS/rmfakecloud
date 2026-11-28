@@ -61,12 +61,15 @@ with sync_playwright() as p:
     # issue 7: folders above documents whatever the sort (documents are newer than the folder)
     def first_row():
         return page.locator(".filelist-item").first.inner_text()
-    check("folders first, newest-first sort", "FolderA" in first_row())
-    for label in ["Name", "Name", "Size", "Last Modified"]:
+    check("folders first, default sort", "FolderA" in first_row())
+    check("default sort is by name", page.locator(".filelist-header-cell", has_text="Name").inner_text().strip().endswith("↑"))
+    for label in ["Name", "Size", "Last Modified", "Last Modified"]:
         page.locator(".filelist-header-cell", has_text=label).click()
         page.wait_for_timeout(200)
     check("folders first after changing sorts", "FolderA" in first_row())
-    page.locator(".filelist-header-cell", has_text="Last Modified").click()
+    page.reload(); page.wait_for_selector(".filelist-item")
+    check("chosen sort kept after reload", "↑" in page.locator(".filelist-header-cell", has_text="Last Modified").inner_text() or "↓" in page.locator(".filelist-header-cell", has_text="Last Modified").inner_text())
+    page.evaluate("localStorage.removeItem('rmfc.files.sort')"); page.reload(); page.wait_for_selector(".filelist-item")
 
     # item 3: select all
     page.locator(".filelist-header .select-box").click()
