@@ -560,7 +560,8 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
             <Dropdown.Toggle size="sm" variant="secondary" title="Export">
               <AiOutlineDownload />
             </Dropdown.Toggle>
-            <Dropdown.Menu>
+            {/* fixed: the toolbar scrolls sideways on phones and would clip the menu */}
+            <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
               <Dropdown.Header>Whole document</Dropdown.Header>
               <Dropdown.Item onClick={onDownloadPdf}>Download for reading anywhere (PDF)</Dropdown.Item>
               <Dropdown.Item onClick={onDownloadRmdoc}>Download for a reMarkable, editable (.rmdoc)</Dropdown.Item>
