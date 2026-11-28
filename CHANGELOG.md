@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #69 back to the folder (built in PR #71). #70 left edge cut: closed, probably screenshot cropping. #53 traced to the Print to E-Paper extension (print-to-remarkable#2). #17 includes inserting pages from a PDF or .rmdoc. #15: test steps written in the issue.
 - 2026-11-28 — #67 Move dialog: create a new folder from it.
 - 2026-11-28 — Bugs from testing 8fbf417: #64 zoom changes in continuous scroll, #65 action bar scrolls away and space unused (both fixed in PR #66). #52 extended to the whole Documents page.
 - 2026-11-28 — #62 keyboard and game controller navigation. #29: Print to E-Paper stays a separate repository; rmfakecloud offers download and pairing from Integrations (proposal).
@@ -21,6 +22,11 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #71 — Export pages; back to the folder
+- Viewer export menu: Save this page as PDF; Save pages… (e.g. 3, 1-3, 5 or 7-) to download, or save as a new document in the same folder (appears on the tablet at the next sync). Works for PDFs and notebooks (#16).
+- Server: `?pages=` on the document export returns only those pages; a wrong selection gets a clear message.
+- Back to the folder: arrow left of the breadcrumb, Esc or Backspace, and the browser's Back / Forward; the list returns scrolled to the closed document, highlighted for a moment (#69).
 
 ### PR #66 — Layout: resizable sidebar, pinned actions, stable zoom
 - Folder list on the left: drag its edge to resize (default 280 px), button to hide it; both remembered (#52).
