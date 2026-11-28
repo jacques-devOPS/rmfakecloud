@@ -27,6 +27,7 @@ type backend interface {
 	CreateFolder(uid, name, parent string) (doc *storage.Document, err error)
 	UpdateDocument(uid, docID string, name, parent *string) (err error)
 	DeleteDocument(uid, docID string) (err error)
+	DocumentInfo(uid, docID string) (*models.DocInfo, error)
 	Sync(uid string)
 }
 type codeGenerator interface {
@@ -51,6 +52,7 @@ type blobHandler interface {
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
+	DocumentInfo(uid, docid string) (*models.DocInfo, error)
 }
 
 type notificationHub interface {

@@ -292,14 +292,13 @@ func (app *ReactAppWrapper) getDocument(c *gin.Context) {
 func (app *ReactAppWrapper) getDocumentMetadata(c *gin.Context) {
 	uid := userID(c)
 	docid := common.ParamS(docIDParam, c)
-	// if err != nil {
-	// 	log.Error(err)
-	// 	c.AbortWithStatus(http.StatusInternalServerError)
-	// 	return
-	// }
-	log.Info(uid, docid)
-	c.JSON(http.StatusOK, "TODO")
-
+	info, err := app.getBackend(c).DocumentInfo(uid, docid)
+	if err != nil {
+		log.Error(err)
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	c.JSON(http.StatusOK, info)
 }
 
 // move rename
