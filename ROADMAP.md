@@ -29,6 +29,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
+| Toolbar modelled on Chrome's PDF viewer, holding the controls below | #46 |
+| Bug: image-based PDF drawn small in a corner | #47 |
 | Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | #9 |
 | Page layouts: single, continuous, two pages | #10 |
 | Page thumbnail strip, go to page | #11 |
@@ -41,7 +43,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Item | Status |
 |---|---|
 | Research: notebook edited on the tablet and on the web between syncs | #15 |
-| Export pages: one page or a selection as its own PDF, PDF and notebooks | #16 |
+| Export pages: one page or a selection as its own PDF, or as a new document in the library; PDF and notebooks | #16 |
 | Cut, copy and paste pages | #17 |
 | Delete, reorder, duplicate pages; insert a blank page | #18 |
 
