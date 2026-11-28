@@ -3,7 +3,6 @@ import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
 import Navbar from 'react-bootstrap/Navbar';
 import { FaChevronRight, FaChevronLeft, } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
-import constants from "../../common/constants";
 
 import apiservice from "../../services/api.service"
 import NameTag from "../../components/NameTag"
@@ -22,10 +21,34 @@ import { pdfjs, Document, Page } from "react-pdf";
 export default function FileViewer({ file, onSelect }) {
   const { data } = file;
 
-  const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
-
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  // fetch the whole export first, then hand the local copy to the viewer:
+  // streaming large files into pdf.js stalls behind slow proxies (Cloudflare tunnel)
+  const [pdfUrl, setPdfUrl] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  useEffect(() => {
+    let url;
+    let cancelled = false;
+    setPdfUrl(null);
+    setLoadError(null);
+    setPage(1);
+    setPages(1);
+    apiservice.download(file.id)
+      .then((blob) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(blob);
+        setPdfUrl(url);
+      })
+      .catch((e) => {
+        if (!cancelled) setLoadError(e?.message || "download failed");
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file.id]);
+
   // const [width, setWidth] = useState(100);
   const [height, setHeight] = useState(100);
   const onLoadSuccess = (pdf) => {
@@ -118,7 +141,10 @@ export default function FileViewer({ file, onSelect }) {
 
       {file && (
         <div ref={parent} style={{height: "95%"}}>
-		  <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}>
+          {loadError && <div>Failed to load document: {loadError}</div>}
+          {!pdfUrl && !loadError && <div>Loading…</div>}
+          {pdfUrl && (
+		  <Document file={pdfUrl} onLoadSuccess={onLoadSuccess} options={options}>
             <Page pageNumber={page} 
 							// width={ width } 
 							height={ height} 
@@ -126,6 +152,7 @@ export default function FileViewer({ file, onSelect }) {
 							renderTextLayer={false}
 						/>
           </Document>
+          )}
         </div>
       )}
     </>
