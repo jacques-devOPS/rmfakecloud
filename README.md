@@ -5,10 +5,17 @@
 > issues to the upstream repository. Changes against upstream are listed below and tracked in this
 > repository's issues. Licensed, like upstream, under the GNU AGPL v3 (see `LICENSE`).
 >
-> **Changes in this copy**
+> **Goal.** Everything upstream rmfakecloud does, kept working and tested, plus a better web interface,
+> and an easy switch for anyone already running upstream. See `ROADMAP.md`.
+>
+> **Changes in this copy** (full list in `CHANGELOG.md`)
 > - Rendering of reMarkable firmware 3.x documents in the web UI: notebooks (`.rm` v6), typed text,
 >   pen pressure, highlighter and text highlights on PDFs (`internal/rmscene`, `internal/storage/exporter`).
-> - The web viewer downloads a document in full before displaying it.
+> - Library management: rename in place, move by drag and drop, trash with restore, actions on several items,
+>   folders listed first.
+> - Document viewer: toolbar with zoom, fit, rotate, one page / continuous / two pages, thumbnails,
+>   properties panel; the document is downloaded in full before display.
+> - Build version shown in the navigation bar.
 > - Docker build pinned to Node 24 for the UI stage (Node 25+ no longer bundles corepack).
 >
 > **AI-assisted development.** Parts of the changes in this copy were written with the help of an AI
