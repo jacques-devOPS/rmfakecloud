@@ -1,4 +1,4 @@
-# Browser test of the library (roadmap 3-8, 24, 26) against a local rmfakecloud.
+# Browser test of the library (roadmap 3-8, 24, 26; issue 7) against a local rmfakecloud.
 # Needs: python3 + playwright, Chrome. Start the server on :3999 with an empty DATADIR and
 # a user tester/testpass (rmfakecloud setuser -u tester -p testpass -a), then: python3 library_test.py
 """End-to-end check of roadmap items 3-8 against a local rmfakecloud."""
@@ -57,6 +57,16 @@ with sync_playwright() as p:
     page.wait_for_selector("text=d1", timeout=10000)
     t = tree(page)["Entries"]
     check("setup: folders and documents exist", all(find(t, n) for n in ["FolderA", "FolderB", "d1", "d2", "d3"]))
+
+    # issue 7: folders above documents whatever the sort (documents are newer than the folder)
+    def first_row():
+        return page.locator(".filelist-item").first.inner_text()
+    check("folders first, newest-first sort", "FolderA" in first_row())
+    for label in ["Name", "Name", "Size", "Last Modified"]:
+        page.locator(".filelist-header-cell", has_text=label).click()
+        page.wait_for_timeout(200)
+    check("folders first after changing sorts", "FolderA" in first_row())
+    page.locator(".filelist-header-cell", has_text="Last Modified").click()
 
     # item 3: select all
     page.locator(".filelist-header .select-box").click()

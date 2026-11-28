@@ -20,7 +20,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Select all, larger checkbox area | done (PR #3) |
 | Rename, move by drag and drop, trash with restore, actions on several items | done (PR #4) |
 | One drop gesture for upload and move; sidebar shows folders only; upload button | done (PR #5) |
-| Folders above documents whatever the sort | #7 |
+| Folders above documents whatever the sort | done (#7) |
+| Quick rename: from the viewer, right-click in the list | #39 |
 | Health check: orphaned items and stub files | #8 |
 | Restore from trash to the original folder | #33 |
 
