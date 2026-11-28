@@ -6,11 +6,16 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #39 quick rename from the viewer and by right-click in the list.
 - 2026-11-28 — #16 widened: save a single page as its own PDF, for PDFs and notebooks.
 - 2026-11-28 — #37 research: tablet SSH features from the web interface.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #40 — Folders above documents
+- List and grid show folders first whatever the sort; the sort applies inside each group (#7).
+- Grid view follows the list's sort instead of the server's order.
 
 ### PR #36 — Version in the web interface, working checks, changelog
 - Navigation bar shows the build's commit and date (#34).
