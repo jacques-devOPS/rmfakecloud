@@ -1,81 +1,80 @@
 # Roadmap
 
-Work planned for this copy of rmfakecloud. Each item becomes a GitHub issue before work starts; one branch and one pull request per issue.
+Work planned for this copy of rmfakecloud. Every item is a GitHub issue; the issue is where details and decisions live. One branch and one pull request per issue; the pull request says `Closes #n`, so merging it closes the issue.
 
-Status: **done** (merged), **in review** (pull request open), **ready** (code written, not yet in a pull request), **open** (not started).
+Workflow: idea → issue (labelled by area and type) → board column Backlog → Next → In progress → Done.
 
 ## A. Repository and process
 
-| # | Item | Status |
-|---|---|---|
-| 1 | Baseline: rendering of firmware 3.x documents, viewer loads the full file first, Node 24 build fix, README notice (PR #1) | done |
-| 2 | Issue template and labels | open |
+| Item | Status |
+|---|---|
+| Baseline: rendering of firmware 3.x documents, viewer loads the full file first, Node 24 build fix, README notice | done (PR #1) |
+| Roadmap | done (PR #2) |
+| Issue templates and labels | #6 |
 
-## B. Library management
+## B. Library
 
-| # | Item | Status |
-|---|---|---|
-| 3 | Select all selects every item of the folder | done |
-| 4 | Checkbox click area fills its cell (list) or corner (grid) | done |
-| 5 | Rename files and folders | done |
-| 6 | Drag and drop to move, in the list and in the folder tree | done |
-| 7 | Trash with restore, instead of permanent delete | done |
-| 8 | Actions on several items: move, trash, download | done |
-| 9 | Library health check: orphaned items and stub files, fixes confirmed before they run | open |
+| Item | Status |
+|---|---|
+| Select all, larger checkbox area | done (PR #3) |
+| Rename, move by drag and drop, trash with restore, actions on several items | done (PR #4) |
+| One drop gesture for upload and move; sidebar shows folders only; upload button | done (PR #5) |
+| Folders above documents whatever the sort | #7 |
+| Health check: orphaned items and stub files | #8 |
 
 ## C. Viewer
 
-| # | Item | Status |
-|---|---|---|
-| 10 | Zoom, fit to width, fit to page | open |
-| 11 | Continuous scroll and page by page | open |
-| 12 | Page thumbnail strip, go to page | open |
-| 13 | E-ink preview filter | open |
-| 14 | EPUB viewing | open |
+| Item | Status |
+|---|---|
+| Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | #9 |
+| Page layouts: single, continuous, two pages | #10 |
+| Page thumbnail strip, go to page | #11 |
+| Properties panel: type, pages, author, notebook data | #12 |
+| E-ink preview filter | #13 |
+| EPUB | #14 |
 
 ## D. Page operations
 
-| # | Item | Status |
-|---|---|---|
-| 15 | Prerequisite: test how the tablet handles a notebook edited on both sides between syncs | open |
-| 16 | Export one page or a selection of pages, as PDF or PNG | open |
-| 17 | Cut, copy and paste pages, within a document and between documents | open |
-| 18 | Delete, reorder, duplicate pages; insert a blank page | open |
+| Item | Status |
+|---|---|
+| Research: notebook edited on the tablet and on the web between syncs | #15 |
+| Export pages as PDF or PNG | #16 |
+| Cut, copy and paste pages | #17 |
+| Delete, reorder, duplicate pages; insert a blank page | #18 |
 
-Items 17 and 18 change a document's page list, which the tablet also writes. They wait for item 15.
+#17 and #18 change a page list the tablet also writes. They wait for #15.
 
 ## E. Export and backup
 
-| # | Item | Status |
-|---|---|---|
-| 19 | Download several documents as one zip | open |
-| 20 | Export typed text as Markdown | open |
-| 21 | Backup and restore of a user's whole library | open |
+| Item | Status |
+|---|---|
+| Several documents as one zip | #19 |
+| Typed text as Markdown | #20 |
+| Backup and restore a library | #21 |
 
-## F. Interface redesign
+## F. Interface
 
-| # | Item | Status |
-|---|---|---|
-| 22 | Approve the mockup; add fit to page and continuous scroll to it | open |
-| 23 | File list and grid with page thumbnails | open |
-| 24 | Sidebar tree shows folders only | done |
-| 25 | Long names truncated, full name on hover | open |
-| 26 | Upload as a button plus drop anywhere, instead of the permanent drop zone | done |
-| 27 | Integrations and Admin pages restyled to match | open |
+| Item | Status |
+|---|---|
+| Approve the mockup | #22 |
+| Thumbnails in list and grid | #23 |
+| Long names truncated | #24 |
+| Integrations and Admin restyled | #25 |
 
 ## G. Cloud features
 
-| # | Item | Status |
-|---|---|---|
-| 28 | Send by email (needs a mail relay; not available today) | open |
-| 29 | Convert to text: works through a local handwriting-recognition service; tune and stop keeping captures | open |
+| Item | Status |
+|---|---|
+| Send by email | #26 |
+| Convert to text: tune, stop keeping captures | #27 |
+| Research: Connect features (Convert and Share) | #28 |
 
 ## H. Clients
 
-| # | Item | Status |
-|---|---|---|
-| 30 | Keep the Print to E-Paper browser extension working: pairing and upload stay compatible | open |
-| 31 | Folder list endpoint, so the extension can pick a destination folder | open |
-| 32 | Pairing for rM Manager's planned cloud backend | open |
+| Item | Status |
+|---|---|
+| Print to E-Paper stays compatible | #29 |
+| Folder list for clients | #30 |
+| Pairing for rM Manager's cloud backend | #31 |
 
-Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app, which are tracked elsewhere.
+Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app.
