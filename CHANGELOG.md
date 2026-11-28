@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — Bugs from testing 8fbf417: #64 zoom changes in continuous scroll, #65 action bar scrolls away and space unused (both fixed in PR #66). #52 extended to the whole Documents page.
 - 2026-11-28 — #62 keyboard and game controller navigation. #29: Print to E-Paper stays a separate repository; rmfakecloud offers download and pairing from Integrations (proposal).
 - 2026-11-28 — Goal extended: compatible with every tablet and firmware (#60), no bloat (size budgets added to #50).
 - 2026-11-28 — Goal written in README and ROADMAP: parity with upstream, better interface, easy switch. New: #55 parity checklist, #56 migration from upstream, #57 beginner setup guide, #58 keep up with upstream.
@@ -19,6 +20,11 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #66 — Layout: resizable sidebar, pinned actions, stable zoom
+- Folder list on the left: drag its edge to resize (default 280 px), button to hide it; both remembered (#52).
+- Breadcrumb, action bar and column headers stay at the top while the list scrolls; names take the free width, size and date are compact (#65).
+- Continuous and two-page layouts: the fit zoom is computed once per document, so it no longer changes while scrolling through pages of different sizes (#64).
 
 ### PR #54 — Rename in place
 - Viewer: click the document name in the breadcrumb (or press F2) to rename it; Enter saves, Esc cancels (#39).
