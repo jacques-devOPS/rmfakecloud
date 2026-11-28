@@ -51,9 +51,10 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
-| More room for the pages: sidebar collapses, panels, one-line toolbar | #52 |
+| More room for the pages: sidebar resizes and collapses (done); panels and one-line toolbar (open) | #52 |
 | Toolbar modelled on Chrome's PDF viewer, holding the controls below | done (#46) |
 | Bug: image-based PDF drawn small in a corner | #47 |
+| Bug: zoom changes in continuous scroll | done (#64) |
 | Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | done (#9) |
 | Page layouts: single, continuous, two pages | done (#10) |
 | Page thumbnail strip, go to page | done (#11) |
@@ -90,6 +91,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Integrations and Admin restyled | #25 |
 | Keyboard and game controller navigation | #62 |
 | Bug: narrow window hides the file list | #41 |
+| Bug: action bar scrolls away; space unused | done (#65) |
 | Bug: navigation bar overflows | #42 |
 | Bug: double scrollbars | #43 |
 

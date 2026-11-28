@@ -9,7 +9,8 @@ from PIL import Image, ImageDraw
 FIXDIR = tempfile.mkdtemp()
 c = canvas.Canvas(os.path.join(FIXDIR, "long.pdf"), pagesize=A4)
 for i in range(1, 41):
-    c.setPageSize(landscape(A4) if i == 7 else A4)
+    # page 7 landscape, page 15 taller (like a notebook page written past the screen)
+    c.setPageSize(landscape(A4) if i == 7 else (A4[0], A4[1] * 1.5) if i == 15 else A4)
     w, h = c._pagesize
     c.setFont("Helvetica-Bold", 72); c.drawCentredString(w / 2, h / 2, str(i)); c.rect(20, 20, w - 40, h - 40); c.showPage()
 c.save()
@@ -79,6 +80,11 @@ with sync_playwright() as p:
     pg.locator("label[for=layout-continuous]").click(); pg.wait_for_timeout(800)
     sp = shown_pages(pg)
     check(f"continuous keeps page 13 and renders few pages ({len(sp)})", 13 in sp and len(sp) < 15)
+    # issue 64: the fit zoom stays the same across pages of different sizes
+    z0 = zoom(pg)
+    for target in ["7", "15", "1", "25"]:
+        pg.locator(".tb-page").fill(target); pg.keyboard.press("Enter"); pg.wait_for_timeout(500)
+    check(f"continuous: zoom stable across page sizes ({z0} -> {zoom(pg)})", zoom(pg) == z0)
     check("continuous: all 40 page boxes present", pg.locator(".viewer-pages .viewer-page").count() == 40)
     pg.locator(".tb-page").fill("30"); pg.keyboard.press("Enter"); pg.wait_for_timeout(800)
     top30 = pg.evaluate("(() => { const s=document.querySelector('.viewer-pages'); const e=document.querySelector('.viewer-pages [data-page=\"30\"]'); return e.getBoundingClientRect().top - s.getBoundingClientRect().top })()")

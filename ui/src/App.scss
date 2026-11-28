@@ -513,3 +513,52 @@ main h2 {
   min-width: 20rem;
   margin-left: 0.5rem;
 }
+
+// documents page: folder list | splitter | folder or document
+.docs-layout {
+  display: flex;
+  height: 100%;
+  padding: 25px 0 20px 0;
+  overflow: hidden;
+}
+.docs-sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 0 0 12px;
+  min-width: 0;
+}
+.docs-splitter {
+  flex: none;
+  width: 8px;
+  margin: 0 4px;
+  cursor: col-resize;
+  border-radius: 4px;
+}
+.docs-splitter:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.docs-rail {
+  flex: none;
+  padding: 0 4px 0 8px;
+}
+.docs-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  padding: 0 12px;
+}
+// pinned breadcrumb + action bar, and the list header right below it
+.folder-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: $background1;
+}
+.filelist .filelist-header {
+  position: sticky;
+  top: var(--folder-head-h, 0);
+  z-index: 2;
+}
