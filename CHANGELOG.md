@@ -24,6 +24,11 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #82 — Page-1 thumbnails
+- Grid shows page 1 in place of the icon; list shows a small one (#23).
+- The tablet does not upload its own thumbnails (checked on CT 100: none in the data folder), so the browser asks for page 1 only, draws it with pdf.js and keeps a 240 px JPEG in its cache until the document changes.
+- Only for items near the view, two at a time, documents up to 20 MB; folders, larger documents and failures keep their icon. No server change, no new library.
+
 ### PR #81 — Folder drawer uses the full height
 - Removed an upstream rule that capped the folder tree at 25 % of the screen height below 769 px; the tree scrolled in a small box and cut its top row (#79).
 
