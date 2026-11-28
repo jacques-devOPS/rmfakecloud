@@ -8,7 +8,9 @@ Better than upstream rmfakecloud, not just different:
 
 1. **Parity.** Everything upstream does keeps working here, with tests (#55). Upstream changes are merged regularly (#58).
 2. **Better.** The web interface and viewer go well beyond upstream (sections B–F below).
-3. **Easy switch.** Someone running upstream moves to this copy, or back, without losing anything and without knowing Docker (#56). Someone new gets from nothing to a paired tablet with one guide (#57).
+3. **Compatible.** Every tablet and firmware upstream supports keeps working: reMarkable 1 and 2, Paper Pro, Paper Pro Move; firmware 2.x and 3.x; sync 1.0 and 1.5; desktop and mobile apps (#60).
+4. **No bloat.** Budgets for build memory, browser download and image size, checked on every change; a new dependency needs a reason (#50).
+5. **Easy switch.** Someone running upstream moves to this copy, or back, without losing anything and without knowing Docker (#56). Someone new gets from nothing to a paired tablet with one guide (#57).
 
 Workflow: idea → issue (labelled by area and type) → board column Backlog → Next → In progress → Done.
 
@@ -20,6 +22,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Migration from upstream rmfakecloud, for beginners | #56 |
 | Beginner setup guide, including documents from the reMarkable cloud | #57 |
 | Keep up with upstream | #58 |
+| Compatibility with every tablet and firmware: matrix and test files | #60 |
+| Size budgets and lighter build (no bloat) | #50 |
 
 ## A. Repository and process
 

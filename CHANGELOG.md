@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — Goal extended: compatible with every tablet and firmware (#60), no bloat (size budgets added to #50).
 - 2026-11-28 — Goal written in README and ROADMAP: parity with upstream, better interface, easy switch. New: #55 parity checklist, #56 migration from upstream, #57 beginner setup guide, #58 keep up with upstream.
 - 2026-11-28 — #52 viewer: more room for the pages (sidebar collapses, panels, one-line toolbar). Bug #53: documents named with a full Windows path.
 - 2026-11-28 — #50 build overhaul: build images on GitHub instead of on the server, lighter web build (icons, type check, dates).
