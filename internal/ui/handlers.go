@@ -275,6 +275,23 @@ func (app *ReactAppWrapper) getDocument(c *gin.Context) {
 	log.Info("exporting ", docid, " as ", exportType)
 	backend := app.getBackend(c)
 
+	// ?type=rmdoc&pages=…: a new notebook holding only those pages, still editable
+	if spec := c.Query("pages"); spec != "" && exportType == "rmdoc" {
+		data, err := backend.ExportRmDocPages(uid, docid, spec, c.Query("name"))
+		if err != nil {
+			var pe *exporter.PageSpecError
+			if errors.As(err, &pe) || errors.Is(err, models.ErrExtractNotSupported) {
+				badReq(c, err.Error())
+				return
+			}
+			log.Error(err)
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		c.Data(http.StatusOK, "application/zip", data)
+		return
+	}
+
 	reader, err := backend.Export(uid, docid, exportType, exportOption)
 	if err != nil {
 		log.Error(err)

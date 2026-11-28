@@ -130,6 +130,22 @@ func (fs *FileSystemStorage) DocumentInfo(uid, docid string) (*models.DocInfo, e
 	return models.DocumentInfo(doc, fs.BlobStorage(uid))
 }
 
+// ExportRmDocPages returns a new .rmdoc holding only the given pages of a document
+func (fs *FileSystemStorage) ExportRmDocPages(uid, docid, spec, name string) ([]byte, error) {
+	tree, err := fs.GetCachedTree(uid)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := tree.FindDoc(docid)
+	if err != nil {
+		return nil, err
+	}
+	if name == "" {
+		name = doc.DocumentName
+	}
+	return models.ExtractRmdoc(doc, fs.BlobStorage(uid), spec, name, time.Now())
+}
+
 // Export exports a document
 func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err error) {
 	tree, err := fs.GetCachedTree(uid)
