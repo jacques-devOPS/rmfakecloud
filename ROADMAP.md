@@ -63,6 +63,9 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Thumbnails in list and grid | #23 |
 | Long names truncated | #24 |
 | Integrations and Admin restyled | #25 |
+| Bug: narrow window hides the file list | #41 |
+| Bug: navigation bar overflows | #42 |
+| Bug: double scrollbars | #43 |
 
 ## G. Cloud features
 
