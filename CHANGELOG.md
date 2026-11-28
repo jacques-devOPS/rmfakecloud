@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #83 grid checkboxes float, no select all (fixed in PR #84).
 - 2026-11-28 — From the Fold 8 test of a654827: #78 phone follow-ups (fixed in PR #80), #79 drawer cuts the top row. #23 thumbnails scheduled after the phone fixes.
 - 2026-11-28 — #69 back to the folder (built in PR #71). #70 left edge cut: closed, probably screenshot cropping. #53 traced to the Print to E-Paper extension (print-to-remarkable#2). #17 includes inserting pages from a PDF or .rmdoc. #15: test steps written in the issue.
 - 2026-11-28 — #67 Move dialog: create a new folder from it.
@@ -23,6 +24,11 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #84 — Grid view: checkboxes and select all
+- Checkboxes stay in their item's top-left corner; they floated between rows and over the action bar when scrolling (#83).
+- Select all in grid view: a bar pinned under the action bar (#83).
+- Browser tests now cover the grid view.
 
 ### PR #82 — Page-1 thumbnails
 - Grid shows page 1 in place of the icon; list shows a small one (#23).

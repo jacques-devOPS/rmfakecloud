@@ -97,6 +97,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Phones and foldables (Fold 8) | done (#76, #78) |
 | Bug: drawer tree capped at 25 % height | done (#79) |
 | Bug: action bar scrolls away; space unused | done (#65) |
+| Bug: grid checkboxes float, no select all | done (#83) |
 | Bug: navigation bar overflows | done (#42) |
 | Bug: double scrollbars | done (#43) |
 
