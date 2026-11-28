@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Navbar from 'react-bootstrap/Navbar';
-import { Button, InputGroup, Form } from "react-bootstrap";
+import { Button, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
 import { BsFillGridFill } from "react-icons/bs";
 import { FaList } from "react-icons/fa";
@@ -13,45 +13,171 @@ import Upload from "./Upload"
 import FileList from "./FileList";
 import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
+import { TRASH_ID, findEntry, folderList, isInside, moveItems, saveBlob } from "./documentActions";
 
-export default function Folder({ selection, onSelect, onUpdate }) {
+export default function Folder({ selection, onSelect, onUpdate, entries }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [renameValue, setRenameValue] = useState(null); // null = dialog closed
+  const [moveTarget, setMoveTarget] = useState(null); // null = dialog closed
+  const [busy, setBusy] = useState(false);
 
   const folder = selection
+  const inTrash = folder?.id === TRASH_ID;
+  const children = folder?.children || [];
+  const nameOf = (id) => children.find((f) => f.id === id)?.data?.name || findEntry(entries, id)?.name || id;
 
   // a selection only applies to the folder it was made in
   useEffect(() => {
     setSelectedIds([]);
   }, [selection.id]);
 
-  const onCreateFolderClick = async () => {
-    const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
-    console.log("created folder with id", res.ID);
-    setFolderName("");
-    setShowCreateFolder(false);
-
-    onUpdate();
-  }
-
-  const onDeleteClick = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete the selected item(s)?`)) return;
-    for (const id of selectedIds) {
-      const file = folder.children.find(f => f.id === id);
-      const name = file?.data?.name || id;
-      try {
-        await apiservice.deleteDocument(id);
-        toast.success(`Deleted ${name}`);
-      } catch (e) {
-        toast.error(`Failed to delete ${name}`);
-      }
-    }
+  const finish = () => {
     setSelectedIds([]);
     onUpdate();
+  };
+
+  const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onCreateFolderClick = async () => {
+    if (!folderName.trim()) return;
+    try {
+      await apiservice.createFolder({ name: folderName.trim(), parentId: selection.id });
+      setFolderName("");
+      setShowCreateFolder(false);
+      onUpdate();
+    } catch (e) {
+      toast.error(`Could not create the folder: ${e.message}`);
+    }
   }
+
+  // rename
+  const openRename = () => {
+    if (selectedIds.length !== 1) return;
+    setRenameValue(nameOf(selectedIds[0]));
+  };
+  const onRename = () => run(async () => {
+    const name = (renameValue || "").trim();
+    if (!name) return;
+    try {
+      await apiservice.updateDocument(selectedIds[0], { name });
+      toast.success(`Renamed to ${name}`);
+      setRenameValue(null);
+      finish();
+    } catch (e) {
+      toast.error(`Rename failed: ${e.message}`);
+    }
+  });
+
+  // move
+  const moveChoices = folderList(entries).filter(
+    (f) => f.id !== folder.id && !selectedIds.some((id) => isInside(entries, id, f.id))
+  );
+  const onMove = () => run(async () => {
+    if (!moveTarget) return;
+    const failed = await moveItems(entries, selectedIds, moveTarget);
+    const moved = selectedIds.length - failed.length;
+    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""}`);
+    if (failed.length) toast.error(`Could not move: ${failed.join(", ")}`);
+    setMoveTarget(null);
+    finish();
+  });
+
+  // trash and restore
+  const onTrash = () => run(async () => {
+    const failed = await moveItems(entries, selectedIds, TRASH_ID);
+    const moved = selectedIds.length - failed.length;
+    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""} to the trash`);
+    if (failed.length) toast.error(`Could not move to the trash: ${failed.join(", ")}`);
+    finish();
+  });
+  const onRestore = () => run(async () => {
+    const failed = await moveItems(entries, selectedIds, "root");
+    const moved = selectedIds.length - failed.length;
+    if (moved) toast.success(`Restored ${moved} item${moved > 1 ? "s" : ""} to My Files`);
+    if (failed.length) toast.error(`Could not restore: ${failed.join(", ")}`);
+    finish();
+  });
+
+  // permanent delete, contents of a folder first
+  const deleteForever = async (ids) => {
+    const order = [];
+    const collect = (entry) => {
+      for (const c of entry?.children || []) collect(c);
+      if (entry) order.push(entry.id);
+    };
+    for (const id of ids) {
+      const entry = findEntry(entries, id);
+      if (entry) collect(entry); else order.push(id);
+    }
+    const failed = [];
+    for (const id of order) {
+      try {
+        await apiservice.deleteDocument(id);
+      } catch (e) {
+        failed.push(nameOf(id));
+      }
+    }
+    return failed;
+  };
+  const onDeleteForever = () => run(async () => {
+    const n = selectedIds.length;
+    if (!window.confirm(`Delete ${n} item${n > 1 ? "s" : ""} permanently? This cannot be undone.`)) return;
+    const failed = await deleteForever(selectedIds);
+    if (failed.length) toast.error(`Could not delete: ${failed.join(", ")}`);
+    else toast.success(`Deleted ${n} item${n > 1 ? "s" : ""}`);
+    finish();
+  });
+  const onEmptyTrash = () => run(async () => {
+    const ids = children.map((c) => c.id);
+    if (!ids.length) return;
+    if (!window.confirm(`Empty the trash? ${ids.length} item${ids.length > 1 ? "s" : ""} will be deleted permanently.`)) return;
+    const failed = await deleteForever(ids);
+    if (failed.length) toast.error(`Could not delete: ${failed.join(", ")}`);
+    else toast.success("Trash emptied");
+    finish();
+  });
+
+  // download each selected document as a PDF
+  const onDownload = () => run(async () => {
+    const docs = selectedIds.filter((id) => !findEntry(entries, id)?.isFolder);
+    if (docs.length < selectedIds.length) toast.info("Folders are skipped");
+    for (const id of docs) {
+      try {
+        const blob = await apiservice.download(id);
+        saveBlob(blob, `${nameOf(id)}.pdf`);
+      } catch (e) {
+        toast.error(`Download failed: ${nameOf(id)}`);
+      }
+    }
+  });
+
+  // F2 renames, Delete moves to the trash
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || renameValue !== null || moveTarget !== null) return;
+      if (e.key === "F2" && !inTrash && selectedIds.length === 1) {
+        e.preventDefault();
+        openRename();
+      } else if (e.key === "Delete" && selectedIds.length > 0) {
+        e.preventDefault();
+        if (inTrash) onDeleteForever(); else onTrash();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const fileUploaded = () => {
     onUpdate();
@@ -65,53 +191,115 @@ export default function Folder({ selection, onSelect, onUpdate }) {
     );
   };
 
+  // drag and drop inside the list
+  const onDropItems = (ids, targetId) => run(async () => {
+    const failed = await moveItems(entries, ids, targetId);
+    const moved = ids.length - failed.length;
+    if (moved) toast.success(`Moved ${moved} item${moved > 1 ? "s" : ""}`);
+    if (failed.length) toast.error(`Could not move: ${failed.join(", ")}`);
+    finish();
+  });
+
   // this should generally not happen, but just in case
   if (!folder) {
     return "nothing selected"
   }
+  const n = selectedIds.length;
   return (
     <>
       <Navbar style={{ marginLeft: '-12px' }}>
         { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
       </Navbar>
 
-      <Navbar className={styles.filedivider}>
-        <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>
+      <Navbar className={`${styles.filedivider} ${styles.actionbar}`}>
+        {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
+        {inTrash && <Button size="sm" variant="outline" onClick={onEmptyTrash} disabled={busy || children.length === 0}>Empty trash</Button>}
+        {n > 0 && <span className={styles.selcount}>{n} selected</span>}
+        {n > 0 && !inTrash && (
+          <>
+            <Button size="sm" variant="outline" onClick={openRename} disabled={busy || n !== 1} title="F2">Rename</Button>
+            <Button size="sm" variant="outline" onClick={() => setMoveTarget("")} disabled={busy}>Move to…</Button>
+            <Button size="sm" variant="outline" onClick={onDownload} disabled={busy}>Download</Button>
+            <Button size="sm" variant="outline" onClick={onTrash} disabled={busy} title="Delete">Move to trash</Button>
+          </>
+        )}
+        {n > 0 && inTrash && (
+          <>
+            <Button size="sm" variant="outline" onClick={onRestore} disabled={busy}>Restore</Button>
+            <Button size="sm" variant="danger" onClick={onDeleteForever} disabled={busy}>Delete permanently</Button>
+          </>
+        )}
         <div className={styles.stretch}></div>
-        <Button size="sm" onClick={onDeleteClick} disabled={selectedIds.length === 0}>Delete</Button>
         <ToggleButtonGroup value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
-          <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
+          <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline" aria-label="Grid view">
             <BsFillGridFill />
           </ToggleButton>
-          <ToggleButton id="list" name="list" size="sm" value="list" variant="outline">
+          <ToggleButton id="list" name="list" size="sm" value="list" variant="outline" aria-label="List view">
             <FaList />
           </ToggleButton>
         </ToggleButtonGroup>
       </Navbar>
 
-      <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>
+      {!inTrash && <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>}
       <FileList
         listStyle={listStyle}
-        files={folder.children}
+        files={children}
         onSelect={onSelect}
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}
         onSelectAll={handleSelectAll}
+        onDropItems={inTrash ? null : onDropItems}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
-        <Modal.Header closeButton>
-          Create a new folder
-        </Modal.Header>
-
+        <Modal.Header closeButton>Create a new folder</Modal.Header>
         <Modal.Body>
-          <InputGroup className="mb-3">
-            <Form.Control autoFocus={true} type="text" value={folderName} onChange={(e) => setFolderName(e.currentTarget.value)} />
-
-            <Button variant="primary" onClick={onCreateFolderClick}>Create</Button>
-
-          </InputGroup>
+          <Form onSubmit={(e) => { e.preventDefault(); onCreateFolderClick(); }}>
+            <Form.Control autoFocus type="text" aria-label="Folder name" value={folderName} onChange={(e) => setFolderName(e.currentTarget.value)} />
+          </Form>
         </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline" onClick={() => setShowCreateFolder(false)}>Cancel</Button>
+          <Button variant="primary" onClick={onCreateFolderClick} disabled={!folderName.trim()}>Create</Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={renameValue !== null} onHide={() => setRenameValue(null)}>
+        <Modal.Header closeButton>Rename</Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={(e) => { e.preventDefault(); onRename(); }}>
+            <Form.Control autoFocus type="text" aria-label="New name" value={renameValue || ""} onChange={(e) => setRenameValue(e.currentTarget.value)} />
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline" onClick={() => setRenameValue(null)}>Cancel</Button>
+          <Button variant="primary" onClick={onRename} disabled={busy || !(renameValue || "").trim()}>Rename</Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={moveTarget !== null} onHide={() => setMoveTarget(null)}>
+        <Modal.Header closeButton>Move {n} item{n > 1 ? "s" : ""} to</Modal.Header>
+        <Modal.Body>
+          <div className={styles.folderpicker} role="listbox" aria-label="Destination folder">
+            {moveChoices.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                role="option"
+                aria-selected={moveTarget === f.id}
+                className={moveTarget === f.id ? styles.pickedfolder : ""}
+                style={{ paddingLeft: `${0.75 + f.depth * 1.25}em` }}
+                onClick={() => setMoveTarget(f.id)}
+              >
+                {f.name}
+              </button>
+            ))}
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline" onClick={() => setMoveTarget(null)}>Cancel</Button>
+          <Button variant="primary" onClick={onMove} disabled={busy || !moveTarget}>Move here</Button>
+        </Modal.Footer>
       </Modal>
     </>
   );

@@ -90,13 +90,17 @@ func (d *backend10) Export(uid, docID, exporttype string, opt storage.ExportOpti
 	return r, nil
 }
 
-func (d *backend10) UpdateDocument(uid, docID, name, parent string) (err error) {
+func (d *backend10) UpdateDocument(uid, docID string, name, parent *string) (err error) {
 	metadata, err := d.documentHandler.GetMetadata(uid, docID)
 	if err != nil {
 		return err
 	}
-	metadata.VissibleName = name
-	metadata.Parent = parent
+	if name != nil {
+		metadata.VissibleName = *name
+	}
+	if parent != nil {
+		metadata.Parent = *parent
+	}
 	metadata.Version++
 
 	err = d.documentHandler.UpdateMetadata(uid, metadata)
@@ -107,7 +111,7 @@ func (d *backend10) UpdateDocument(uid, docID, name, parent string) (err error) 
 		ID:      docID,
 		Type:    common.DocumentType,
 		Version: metadata.Version,
-		Parent:  parent,
+		Parent:  metadata.Parent,
 		Name:    metadata.VissibleName,
 	}
 

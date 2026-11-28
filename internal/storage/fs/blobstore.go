@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -146,13 +147,14 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 }
 
 // UpdateBlobDocument updates metadata
-func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID, name, parent string) (err error) {
+// A nil name or parent is left unchanged. parent "" is the root, "trash" the trash.
+func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID string, name, parent *string) (err error) {
 	tree, err := fs.GetCachedTree(uid)
 	if err != nil {
-		return nil
+		return err
 	}
 
-	log.Info("updateBlobDocument: ", docID, "new name:", name)
+	log.Info("updateBlobDocument: ", docID)
 	blobStorage := fs.BlobStorage(uid)
 
 	err = updateTree(tree, blobStorage, func(t *models.HashTree) error {
@@ -160,10 +162,20 @@ func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID, name, parent string)
 		if err != nil {
 			return err
 		}
+		if parent != nil {
+			if err := checkNewParent(tree, docID, *parent); err != nil {
+				return err
+			}
+		}
 		log.Info("updateBlobDocument: ", hashDoc.DocumentName)
 
-		hashDoc.DocumentName = name
-		hashDoc.Parent = parent
+		if name != nil {
+			hashDoc.DocumentName = *name
+		}
+		if parent != nil {
+			hashDoc.Parent = *parent
+		}
+		hashDoc.LastModified = models.FromTime(time.Now())
 		hashDoc.Version++
 
 		metadataHash, metadataReader, err := hashDoc.MetadataReader()
@@ -199,6 +211,31 @@ func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID, name, parent string)
 	})
 
 	return err
+}
+
+// checkNewParent refuses a parent that is not a folder, and moving a folder
+// into itself or one of its own subfolders
+func checkNewParent(tree *models.HashTree, docID, parent string) error {
+	if parent == "" || parent == "trash" {
+		return nil
+	}
+	for id, hops := parent, 0; id != "" && id != "trash"; hops++ {
+		if id == docID {
+			return errors.New("cannot move a folder into itself")
+		}
+		if hops > 1000 {
+			return errors.New("folder loop")
+		}
+		p, err := tree.FindDoc(id)
+		if err != nil {
+			return fmt.Errorf("destination not found: %s", id)
+		}
+		if hops == 0 && p.CollectionType != common.CollectionType {
+			return errors.New("destination is not a folder")
+		}
+		id = p.Parent
+	}
+	return nil
 }
 
 // DeleteBlobDocument deletes blob document
