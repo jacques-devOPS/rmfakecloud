@@ -28,6 +28,7 @@ type backend interface {
 	UpdateDocument(uid, docID string, name, parent *string) (err error)
 	DeleteDocument(uid, docID string) (err error)
 	DocumentInfo(uid, docID string) (*models.DocInfo, error)
+	ExportRmDocPages(uid, docID, spec, name string) ([]byte, error)
 	Sync(uid string)
 }
 type codeGenerator interface {
@@ -53,6 +54,7 @@ type blobHandler interface {
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
 	DocumentInfo(uid, docid string) (*models.DocInfo, error)
+	ExportRmDocPages(uid, docid, spec, name string) ([]byte, error)
 }
 
 type notificationHub interface {

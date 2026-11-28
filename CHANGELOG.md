@@ -23,6 +23,12 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #72 — Export pages as an editable notebook
+- Export menu: Save this page (.rmdoc, editable). Save pages… now offers Notebook (.rmdoc, default) or PDF, to download or to save as a new document.
+- The new notebook keeps the pages' strokes, typed text and templates, so it stays editable on the tablet. For an annotated PDF it carries only the PDF pages used, re-numbered; for a PDF never opened on the tablet, the page list is created (#16).
+- Not for EPUB (the tablet lays out EPUB pages itself): PDF only, with a clear message.
+- Server: `?type=rmdoc&pages=…&name=…` on the document export.
+
 ### PR #71 — Export pages; back to the folder
 - Viewer export menu: Save this page as PDF; Save pages… (e.g. 3, 1-3, 5 or 7-) to download, or save as a new document in the same folder (appears on the tablet at the next sync). Works for PDFs and notebooks (#16).
 - Server: `?pages=` on the document export returns only those pages; a wrong selection gets a clear message.

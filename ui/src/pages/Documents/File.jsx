@@ -71,6 +71,7 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   // "Save pages…" dialog: null = closed
   const [pagesSpec, setPagesSpec] = useState(null);
   const [pagesBusy, setPagesBusy] = useState(false);
+  const [pagesEditable, setPagesEditable] = useState(true);
   // shown right after a rename, until the refreshed list brings the new name
   const [shownName, setShownName] = useState(null);
   useEffect(() => setShownName(null), [data.name, file.id]);
@@ -334,10 +335,13 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   };
 
   const pagesLabel = (spec) => spec.replace(/\s+/g, "");
-  const onSavePage = () => {
-    apiservice
-      .download(data.id, null, String(page))
-      .then((blob) => triggerDownload(blob, `${data.name} - p${page}.pdf`))
+  // editable: a new notebook (.rmdoc) keeping strokes and typed text; else a PDF
+  const exportPages = (spec, editable, name) =>
+    editable ? apiservice.download(data.id, "rmdoc", spec, name) : apiservice.download(data.id, null, spec);
+  const onSavePage = (editable) => {
+    const name = `${data.name} - p${page}`;
+    exportPages(String(page), editable, name)
+      .then((blob) => triggerDownload(blob, `${name}.${editable ? "rmdoc" : "pdf"}`))
       .catch((e) => toast.error(`Export failed: ${e.message}`));
   };
   const onSavePages = async (asDocument) => {
@@ -345,15 +349,17 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
     if (!spec) return;
     setPagesBusy(true);
     try {
-      const blob = await apiservice.download(data.id, null, spec);
       const name = `${data.name} - p${pagesLabel(spec)}`;
+      const ext = pagesEditable ? "rmdoc" : "pdf";
+      const blob = await exportPages(spec, pagesEditable, name);
       if (asDocument) {
         const parent = file.parent && file.parent.id !== "root" ? file.parent.id : "";
-        await apiservice.upload(parent, [new File([blob], `${name}.pdf`, { type: "application/pdf" })]);
+        const type = pagesEditable ? "application/zip" : "application/pdf";
+        await apiservice.upload(parent, [new File([blob], `${name}.${ext}`, { type })]);
         toast.success(`Saved as ${name}`);
         onUpdate && onUpdate();
       } else {
-        triggerDownload(blob, `${name}.pdf`);
+        triggerDownload(blob, `${name}.${ext}`);
       }
       setPagesSpec(null);
     } catch (e) {
@@ -558,7 +564,8 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
               <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
               <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
               <Dropdown.Divider />
-              <Dropdown.Item onClick={onSavePage} disabled={!pages}>Save this page as PDF</Dropdown.Item>
+              <Dropdown.Item onClick={() => onSavePage(true)} disabled={!pages}>Save this page (.rmdoc, editable)</Dropdown.Item>
+              <Dropdown.Item onClick={() => onSavePage(false)} disabled={!pages}>Save this page as PDF</Dropdown.Item>
               <Dropdown.Item onClick={() => setPagesSpec(String(page))} disabled={!pages}>Save pages…</Dropdown.Item>
             </Dropdown.Menu>
           </Dropdown>
@@ -597,9 +604,26 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
               value={pagesSpec || ""}
               onChange={(e) => setPagesSpec(e.currentTarget.value)}
             />
+            <div className="mt-3">
+              <Form.Check
+                type="radio"
+                id="pages-editable"
+                name="pages-format"
+                label="Notebook (.rmdoc) — strokes and typed text stay editable"
+                checked={pagesEditable}
+                onChange={() => setPagesEditable(true)}
+              />
+              <Form.Check
+                type="radio"
+                id="pages-pdf"
+                name="pages-format"
+                label="PDF — writing drawn into the page"
+                checked={!pagesEditable}
+                onChange={() => setPagesEditable(false)}
+              />
+            </div>
             <Form.Text muted>
-              Notebook pages are saved with their writing as a PDF. A new document is placed in the same folder and
-              appears on the tablet at the next sync.
+              A new document is placed in the same folder and appears on the tablet at the next sync.
             </Form.Text>
           </Form>
         </Modal.Body>

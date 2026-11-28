@@ -89,6 +89,25 @@ func ExtractPages(pdf []byte, spec string) (out []byte, err error) {
 	return buf.Bytes(), nil
 }
 
+// PageCount returns the number of pages of a PDF
+func PageCount(pdf []byte) (n int, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("cannot read the PDF: %v", r)
+		}
+	}()
+	r, err := model.NewPdfReader(bytes.NewReader(pdf))
+	if err != nil {
+		return 0, err
+	}
+	if enc, _ := r.IsEncrypted(); enc {
+		if ok, _ := r.Decrypt([]byte("")); !ok {
+			return 0, fmt.Errorf("the PDF is password protected")
+		}
+	}
+	return r.GetNumPages()
+}
+
 // PageSpecError is a page selection that does not fit the document (the user's input)
 type PageSpecError struct{ Err error }
 
