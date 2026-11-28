@@ -2,13 +2,20 @@
 
 Changes to this copy of rmfakecloud, newest first. The version shown in the web interface (commit · date) matches the merge commit of each entry.
 
+## Planning
+
+New or changed issues, not yet built.
+
+- 2026-11-28 — #16 widened: save a single page as its own PDF, for PDFs and notebooks.
+- 2026-11-28 — #37 research: tablet SSH features from the web interface.
+- 2026-11-28 — #33 restore from trash to the original folder.
+
 ## 2026-11-28
 
 ### PR #36 — Version in the web interface, working checks, changelog
 - Navigation bar shows the build's commit and date (#34).
 - Removed the upstream workflows that failed here and emailed on every merge: mkdocs, CodeQL, Docker Hub, Release. The build-and-test check now runs on `main` and on pull requests (#35).
 - This changelog.
-- New issue from earlier discussion: restore from trash returns items to their original folder (#33).
 
 ### PR #32 — Issue templates; roadmap points to issues
 - Feature, bug and research templates.
