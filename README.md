@@ -1,5 +1,26 @@
 # rmfakecloud
 
+> **About this copy.** This is a private, modified copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud),
+> maintained by jacques-devOPS for a self-hosted setup. It is not the official project; report upstream
+> issues to the upstream repository. Changes against upstream are listed below and tracked in this
+> repository's issues. Licensed, like upstream, under the GNU AGPL v3 (see `LICENSE`).
+>
+> **Changes in this copy**
+> - Rendering of reMarkable firmware 3.x documents in the web UI: notebooks (`.rm` v6), typed text,
+>   pen pressure, highlighter and text highlights on PDFs (`internal/rmscene`, `internal/storage/exporter`).
+> - The web viewer downloads a document in full before displaying it.
+> - Docker build pinned to Node 24 for the UI stage (Node 25+ no longer bundles corepack).
+>
+> **AI-assisted development.** Parts of the changes in this copy were written with the help of an AI
+> assistant (Claude, by Anthropic). AI-assisted commits carry a `Co-Authored-By: Claude` trailer. All
+> changes are reviewed, tested and merged by the maintainer, who is responsible for them. The code
+> comes with no warranty, as stated in the licence.
+>
+> **Third-party code.** The `.rm` v6 parser in `internal/rmscene` is adapted from
+> [rmc-go](https://github.com/joagonca/rmc-go) (MIT) and [rmscene](https://github.com/ricklupton/rmscene) (MIT);
+> the text layout follows [Scrybbling-together/rmc](https://github.com/scrybbling-together/rmc) (MIT).
+> See `internal/rmscene/NOTICE.md`.
+
 This is a replacement of the cloud, in case you want to sync/backup your files and have full control of the hosting environment.
 
 See the [project documentation](https://ddvk.github.io/rmfakecloud/) for setup and configuration.
