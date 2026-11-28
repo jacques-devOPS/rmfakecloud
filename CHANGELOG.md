@@ -1,12 +1,40 @@
-# 0.0.25
+# Changelog
 
-## Features
+Changes to this copy of rmfakecloud, newest first. The version shown in the web interface (commit · date) matches the merge commit of each entry.
 
-- Software compatibility with 3.20 (cdb45df0b8314e637b5cdb722b10f0b262d74f56)
-- Handle messaging integrations (a88aee6ea5ad846cd8aaab2bcbe2f82d2898e5f4)
-- [Webhook messaging integration](https://ddvk.github.io/rmfakecloud/usage/integrations/#messaging-webhook) (479887ee4b335cd99f8a4cb4afeb7577681a217b)
-- New option: `RMAPI_HWR_LANG_OVERRIDE` to override the language specified in myScript requests (#352)
+## 2026-11-28
 
-## Internal change
+### PR #36 — Version in the web interface, working checks, changelog
+- Navigation bar shows the build's commit and date (#34).
+- Removed the upstream workflows that failed here and emailed on every merge: mkdocs, CodeQL, Docker Hub, Release. The build-and-test check now runs on `main` and on pull requests (#35).
+- This changelog.
+- New issue from earlier discussion: restore from trash returns items to their original folder (#33).
 
-- Refactor hash function (#365)
+### PR #32 — Issue templates; roadmap points to issues
+- Feature, bug and research templates.
+- Every roadmap item is an issue (#6–#31); ROADMAP.md links them.
+
+### PR #5 — One drop gesture; folders-only sidebar
+- Dropping files uploads them, dropping items moves them, on the list, the folder page and the sidebar.
+- Sidebar shows folders only. Upload is a button; the permanent drop zone is gone.
+
+### PR #4 — Library management
+- Rename, move by drag and drop, Move to… dialog, trash with restore, empty trash.
+- Actions on several selected items: move, trash, download.
+- Server refuses moving a folder into itself or into a document; changes notify the tablet to sync.
+
+### PR #3 — Selection
+- Select all selects every item of the folder.
+- Checkbox click area fills its cell (list) or corner (grid), so selecting no longer opens the file.
+
+### PR #2 — Roadmap
+
+### PR #1 — Baseline
+- Notebooks from firmware 3.x render in the viewer and in PDF export: pen strokes, highlights, typed text, Paper Pro page sizes.
+- Viewer downloads the whole PDF before rendering instead of requesting it in pieces.
+- Docker build pinned to Node 24 (Node 26 has no corepack).
+- README section on this copy and AI-assisted development.
+
+## Deployment changes (outside the repository)
+- 2026-11-28 — Cloudflare tunnel on CT 100 uses `protocol: http2` instead of QUIC (`/etc/cloudflared/config.yml` line 3).
+- 2026-11-28 — CT 100 builds the image from this repository (`/opt/rmfakecloud/deploy.sh`), image `rmfakecloud:local`.
