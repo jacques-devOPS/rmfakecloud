@@ -354,7 +354,11 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
 
       {files && (listStyle === "grid") && (
         <div ref={listRef}>
-          <div style={{ height: '1em', width: '100%' }}></div>
+          {/* the grid has no column header: select all lives in this bar, pinned like the list header */}
+          <div className="filegrid-head">
+            <SelectBox checked={allSelected} indeterminate={someSelected} onToggle={toggleAll} />
+            <span>Select all</span>
+          </div>
           <div className="filegrid">
             {gridFolderItems}
           </div>
