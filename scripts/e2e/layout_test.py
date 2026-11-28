@@ -69,6 +69,20 @@ with sync_playwright() as p:
         check(f"{w}px: folder list opens as a drawer over the list", pg.locator(".docs-sidebar").is_visible() and pg.locator(".docs-backdrop").is_visible())
         pg.mouse.click(w - 10, 500); pg.wait_for_timeout(300)
         check(f"{w}px: tapping beside the drawer closes it", not pg.locator(".docs-sidebar").is_visible())
+
+    # phone follow-ups: home page scrolls, viewer toolbar on one line, export menu not clipped
+    pg.set_viewport_size({"width": 380, "height": 700})
+    pg.goto(BASE + "/"); pg.wait_for_selector("text=Welcome")
+    scrolled = pg.evaluate("(() => { const m = document.querySelector('main').closest('div[style*=overflow]'); m.scrollTop = 400; return m.scrollTop; })()")
+    check(f"home page scrolls on a phone ({scrolled})", scrolled > 0)
+    pg.goto(BASE + "/documents"); pg.wait_for_selector("text=lay01")
+    pg.locator(".filelist-item", has_text="lay01").locator(".filelist-name").click(); pg.wait_for_selector(".viewer-toolbar")
+    tb = pg.locator(".viewer-toolbar").bounding_box()
+    check(f"viewer toolbar is one line on a phone ({tb['height']:.0f}px)", tb["height"] < 60)
+    pg.locator(".viewer-toolbar").evaluate("t => t.scrollLeft = t.scrollWidth")
+    pg.locator(".viewer-toolbar .dropdown-toggle").click(); pg.wait_for_timeout(300)
+    mb = pg.locator(".dropdown-menu.show").bounding_box()
+    check("export menu fully visible", mb and mb["x"] >= 0 and mb["x"] + mb["width"] <= 381 and mb["height"] > 100)
     b.close()
 
 print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)

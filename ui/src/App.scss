@@ -642,6 +642,25 @@ code {
   .filelist .col-lastModified {
     display: none !important;
   }
+  // viewer: the toolbar stays on one line and scrolls sideways on its own
+  .viewer-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.6rem;
+  }
+  .viewer-toolbar .tb-spacer {
+    display: none;
+  }
+  // long document names end with "…" in the breadcrumb
+  .crumb-name {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .docs-rail {
+    padding: 0 2px;
+  }
 }
 @media (max-width: 479px) {
   .filelist .col-metadata {
