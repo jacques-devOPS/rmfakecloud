@@ -226,6 +226,8 @@ code {
 
   .filegrid-file-item,
   .filegrid-folder-item {
+    // the checkbox is placed in this item's top-left corner
+    position: relative;
     display: inline-grid;
     padding: 0.5em;
 
@@ -268,6 +270,9 @@ code {
 
   .filegrid-select {
     position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
     width: 2.6em;
     height: 2.6em;
     min-height: 0;
@@ -686,4 +691,27 @@ code {
 .filegrid .thumb-grid img {
   max-height: 120px;
   max-width: 100%;
+}
+
+// grid: select-all bar, pinned under the action bar like the list header
+.filegrid-head {
+  position: sticky;
+  top: var(--folder-head-h, 0);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.6em;
+  margin-bottom: 0.5em;
+  background: $background2;
+  border-bottom: 2px solid $foreground1;
+  font-size: 0.9em;
+  .select-box {
+    width: 2.6em;
+    height: 100%;
+    flex: none;
+  }
+}
+.filegrid-head .select-box input {
+  margin: 0;
 }
