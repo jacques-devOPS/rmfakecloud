@@ -7,6 +7,7 @@ import {
   flexRender,
 } from "@tanstack/react-table";
 import FileIcon from "./FileIcon";
+import Thumbnail from "./Thumbnail";
 import { DRAG_TYPE, acceptsDrop, readDrop } from "./documentActions";
 import moment from "moment";
 import InlineName from "./InlineName";
@@ -131,7 +132,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       {
         id: 'icon',
         header: '',
-        cell: ({ row }) => <FileIcon file={row.original.data} />,
+        cell: ({ row }) => <Thumbnail file={row.original.data} className="thumb-list" />,
         enableSorting: false,
         size: 40,
       },
@@ -268,7 +269,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         onToggle={() => onSelectItem && onSelectItem(file.id)}
       />
       <div className="filegrid-checkbox-spacer fileicon" onClick={() => onClickItem(file)}>
-        <FileIcon file={file.data} />
+        <Thumbnail file={file.data} className="thumb-grid" />
       </div>
       <div className="filename" onContextMenu={(e) => startRename(e, file)}>
         {editingId === file.id ? (

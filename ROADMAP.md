@@ -89,7 +89,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Item | Status |
 |---|---|
 | Approve the mockup | #22 |
-| Thumbnails in list and grid | #23 |
+| Thumbnails in list and grid | done (#23) |
 | Long names truncated | done (#24) |
 | Integrations and Admin restyled | #25 |
 | Keyboard and game controller navigation | #62 |
