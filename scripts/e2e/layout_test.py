@@ -1,4 +1,4 @@
-# Browser test of the Documents page layout (issues 52, 65, 76) against a local rmfakecloud.
+# Browser test of the Documents page layout (issues 52, 65, 76, 83) against a local rmfakecloud.
 # Needs: python3 + playwright, Chrome. Start the server on :3999 with a user tester/testpass
 # (see library_test.py), then: python3 scripts/e2e/layout_test.py
 import sys
@@ -54,6 +54,26 @@ with sync_playwright() as p:
     check("collapsed state remembered; folder still shown", not pg.locator(".docs-sidebar").is_visible())
     pg.get_by_title("Show the folder list").click(); pg.wait_for_timeout(300)
     check("expand shows the sidebar and its tree", pg.locator(".docs-sidebar").is_visible() and pg.locator("[role=treeitem]", has_text="My Files").count() == 1)
+
+    # issue 83: grid view — checkboxes in their items, select all
+    pg.set_viewport_size({"width": 1300, "height": 700})
+    pg.goto(BASE + "/documents"); pg.wait_for_selector("text=lay45")
+    pg.locator("label[for=grid]").click(); pg.wait_for_timeout(500)
+    def boxes_inside():
+        return pg.evaluate("""[...document.querySelectorAll('.filegrid-file-item, .filegrid-folder-item')].every(it => {
+            const c = it.querySelector('.filegrid-select').getBoundingClientRect(), b = it.getBoundingClientRect();
+            return c.left >= b.left - 1 && c.top >= b.top - 1 && c.right <= b.right + 1 && c.bottom <= b.bottom + 1; })""")
+    check("grid: every checkbox inside its item", boxes_inside())
+    pg.locator(".docs-main").evaluate("m => m.scrollTo(0, 600)"); pg.wait_for_timeout(300)
+    check("grid: still inside after scrolling", boxes_inside())
+    hb = pg.locator(".filegrid-head").bounding_box(); mt = pg.locator(".docs-main").bounding_box()["y"]
+    check("grid: select-all bar stays pinned while scrolling", mt <= hb["y"] < mt + 200)
+    pg.locator(".filegrid-head .select-box").click(); pg.wait_for_timeout(300)
+    n_items = pg.locator(".filegrid-file-item, .filegrid-folder-item").count()
+    n_checked = pg.locator(".filegrid input[type=checkbox]:checked").count()
+    check(f"grid: select all ticks every item ({n_checked}/{n_items})", n_items > 40 and n_checked == n_items)
+    pg.locator(".filegrid-head .select-box").click()
+    pg.locator("label[for=list]").click(); pg.wait_for_timeout(300)
 
     # issue 76: phones and foldables
     for w in (380, 620):
