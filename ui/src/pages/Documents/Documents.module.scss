@@ -86,3 +86,41 @@
     width: 100%;
     background-color: transparent;
 }
+// action bar of a folder: create, selection actions, view toggle
+.actionbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+}
+
+.selcount {
+    font-weight: 600;
+    margin: 0 0.5em;
+}
+
+// destination list of the move dialog
+.folderpicker {
+    max-height: 50vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+
+    button {
+        text-align: left;
+        background: transparent;
+        border: 0;
+        border-radius: 6px;
+        color: inherit;
+        padding: 0.5em 0.75em;
+        min-height: 2.5em;
+
+        &:hover {
+            background: rgba(255, 255, 255, .08);
+        }
+    }
+}
+
+.pickedfolder {
+    background: rgba(255, 255, 255, .16) !important;
+    font-weight: 600;
+}
