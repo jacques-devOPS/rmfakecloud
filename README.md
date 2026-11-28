@@ -5,8 +5,8 @@
 > issues to the upstream repository. Changes against upstream are listed below and tracked in this
 > repository's issues. Licensed, like upstream, under the GNU AGPL v3 (see `LICENSE`).
 >
-> **Goal.** Everything upstream rmfakecloud does, kept working and tested, plus a better web interface,
-> and an easy switch for anyone already running upstream. See `ROADMAP.md`.
+> **Goal.** Everything upstream rmfakecloud does, kept working and tested on every tablet and firmware it
+> supports, plus a better web interface, without bloat, and an easy switch for anyone already running upstream. See `ROADMAP.md`.
 >
 > **Changes in this copy** (full list in `CHANGELOG.md`)
 > - Rendering of reMarkable firmware 3.x documents in the web UI: notebooks (`.rm` v6), typed text,
