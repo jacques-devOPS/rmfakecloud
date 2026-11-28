@@ -292,3 +292,10 @@ main h2 {
 .flex-spacer {
   flex: 1;
 }
+
+// a folder under an item being dragged onto it
+.drop-target {
+  outline: 2px dashed rgba(255, 255, 255, .6);
+  outline-offset: -2px;
+  background-color: rgba(255, 255, 255, .12);
+}

@@ -131,6 +131,14 @@ class ApiServices {
       headers: this.header(),
     }).then((r) => handleError(r));
   }
+  // changes: { name } and/or { parentId } ("" = My files, "trash" = Trash)
+  updateDocument(id, changes) {
+    return fetch(`${constants.ROOT_URL}/documents`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ documentId: id, ...changes }),
+    }).then((r) => handleError(r));
+  }
   download(id, exportType) {
     let url = `${constants.ROOT_URL}/documents/${id}`;
     if (exportType) url += `?type=${exportType}`;

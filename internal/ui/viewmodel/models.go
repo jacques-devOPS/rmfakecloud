@@ -229,10 +229,11 @@ type NewUser struct {
 }
 
 // UpdateDoc with somethin
+// A nil field is left unchanged; ParentID "" is the root, "trash" the trash.
 type UpdateDoc struct {
-	DocumentID string `json:"documentId" binding:"required"`
-	ParentID   string `json:"parentId"`
-	Name       string `json:"name"`
+	DocumentID string  `json:"documentId" binding:"required"`
+	ParentID   *string `json:"parentId"`
+	Name       *string `json:"name"`
 }
 
 type NewFolder struct {

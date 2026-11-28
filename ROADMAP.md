@@ -17,10 +17,10 @@ Status: **done** (merged), **in review** (pull request open), **ready** (code wr
 |---|---|---|
 | 3 | Select all selects every item of the folder | done |
 | 4 | Checkbox click area fills its cell (list) or corner (grid) | done |
-| 5 | Rename files and folders | open |
-| 6 | Drag and drop to move, in the list and in the folder tree | open |
-| 7 | Trash with restore, instead of permanent delete | open |
-| 8 | Actions on several items: move, trash, download | open |
+| 5 | Rename files and folders | done |
+| 6 | Drag and drop to move, in the list and in the folder tree | done |
+| 7 | Trash with restore, instead of permanent delete | done |
+| 8 | Actions on several items: move, trash, download | done |
 | 9 | Library health check: orphaned items and stub files, fixes confirmed before they run | open |
 
 ## C. Viewer

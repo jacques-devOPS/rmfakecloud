@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -309,6 +310,14 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 		badReq(c, err.Error())
 		return
 	}
+	if upd.Name != nil && strings.TrimSpace(*upd.Name) == "" {
+		badReq(c, "name cannot be empty")
+		return
+	}
+	if upd.Name == nil && upd.ParentID == nil {
+		badReq(c, "nothing to update")
+		return
+	}
 	backend := app.getBackend(c)
 	uid := userID(c)
 	log.Info(uiLogger, ui10, "updatedoc")
@@ -317,6 +326,7 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 		badReq(c, err.Error())
 		return
 	}
+	backend.Sync(uid)
 
 	c.Status(http.StatusOK)
 }
@@ -328,7 +338,9 @@ func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
 	err := backend.DeleteDocument(uid, docid)
 	if err != nil {
 		badReq(c, err.Error())
+		return
 	}
+	backend.Sync(uid)
 	c.Status(http.StatusOK)
 }
 
