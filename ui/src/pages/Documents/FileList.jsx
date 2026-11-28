@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Stack } from "react-bootstrap";
 import {
   useReactTable,
@@ -20,7 +20,24 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem }) {
+// SelectBox is a checkbox with a large click area; clicks on it never open the item
+function SelectBox({ checked, indeterminate = false, onToggle, className = "" }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <label className={`select-box ${className}`} onClick={(e) => e.stopPropagation()}>
+      <input ref={ref} type="checkbox" checked={checked} onChange={onToggle} />
+    </label>
+  );
+}
+
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll }) {
+  const allSelected = files.length > 0 && files.every((f) => selectedIds.includes(f.id));
+  const someSelected = !allSelected && files.some((f) => selectedIds.includes(f.id));
+  const toggleAll = () => onSelectAll && onSelectAll(allSelected ? [] : files.map((f) => f.id));
+
   const onClickItem = (file) => {
     onSelect(file);
   }
@@ -35,22 +52,13 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     () => [
       {
         id: 'select',
-        header: ({ table }) => (
-          <input
-            type="checkbox"
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={table.getIsSomeRowsSelected()}
-            onChange={table.getToggleAllRowsSelectedHandler()}
-            onClick={(e) => e.stopPropagation()}
-          />
+        header: () => (
+          <SelectBox checked={allSelected} indeterminate={someSelected} onToggle={toggleAll} />
         ),
         cell: ({ row }) => (
-          <input
-            type="checkbox"
+          <SelectBox
             checked={selectedIds.includes(row.original.id)}
-            onChange={() => onSelectItem && onSelectItem(row.original.id)}
-            onClick={(e) => e.stopPropagation()}
-            className="filelist-checkbox"
+            onToggle={() => onSelectItem && onSelectItem(row.original.id)}
           />
         ),
         enableSorting: false,
@@ -110,7 +118,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         sortDescFirst: true, // Default to newest first for this column
       },
     ],
-    [selectedIds, onSelectItem]
+    [selectedIds, onSelectItem, allSelected, someSelected, files, onSelectAll]
   );
 
   const table = useReactTable({
@@ -131,12 +139,10 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
 
   const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
     <div className="filegrid-folder-item" key={file.id}>
-      <input
-        type="checkbox"
+      <SelectBox
+        className="filegrid-select"
         checked={selectedIds.includes(file.id)}
-        onClick={e => e.stopPropagation()}
-        onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
+        onToggle={() => onSelectItem && onSelectItem(file.id)}
       />
       <div className="filegrid-checkbox-spacer" onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />
@@ -147,12 +153,10 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
 
   const gridFileItems = files.filter(file => file.isLeaf).map(file =>
     <div className="filegrid-file-item" key={file.id}>
-      <input
-        type="checkbox"
+      <SelectBox
+        className="filegrid-select"
         checked={selectedIds.includes(file.id)}
-        onClick={e => e.stopPropagation()}
-        onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
+        onToggle={() => onSelectItem && onSelectItem(file.id)}
       />
       <div className="filegrid-checkbox-spacer fileicon" onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />

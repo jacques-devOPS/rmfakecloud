@@ -202,9 +202,24 @@ code {
       padding:  0 0.5em;
     }
 
-    .filelist-checkbox {
-      margin-right: 0.8em;
-    }
+  }
+}
+
+// checkbox with a click area filling its cell (list) or corner (grid)
+.select-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 100%;
+  min-height: 2.4em;
+  margin: -0.5rem 0;
+  cursor: pointer;
+
+  input {
+    width: 1.15em;
+    height: 1.15em;
+    cursor: pointer;
   }
 }
 
@@ -255,9 +270,12 @@ code {
     text-overflow: ellipsis;
   }
 
-  .filelist-checkbox {
+  .filegrid-select {
     position: absolute;
-    margin: 0.4em;
+    width: 2.6em;
+    height: 2.6em;
+    min-height: 0;
+    margin: 0;
   }
 
   .filegrid-checkbox-spacer {
