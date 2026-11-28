@@ -478,3 +478,38 @@ main h2 {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+// rename in place: list, grid and viewer breadcrumb
+.inline-name {
+  width: 100%;
+  min-width: 8rem;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  border: 1px solid #e8823a;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font: inherit;
+}
+.viewer-crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+}
+.crumb-name {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: inherit;
+  padding: 0.375rem 0.75rem;
+  cursor: text;
+  text-align: left;
+}
+.crumb-name:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.inline-name.crumb-edit {
+  width: auto;
+  min-width: 20rem;
+  margin-left: 0.5rem;
+}
