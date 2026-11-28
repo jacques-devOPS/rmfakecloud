@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — #50 build overhaul: build images on GitHub instead of CT 100, lighter web build (icons, type check, dates).
 - 2026-11-28 — #46 viewer toolbar modelled on Chrome's PDF viewer (holds #9, #10, #11, #12, #16); #16 gains "save pages as a new document". Bug #47: image-based PDF drawn small in a corner.
 - 2026-11-28 — display bugs from testing build 0ab4a83: #41 narrow window hides the list, #42 navigation bar overflows, #43 double scrollbars; notes added to #9 (default fit to page) and #24 (dates and breadcrumb on one line).
 - 2026-11-28 — #39 quick rename from the viewer and by right-click in the list.
@@ -71,5 +72,6 @@ New or changed issues, not yet built.
 - README section on this copy and AI-assisted development.
 
 ## Deployment changes (outside the repository)
+- 2026-11-28 — CT 100 memory raised: the web interface build (~585 MB peak) was killed at deploy of 8cf5bab. See #50.
 - 2026-11-28 — Cloudflare tunnel on CT 100 uses `protocol: http2` instead of QUIC (`/etc/cloudflared/config.yml` line 3).
 - 2026-11-28 — CT 100 builds the image from this repository (`/opt/rmfakecloud/deploy.sh`), image `rmfakecloud:local`.
