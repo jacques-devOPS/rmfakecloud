@@ -8,6 +8,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/messages"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	log "github.com/sirupsen/logrus"
 )
@@ -17,6 +18,21 @@ const webDevice = "web"
 type backend10 struct {
 	documentHandler documentHandler
 	hub             *hub.Hub
+}
+
+// DocumentInfo: the old sync protocol keeps only the metadata
+func (d *backend10) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
+	m, err := d.documentHandler.GetMetadata(uid, docID)
+	if err != nil {
+		return nil, err
+	}
+	return &models.DocInfo{
+		ID:             m.ID,
+		Name:           m.VissibleName,
+		Modified:       m.ModifiedClient,
+		LastOpenedPage: m.CurrentPage + 1,
+		Pinned:         m.Bookmarked,
+	}, nil
 }
 
 func (d *backend10) Sync(uid string) {
