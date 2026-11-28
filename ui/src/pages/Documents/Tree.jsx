@@ -1,9 +1,11 @@
 import { Tree } from 'react-arborist';
 import FileIcon from './FileIcon';
+import { ROOT_ID, TRASH_ID, draggedIds, isOurDrag } from './documentActions';
 
 import styles from "./Documents.module.scss"
 
-const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 700 }) => {
+const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 700, onDropItems }) => {
+
   const onTreeSelect = (sel) => {
     if (sel.length > 0) {
       const node = sel[0];
@@ -11,12 +13,43 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
     }
   }
 
+  // folders, My Files and Trash accept items dragged from the file list
+  const dropProps = (node) => (onDropItems && node.data.isFolder) ? {
+    // our drags stop here: react-arborist's drag backend, listening on the
+    // window, would otherwise cancel drags it does not know
+    onDragEnter: (e) => {
+      if (!isOurDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    onDragOver: (e) => {
+      if (!isOurDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      // highlight without re-rendering: a re-render remounts the rows mid-drag
+      e.currentTarget.classList.add("drop-target");
+    },
+    onDragLeave: (e) => e.currentTarget.classList.remove("drop-target"),
+    onDrop: (e) => {
+      const ids = draggedIds(e);
+      e.currentTarget.classList.remove("drop-target");
+      if (!ids) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const moving = ids.filter((id) => id !== node.id);
+      if (moving.length) onDropItems(moving, node.id);
+    },
+  } : {};
+
   function Node({ node, style, dragHandle }) {
+    const classes = [node.isSelected ? styles.selected : "", node.willReceiveDrop ? "drop-target" : ""].join(" ");
     return (
       <div
         style={style}
         ref={dragHandle}
-        className={ node.isSelected ? styles.selected : ""}
+        className={classes}
+        {...dropProps(node)}
       >
         <div className={itemClassName(node.data)}>
           <FileIcon file={node.data} />
@@ -59,8 +92,9 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
         onSelect={onTreeSelect}
         className="documents-tree"
         disableEdit={true}
-        disableDrag={true}
-        disableDrop={true}
+        disableDrag={(d) => !onDropItems || d.id === ROOT_ID || d.id === TRASH_ID}
+        disableDrop={({ parentNode }) => !onDropItems || !parentNode || parentNode.isRoot || !parentNode.data.isFolder}
+        onMove={({ dragIds, parentId }) => { if (parentId) onDropItems(dragIds, parentId); }}
         openByDefault={false}
       >
         {Node}

@@ -35,7 +35,7 @@ func (b *backend15) CreateDocument(uid, filename, parent string, stream io.Reade
 	return
 }
 
-func (b *backend15) UpdateDocument(uid, docID, name, parent string) (err error) {
+func (b *backend15) UpdateDocument(uid, docID string, name, parent *string) (err error) {
 	return b.blobHandler.UpdateBlobDocument(uid, docID, name, parent)
 }
 func (b *backend15) CreateFolder(uid, name, parent string) (doc *storage.Document, err error) {
