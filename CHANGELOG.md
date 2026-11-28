@@ -23,6 +23,11 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #74 — Clearer export menu
+- Grouped by purpose: Whole document (Download for reading anywhere (PDF) / for a reMarkable, editable (.rmdoc)) and Pages (Copy pages to a new document… / Download pages…) (#73).
+- Copy pages: one action, Create; always an editable notebook that appears on the tablet. Download pages: PDF or .rmdoc buttons, explained in the dialog.
+- Fixed: Esc in a dialog of the viewer also closed the document.
+
 ### PR #72 — Export pages as an editable notebook
 - Export menu: Save this page (.rmdoc, editable). Save pages… now offers Notebook (.rmdoc, default) or PDF, to download or to save as a new document.
 - The new notebook keeps the pages' strokes, typed text and templates, so it stays editable on the tablet. For an annotated PDF it carries only the PDF pages used, re-numbered; for a PDF never opened on the tablet, the page list is created (#16).
