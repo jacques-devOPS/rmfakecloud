@@ -88,6 +88,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Thumbnails in list and grid | #23 |
 | Long names truncated | #24 |
 | Integrations and Admin restyled | #25 |
+| Keyboard and game controller navigation | #62 |
 | Bug: narrow window hides the file list | #41 |
 | Bug: navigation bar overflows | #42 |
 | Bug: double scrollbars | #43 |
@@ -104,7 +105,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
-| Print to E-Paper stays compatible | #29 |
+| Print to E-Paper stays compatible; offered from Integrations (download, pairing code) | #29 |
 | Folder list for clients | #30 |
 | Bug: documents named with a full Windows path | #53 |
 | Pairing for rM Manager's cloud backend | #31 |
