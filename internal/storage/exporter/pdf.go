@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/juruen/rmapi/encoding/rm"
 	"github.com/sirupsen/logrus"
@@ -26,6 +27,7 @@ type PdfGenerator struct {
 	options   PdfGeneratorOptions
 	pdfReader *pdf.PdfReader
 	template  bool
+	fonts     textFonts
 }
 
 type PdfGeneratorOptions struct {
@@ -51,6 +53,12 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		return errors.New("the document has no pages")
 	}
 
+	// nothing drawn on any page: hand back the original file untouched
+	if zip.PayloadReader != nil && !zip.hasAnyStrokes() {
+		_, err := io.Copy(output, zip.PayloadReader)
+		return err
+	}
+
 	if err = p.initBackgroundPages(zip.PayloadReader); err != nil {
 		return err
 	}
@@ -67,15 +75,38 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		c.SetOutlineTree(outlines)
 	}
 
+	v6 := zip.hasV6()
 	for i, pageAnnotations := range zip.Pages {
-		hasContent := pageAnnotations.Data != nil
+		scene := zip.scene(i)
+		hasContent := pageAnnotations.Data != nil || scene != nil
 
 		// do not add a page when there are no annotations
 		if !p.options.AllPages && !hasContent {
 			continue
 		}
 
-		page, err := p.addBackgroundPage(c, i+1)
+		// firmware 3.x: notebook pages have the size of the device screen,
+		// grown to fit content written below or beside it
+		var text *textLayout
+		dpi := pdfDPI
+		if v6 && p.template {
+			dpi = zip.device().dpi
+		}
+		if scene != nil {
+			text = layoutText(scene.RootText, &p.fonts, dpi)
+		}
+		if v6 && p.template {
+			dev := zip.device()
+			w, h := dev.width, dev.height
+			if scene != nil {
+				xMin, xMax, yMax := sceneBounds(scene, text)
+				w = math.Max(w, 2*math.Max(-xMin, xMax))
+				h = math.Max(h, yMax)
+			}
+			c.SetPageSize(creator.PageSize{w * 72 / dpi, h * 72 / dpi})
+		}
+
+		page, err := p.addBackgroundPage(c, pageAnnotations.DocPage)
 		if err != nil {
 			return err
 		}
@@ -89,11 +120,7 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 			scale = c.Height() / DeviceHeight
 		}
 		if page == nil {
-			logrus.Fatal("page is null")
-		}
-
-		if err != nil {
-			return err
+			return errors.New("page is null")
 		}
 		if !hasContent {
 			continue
@@ -102,7 +129,18 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		contentCreator := contentstream.NewContentCreator()
 		contentCreator.Add_q()
 
-		for _, layer := range pageAnnotations.Data.Layers {
+		if scene != nil {
+			d := newSceneDrawer(text, contentCreator, page, c.Width(), c.Height(), dpi, &p.fonts)
+			if err := d.draw(scene); err != nil {
+				return err
+			}
+		}
+
+		var layers []rm.Layer
+		if pageAnnotations.Data != nil {
+			layers = pageAnnotations.Data.Layers
+		}
+		for _, layer := range layers {
 			for _, line := range layer.Lines {
 				if len(line.Points) < 1 {
 					continue
@@ -164,6 +202,7 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		page.SetContentStreams(wrapper, core.NewFlateEncoder())
 	}
 
+	p.fonts.subset()
 	return c.Write(output)
 }
 
@@ -202,7 +241,8 @@ func (p *PdfGenerator) initBackgroundPages(r io.ReadSeeker) error {
 func (p *PdfGenerator) addBackgroundPage(c *creator.Creator, pageNum int) (*pdf.PdfPage, error) {
 	var page *pdf.PdfPage
 
-	if !p.template && !p.options.AnnotationsOnly {
+	// pageNum 0: page inserted on the tablet, no page of the original behind it
+	if !p.template && !p.options.AnnotationsOnly && pageNum > 0 {
 		tmpPage, err := p.pdfReader.GetPage(pageNum)
 		if err != nil {
 			return nil, err

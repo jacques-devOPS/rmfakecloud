@@ -39,7 +39,13 @@ func RenderPoundifdef(input, output string) (io.ReadCloser, error) {
 }
 
 // RenderRmapi renders with rmapi
-func RenderRmapi(a *MyArchive, output io.Writer) error {
+func RenderRmapi(a *MyArchive, output io.Writer) (err error) {
+	// a malformed page must fail this export, not take the server down
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("render: %v", r)
+		}
+	}()
 	pdfgen := PdfGenerator{}
 	options := PdfGeneratorOptions{
 		AllPages: true,
