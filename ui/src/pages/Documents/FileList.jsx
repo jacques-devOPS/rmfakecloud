@@ -13,6 +13,19 @@ import moment from "moment";
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
 
+// default order: by name, A to Z; the last order chosen is remembered in this browser
+const SORT_KEY = "rmfc.files.sort";
+const DEFAULT_SORT = [{ id: "name", desc: false }];
+function readSorting() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SORT_KEY));
+    if (Array.isArray(s) && s.length === 1 && ["name", "metadata", "lastModified"].includes(s[0].id)) return s;
+  } catch {
+    // ignore: default order
+  }
+  return DEFAULT_SORT;
+}
+
 export function formatBytes(bytes) {
   if(bytes === 0) return '0 Bytes';
   let k = 1024,
@@ -123,7 +136,8 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
           </div>
         ),
         sortingFn: (rowA, rowB) => {
-          return rowA.original.data.name.localeCompare(rowB.original.data.name);
+          // natural order: "Page 2" before "Page 10", case ignored
+          return rowA.original.data.name.localeCompare(rowB.original.data.name, undefined, { numeric: true, sensitivity: "base" });
         },
       },
       {
@@ -163,19 +177,24 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     [selectedIds, onSelectItem, allSelected, someSelected, files, onSelectAll]
   );
 
+  const [sorting, setSorting] = useState(readSorting);
   const table = useReactTable({
     data: files,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     enableSortingRemoval: false, // Always have a sort direction
-    initialState: {
-      sorting: [
-        {
-          id: 'lastModified',
-          desc: true, // Default: newest first
-        },
-      ],
+    state: { sorting },
+    onSortingChange: (updater) => {
+      setSorting((old) => {
+        const next = typeof updater === "function" ? updater(old) : updater;
+        try {
+          localStorage.setItem(SORT_KEY, JSON.stringify(next));
+        } catch {
+          // not saved: name order on the next visit
+        }
+        return next;
+      });
     },
   });
 

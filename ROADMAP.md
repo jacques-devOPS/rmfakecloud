@@ -29,11 +29,11 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
-| Toolbar modelled on Chrome's PDF viewer, holding the controls below | #46 |
+| Toolbar modelled on Chrome's PDF viewer, holding the controls below | done (#46) |
 | Bug: image-based PDF drawn small in a corner | #47 |
-| Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | #9 |
-| Page layouts: single, continuous, two pages | #10 |
-| Page thumbnail strip, go to page | #11 |
+| Zoom and fit: width, page, actual size, presets, typed %, Ctrl+scroll, rotate | done (#9) |
+| Page layouts: single, continuous, two pages | done (#10) |
+| Page thumbnail strip, go to page | done (#11) |
 | Properties panel: type, pages, author, notebook data | done (#12) |
 | E-ink preview filter | #13 |
 | EPUB | #14 |

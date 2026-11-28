@@ -15,6 +15,16 @@ New or changed issues, not yet built.
 
 ## 2026-11-28
 
+### PR #49 — Viewer toolbar, zoom, layouts, thumbnails; name order by default
+- One toolbar above the pages: thumbnails, page box (type a number), zoom − / % / +, fit to page ↔ fit to width, rotate, layout, properties, export (#46).
+- Zoom: 25–500 %; 100 % is the printed size; typed percentage; Ctrl/Cmd + wheel or pinch; Ctrl/Cmd + / − / 0 (#9).
+- Layouts: one page, continuous scroll (only pages near the view are drawn), two pages side by side (#10).
+- Thumbnail strip: drawn as it scrolls, click to go, current page highlighted (#11).
+- Pages are drawn at their real size: no more white area around them, which also explains the image drawn in a corner (#47, to confirm on the real file).
+- Settings remembered per browser: layout, zoom mode, thumbnails, properties.
+- File list: sorted by name by default, natural order (2 before 10), last choice remembered.
+- Uses pdf.js inside the page, not the browser's own PDF viewer: same in Chrome, Firefox, Safari and Ladybird.
+
 ### PR #45 — Properties panel in the viewer
 - Info button beside Download opens a panel next to the pages; drag its left edge to resize; open/closed and width are remembered (#12).
 - Document: type, folder, size, pages, created, modified, last opened (and page), favourite, tags.
