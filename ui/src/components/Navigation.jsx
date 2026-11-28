@@ -22,6 +22,9 @@ const NavigationBar = () => {
             rmfakecloud
           </Nav.Link>
         </Navbar.Brand>
+        <span className="app-version" title="Build: commit and date">
+          {__APP_VERSION__}
+        </span>
         <Navbar.Toggle />
         {user && (
           <>

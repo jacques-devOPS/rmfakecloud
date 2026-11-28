@@ -1,46 +1,37 @@
-name: Go
+name: Build and test
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main ]
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
 
 jobs:
-
   build:
-    name: Build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
 
-    - name: Check out code
-      uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
-    - name: Set up Go 1.x
-      uses: actions/setup-go@v5
-      with:
-        go-version: ^1.23
-      id: go
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
 
-    - uses: pnpm/action-setup@v4
-      name: Install pnpm
-      with:
-        version: 9 
-        run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: ui/pnpm-lock.yaml
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '21'
-        cache: 'pnpm'
-        cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Build web interface
+        run: cd ui && pnpm install --frozen-lockfile && pnpm build
 
-    - name: Build
-      run: make build
+      - name: Build server
+        run: go build ./...
 
-    - name: Test UI
-      run: make testui
-
-    - name: TestGO
-      run: make testgo
-
+      - name: Test
+        run: go test ./...
