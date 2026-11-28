@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-28 — From the Fold 8 test of a654827: #78 phone follow-ups (fixed in PR #80), #79 drawer cuts the top row. #23 thumbnails scheduled after the phone fixes.
 - 2026-11-28 — #69 back to the folder (built in PR #71). #70 left edge cut: closed, probably screenshot cropping. #53 traced to the Print to E-Paper extension (print-to-remarkable#2). #17 includes inserting pages from a PDF or .rmdoc. #15: test steps written in the issue.
 - 2026-11-28 — #67 Move dialog: create a new folder from it.
 - 2026-11-28 — Bugs from testing 8fbf417: #64 zoom changes in continuous scroll, #65 action bar scrolls away and space unused (both fixed in PR #66). #52 extended to the whole Documents page.
@@ -22,6 +23,10 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-28
+
+### PR #80 — Phone follow-ups
+- Pages taller than the window scroll (home page could not be scrolled) (#78).
+- Below 800 px: viewer toolbar on one row that scrolls sideways, export menu kept on screen; document name on one line in the breadcrumb; narrower sidebar button column (#78).
 
 ### PR #77 — Phones and foldables
 - Below 800 px: navigation collapses into a menu button; the folder list is a drawer over the documents (closed by default, closes after picking a folder or tapping beside it); page margins 8 px instead of 50 px (#76, #42, #41).
