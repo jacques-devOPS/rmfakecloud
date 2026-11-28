@@ -574,3 +574,77 @@ main h2 {
 .crumb-back {
   margin-right: 0.25rem;
 }
+
+// one line per item: long names end with "…", the full name is in the tooltip
+.filelist .filelist-cell,
+.filelist .filelist-header-cell {
+  min-width: 0;
+}
+.filelist-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.docs-main {
+  overflow-x: hidden;
+}
+.folder-head .navbar {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.folder-head .btn {
+  white-space: nowrap;
+}
+code {
+  overflow-wrap: anywhere;
+}
+
+.docs-backdrop {
+  display: none;
+}
+// narrow screens (phones, folded foldables)
+@media (max-width: 799px) {
+  // the 50 px page margins are for wide screens
+  .container-fluid {
+    margin: 0 8px;
+    width: calc(100vw - 16px) !important;
+  }
+  // tapping beside the drawer closes it
+  .docs-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    background: rgba(0, 0, 0, 0.4);
+  }
+  .docs-layout {
+    position: relative;
+    padding: 8px 0;
+  }
+  // the folder list is a drawer over the list
+  .docs-sidebar {
+    position: absolute;
+    z-index: 10;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(85vw, 320px) !important;
+    background: $background1;
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+    padding-top: 8px;
+  }
+  .docs-splitter {
+    display: none;
+  }
+  .docs-main {
+    padding: 0 8px;
+  }
+  .filelist .col-lastModified {
+    display: none !important;
+  }
+}
+@media (max-width: 479px) {
+  .filelist .col-metadata {
+    display: none !important;
+  }
+}

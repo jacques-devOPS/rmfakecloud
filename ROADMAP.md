@@ -90,13 +90,14 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 |---|---|
 | Approve the mockup | #22 |
 | Thumbnails in list and grid | #23 |
-| Long names truncated | #24 |
+| Long names truncated | done (#24) |
 | Integrations and Admin restyled | #25 |
 | Keyboard and game controller navigation | #62 |
-| Bug: narrow window hides the file list | #41 |
+| Bug: narrow window hides the file list | done (#41) |
+| Phones and foldables (Fold 8) | done (#76) |
 | Bug: action bar scrolls away; space unused | done (#65) |
-| Bug: navigation bar overflows | #42 |
-| Bug: double scrollbars | #43 |
+| Bug: navigation bar overflows | done (#42) |
+| Bug: double scrollbars | done (#43) |
 
 ## G. Cloud features
 
