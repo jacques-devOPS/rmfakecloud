@@ -105,6 +105,24 @@ with sync_playwright() as p:
     fa = find(t, "FolderA")["id"]
     check("move dialog moves several items", parent_of(t, "d2") == fa and parent_of(t, "d3") == fa)
 
+    # issue 85: a folder made with Create Folder in My Files accepts moved items
+    page.locator("button", has_text="Create Folder").click()
+    page.locator(".modal input[aria-label='Folder name']").fill("MadeHere")
+    page.locator(".modal button", has_text="Create").click(); page.wait_for_timeout(800)
+    raw = page.evaluate("async () => (await (await fetch('/ui/api/documents')).json())")
+    made = find(raw["Entries"], "MadeHere")
+    check("Create Folder in My Files creates the folder", made is not None)
+    page.locator(".filelist-item", has_text="d1-renamed").locator(".select-box").click()
+    page.locator("button", has_text="Move to…").click()
+    page.locator(".modal [role=option]", has_text="MadeHere").click()
+    page.locator(".modal button", has_text="Move here").click(); page.wait_for_timeout(800)
+    t = tree(page)["Entries"]
+    check("moving into it works", parent_of(t, "d1-renamed") == find(t, "MadeHere")["id"])
+    # put things back for the checks below
+    page.evaluate("async (id) => fetch('/ui/api/documents', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({documentId:id, parentId:''})})", find(t, "d1-renamed")["id"])
+    page.evaluate("async (id) => fetch('/ui/api/documents/' + id, {method:'DELETE'})", find(t, "MadeHere")["id"])
+    page.reload(); page.wait_for_selector(".filelist-item:has-text('d1-renamed')")
+
     # move dialog does not offer a folder inside the selection
     page.locator(".filelist-item", has_text="FolderA").locator(".select-box").click()
     page.locator("button", has_text="Move to…").click()

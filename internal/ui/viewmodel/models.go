@@ -171,7 +171,9 @@ func DocTreeFromRawMetadata(documents []*InternalDoc) *DocumentTree {
 			continue
 		}
 
-		log.Warn(d.Name, " parent not found: ", parent)
+		if d.Parent != "root" { // "root": folder made from the web before #85; shown at the top level
+			log.Warn(d.Name, " parent not found: ", parent)
+		}
 		rootEntries = append(rootEntries, entry)
 	}
 

@@ -54,7 +54,9 @@ export async function moveItems(entries, ids, targetFolderId) {
     try {
       await apiservice.updateDocument(id, { parentId: toParentId(targetFolderId) });
     } catch (e) {
-      failed.push(findEntry(entries, id)?.name || id);
+      // keep the server's reason (#86)
+      const reason = e && e.message ? ` (${e.message})` : "";
+      failed.push((findEntry(entries, id)?.name || id) + reason);
     }
   }
   return failed;
