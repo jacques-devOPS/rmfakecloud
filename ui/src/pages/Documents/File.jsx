@@ -34,6 +34,12 @@ import {
 import { pdfjs, Document, Page } from "react-pdf";
 
 const PREFS_KEY = "rmfc.viewer";
+// export menu: kept inside the window, not inside the toolbar, which scrolls sideways
+// on phones and would push the menu off screen
+const MENU_POPPER = {
+  strategy: "fixed",
+  modifiers: [{ name: "preventOverflow", options: { boundary: document.documentElement, rootBoundary: "viewport", padding: 4 } }],
+};
 const DEFAULT_PREFS = { layout: "single", fit: "page", pct: 100, thumbs: false, props: false };
 // pages rendered before and after the visible ones in continuous layout
 const RENDER_AHEAD = 2;
@@ -561,7 +567,7 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
               <AiOutlineDownload />
             </Dropdown.Toggle>
             {/* fixed: the toolbar scrolls sideways on phones and would clip the menu */}
-            <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+            <Dropdown.Menu popperConfig={MENU_POPPER}>
               <Dropdown.Header>Whole document</Dropdown.Header>
               <Dropdown.Item onClick={onDownloadPdf}>Download for reading anywhere (PDF)</Dropdown.Item>
               <Dropdown.Item onClick={onDownloadRmdoc}>Download for a reMarkable, editable (.rmdoc)</Dropdown.Item>

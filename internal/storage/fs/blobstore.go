@@ -192,7 +192,10 @@ func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID string, name, parent 
 			return err
 		}
 		if parent != nil {
+			p := normalizeParent(*parent)
+			parent = &p
 			if err := checkNewParent(tree, docID, *parent); err != nil {
+				log.Warnf("updateBlobDocument %s: refused: %v", docID, err)
 				return err
 			}
 		}
@@ -244,11 +247,23 @@ func (fs *FileSystemStorage) UpdateBlobDocument(uid, docID string, name, parent 
 
 // checkNewParent refuses a parent that is not a folder, and moving a folder
 // into itself or one of its own subfolders
+// webRootID is the web page's name for My Files. On the tablet and in the sync data,
+// My Files is the empty parent. Folders created from the web before this was handled
+// were stored with "root" as parent; they are read as top-level folders.
+const webRootID = "root"
+
+func normalizeParent(parent string) string {
+	if parent == webRootID {
+		return ""
+	}
+	return parent
+}
+
 func checkNewParent(tree *models.HashTree, docID, parent string) error {
 	if parent == "" || parent == "trash" {
 		return nil
 	}
-	for id, hops := parent, 0; id != "" && id != "trash"; hops++ {
+	for id, hops := parent, 0; id != "" && id != "trash" && id != webRootID; hops++ {
 		if id == docID {
 			return errors.New("cannot move a folder into itself")
 		}
@@ -283,6 +298,7 @@ func (fs *FileSystemStorage) DeleteBlobDocument(uid, docID string) (err error) {
 
 // CreateBlobFolder creates a new folder
 func (fs *FileSystemStorage) CreateBlobFolder(uid, foldername, parent string) (doc *storage.Document, err error) {
+	parent = normalizeParent(parent)
 	docID := uuid.New().String()
 	tree, err := fs.GetCachedTree(uid)
 	if err != nil {
@@ -391,6 +407,7 @@ func updateTree(tree *models.HashTree, storage *LocalBlobStorage, treeMutation f
 
 // CreateBlobDocument creates a new document
 func (fs *FileSystemStorage) CreateBlobDocument(uid, filename, parent string, stream io.Reader) (doc *storage.Document, err error) {
+	parent = normalizeParent(parent)
 	ext := path.Ext(filename)
 	switch ext {
 	case storage.EpubFileExt, storage.PdfFileExt, storage.RmDocFileExt:
