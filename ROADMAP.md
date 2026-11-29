@@ -46,6 +46,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Quick rename: from the viewer, right-click in the list | done (#39) |
 | Health check: orphaned items and stub files | #8 |
 | Restore from trash to the original folder | #33 |
+| Bug: folders made in My Files had a missing parent; moves into them failed | done (#85) |
+| Bug: error messages hid the server's reason | done (#86) |
 | Move dialog: create a new folder from it | #67 |
 
 ## C. Viewer
@@ -69,7 +71,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
-| Research: notebook edited on the tablet and on the web between syncs | #15 |
+| Sync test: notebook changed on the tablet and on the web between syncs | #15 |
 | Export pages: one page or a selection as its own PDF, or as a new document in the library; PDF and notebooks | done (#16); PNG later |
 | Cut, copy and paste pages | #17 |
 | Delete, reorder, duplicate pages; insert a blank page | #18 |
@@ -92,6 +94,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Thumbnails in list and grid | done (#23) |
 | Long names truncated | done (#24) |
 | Integrations and Admin restyled | #25 |
+| Research: slow on an older Galaxy Tab | #87 |
 | Keyboard and game controller navigation | #62 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
