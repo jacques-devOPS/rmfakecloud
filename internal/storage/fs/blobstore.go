@@ -291,9 +291,14 @@ func (fs *FileSystemStorage) DeleteBlobDocument(uid, docID string) (err error) {
 
 	blobStorage := fs.BlobStorage(uid)
 
-	return updateTree(tree, blobStorage, func(t *models.HashTree) error {
+	err = updateTree(tree, blobStorage, func(t *models.HashTree) error {
 		return tree.Remove(docID)
 	})
+	if err == nil {
+		// the document is gone for good: so is its thumbnail (moving to the trash keeps it)
+		fs.pruneThumbnails(uid)
+	}
+	return err
 }
 
 // CreateBlobFolder creates a new folder

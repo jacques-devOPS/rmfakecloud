@@ -11,6 +11,7 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
+	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/ddvk/rmfakecloud/internal/integrations"
 	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -341,6 +342,34 @@ func (app *ReactAppWrapper) getDocumentMetadata(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, info)
+}
+
+// getThumbnail serves the thumbnail a browser made for this document (#91); 404 when none
+func (app *ReactAppWrapper) getThumbnail(c *gin.Context) {
+	data, err := app.getBackend(c).GetThumbnail(userID(c), common.ParamS(docIDParam, c))
+	if err != nil {
+		if !errors.Is(err, fs.ErrNoThumbnail) {
+			log.Warn("thumbnail: ", err)
+		}
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", "private, no-cache")
+	c.Data(http.StatusOK, "image/jpeg", data)
+}
+
+// putThumbnail stores a thumbnail made by a browser so other devices can reuse it
+func (app *ReactAppWrapper) putThumbnail(c *gin.Context) {
+	data, err := io.ReadAll(io.LimitReader(c.Request.Body, fs.MaxThumbnailSize+1))
+	if err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	if err := app.getBackend(c).PutThumbnail(userID(c), common.ParamS(docIDParam, c), data); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // move rename
