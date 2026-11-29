@@ -1,4 +1,4 @@
-// Page-1 thumbnails drawn in the browser (issue 23).
+// Page-1 thumbnails drawn in the browser (issue 23), shared through the server (issue 91).
 // The tablet does not upload its own thumbnails, so: ask the server for page 1 only,
 // draw it with pdf.js (already loaded for the viewer), keep a small JPEG in the
 // browser's cache, keyed by document and modification time.
@@ -44,13 +44,34 @@ async function draw(id) {
   }
 }
 
+const thumbUrl = (id) => `/ui/api/documents/${encodeURIComponent(id)}/thumbnail`;
+
+async function fetchShared(id) {
+  try {
+    const r = await fetch(thumbUrl(id));
+    return r.ok ? await r.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+// give the server a copy so other devices do not draw it again; failure is harmless
+function share(id, jpeg) {
+  fetch(thumbUrl(id), { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: jpeg }).catch(() => {});
+}
+
 async function load(id, modified) {
   const cache = await openCache();
   const key = keyOf(id, modified);
   const hit = cache && (await cache.match(key));
   if (hit) return URL.createObjectURL(await hit.blob());
-  const jpeg = await draw(id);
-  if (!jpeg) return null;
+  // made earlier by this or another device and kept by the server (#91)
+  let jpeg = await fetchShared(id);
+  if (!jpeg) {
+    jpeg = await draw(id);
+    if (!jpeg) return null;
+    share(id, jpeg);
+  }
   if (cache) {
     // drop thumbnails of older versions of this document
     for (const req of await cache.keys()) {
