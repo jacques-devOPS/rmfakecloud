@@ -4,12 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 
-	"github.com/juruen/rmapi/encoding/rm"
+	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/sirupsen/logrus"
-	"github.com/unidoc/unipdf/v3/annotator"
 	"github.com/unidoc/unipdf/v3/contentstream"
-	"github.com/unidoc/unipdf/v3/contentstream/draw"
 	"github.com/unidoc/unipdf/v3/core"
 	"github.com/unidoc/unipdf/v3/creator"
 	pdf "github.com/unidoc/unipdf/v3/model"
@@ -26,6 +25,7 @@ type PdfGenerator struct {
 	options   PdfGeneratorOptions
 	pdfReader *pdf.PdfReader
 	template  bool
+	fonts     textFonts
 }
 
 type PdfGeneratorOptions struct {
@@ -34,15 +34,12 @@ type PdfGeneratorOptions struct {
 	AnnotationsOnly bool //export the annotations without the background/pdf
 }
 
-func normalized(p1 rm.Point, ratioX float64) (float64, float64) {
-	return float64(p1.X) * ratioX, float64(p1.Y) * ratioX
-}
-
 func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGeneratorOptions) (err error) {
 
 	p.options = options
 
-	if len(zip.Pages) == 0 {
+	if len(zip.Pages) == 0 || zip.PayloadReader != nil && !zip.drawn() {
+		// nothing drawn: hand back the original file untouched
 		if zip.PayloadReader != nil {
 			_, err := io.Copy(output, zip.PayloadReader)
 			return err
@@ -67,94 +64,64 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		c.SetOutlineTree(outlines)
 	}
 
-	for i, pageAnnotations := range zip.Pages {
-		hasContent := pageAnnotations.Data != nil
+	dev := zip.Device
+	if dev.DPI == 0 {
+		dev = rmformat.DeviceRM2
+	}
+	for i := range zip.Pages {
+		rp := zip.page(i)
+		hasContent := !rp.Empty()
 
 		// do not add a page when there are no annotations
 		if !p.options.AllPages && !hasContent {
 			continue
 		}
 
-		page, err := p.addBackgroundPage(c, i+1)
-		if err != nil {
-			return err
+		// notebook pages (no pdf behind) have the size of the device screen,
+		// grown to fit content written below or beside it
+		dpi := rmformat.DeviceRM2.DPI
+		if p.template && (rp == nil || !rp.Fit) {
+			dpi = dev.DPI
+			w, h := dev.Width, dev.Height
+			if hasContent {
+				xMin, xMax, yMax := rp.Bounds()
+				w = math.Max(w, 2*math.Max(-xMin, xMax))
+				h = math.Max(h, yMax)
+			}
+			c.SetPageSize(creator.PageSize{w * 72 / dpi, h * 72 / dpi})
+		} else if p.template {
+			c.SetPageSize(rmPageSize)
 		}
 
-		ratio := c.Height() / c.Width()
-
-		var scale float64
-		if ratio < 1.33 {
-			scale = c.Width() / DeviceWidth
-		} else {
-			scale = c.Height() / DeviceHeight
+		page, err := p.addBackgroundPage(c, zip.Pages[i].DocPage+1)
+		if err != nil {
+			return err
 		}
 		if page == nil {
-			logrus.Fatal("page is null")
-		}
-
-		if err != nil {
-			return err
+			return errors.New("page is null")
 		}
 		if !hasContent {
 			continue
 		}
 
-		contentCreator := contentstream.NewContentCreator()
-		contentCreator.Add_q()
-
-		for _, layer := range pageAnnotations.Data.Layers {
-			for _, line := range layer.Lines {
-				if len(line.Points) < 1 {
-					continue
-				}
-				if line.BrushType == rm.Eraser || line.BrushType == rm.EraseArea {
-					continue
-				}
-
-				if line.BrushType == rm.HighlighterV5 {
-					last := len(line.Points) - 1
-					x1, y1 := normalized(line.Points[0], scale)
-					x2, _ := normalized(line.Points[last], scale)
-					// make horizontal lines only, use y1
-					width := scale * 30
-					y1 += width / 2
-
-					lineDef := annotator.LineAnnotationDef{X1: x1 - 1, Y1: c.Height() - y1, X2: x2, Y2: c.Height() - y1}
-					lineDef.LineColor = pdf.NewPdfColorDeviceRGB(1.0, 1.0, 0.0) //yellow
-					lineDef.Opacity = 0.5
-					lineDef.LineWidth = width
-					ann, err := annotator.CreateLineAnnotation(lineDef)
-					if err != nil {
-						return err
-					}
-					page.AddAnnotation(ann)
-				} else {
-					path := draw.NewPath()
-					for i := 0; i < len(line.Points); i++ {
-						x1, y1 := normalized(line.Points[i], scale)
-						path = path.AppendPoint(draw.NewPoint(x1, c.Height()-y1))
-					}
-
-					contentCreator.Add_w(float64(line.BrushSize / 10))
-
-					switch line.BrushColor {
-					case rm.Black:
-						contentCreator.Add_rg(1.0, 1.0, 1.0)
-					case rm.White:
-						contentCreator.Add_rg(0.0, 0.0, 0.0)
-					case rm.Grey:
-						contentCreator.Add_rg(0.8, 0.8, 0.8)
-					}
-
-					//TODO: use bezier
-					draw.DrawPathWithCreator(path, contentCreator)
-
-					contentCreator.Add_S()
-				}
+		d := &pageDrawer{cc: contentstream.NewContentCreator(), page: page, width: c.Width(), height: c.Height(), fonts: &p.fonts}
+		if rp.Fit {
+			// the v3/v5 screen scaled to fit the page, x from the left edge
+			d.scale = c.Height() / rp.Height
+			if c.Height()/c.Width() < 1.33 {
+				d.scale = c.Width() / rp.Width
 			}
+		} else {
+			d.scale = 72 / dpi
+			d.originX = c.Width() / 2
 		}
-		contentCreator.Add_Q()
-		drawingOperations := contentCreator.Operations().String()
+		d.cc.Add_q()
+		if err := d.draw(rp); err != nil {
+			return err
+		}
+		d.cc.Add_Q()
+
+		drawingOperations := d.cc.Operations().String()
 		pageContentStreams, err := page.GetAllContentStreams()
 		if err != nil {
 			return err
@@ -164,6 +131,7 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		page.SetContentStreams(wrapper, core.NewFlateEncoder())
 	}
 
+	p.fonts.subset()
 	return c.Write(output)
 }
 
@@ -202,7 +170,8 @@ func (p *PdfGenerator) initBackgroundPages(r io.ReadSeeker) error {
 func (p *PdfGenerator) addBackgroundPage(c *creator.Creator, pageNum int) (*pdf.PdfPage, error) {
 	var page *pdf.PdfPage
 
-	if !p.template && !p.options.AnnotationsOnly {
+	// pageNum 0: page inserted on the tablet, no page of the original behind it
+	if !p.template && !p.options.AnnotationsOnly && pageNum > 0 {
 		tmpPage, err := p.pdfReader.GetPage(pageNum)
 		if err != nil {
 			return nil, err
