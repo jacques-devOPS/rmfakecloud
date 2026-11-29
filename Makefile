@@ -45,7 +45,7 @@ run: $(ASSETS)
 
 $(ASSETS): $(UIFILES) ui/pnpm-lock.yaml
 	#@cp ui/node_modules/pdfjs-dist/build/pdf.worker.js ui/public/
-	$(PNPM) build
+	cd ui; VITE_APP_VERSION=$(VERSION) pnpm build
 	@#remove unneeded stuff, todo: eject
 	@rm ui/build/service-worker.js ui/build/precache-manifest* ui/build/asset-manifest.json 2> /dev/null || true
 

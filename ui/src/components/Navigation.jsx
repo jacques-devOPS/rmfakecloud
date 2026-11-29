@@ -20,6 +20,9 @@ const NavigationBar = () => {
         <Navbar.Brand>
           <Nav.Link as={NavLink} to="/">
             rmfakecloud
+            <small className="text-muted ms-2" data-testid="version">
+              {import.meta.env.VITE_APP_VERSION || "dev"}
+            </small>
           </Nav.Link>
         </Navbar.Brand>
         <Navbar.Toggle />
