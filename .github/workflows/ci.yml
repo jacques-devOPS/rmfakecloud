@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, rebuild]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Web build
+        run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$(git describe --tags --always) pnpm build
+      - name: Go build
+        run: go build -ldflags "-X main.version=$(git describe --tags --always)" -o rmfakecloud ./cmd/rmfakecloud
+      - name: Go test
+        run: go test ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rmfakecloud
+          path: rmfakecloud
+      - name: Lines added (excluding tests and docs)
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --numstat origin/${{ github.base_ref }}...HEAD -- . \
+            ':!test/**' ':!**/*_test.go' ':!*.md' ':!.github/ISSUE_TEMPLATE/**' ':!ui/pnpm-lock.yaml' \
+            | awk '{a+=$1; d+=$2} END {printf "Added: %d  Removed: %d  Net: %d\n", a, d, a-d}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rmfakecloud
+      - run: chmod +x rmfakecloud
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: test/e2e/package-lock.json
+      - name: Install Playwright
+        run: cd test/e2e && npm ci --no-audit --no-fund && npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser tests
+        run: cd test/e2e && npx playwright test --project=${{ matrix.browser }}
+        env:
+          RMFAKECLOUD_BIN: ${{ github.workspace }}/rmfakecloud
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: report-${{ matrix.browser }}
+          path: test/e2e/test-results
