@@ -400,7 +400,7 @@ func readLinePoints(reader *TaggedBlockReader, version uint8) ([]Point, error) {
 		pointSize = PointSizeV1
 	}
 
-	if int64(subblockLen) > MaxAlloc {
+	if int64(subblockLen) > MaxAlloc || int64(subblockLen) > reader.RemainingInBlock() {
 		return nil, fmt.Errorf("points subblock of %d bytes out of range", subblockLen)
 	}
 	numPoints := int(subblockLen) / pointSize

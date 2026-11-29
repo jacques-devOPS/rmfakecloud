@@ -163,3 +163,21 @@ func FuzzDecode(f *testing.F) {
 		}
 	})
 }
+
+// crafted files from the review of #95: each must return quickly
+func TestCraftedFiles(t *testing.T) {
+	for name, wantPaths := range map[string]int{"selfparent.rm": 0, "fanout.rm": 1, "alloc.rm": 0, "nan.rm": 0} {
+		start := time.Now()
+		p, err := Decode(read(t, name), Options{})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(p.Paths) != wantPaths || !p.Valid() {
+			t.Errorf("%s: %d paths, valid %v; want %d", name, len(p.Paths), p.Valid(), wantPaths)
+		}
+		if d := time.Since(start); d > 2*time.Second {
+			t.Errorf("%s: took %v", name, d)
+		}
+	}
+}

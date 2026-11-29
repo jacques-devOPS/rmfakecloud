@@ -6,6 +6,7 @@ package rmformat
 
 import (
 	"bytes"
+	"errors"
 	"math"
 
 	"github.com/ddvk/rmfakecloud/internal/rmscene"
@@ -26,10 +27,12 @@ func (v6) Decode(data []byte, o Options) (*Page, error) {
 		o.DPI = DeviceRM2.DPI
 	}
 	text := layoutText(scene.RootText, o.DPI)
-	b := &v6Builder{page: &Page{Version: 6}, text: text, dpi: o.DPI}
+	b := &v6Builder{page: &Page{Version: 6}, text: text, dpi: o.DPI, seen: map[*rmscene.Group]bool{}}
 	b.drawText()
 	if scene.Root != nil {
-		b.group(scene.Root, 0, 0)
+		if err := b.group(scene.Root, 0, 0, 0); err != nil {
+			return nil, err
+		}
 	}
 	return b.page, nil
 }
@@ -38,33 +41,50 @@ type v6Builder struct {
 	page *Page
 	text *textLayout
 	dpi  float64
+	seen map[*rmscene.Group]bool // a group is drawn once, even if listed in several or its own parents
+	work int                     // items visited; bounded by maxSceneItems
 }
+
+const (
+	maxGroupDepth = 64
+	maxSceneItems = 1 << 20
+)
 
 // pt converts a length in pt to screen units
 func (b *v6Builder) pt(v float64) float64 { return v * b.dpi / 72 }
 
 func (b *v6Builder) add(p Path) { b.page.Paths = append(b.page.Paths, p) }
 
-func (b *v6Builder) group(g *rmscene.Group, offX, offY float64) {
-	if g == nil || !g.Visible.Value || g.Children == nil {
-		return
+func (b *v6Builder) group(g *rmscene.Group, offX, offY float64, depth int) error {
+	if g == nil || !g.Visible.Value || g.Children == nil || b.seen[g] {
+		return nil
+	}
+	b.seen[g] = true
+	if depth > maxGroupDepth {
+		return errors.New("groups nested too deep")
 	}
 	ax, ay := b.text.groupAnchor(g)
 	offX += ax
 	offY += ay
 	for _, item := range g.Children.Ordered() {
+		if b.work++; b.work > maxSceneItems {
+			return errors.New("too many items")
+		}
 		if item.DeletedLength > 0 || item.Value == nil {
 			continue
 		}
 		switch v := item.Value.(type) {
 		case *rmscene.Group:
-			b.group(v, offX, offY)
+			if err := b.group(v, offX, offY, depth+1); err != nil {
+				return err
+			}
 		case *rmscene.Line:
 			b.line(v, offX, offY)
 		case *rmscene.GlyphRange:
 			b.glyph(v, offX, offY)
 		}
 	}
+	return nil
 }
 
 // line adds a stroke as consecutive segments, each with the width, colour and

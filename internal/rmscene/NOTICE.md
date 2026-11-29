@@ -9,4 +9,4 @@ Local changes:
 - text items: inline formatting codes (bold/italic), as in rmscene `read_string_with_format`
 - glyph ranges (text highlights on pdf/epub pages), as in rmscene `glyph_range_from_stream`
 - `HasTag`, styles `Checkbox2*`/`Numbered2`, and `CrdtSequence.Ordered` (port of rmscene `toposort_items`)
-- lengths read from the file are capped (`MaxAlloc`) before allocating
+- lengths read from the file are capped (`MaxAlloc`, and the bytes left in the block) before allocating

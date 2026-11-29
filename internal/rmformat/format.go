@@ -95,25 +95,53 @@ func (p *Page) Bounds() (xMin, xMax, yMax float64) {
 	return
 }
 
-// Valid reports whether every coordinate and size is finite and within range.
-func (p *Page) Valid() bool {
-	ok := func(v float64) bool { return !math.IsNaN(v) && math.Abs(v) <= coordLimit }
-	for _, path := range p.Paths {
-		if !ok(path.Width) || !ok(path.Opacity) {
-			return false
-		}
-		for _, pt := range path.Points {
-			if !ok(pt.X) || !ok(pt.Y) {
-				return false
-			}
-		}
+func inRange(v float64) bool { return math.Abs(v) <= coordLimit } // false for NaN and Inf
+
+func (path Path) valid() bool {
+	if !inRange(path.Width) || !inRange(path.Opacity) {
+		return false
 	}
-	for _, t := range p.Text {
-		if !ok(t.X) || !ok(t.Y) || !ok(t.Size) {
+	for _, pt := range path.Points {
+		if !inRange(pt.X) || !inRange(pt.Y) {
 			return false
 		}
 	}
 	return true
+}
+
+func (t TextRun) valid() bool { return inRange(t.X) && inRange(t.Y) && inRange(t.Size) }
+
+// Valid reports whether every coordinate and size is finite and within range.
+func (p *Page) Valid() bool {
+	for _, path := range p.Paths {
+		if !path.valid() {
+			return false
+		}
+	}
+	for _, t := range p.Text {
+		if !t.valid() {
+			return false
+		}
+	}
+	return true
+}
+
+// dropInvalid removes paths and text runs out of range; returns how many
+func (p *Page) dropInvalid() int {
+	n := len(p.Paths) + len(p.Text)
+	paths, text := p.Paths[:0], p.Text[:0]
+	for _, path := range p.Paths {
+		if path.valid() {
+			paths = append(paths, path)
+		}
+	}
+	for _, t := range p.Text {
+		if t.valid() {
+			text = append(text, t)
+		}
+	}
+	p.Paths, p.Text = paths, text
+	return n - len(paths) - len(text)
 }
 
 // Options carries what a decoder needs besides the file.
@@ -166,6 +194,11 @@ func Decode(data []byte, o Options) (*Page, error) {
 	}
 	if d, ok := registry[v]; ok {
 		p, err := attempt(d, data, o)
+		if err == nil {
+			if n := p.dropInvalid(); n > 0 {
+				log.Warnf("rm version %d: %d items with coordinates out of range left out", v, n)
+			}
+		}
 		if err != nil {
 			return nil, fmt.Errorf("version %d: %w", v, err)
 		}

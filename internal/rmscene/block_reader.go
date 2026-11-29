@@ -87,6 +87,7 @@ func (tbr *TaggedBlockReader) ReadBlock() (*BlockInfo, error) {
 	// Use a buffer size equal to the block size to avoid issues
 	tbr.reader = bufio.NewReaderSize(tbr.limitedReader, 4096)
 	tbr.data = NewDataStream(tbr.reader)
+	tbr.data.remaining = tbr.RemainingInBlock
 
 	return tbr.currentBlock, nil
 }

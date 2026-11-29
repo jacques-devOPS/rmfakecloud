@@ -12,6 +12,9 @@ const HeaderV6 = "reMarkable .lines file, version=6          "
 // DataStream provides low-level reading of remarkable v6 file format
 type DataStream struct {
 	reader io.Reader
+	// remaining, when set, returns the bytes left to read; lengths read
+	// from the file must fit in it
+	remaining func() int64
 }
 
 // NewDataStream creates a new DataStream
@@ -36,7 +39,7 @@ const MaxAlloc = 64 << 20
 
 // ReadBytes reads exactly n bytes
 func (ds *DataStream) ReadBytes(n int) ([]byte, error) {
-	if n < 0 || n > MaxAlloc {
+	if n < 0 || n > MaxAlloc || ds.remaining != nil && int64(n) > ds.remaining() {
 		return nil, fmt.Errorf("length %d out of range", n)
 	}
 	buf := make([]byte, n)
