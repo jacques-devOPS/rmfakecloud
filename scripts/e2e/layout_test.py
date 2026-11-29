@@ -55,6 +55,12 @@ with sync_playwright() as p:
     pg.get_by_title("Show the folder list").click(); pg.wait_for_timeout(300)
     check("expand shows the sidebar and its tree", pg.locator(".docs-sidebar").is_visible() and pg.locator("[role=treeitem]", has_text="My Files").count() == 1)
 
+    # issue 90: the tree library's hidden top node never reaches the address bar
+    pg.goto(BASE + "/documents/__REACT_ARBORIST_INTERNAL_ROOT__"); pg.wait_for_selector("text=lay45")
+    check("hidden tree node address shows My Files", "__REACT" not in pg.url and pg.locator(".filelist-item").count() > 40)
+    crumbs = [c.strip() for c in pg.locator(".folder-head .navbar").first.locator("button").all_inner_texts()]
+    check(f"breadcrumb has no empty entry ({crumbs})", "" not in crumbs)
+
     # issue 83: grid view — checkboxes in their items, select all
     pg.set_viewport_size({"width": 1300, "height": 700})
     pg.goto(BASE + "/documents"); pg.wait_for_selector("text=lay45")

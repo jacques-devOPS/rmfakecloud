@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-29 — #90 hidden tree node in the address, #91 thumbnails drawn again on every device (both fixed in PR #92).
 - 2026-11-29 — #85 folders made in My Files had a missing parent, #86 error messages hid the reason, #88 phone export menu (all fixed in PR #89). #87 slow on an older Galaxy Tab (data needed). #8 health check extended. #15 renamed "Sync test".
 - 2026-11-28 — #83 grid checkboxes float, no select all (fixed in PR #84).
 - 2026-11-28 — From the Fold 8 test of a654827: #78 phone follow-ups (fixed in PR #80), #79 drawer cuts the top row. #23 thumbnails scheduled after the phone fixes.
@@ -25,6 +26,11 @@ New or changed issues, not yet built.
 - 2026-11-28 — #33 restore from trash to the original folder.
 
 ## 2026-11-29
+
+### PR #92 — Thumbnails shared between devices; hidden tree node fixed
+- A thumbnail drawn by one browser is kept on the server (~10 KB JPEG next to the document) and reused by every other device and browser; the browser's own cache stays the first level (#91).
+- Kept while the pages are unchanged (renaming or moving does not redraw); removed when the document is deleted for good, kept while it is in the trash.
+- The folder tree's hidden top node no longer reaches the address bar or the breadcrumb; `/documents/__REACT_ARBORIST_INTERNAL_ROOT__` opens My Files (#90).
 
 ### PR #89 — Folders made in My Files; error reasons; phone export menu
 - Folders created with Create Folder in My Files were stored with a parent that does not exist ("root"); moving items into them failed. New folders are stored correctly, and folders made before the fix work as destinations (#85).

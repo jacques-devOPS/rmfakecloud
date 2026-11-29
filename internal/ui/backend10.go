@@ -8,6 +8,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/messages"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	log "github.com/sirupsen/logrus"
@@ -38,6 +39,15 @@ func (d *backend10) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
 // ExportRmDocPages: not available with the old sync protocol
 func (d *backend10) ExportRmDocPages(uid, docID, spec, name string) ([]byte, error) {
 	return nil, models.ErrExtractNotSupported
+}
+
+// thumbnails are not kept with the old sync protocol; browsers keep their own
+func (d *backend10) GetThumbnail(uid, docID string) ([]byte, error) {
+	return nil, fs.ErrNoThumbnail
+}
+
+func (d *backend10) PutThumbnail(uid, docID string, jpeg []byte) error {
+	return nil
 }
 
 func (d *backend10) Sync(uid string) {

@@ -55,6 +55,14 @@ func (b *backend15) ExportRmDocPages(uid, docID, spec, name string) ([]byte, err
 	return b.blobHandler.ExportRmDocPages(uid, docID, spec, name)
 }
 
+func (b *backend15) GetThumbnail(uid, docID string) ([]byte, error) {
+	return b.blobHandler.GetThumbnail(uid, docID)
+}
+
+func (b *backend15) PutThumbnail(uid, docID string, jpeg []byte) error {
+	return b.blobHandler.PutThumbnail(uid, docID, jpeg)
+}
+
 func (b *backend15) Sync(uid string) {
 	b.h.NotifySync(uid, uuid.NewString())
 }

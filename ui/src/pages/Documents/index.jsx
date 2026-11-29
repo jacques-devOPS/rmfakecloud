@@ -17,6 +17,7 @@ import styles from "./Documents.module.scss";
 import { dropOnFolder, foldersOnly } from "./documentActions";
 
 const SIDEBAR_OPEN_KEY = "rmfc.sidebar.open";
+const TREE_ROOT = "__REACT_ARBORIST_INTERNAL_ROOT__";
 // narrow screens (phones, folded foldables): the folder list is a drawer over the list
 const NARROW = "(max-width: 799px)";
 const isNarrow = () => window.matchMedia && window.matchMedia(NARROW).matches;
@@ -92,6 +93,8 @@ export default function DocumentList() {
   // select from the tree (a react-arborist node) or from the file list (a plain
   // item, given its folder chain here for the breadcrumb)
   const onSelect = (item) => {
+    // the tree library's hidden top node stands for My Files (#90)
+    if (item && item.id === TREE_ROOT) item = nodeFor("root");
     let node = item;
     if (node && typeof node.toggle !== 'function') {
       node = nodeFor(item.id) || item;
@@ -252,6 +255,10 @@ export default function DocumentList() {
     if (!entries.length || !itemId || initialSelectionSet) {
       return;
     }
+    if (itemId === TREE_ROOT) {
+      history.replace('/documents');
+      return;
+    }
 
     // Find the item in our data
     const result = findItemInEntries(entries, itemId);
@@ -304,7 +311,7 @@ export default function DocumentList() {
       if (action !== "POP") return;
       const m = location.pathname.match(/^\/documents\/([^/]+)/);
       const { nodeFor: find, selected: current } = latest.current;
-      const node = find(m ? m[1] : "root");
+      const node = find(m && m[1] !== TREE_ROOT ? m[1] : "root");
       if (!node || (current && current.id === node.id)) return;
       setFocusId(current && current.isLeaf && !node.isLeaf ? current.id : null);
       setSelected(node);
