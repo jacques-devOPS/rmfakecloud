@@ -651,6 +651,13 @@ code {
   .viewer-toolbar .tb-spacer {
     display: none;
   }
+  // export menu: never wider than the screen; long items wrap
+  .viewer-toolbar .dropdown-menu {
+    max-width: calc(100vw - 16px);
+  }
+  .viewer-toolbar .dropdown-item {
+    white-space: normal;
+  }
   // long document names end with "…" in the breadcrumb
   .crumb-name {
     max-width: 100%;
