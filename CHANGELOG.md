@@ -6,6 +6,7 @@ Changes to this copy of rmfakecloud, newest first. The version shown in the web 
 
 New or changed issues, not yet built.
 
+- 2026-11-29 — #85 folders made in My Files had a missing parent, #86 error messages hid the reason, #88 phone export menu (all fixed in PR #89). #87 slow on an older Galaxy Tab (data needed). #8 health check extended. #15 renamed "Sync test".
 - 2026-11-28 — #83 grid checkboxes float, no select all (fixed in PR #84).
 - 2026-11-28 — From the Fold 8 test of a654827: #78 phone follow-ups (fixed in PR #80), #79 drawer cuts the top row. #23 thumbnails scheduled after the phone fixes.
 - 2026-11-28 — #69 back to the folder (built in PR #71). #70 left edge cut: closed, probably screenshot cropping. #53 traced to the Print to E-Paper extension (print-to-remarkable#2). #17 includes inserting pages from a PDF or .rmdoc. #15: test steps written in the issue.
@@ -22,6 +23,13 @@ New or changed issues, not yet built.
 - 2026-11-28 — #16 widened: save a single page as its own PDF, for PDFs and notebooks.
 - 2026-11-28 — #37 research: tablet SSH features from the web interface.
 - 2026-11-28 — #33 restore from trash to the original folder.
+
+## 2026-11-29
+
+### PR #89 — Folders made in My Files; error reasons; phone export menu
+- Folders created with Create Folder in My Files were stored with a parent that does not exist ("root"); moving items into them failed. New folders are stored correctly, and folders made before the fix work as destinations (#85).
+- A refused move now shows the server's reason next to each name; refused moves are logged on the server (#86).
+- Phone: the export menu is never wider than the screen and stays inside it (#88).
 
 ## 2026-11-28
 

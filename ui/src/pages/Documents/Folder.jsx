@@ -13,7 +13,7 @@ import UploadButton from "./Upload"
 import FileList from "./FileList";
 import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
-import { TRASH_ID, acceptsDrop, dropOnFolder, findEntry, folderList, hasFiles, isInside, moveItems, readDrop, saveBlob, toItem } from "./documentActions";
+import { TRASH_ID, toParentId, acceptsDrop, dropOnFolder, findEntry, folderList, hasFiles, isInside, moveItems, readDrop, saveBlob, toItem } from "./documentActions";
 
 export default function Folder({ selection, onSelect, onUpdate, entries, focusId }) {
   const [listStyle, setListStyle] = useState("list");
@@ -64,7 +64,7 @@ export default function Folder({ selection, onSelect, onUpdate, entries, focusId
   const onCreateFolderClick = async () => {
     if (!folderName.trim()) return;
     try {
-      await apiservice.createFolder({ name: folderName.trim(), parentId: selection.id });
+      await apiservice.createFolder({ name: folderName.trim(), parentId: toParentId(selection.id) });
       setFolderName("");
       setShowCreateFolder(false);
       onUpdate();
