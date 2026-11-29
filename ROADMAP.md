@@ -48,6 +48,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Restore from trash to the original folder | #33 |
 | Bug: folders made in My Files had a missing parent; moves into them failed | done (#85) |
 | Bug: error messages hid the server's reason | done (#86) |
+| Bug: hidden tree node in the address bar | done (#90) |
 | Move dialog: create a new folder from it | #67 |
 
 ## C. Viewer
@@ -92,6 +93,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 |---|---|
 | Approve the mockup | #22 |
 | Thumbnails in list and grid | done (#23) |
+| Thumbnails shared between devices | done (#91) |
 | Long names truncated | done (#24) |
 | Integrations and Admin restyled | #25 |
 | Research: slow on an older Galaxy Tab | #87 |
