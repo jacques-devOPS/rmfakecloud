@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main, rebuild]
@@ -23,10 +26,12 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Version
+        run: echo "VERSION=$(git describe --tags --always ${{ github.event.pull_request.head.sha || github.sha }})" >> "$GITHUB_ENV"
       - name: Web build
-        run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$(git describe --tags --always) pnpm build
+        run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$VERSION pnpm build
       - name: Go build
-        run: go build -ldflags "-X main.version=$(git describe --tags --always)" -o rmfakecloud ./cmd/rmfakecloud
+        run: go build -ldflags "-X main.version=$VERSION" -o rmfakecloud ./cmd/rmfakecloud
       - name: Go test
         run: go test ./...
       - uses: actions/upload-artifact@v4
@@ -37,7 +42,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git diff --numstat origin/${{ github.base_ref }}...HEAD -- . \
-            ':!test/**' ':!**/*_test.go' ':!*.md' ':!.github/ISSUE_TEMPLATE/**' ':!ui/pnpm-lock.yaml' \
+            ':!test/**' ':!**/*_test.go' ':!*.md' ':!.github/ISSUE_TEMPLATE/**' ':!ui/pnpm-lock.yaml' ':!internal/rmscene/**' \
             | awk '{a+=$1; d+=$2} END {printf "Added: %d  Removed: %d  Net: %d\n", a, d, a-d}' | tee -a "$GITHUB_STEP_SUMMARY"
 
   browser:

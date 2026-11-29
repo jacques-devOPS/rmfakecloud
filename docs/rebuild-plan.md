@@ -47,13 +47,13 @@ Budgets exclude tests and the copied parser (`internal/rmscene`, MIT, ~2,100 lin
 ## P1 — Process and CI
 
 - **User sees:** the build version in the navigation bar; failed jobs no longer email.
-- **Approach:** remove the four upstream workflows that cannot run here (mkdocs, CodeQL,
-  Docker Hub, release). One workflow: Go build and test, web build, browser tests in
+- **Approach:** remove the five upstream workflows that cannot run here (Go on master, mkdocs,
+  CodeQL, Docker Hub, release). One workflow: Go build and test, web build, browser tests in
   Chrome, Firefox and WebKit, with a line count per pull request. Version from git at build
   time. Issue templates. README section on this copy.
 - **Files:** `.github/workflows/*`, `.github/ISSUE_TEMPLATE/*`, `Dockerfile` (Node 24,
-  version), `ui/vite.config.ts`, `ui/src/components/Navigation.jsx`, `README.md`.
-- **Removes:** 4 workflows.
+  version), `Makefile`, `ui/src/components/Navigation.jsx`, `test/e2e/*`, `README.md`.
+- **Removes:** 5 workflows and the CodeQL config.
 - **Budget:** 120 lines (workflow and version), docs not counted.
 - **Tests:** the workflow itself; a deliberately failing test blocks a pull request.
 
