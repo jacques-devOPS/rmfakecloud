@@ -1,5 +1,14 @@
 # rmfakecloud
 
+> **About this copy.** A personal copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud),
+> rebuilt from upstream one reviewed change at a time (see [docs/rebuild-plan.md](docs/rebuild-plan.md)).
+> It is not the official project: report upstream bugs at
+> [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud/issues). Licence unchanged (AGPL-3.0).
+>
+> **AI-assisted development.** Changes in this copy are written with the help of an AI
+> assistant (Claude, by Anthropic), then tested and reviewed before the maintainer merges them.
+> Review them as you would any third-party contribution.
+
 This is a replacement of the cloud, in case you want to sync/backup your files and have full control of the hosting environment.
 
 See the [project documentation](https://ddvk.github.io/rmfakecloud/) for setup and configuration.
