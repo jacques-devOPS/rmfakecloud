@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
 )
 
 func strp(s string) *string { return &s }
@@ -82,5 +83,63 @@ func TestUpdateBlobDocument(t *testing.T) {
 	}
 	if err := fs.UpdateBlobDocument(uid, doc.ID, nil, strp("no-such-folder")); err == nil {
 		t.Error("moved into a missing folder")
+	}
+}
+
+// #85: "root" (the web page's name for My Files) is stored as the empty parent,
+// and folders stored with "root" before the fix accept moved items
+func TestRootParent(t *testing.T) {
+	uid := "test"
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir+"/"+userDir+"/"+uid+"/sync", 0700); err != nil {
+		t.Fatal(err)
+	}
+	fs := NewStorage(&config.Config{DataDir: dir})
+	parentOf := func(id string) string {
+		tree, err := fs.GetCachedTree(uid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := tree.FindDoc(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Parent
+	}
+
+	folder, err := fs.CreateBlobFolder(uid, "made from the web", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := parentOf(folder.ID); p != "" {
+		t.Fatalf("new folder parent %q, want empty", p)
+	}
+
+	// a folder stored the old way: parent "root"
+	old, err := fs.CreateBlobFolder(uid, "old", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, _ := fs.GetCachedTree(uid)
+	if err := UpdateTree(tree, fs.BlobStorage(uid), func(t2 *models.HashTree) error {
+		d, _ := t2.FindDoc(old.ID)
+		d.Parent = "root"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := fs.CreateBlobDocument(uid, "a.pdf", "root", strings.NewReader("%PDF-1.4\n%%EOF\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.UpdateBlobDocument(uid, doc.ID, nil, strp(old.ID)); err != nil {
+		t.Fatalf("move into a folder stored with parent root: %v", err)
+	}
+	// moving it back to My Files with "root" stores the empty parent
+	if err := fs.UpdateBlobDocument(uid, doc.ID, nil, strp("root")); err != nil {
+		t.Fatal(err)
+	}
+	if p := parentOf(doc.ID); p != "" {
+		t.Fatalf("moved to My Files: parent %q, want empty", p)
 	}
 }
