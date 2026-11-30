@@ -99,6 +99,9 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Integrations and Admin restyled | #25 |
 | Research: slow on an older Galaxy Tab | #87 |
 | Keyboard and game controller navigation | #62 |
+| Themes: colours, icon set (folders, files, navigation) and font | #101 |
+| Navigation bar: icons per entry, themed, fits all widths | #102 |
+| Login screen redesign | #103 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
 | Bug: drawer tree capped at 25 % height | done (#79) |
