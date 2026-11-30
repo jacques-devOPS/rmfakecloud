@@ -102,7 +102,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Themes: colours, icon set (folders, files, navigation) and font | #101 |
 | Navigation bar: icons per entry, themed, fits all widths | #102 |
 | Login screen redesign | #103 |
-| Last sync time under the username | #104 |
+| Last sync time in the user menu (navbar height unchanged) | #104 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
 | Bug: drawer tree capped at 25 % height | done (#79) |
