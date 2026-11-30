@@ -19,7 +19,9 @@ Repository layout (Go server, React web interface):
 
 ## Sync backends (read at 9597f83)
 
-- Two backends implement the same web-interface operations: `internal/ui/backend10.go` (sync 1.0) and `internal/ui/backend15.go` (sync 1.5). The one used depends on the user's `Sync15` flag (`internal/ui/ui.go:127`, `internal/ui/handlers.go:138`).
+- Two backends implement the same web-interface operations: `internal/ui/backend10.go` (sync 1.0) and `internal/ui/backend15.go` (sync 1.5).
+- What decides the version: a per-user boolean `Sync15` (`internal/model/user.go:53`). New users get `true` (`user.go:143`). Only the CLI changes it: `-s=false` switches a user to sync 1.0 (`internal/cli/managerusers.go:36,64-65`). The web interface does not change it; the Profile page only shows "Using sync 15" (`ui/src/pages/Profile/index.jsx:13`).
+- How the flag reaches each request: when the tablet gets its user token, the server adds the scope `sync:tortoise` if `Sync15` is true, otherwise `sync:default` (`internal/app/handlers.go:160-165`; constants `internal/app/middleware.go:18-20`). On every device request the middleware reads the token's scopes: `sync:tortoise` or `sync:fox` means sync 1.5, anything else sync 1.0 (`internal/app/middleware.go:36-46`). Changing the flag therefore takes effect when the tablet next renews its token. The web interface does the same with its own token: scope `sync15` (`internal/ui/handlers.go:138-139`) is read by `internal/ui/middleware.go:62-63`, which picks the backend from the map at `internal/ui/ui.go:127`.
 - Sync 1.5 data lives in a per-user blob store (`internal/storage/fs/blobstore.go`). Each sync generation appends one line to `.root.history` in the user's blob folder (`blobstore.go:30`, written around lines 736-809): timestamp and root hash. Reader: `internal/storage/models/history.go` (`ReadRootHistory`). The file does not say which device synced. The web interface does not read it.
 
 ## Document info and tags (read at 9597f83)
