@@ -1,6 +1,6 @@
 # How it works: module notes
 
-What each part of the stack does, who calls it, and where it lives. These notes are facts read from the code; they are not designs. Each section records the commit it was read at. When you read a module to work on it, add or correct its section here in the same pull request.
+What each part of the stack does, who calls it, and where it lives. The wire protocol and file formats themselves are in `docs/protocol.md`. These notes are facts read from the code; they are not designs. Each section records the commit it was read at. When you read a module to work on it, add or correct its section here in the same pull request.
 
 Repository layout (Go server, React web interface):
 
