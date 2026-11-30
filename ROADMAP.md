@@ -126,4 +126,11 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Pairing for rM Manager's cloud backend | #31 |
 | Research: tablet SSH features from the web interface | #37 |
 
+## I. Screen casting and screen control
+
+| Item | Status |
+|---|---|
+| Screen casting: stream from a tablet mod (goMarkableStream / rmstream), screenshots | #99 |
+| Research: screen control from the browser (pen, touch, page turn) | #100 |
+
 Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app.
