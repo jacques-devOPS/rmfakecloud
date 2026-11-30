@@ -50,6 +50,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Bug: error messages hid the server's reason | done (#86) |
 | Bug: hidden tree node in the address bar | done (#90) |
 | Move dialog: create a new folder from it | #67 |
+| Tags: show, filter, edit (document and page tags) | #97 |
 
 ## C. Viewer
 
@@ -113,6 +114,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Send by email | #26 |
 | Convert to text: tune, stop keeping captures | #27 |
 | Research: Connect features (Convert and Share) | #28 |
+| Transcribe handwriting from the web viewer | #96 |
 
 ## H. Clients
 
