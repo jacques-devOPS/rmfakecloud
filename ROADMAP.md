@@ -102,7 +102,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Themes: colours, icon set (folders, files, navigation) and font | #101 |
 | Navigation bar: icons per entry, themed, fits all widths | #102 |
 | Login screen redesign | #103 |
-| Last sync time in the user menu (navbar height unchanged) | #104 |
+| Last sync time visible in the web interface | #104 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
 | Bug: drawer tree capped at 25 % height | done (#79) |
@@ -134,7 +134,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 
 | Item | Status |
 |---|---|
-| Screen casting: stream from a tablet mod (goMarkableStream / rmstream), screenshots | #99 |
+| Screen casting: view the tablet from the web through a tablet mod; screenshots | #99 |
 | Research: screen control from the browser (pen, touch, page turn) | #100 |
 
 Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app.
