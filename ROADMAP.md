@@ -34,6 +34,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Issue templates and labels | done (PR #32) |
 | Version in the web interface; working checks; changelog | #34, #35 |
 | Build overhaul: build on GitHub, lighter web build | #50 |
+| Protocol and format reference (`docs/protocol.md`), filled as work touches each area | #105 |
 
 ## B. Library
 
