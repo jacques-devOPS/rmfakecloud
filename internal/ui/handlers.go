@@ -11,6 +11,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/integrations"
 	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/gin-gonic/gin"
@@ -301,37 +302,6 @@ func (app *ReactAppWrapper) getDocumentMetadata(c *gin.Context) {
 
 }
 
-// move rename
-func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
-	upd := viewmodel.UpdateDoc{}
-	if err := c.ShouldBindJSON(&upd); err != nil {
-		log.Error(err)
-		badReq(c, err.Error())
-		return
-	}
-	backend := app.getBackend(c)
-	uid := userID(c)
-	log.Info(uiLogger, ui10, "updatedoc")
-	err := backend.UpdateDocument(uid, upd.DocumentID, upd.Name, upd.ParentID)
-	if err != nil {
-		badReq(c, err.Error())
-		return
-	}
-
-	c.Status(http.StatusOK)
-}
-func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
-	uid := userID(c)
-	docid := c.Param("docid")
-	backend := app.getBackend(c)
-
-	err := backend.DeleteDocument(uid, docid)
-	if err != nil {
-		badReq(c, err.Error())
-	}
-	c.Status(http.StatusOK)
-}
-
 func (app *ReactAppWrapper) createFolder(c *gin.Context) {
 	upd := viewmodel.NewFolder{}
 	if err := c.ShouldBindJSON(&upd); err != nil {
@@ -343,7 +313,7 @@ func (app *ReactAppWrapper) createFolder(c *gin.Context) {
 
 	backend := app.getBackend(c)
 
-	doc, err := backend.CreateFolder(uid, upd.Name, upd.ParentID)
+	doc, err := backend.CreateFolder(uid, upd.Name, fs.NormalizeParent(upd.ParentID))
 	if err != nil {
 		log.Error(err)
 		c.AbortWithStatus(http.StatusInternalServerError)

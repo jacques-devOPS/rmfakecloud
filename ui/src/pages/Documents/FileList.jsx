@@ -20,7 +20,9 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem }) {
+export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem, onSelectAll }) {
+  const allSelected = files.length > 0 && files.every((f) => selectedIds.includes(f.id));
+  const someSelected = !allSelected && files.some((f) => selectedIds.includes(f.id));
   const onClickItem = (file) => {
     onSelect(file);
   }
@@ -35,24 +37,39 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     () => [
       {
         id: 'select',
-        header: ({ table }) => (
-          <input
-            type="checkbox"
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={table.getIsSomeRowsSelected()}
-            onChange={table.getToggleAllRowsSelectedHandler()}
-            onClick={(e) => e.stopPropagation()}
-          />
-        ),
-        cell: ({ row }) => (
-          <input
-            type="checkbox"
-            checked={selectedIds.includes(row.original.id)}
-            onChange={() => onSelectItem && onSelectItem(row.original.id)}
-            onClick={(e) => e.stopPropagation()}
-            className="filelist-checkbox"
-          />
-        ),
+        // selection state comes from the table's meta, so the columns never change and
+        // a clicked checkbox is not re-created (it keeps the keyboard focus)
+        header: ({ table }) => {
+          const { allSelected, someSelected, onSelectAll } = table.options.meta;
+          return (
+            <input
+              type="checkbox"
+              aria-label="Select all"
+              checked={allSelected}
+              ref={(el) => el && (el.indeterminate = someSelected)}
+              onChange={() => onSelectAll && onSelectAll(!allSelected)}
+              onClick={(e) => e.stopPropagation()}
+            />
+          );
+        },
+        // the whole cell toggles the checkbox, so it is easy to hit
+        cell: ({ row, table }) => {
+          const { selectedIds, onSelectItem } = table.options.meta;
+          return (
+            <div
+              className="filelist-select"
+              onClick={(e) => { e.stopPropagation(); onSelectItem && onSelectItem(row.original.id); }}
+            >
+              <input
+                type="checkbox"
+                aria-label={`Select ${row.original.data.name}`}
+                checked={selectedIds.includes(row.original.id)}
+                readOnly
+                className="filelist-checkbox"
+              />
+            </div>
+          );
+        },
         enableSorting: false,
         size: 40,
       },
@@ -110,7 +127,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         sortDescFirst: true, // Default to newest first for this column
       },
     ],
-    [selectedIds, onSelectItem]
+    []
   );
 
   const table = useReactTable({
@@ -118,6 +135,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    meta: { selectedIds, onSelectItem, onSelectAll, allSelected, someSelected },
     enableSortingRemoval: false, // Always have a sort direction
     initialState: {
       sorting: [
@@ -133,6 +151,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     <div className="filegrid-folder-item" key={file.id}>
       <input
         type="checkbox"
+        aria-label={`Select ${file.data.name}`}
         checked={selectedIds.includes(file.id)}
         onClick={e => e.stopPropagation()}
         onChange={() => onSelectItem && onSelectItem(file.id)}
@@ -149,6 +168,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     <div className="filegrid-file-item" key={file.id}>
       <input
         type="checkbox"
+        aria-label={`Select ${file.data.name}`}
         checked={selectedIds.includes(file.id)}
         onClick={e => e.stopPropagation()}
         onChange={() => onSelectItem && onSelectItem(file.id)}

@@ -229,10 +229,19 @@ type NewUser struct {
 }
 
 // UpdateDoc with somethin
+// UpdateDoc renames and/or moves documents. Name or ParentID left out (null) is
+// unchanged; ParentID "" is My Files, "trash" the trash. DocumentID is the older
+// single-item form.
 type UpdateDoc struct {
-	DocumentID string `json:"documentId" binding:"required"`
-	ParentID   string `json:"parentId"`
-	Name       string `json:"name"`
+	DocumentIDs []string `json:"documentIds"`
+	DocumentID  string   `json:"documentId"`
+	ParentID    *string  `json:"parentId"`
+	Name        *string  `json:"name"`
+}
+
+// DocumentIDs is a list of documents to act on
+type DocumentIDs struct {
+	DocumentIDs []string `json:"documentIds" binding:"required"`
 }
 
 type NewFolder struct {
