@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Navbar from 'react-bootstrap/Navbar';
 import { Button, InputGroup, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
+import Spinner from 'react-bootstrap/Spinner';
 import { BsFillGridFill } from "react-icons/bs";
 import { FaList } from "react-icons/fa";
 import { ToggleButton, ToggleButtonGroup } from "react-bootstrap";
@@ -9,9 +10,10 @@ import { ToggleButton, ToggleButtonGroup } from "react-bootstrap";
 import apiservice from "../../services/api.service"
 import styles from "./Documents.module.scss"
 
-import Upload from "./Upload"
 import FileList from "./FileList";
 import ActionBar from "./ActionBar";
+import { dropTarget } from "./dnd";
+import { ACCEPTED } from "./upload";
 import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
 
@@ -21,11 +23,12 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, entries, onSelect, onUpdate }) {
+export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const fileInput = useRef(null);
 
   const folder = selection
   const children = folder?.children || [];
@@ -34,6 +37,14 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
 
   // a new folder starts with nothing selected
   useEffect(() => setSelectedIds([]), [folder?.id]);
+
+  // items that left the folder (moved by a drop, or on the tablet) leave the selection,
+  // so a later drag or action never takes them along
+  const childIds = children.map((c) => c.id).join();
+  useEffect(() => {
+    const here = new Set(childIds.split(","));
+    setSelectedIds((prev) => (prev.every((id) => here.has(id)) ? prev : prev.filter((id) => here.has(id))));
+  }, [childIds]);
 
   const onCreateFolderClick = async () => {
     const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
@@ -60,8 +71,11 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
     onUpdate();
   }
 
-  const fileUploaded = () => {
-    onUpdate();
+  // the Upload button: same path as files dropped on the page
+  const onFilesChosen = (e) => {
+    const files = Array.from(e.currentTarget.files);
+    e.currentTarget.value = "";
+    if (files.length) onDrop(folder.id, { files });
   }
 
   const handleSelectItem = (id) => {
@@ -76,14 +90,19 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
   if (!folder) {
     return "nothing selected"
   }
+  // the whole folder page takes drops into this folder
   return (
-    <>
+    <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <Navbar style={{ marginLeft: '-12px' }}>
         { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
       </Navbar>
 
       <Navbar className={styles.filedivider}>
         {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
+        {!inTrash && <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInput.current.click()}>
+          {uploading ? <><Spinner animation="border" size="sm" /> Uploading…</> : "Upload"}
+        </Button>}
+        <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
         {folder.id === "trash" && <Button size="sm" variant="outline-danger" onClick={onEmptyTrash} disabled={children.length === 0}>Empty Trash</Button>}
         <div className={styles.stretch}></div>
         <ToggleButtonGroup value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
@@ -96,7 +115,6 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
         </ToggleButtonGroup>
       </Navbar>
 
-      {!inTrash && <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>}
       <ActionBar
         items={selectedItems}
         total={children.length}
@@ -112,6 +130,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
         onSelect={onSelect}
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}
+        onDrop={onDrop}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
@@ -128,6 +147,6 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
           </InputGroup>
         </Modal.Body>
       </Modal>
-    </>
+    </div>
   );
 }

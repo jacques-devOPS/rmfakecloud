@@ -106,10 +106,21 @@ None needs its own pull request now.
 ## L2 — Drag and drop
 
 - **User sees:** dropping files from the computer uploads them; dropping items moves them;
-  same gesture on the list, the folder page and the sidebar. Upload button.
-- **Approach:** one drop handler; native drag-and-drop on rows and tree folders.
-- **Removes:** the permanent drop zone; documents in the sidebar (folders only).
-- **Tests:** browser: upload by drop, move by drop on list and tree.
+  same gesture on the list, the grid, the folder page and the sidebar. Upload button.
+  The folder on show is open in the sidebar.
+- **Approach:** one drop handler; native drag-and-drop on rows and sidebar folders; moves
+  use L1's update call and checks (no server change). The address is the only record of
+  the item on show (taken from L4: the sidebar no longer holds documents, so selection
+  had to be rebuilt).
+- **Removes:** the permanent drop zone; documents in the sidebar (folders only, so the
+  sidebar search finds folders only); react-arborist (its react-dnd layer listens on the
+  whole window and cancels other drags even when turned off) and react-dropzone.
+- **Fixes:** Overwrite after uploading an `.rmdoc` already in the library (broken by L1's
+  trash-only delete): the copy goes to the trash, then is deleted.
+- **Tests:** browser: upload by drop on the page and on a folder, refused in the Trash;
+  move by drop on a list row, a grid folder and a sidebar folder; selection moved
+  together; folder onto itself and into its own folder refused; `.rmdoc` overwrite;
+  address kept on reload and Back.
 
 ## L3 — Order and names
 
@@ -122,8 +133,8 @@ None needs its own pull request now.
 
 - **User sees:** from a document: back arrow, Esc, browser Back; the list returns to the
   document, highlighted.
-- **Approach:** the address is the only source of the current item (no separate
-  selection state), so Back/Forward work without special handling.
+- **Approach:** the address is already the only source of the current item (done in L2),
+  so Back/Forward work without special handling.
 - **Removes:** the history listener and the "same address" guard.
 - **Tests:** browser: arrow, Esc, Back, Forward.
 
