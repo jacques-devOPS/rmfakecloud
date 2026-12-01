@@ -84,3 +84,14 @@ test("the document just viewed is scrolled into view", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(marked(page)).toBeInViewport();
 });
+
+test("the breadcrumb starts at the same place in the viewer and in the folder", async ({ page }) => {
+  await login(page);
+  await inFolder(page, n("L4 Still"));
+  await upload(page, n("l4-still"));
+
+  const start = () => page.getByRole("button", { name: "My Files" }).boundingBox();
+  const inFolderX = (await start()).x;
+  await openDoc(page, n("l4-still"));
+  expect((await start()).x).toBe(inFolderX);
+});

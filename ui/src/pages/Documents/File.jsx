@@ -7,6 +7,7 @@ import constants from "../../common/constants";
 
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
+import styles from "./Documents.module.scss"
 
 import { saveBlob } from "../../common/download";
 import { pdfjs, Document, Page } from "react-pdf";
@@ -92,8 +93,10 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   return (
     <>
       <Navbar style={{ marginLeft: '-12px' }}>
-        <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
-          onClick={back}><FaArrowLeft /></Button>
+        <div className={styles.backslot}>
+          <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
+            onClick={back}><FaArrowLeft /></Button>
+        </div>
         { file && (<div><NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 

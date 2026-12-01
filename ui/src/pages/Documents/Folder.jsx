@@ -95,6 +95,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   return (
     <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <Navbar style={{ marginLeft: '-12px' }}>
+        <div className={styles.backslot} /> {/* the viewer's back arrow sits here: the breadcrumb never moves */}
         { folder && (<div><NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 

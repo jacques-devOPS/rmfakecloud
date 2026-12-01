@@ -93,3 +93,10 @@
 :global([data-last-viewed]) {
     box-shadow: inset 3px 0 0 $action;
 }
+
+// the place of the viewer's back arrow, kept empty in a folder so the breadcrumb starts
+// at the same spot in both
+.backslot {
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+}
