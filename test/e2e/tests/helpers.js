@@ -45,6 +45,19 @@ async function upload(page, ...names) {
   for (const n of names) await expect(row(page, n)).toBeVisible();
 }
 
+// a fresh folder for one test, opened: few items, so every row is on screen
+async function inFolder(page, name) {
+  await createFolder(page, name);
+  await row(page, name).getByText(name).click();
+  await expect(page.getByRole("button", { name })).toBeVisible();
+}
+
+// the list/grid switch: the visible part is the radio's label
+async function showGrid(page) {
+  await page.locator('label[for="grid"]').click();
+  await expect(page.locator("#grid")).toBeChecked();
+}
+
 async function select(page, ...names) {
   for (const n of names) await row(page, n).locator(".filelist-select").click();
 }
@@ -63,4 +76,4 @@ function perTest() {
   });
 }
 
-module.exports = { PDF, login, row, treeItem, openTree, createFolder, upload, select, n, runId, perTest };
+module.exports = { PDF, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

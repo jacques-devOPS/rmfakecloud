@@ -71,3 +71,10 @@
     height: 1.1em;
     cursor: pointer;
 }
+
+// the name box of the breadcrumb, while renaming the item on show
+.crumbrename {
+    display: inline-block;
+    width: auto;
+    min-width: 16em;
+}

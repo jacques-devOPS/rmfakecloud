@@ -6,7 +6,7 @@ import { AiOutlineDownload } from "react-icons/ai";
 import constants from "../../common/constants";
 
 import apiservice from "../../services/api.service"
-import NameTag from "../../components/NameTag"
+import NameTag from "./NameTag"
 
 import { saveBlob } from "../../common/download";
 import { pdfjs, Document, Page } from "react-pdf";
@@ -20,7 +20,7 @@ import { pdfjs, Document, Page } from "react-pdf";
 // ).toString(); 
 
 
-export default function FileViewer({ file, onSelect }) {
+export default function FileViewer({ file, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
@@ -76,7 +76,7 @@ export default function FileViewer({ file, onSelect }) {
   return (
     <>
       <Navbar style={{ marginLeft: '-12px' }}>
-        { file && (<div><NameTag node={file} onSelect={onSelect} /></div>) }
+        { file && (<div><NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 
       <Navbar>

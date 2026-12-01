@@ -14,7 +14,7 @@ import FileList from "./FileList";
 import ActionBar from "./ActionBar";
 import { dropTarget } from "./dnd";
 import { ACCEPTED } from "./upload";
-import NameTag from "../../components/NameTag"
+import NameTag from "./NameTag"
 import { toast } from "react-toastify";
 
 // true for the Trash and any folder inside it
@@ -29,6 +29,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const fileInput = useRef(null);
+  const [renamingId, setRenamingId] = useState(null); // item whose name is being edited
 
   const folder = selection
   const children = folder?.children || [];
@@ -36,7 +37,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   const selectedItems = children.filter((c) => selectedIds.includes(c.id));
 
   // a new folder starts with nothing selected
-  useEffect(() => setSelectedIds([]), [folder?.id]);
+  useEffect(() => { setSelectedIds([]); setRenamingId(null); }, [folder?.id]);
 
   // items that left the folder (moved by a drop, or on the tablet) leave the selection,
   // so a later drag or action never takes them along
@@ -94,7 +95,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   return (
     <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <Navbar style={{ marginLeft: '-12px' }}>
-        { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
+        { folder && (<div><NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 
       <Navbar className={styles.filedivider}>
@@ -123,6 +124,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
         entries={entries}
         currentFolderId={folder.id}
         onDone={onActionDone}
+        onRename={setRenamingId}
       />
       <FileList
         listStyle={listStyle}
@@ -131,6 +133,9 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}
         onDrop={onDrop}
+        renamingId={renamingId}
+        onRename={setRenamingId}
+        onRenamed={onUpdate}
       />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>

@@ -1,7 +1,7 @@
 // L2: drag and drop. Files from the computer upload; items dragged onto a folder move.
 const { test, expect } = require("@playwright/test");
 
-const { PDF, login, row, treeItem, openTree, createFolder, upload, select, n, perTest } = require("./helpers");
+const { PDF, login, row, treeItem, openTree, createFolder, upload, select, n, showGrid, inFolder, perTest } = require("./helpers");
 
 perTest();
 
@@ -49,6 +49,7 @@ test("files dropped on the Trash are refused", async ({ page }) => {
 
 test("an item dragged onto a folder row moves; a selection moves together", async ({ page }) => {
   await login(page);
+  await inFolder(page, n("L2 Work"));
   await createFolder(page, n("L2 Dest"));
   await upload(page, n("l2-one"), n("l2-two"), n("l2-three"));
 
@@ -66,6 +67,7 @@ test("an item dragged onto a folder row moves; a selection moves together", asyn
 
 test("items moved by a drop leave the selection", async ({ page }) => {
   await login(page);
+  await inFolder(page, n("L2 Work"));
   await createFolder(page, n("L2 First"));
   await createFolder(page, n("L2 Second"));
   await upload(page, n("l2-a"), n("l2-b"), n("l2-c"));
@@ -94,7 +96,7 @@ test("an item dragged onto a grid folder or a sidebar folder moves", async ({ pa
   await expect(treeItem(page, n("l2-side"))).toHaveCount(0);
 
   // grid first: the toast after a move covers the list/grid switch
-  await page.locator("#grid").click({ force: true });
+  await showGrid(page);
   const gridFile = (name) => page.locator(".filegrid-file-item", { hasText: n(name) });
   const gridFolder = page.locator(".filegrid-folder-item", { hasText: n("L2 Grid") });
   await gridFile("l2-grid").dragTo(gridFolder);
@@ -111,10 +113,11 @@ test("an item dragged onto a grid folder or a sidebar folder moves", async ({ pa
 
 test("a folder dropped on itself does nothing; into its own folder is refused", async ({ page }) => {
   await login(page);
+  await inFolder(page, n("L2 Work"));
   await createFolder(page, n("L2 Self"));
   await row(page, n("L2 Self")).getByText(n("L2 Self")).click();
   await createFolder(page, n("L2 Inner"));
-  await openTree(page, "My Files");
+  await openTree(page, n("L2 Work"));
 
   // released on itself (a short drag): nothing happens
   await row(page, n("L2 Self")).dragTo(row(page, n("L2 Self")), { targetPosition: { x: 200, y: 10 } });
@@ -123,7 +126,7 @@ test("a folder dropped on itself does nothing; into its own folder is refused", 
 
   // into a folder inside it: refused by the server
   await openTree(page, n("L2 Self"));
-  await openTree(page, "My Files");
+  await openTree(page, n("L2 Work"));
   await expect(treeItem(page, n("L2 Inner"))).toBeVisible();
   await row(page, n("L2 Self")).dragTo(treeItem(page, n("L2 Inner")));
   await expect(toast(page, "cannot go inside itself")).toBeVisible();

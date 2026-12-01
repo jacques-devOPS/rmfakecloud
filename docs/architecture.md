@@ -67,6 +67,12 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Upload, `upload.js`: `acceptedFiles` (PDF, EPUB, `.rmdoc`, `.zip`, up to 1 GB), `uploadFiles` (100 files per request, each `.rmdoc` alone). An `.rmdoc` keeps its document id; uploading one already in the library answers 409, and Overwrite moves the existing copy to the trash and deletes it for good (the L1 calls) before sending that file again. The server stores a request's files one by one up to a refusal, so only a one-file request can be sent again without storing a file twice.
 - react-arborist and react-dropzone were removed: arborist's drag-and-drop layer (react-dnd) listens on the whole window even with drag and drop turned off and cancels drags it did not start.
 
+## Web library: order and names (L3)
+
+- Order, `ui/src/pages/Documents/sort.js`: `sortItems(items, {id, desc})` for the list and the grid alike: folders first, then by name (`Intl.Collator`, numeric: "2" before "10", case and accents ignored), size (folders by item count) or last change. Default: name, A to Z. The last choice is kept in the browser (`localStorage` key `rmfakecloud.sort`; `loadSort`/`saveSort` fall back to the default when storage is refused). `FileList.jsx` passes the sorted rows to TanStack Table with `manualSorting`; the table only keeps the header state.
+- Names on one line with "…" and the full name on hover (`.filename` in `ui/src/App.scss`; the list cells have `min-width: 0` so the name column can shrink).
+- Rename in place, one component, `Rename.jsx` (`RenameInput`): Enter or leaving the box saves, Esc keeps the old name; one `updateDocuments` call, then the library reloads. Opened by a right-click on a name (list and grid), by Rename in the action bar (it no longer has a dialog), or by a click on the item's own name in the breadcrumb (`NameTag.jsx`, viewer and folder; not My Files or Trash). The item stays selected.
+
 ## PDF export and rendering
 
 - Web entry: `GET /ui/api/documents/:docid?type=pdf|rmdoc`, handler `getDocument` (`internal/ui/handlers.go`).

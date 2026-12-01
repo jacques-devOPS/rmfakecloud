@@ -196,6 +196,12 @@ code {
       font-weight: bold;
     }
 
+    .filename {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     .filelist-metadata {
       color: $foreground2;
       font-size: 0.8em;
@@ -216,6 +222,7 @@ code {
   .filegrid-file-item,
   .filegrid-folder-item {
     display: inline-grid;
+    min-width: 0; // a long name is cut, it does not widen the column
     padding: 0.5em;
 
     &:hover {
@@ -250,9 +257,18 @@ code {
 
   .filegrid-folder-item {
     font-weight: bold;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+
+    .filegrid-checkbox-spacer {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .filename {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
   }
 
   .filelist-checkbox {
