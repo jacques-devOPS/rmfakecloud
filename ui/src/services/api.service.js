@@ -125,12 +125,6 @@ class ApiServices {
     });
   }
 
-  deleteDocument(id) {
-    return fetch(`${constants.ROOT_URL}/documents/${id}`, {
-      method: "DELETE",
-      headers: this.header(),
-    }).then((r) => handleError(r));
-  }
   // changes: { name } and/or { parentId } ("" = My Files, "trash" = Trash)
   updateDocuments(ids, changes) {
     return fetch(`${constants.ROOT_URL}/documents`, {

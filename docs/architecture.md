@@ -58,6 +58,15 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Folders stored before the fix with parent `"root"` are not rewritten; they are shown in My Files and accept moved items; moving one to My Files repairs it.
 - Web page: `ui/src/pages/Documents/Folder.jsx` (selection, Create Folder, Empty Trash), `ActionBar.jsx` (select all, actions, rename dialog), `MoveDialog.jsx` (destinations: My Files and every folder except the moved ones and their contents), `FileList.jsx` (list and grid; the select column reads the selection from the table's `meta`, so its columns never change). API calls in `ui/src/services/api.service.js`.
 
+## Web library: selection by address, sidebar, drag and drop (L2)
+
+- The address is the only record of the item on show: `/documents` is My Files, `/documents/<id>` any folder or document, `trash` included. `ui/src/pages/Documents/index.jsx` indexes the library once per load (`indexEntries`: id → entry and parent) and builds the item on show from it (`makeNode`: `{id, data, isLeaf, children, parent}`; `parent` is the chain for the breadcrumb). Every page selects by id (`onSelect(id)` pushes the address), so reload, Back and Forward need no extra code. An unknown id returns to My Files.
+- Sidebar, `Tree.jsx`: folders only (documents are in the list), plain rows (`role="treeitem"`), no library. The folder on show and the folders above it are open; a click on the open folder on show closes it. Search keeps the folders whose name matches and the folders above them.
+- Drag and drop is native HTML5, in `dnd.js`: `dragItems` (sources: list rows and grid items; a selected item takes the whole selection; ids travel under the type `application/x-rmfakecloud-items`), `dropTarget(folderId, onDrop)` (folder rows, grid folders, sidebar folders and the folder page; the innermost target takes the drop and alone is highlighted with `drop-over`), `dropped` (items or files).
+- One handler, `onDrop` in `index.jsx`: items → `moveInto` (refuses a folder onto itself; skips items already there; `updateDocuments` with the L1 server checks); files → `uploadInto` (refused in the Trash; types and size from `upload.js`), also used by the Upload button. Files dropped outside a target are ignored by the page (a window listener stops the browser opening them).
+- Upload, `upload.js`: `acceptedFiles` (PDF, EPUB, `.rmdoc`, `.zip`, up to 1 GB), `uploadFiles` (100 files per request). An `.rmdoc` keeps its document id; uploading one already in the library answers 409, and Overwrite moves the existing copy to the trash and deletes it for good (the L1 calls) before uploading again.
+- react-arborist and react-dropzone were removed: arborist's drag-and-drop layer (react-dnd) listens on the whole window even with drag and drop turned off and cancels drags it did not start.
+
 ## PDF export and rendering
 
 - Web entry: `GET /ui/api/documents/:docid?type=pdf|rmdoc`, handler `getDocument` (`internal/ui/handlers.go`).
@@ -90,6 +99,6 @@ What the web interface can do to the library, and the rules that keep the sync d
 
 - Navigation bar: `ui/src/components/Navigation.jsx`, react-bootstrap `Navbar`, `sticky-top`, build version next to the brand.
 - Some layouts assume the bar's height: `ui/src/App.scss` (`canvas` `max-height: calc(100vh - 230px)`), Screen Share canvas (`topPad` in `index.jsx`). A taller bar breaks them (#101, #102, #104).
-- Documents page: folder tree (`Tree.jsx`) and content side by side; below 768 px they stack and the tree is capped at 25 % height (`App.scss`, #79; replaced in S1).
+- Documents page: folder sidebar (`Tree.jsx`) and content side by side; below 768 px they stack and the tree is capped at 25 % height (`App.scss`, #79; replaced in S1).
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.

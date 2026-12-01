@@ -6,9 +6,9 @@ export default function NameTag({ node, onSelect }) {
         return (<>
             <NameTag node={node.parent} onSelect={onSelect} />
             <BsChevronRight />
-            <Button variant="outline" onClick={() => onSelect(node)}>{node.data.name}</Button>
+            <Button variant="outline" onClick={() => onSelect(node.id)}>{node.data.name}</Button>
         </>)
     }
     // No parent means this is the root - render it
-    return <Button variant="outline" onClick={() => onSelect(node)}>{node.data.name}</Button>
+    return <Button variant="outline" onClick={() => onSelect(node.id)}>{node.data.name}</Button>
 }

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import FileIcon from "./FileIcon";
 import moment from "moment";
+import { dragItems, dragEnd, dropTarget } from "./dnd";
 
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
@@ -20,10 +21,19 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem }) {
+export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop }) {
   const onClickItem = (file) => {
-    onSelect(file);
+    onSelect(file.id);
   }
+
+  // Every item can be dragged; dragging a selected item takes the whole selection.
+  // Folders take drops.
+  const dragProps = (file) => ({
+    draggable: true,
+    onDragStart: (e) => dragItems(e, selectedIds.includes(file.id) ? selectedIds : [file.id]),
+    onDragEnd: dragEnd,
+    ...(file.isLeaf ? {} : dropTarget(file.id, onDrop)),
+  });
 
   const isFolderClassName = (item) => {
     if (item.isFolder) return "is-folder";
@@ -135,7 +145,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   });
 
   const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
-    <div className="filegrid-folder-item" key={file.id}>
+    <div className="filegrid-folder-item" key={file.id} {...dragProps(file)}>
       <input
         type="checkbox"
         aria-label={`Select ${file.data.name}`}
@@ -152,7 +162,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
   );
 
   const gridFileItems = files.filter(file => file.isLeaf).map(file =>
-    <div className="filegrid-file-item" key={file.id}>
+    <div className="filegrid-file-item" key={file.id} {...dragProps(file)}>
       <input
         type="checkbox"
         aria-label={`Select ${file.data.name}`}
@@ -216,6 +226,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
                   key={row.id}
                   className="filelist-item p-2"
                   onClick={() => onClickItem(row.original)}
+                  {...dragProps(row.original)}
                 >
                   <Stack direction="horizontal">
                     {row.getVisibleCells().map(cell => (

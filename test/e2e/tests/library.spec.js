@@ -1,59 +1,9 @@
 // L1: selection and actions in the library (rename, move, trash, restore, delete).
 const { test, expect } = require("@playwright/test");
 
-const PDF = Buffer.from(
-  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" +
-    "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
-    "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n" +
-    "trailer<</Root 1 0 R>>\n%%EOF\n"
-);
+const { login, row, openTree, createFolder, upload, select, n, runId, perTest } = require("./helpers");
 
-// one user per browser (see serve.sh): browsers running at once never share a trash
-async function login(page) {
-  const user = `e2e_${test.info().project.name}`;
-  await page.goto("/");
-  await page.getByPlaceholder("Username").fill(user);
-  await page.getByPlaceholder("Password").fill("e2e-password");
-  await page.getByRole("button", { name: "Login" }).click();
-  await expect(page.locator("#userMenu")).toHaveText(user);
-  await page.goto("/documents");
-  await expect(page.getByTestId("action-bar")).toBeVisible();
-}
-
-const row = (page, name) => page.locator(".filelist-item", { hasText: name });
-const treeItem = (page, name) =>
-  page.locator(".documents-tree .treeitem-nodename", { hasText: new RegExp(`^${name}$`) });
-
-async function openTree(page, name) {
-  await treeItem(page, name).click();
-}
-
-async function createFolder(page, name) {
-  await page.getByRole("button", { name: "Create Folder" }).click();
-  await page.locator(".modal input").fill(name);
-  await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(row(page, name)).toBeVisible();
-}
-
-async function upload(page, ...names) {
-  await page.locator('input[type="file"]').setInputFiles(
-    names.map((n) => ({ name: `${n}.pdf`, mimeType: "application/pdf", buffer: PDF }))
-  );
-  for (const n of names) await expect(row(page, n)).toBeVisible();
-}
-
-async function select(page, ...names) {
-  for (const n of names) await row(page, n).locator(".filelist-select").click();
-}
-
-// names are unique per run, so tests can repeat against the same server
-let id = "";
-const n = (name) => `${name} ${id}`;
-
-test.beforeEach(({ page }, info) => {
-  id = `${info.repeatEachIndex}${Date.now().toString(36)}`;
-  page.on("dialog", (d) => d.accept());
-});
+perTest();
 
 test("rename, move into a folder made on the web (#85), trash and restore", async ({ page }) => {
   await login(page);
@@ -129,7 +79,7 @@ test("select all in list and grid; Rename needs one item", async ({ page }) => {
 test("download the selected documents", async ({ page }) => {
   await login(page);
   // no space in the name: WebKit turns spaces in download names into "_"
-  const name = `l1-dl-${id}`;
+  const name = `l1-dl-${runId()}`;
   await upload(page, name);
   await select(page, name);
   const download = page.waitForEvent("download");
@@ -150,4 +100,21 @@ test("a folder is never offered as a destination inside itself", async ({ page }
   await expect(list).toContainText("My Files");
   await expect(list).not.toContainText(n("L1 Parent"));
   await expect(list).not.toContainText(n("L1 Child"));
+});
+
+test("the address keeps the folder on show: reload, Back, Trash", async ({ page }) => {
+  await login(page);
+  await createFolder(page, n("L2 Address"));
+  await row(page, n("L2 Address")).getByText(n("L2 Address")).click();
+  await upload(page, n("l2-address"));
+
+  await page.reload();
+  await expect(row(page, n("l2-address"))).toBeVisible();
+
+  await page.goBack();
+  await expect(row(page, n("L2 Address"))).toBeVisible();
+
+  await openTree(page, "Trash");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Empty Trash" })).toBeVisible();
 });
