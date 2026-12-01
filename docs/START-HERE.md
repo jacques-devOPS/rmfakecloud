@@ -70,7 +70,10 @@ cd test/e2e && npm ci && npx playwright install chromium
 RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 ```
 
-- The browser tests start their own server with an empty data folder and one user per browser (`test/e2e/serve.sh`). Test names are unique per run, so tests can repeat.
+- The browser tests start their own server with an empty data folder and one user per browser and spec file (`test/e2e/serve.sh`, `e2e_<browser>_<file>`), so files running at the same time never share a library. A new spec file needs its name added to the list in `serve.sh`. Test names are unique per run, so tests can repeat.
+- User names: the server strips hyphens (and other characters) from new user names, so test users use `_` (`e2e_chromium`, not `e2e-chromium`). A spec file name with a hyphen gives a user that does not exist, and login fails.
+- Each move or drag test works in a fresh folder (`inFolder` in `tests/helpers.js`), so its rows stay on screen whatever the sort order and however many items earlier runs left.
+- CI: a browser job can fail before any test runs, while installing the browser (seen once on WebKit: `Installation process exited with code: 100`). Read the job log: if the failure is in the install step, rerun the job; it is not a test failure.
 - The smoke test expects a build version: build the web interface with `VITE_APP_VERSION` set, as CI does.
 - **Restricted environments** (no access to `proxy.golang.org`): Go can still build if modules are fetched straight from GitHub (`GOPROXY=direct`, `GOSUMDB=off`). The few modules hosted elsewhere (`golang.org/x/*`, `google.golang.org/*`, `gopkg.in/*`) can be cloned from their GitHub mirrors and pointed to with `replace` lines in a separate go.mod passed as `-modfile`, so the repository's `go.mod` is not touched.
 
