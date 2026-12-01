@@ -127,6 +127,10 @@ None needs its own pull request now.
 - **User sees:** folders first whatever the sort; name order by default, natural (2 before
   10), last choice remembered; long names on one line with "…"; rename in place
   (right-click a name, or click the name in the viewer).
+- **Approach:** one sort for list and grid (`sort.js`); one rename box used everywhere
+  (`Rename.jsx`); the breadcrumb moves next to the pages that use it.
+- **Removes:** the rename dialog (Rename in the action bar edits in place); the table's
+  own sort functions.
 - **Tests:** browser: sort cases; rename in place in list, grid, viewer.
 
 ## L4 — Back to the folder

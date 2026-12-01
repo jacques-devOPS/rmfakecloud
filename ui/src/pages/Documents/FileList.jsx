@@ -1,14 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Stack } from "react-bootstrap";
 import {
   useReactTable,
   getCoreRowModel,
-  getSortedRowModel,
   flexRender,
 } from "@tanstack/react-table";
 import FileIcon from "./FileIcon";
 import moment from "moment";
 import { dragItems, dragEnd, dropTarget } from "./dnd";
+import { loadSort, saveSort, sortItems } from "./sort";
+import RenameInput from "./Rename";
 
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
@@ -21,24 +22,40 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop }) {
+// The name of an item: one line, cut with "…" (the full name on hover); a right-click
+// renames it in place, where renaming is offered (onRename; not in the Trash).
+// Touch: iOS has no long-press right-click; Rename in the action bar works everywhere.
+function Name({ item, renamingId, onRename, onRenamed, className }) {
+  if (item.id === renamingId) {
+    return <RenameInput item={item} onDone={() => onRename(null)} onRenamed={onRenamed} />;
+  }
+  return (
+    <div
+      className={`filename ${className || ""}`}
+      title={item.data.name}
+      onContextMenu={onRename && ((e) => { e.preventDefault(); e.stopPropagation(); onRename(item.id); })}
+    >
+      {item.data.name}
+    </div>
+  );
+}
+
+export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed }) {
+  const [sort, setSort] = useState(loadSort);
+  const sorted = useMemo(() => sortItems(files, sort), [files, sort]);
+
   const onClickItem = (file) => {
     onSelect(file.id);
   }
 
-  // Every item can be dragged; dragging a selected item takes the whole selection.
-  // Folders take drops.
+  // Every item can be dragged (not while its name is being edited); dragging a selected
+  // item takes the whole selection. Folders take drops.
   const dragProps = (file) => ({
-    draggable: true,
+    draggable: file.id !== renamingId,
     onDragStart: (e) => dragItems(e, selectedIds.includes(file.id) ? selectedIds : [file.id]),
     onDragEnd: dragEnd,
     ...(file.isLeaf ? {} : dropTarget(file.id, onDrop)),
   });
-
-  const isFolderClassName = (item) => {
-    if (item.isFolder) return "is-folder";
-    return "";
-  }
 
   // Define columns for TanStack Table
   const columns = useMemo(
@@ -78,37 +95,28 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
         size: 40,
       },
       {
-        accessorKey: 'data.name',
         id: 'name',
+        accessorFn: (r) => r.data.name, // makes the column sortable; the order is sortItems'
         header: 'Name',
-        cell: ({ row }) => (
-          <div className={isFolderClassName(row.original)}>
-            {row.original.data.name}
-          </div>
+        cell: ({ row, table }) => (
+          <Name item={row.original} {...table.options.meta.rename}
+            className={row.original.isLeaf ? "" : "is-folder"} />
         ),
-        sortingFn: (rowA, rowB) => {
-          return rowA.original.data.name.localeCompare(rowB.original.data.name);
-        },
       },
       {
         id: 'metadata',
+        accessorFn: (r) => r.data.size,
         header: 'Size',
-        accessorFn: (row) => row.isLeaf ? row.data.size : row.children?.length || 0,
         cell: ({ row }) => (
           <div className="filelist-metadata">
             {!row.original.isLeaf && <span>{row.original.children?.length || "empty"}</span>}
             {row.original.isLeaf && <span>{formatBytes(row.original.data.size)}</span>}
           </div>
         ),
-        sortingFn: (rowA, rowB) => {
-          const valA = rowA.original.isLeaf ? rowA.original.data.size : rowA.original.children?.length || 0;
-          const valB = rowB.original.isLeaf ? rowB.original.data.size : rowB.original.children?.length || 0;
-          return valA - valB;
-        },
       },
       {
-        accessorKey: 'data.lastModified',
         id: 'lastModified',
+        accessorFn: (r) => r.data.lastModified,
         header: 'Last Modified',
         cell: ({ row }) => (
           <div className="filelist-metadata">
@@ -116,36 +124,35 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
             {moment(row.original.data.lastModified).format('LT')}
           </div>
         ),
-        sortingFn: (rowA, rowB) => {
-          const dateA = new Date(rowA.original.data.lastModified);
-          const dateB = new Date(rowB.original.data.lastModified);
-          return dateA.getTime() - dateB.getTime();
-        },
-        sortDescFirst: true, // Default to newest first for this column
+        sortDescFirst: true, // newest first on the first click
       },
     ],
     []
   );
 
+  const rename = { renamingId, onRename, onRenamed };
   const table = useReactTable({
-    data: files,
+    data: sorted,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    meta: { selectedIds, onSelectItem },
-    enableSortingRemoval: false, // Always have a sort direction
-    initialState: {
-      sorting: [
-        {
-          id: 'lastModified',
-          desc: true, // Default: newest first
-        },
-      ],
+    getRowId: (r) => r.id, // a row keeps its item (and an open rename box) when the list reloads
+    meta: { selectedIds, onSelectItem, rename },
+    // the rows come sorted (sortItems, shared with the grid); the table only keeps
+    // the headers' state
+    manualSorting: true,
+    enableMultiSort: false,
+    enableSortingRemoval: false, // always a sort direction
+    state: { sorting: [sort] },
+    onSortingChange: (updater) => {
+      const next = (typeof updater === "function" ? updater([sort]) : updater)[0] || sort;
+      setSort(next);
+      saveSort(next);
     },
   });
 
-  const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
-    <div className="filegrid-folder-item" key={file.id} {...dragProps(file)}>
+  // the grid in the same order as the list: folders, then documents
+  const gridItem = (file) => (
+    <div className={file.isLeaf ? "filegrid-file-item" : "filegrid-folder-item"} key={file.id} {...dragProps(file)}>
       <input
         type="checkbox"
         aria-label={`Select ${file.data.name}`}
@@ -154,34 +161,20 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
         onChange={() => onSelectItem && onSelectItem(file.id)}
         className="filelist-checkbox"
       />
-      <div className="filegrid-checkbox-spacer" onClick={() => onClickItem(file)}>
+      <div className={`filegrid-checkbox-spacer ${file.isLeaf ? "fileicon" : ""}`} onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />
-        {file.data.name}
+        {!file.isLeaf && <Name item={file} {...rename} />}
       </div>
+      {file.isLeaf && <Name item={file} {...rename} />}
+      {file.isLeaf && (
+        <div className="filegrid-metadata">
+          <span>{formatBytes(file.data.size)}</span>
+        </div>
+      )}
     </div>
   );
-
-  const gridFileItems = files.filter(file => file.isLeaf).map(file =>
-    <div className="filegrid-file-item" key={file.id} {...dragProps(file)}>
-      <input
-        type="checkbox"
-        aria-label={`Select ${file.data.name}`}
-        checked={selectedIds.includes(file.id)}
-        onClick={e => e.stopPropagation()}
-        onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
-      />
-      <div className="filegrid-checkbox-spacer fileicon" onClick={() => onClickItem(file)}>
-        <FileIcon file={file.data} />
-      </div>
-      <div className="filename">
-        {file.data.name}
-      </div>
-      <div className="filegrid-metadata">
-        <span>{formatBytes(file.data.size)}</span>
-      </div>
-    </div>
-  );
+  const gridFolderItems = sorted.filter((f) => !f.isLeaf).map(gridItem);
+  const gridFileItems = sorted.filter((f) => f.isLeaf).map(gridItem);
 
   return (
     <>
@@ -235,6 +228,7 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
                         style={{
                           width: cell.column.getSize() !== 150 ? `${cell.column.getSize()}px` : 'auto',
                           flex: cell.column.getSize() === 150 ? 1 : undefined,
+                          minWidth: 0, // lets a long name shrink to "…"
                         }}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}

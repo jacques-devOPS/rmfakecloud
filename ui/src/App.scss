@@ -208,6 +208,13 @@ code {
   }
 }
 
+// an item's name in the list and the grid: one line, cut with "…"
+.filename {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .filegrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -216,6 +223,7 @@ code {
   .filegrid-file-item,
   .filegrid-folder-item {
     display: inline-grid;
+    min-width: 0; // a long name is cut, it does not widen the column
     padding: 0.5em;
 
     &:hover {
@@ -240,9 +248,6 @@ code {
     }
     .filename {
       display: block;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
       width: 100%;
       font-size: 0.8rem;
     }
@@ -250,9 +255,13 @@ code {
 
   .filegrid-folder-item {
     font-weight: bold;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+
+    .filegrid-checkbox-spacer {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
   }
 
   .filelist-checkbox {

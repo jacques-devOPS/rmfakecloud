@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Form, Modal } from "react-bootstrap";
+import { Button, Form } from "react-bootstrap";
 import { toast } from "react-toastify";
 
 import apiservice from "../../services/api.service";
@@ -9,11 +9,11 @@ import styles from "./Documents.module.scss";
 
 const count = (n) => (n === 1 ? "1 item" : `${n} items`);
 
-// Actions on the selected items of a folder. Outside the trash: Rename, Move to…,
+// Actions on the selected items of a folder. Outside the trash: Rename (in place),
+// Move to…,
 // Download, Move to Trash. In the trash: Restore, Delete permanently.
 // Keyboard shortcuts are planned with keyboard navigation (#62).
-export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone }) {
-  const [renaming, setRenaming] = useState(null);
+export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone, onRename }) {
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -43,12 +43,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
     if (!window.confirm(`Delete ${count(ids.length)} permanently? This cannot be undone.`)) return;
     run(() => apiservice.deleteDocuments(ids), `Deleted ${count(ids.length)}`);
   };
-  const rename = () => {
-    const name = renaming.trim();
-    setRenaming(null);
-    if (!name || name === items[0].data.name) return;
-    run(() => apiservice.updateDocuments(ids, { name }), `Renamed to "${name}"`);
-  };
   const download = async () => {
     for (const item of items) {
       try {
@@ -74,7 +68,7 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
       {items.length > 0 && !inTrash && (
         <>
           <Button size="sm" variant="outline" disabled={busy || items.length !== 1}
-            onClick={() => setRenaming(items[0].data.name)}>Rename</Button>
+            onClick={() => onRename(items[0].id)}>Rename</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setMoving(true)}>Move to…</Button>
           <Button size="sm" variant="outline" disabled={busy || hasFolder}
             title={hasFolder ? "Folders cannot be downloaded" : undefined} onClick={download}>Download</Button>
@@ -87,20 +81,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
           <Button size="sm" variant="outline-danger" disabled={busy} onClick={deleteForGood}>Delete permanently</Button>
         </>
       )}
-
-      <Modal show={renaming !== null} onHide={() => setRenaming(null)}>
-        <Modal.Header closeButton>Rename</Modal.Header>
-        <Modal.Body>
-          <Form onSubmit={(e) => { e.preventDefault(); rename(); }}>
-            <Form.Control autoFocus aria-label="New name" value={renaming ?? ""}
-              onFocus={(e) => e.target.select()} onChange={(e) => setRenaming(e.target.value)} />
-          </Form>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setRenaming(null)}>Cancel</Button>
-          <Button onClick={rename} disabled={!renaming?.trim()}>Rename</Button>
-        </Modal.Footer>
-      </Modal>
 
       <MoveDialog
         show={moving}

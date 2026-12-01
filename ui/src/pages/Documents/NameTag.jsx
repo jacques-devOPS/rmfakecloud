@@ -1,0 +1,40 @@
+import { Fragment, useState } from "react";
+import { BsChevronRight } from "react-icons/bs";
+import { Button } from "react-bootstrap";
+import RenameInput from "./Rename";
+
+import styles from "./Documents.module.scss";
+
+// Breadcrumb: the folders above the item on show, then the item. A click on a folder
+// opens it; a click on the item's own name renames it in place (not My Files, the Trash
+// or anything in it). Names stay on one line, cut with "…".
+const inTrash = (node) => {
+  for (let n = node; n; n = n.parent) if (n.id === "trash") return true;
+  return false;
+};
+export default function NameTag({ node, onSelect, onRenamed }) {
+  const [renaming, setRenaming] = useState(false);
+  const canRename = node.id !== "root" && !inTrash(node);
+
+  const above = [];
+  for (let n = node.parent; n; n = n.parent) above.unshift(n);
+
+  return (
+    <>
+      {above.map((n) => (
+        <Fragment key={n.id}>
+          <Button variant="outline" className={styles.crumb} title={n.data.name}
+            onClick={() => onSelect(n.id)}>{n.data.name}</Button>
+          <BsChevronRight />
+        </Fragment>
+      ))}
+      {renaming ? (
+        <RenameInput item={node} className={styles.crumbrename}
+          onDone={() => setRenaming(false)} onRenamed={onRenamed} />
+      ) : (
+        <Button variant="outline" className={styles.crumb} title={node.data.name}
+          onClick={() => canRename && setRenaming(true)}>{node.data.name}</Button>
+      )}
+    </>
+  );
+}

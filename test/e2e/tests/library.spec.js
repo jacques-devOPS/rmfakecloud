@@ -1,7 +1,7 @@
 // L1: selection and actions in the library (rename, move, trash, restore, delete).
 const { test, expect } = require("@playwright/test");
 
-const { login, row, openTree, createFolder, upload, select, n, runId, perTest } = require("./helpers");
+const { login, row, openTree, createFolder, upload, select, n, runId, showGrid, perTest } = require("./helpers");
 
 perTest();
 
@@ -13,10 +13,11 @@ test("rename, move into a folder made on the web (#85), trash and restore", asyn
   await select(page, n("l1-doc"));
   await page.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("New name").fill(n("l1-renamed"));
-  await page.getByRole("button", { name: "Rename" }).last().click();
+  await page.getByLabel("New name").press("Enter");
   await expect(row(page, n("l1-renamed"))).toBeVisible();
 
-  await select(page, n("l1-renamed"));
+  // still selected after the rename
+  await expect(page.getByTestId("action-bar")).toContainText("1 selected");
   await page.getByRole("button", { name: "Move to…" }).click();
   await page.getByTestId("move-destinations").getByText(n("L1 Dest")).click();
   await page.getByRole("button", { name: "Move here" }).click();
@@ -67,7 +68,7 @@ test("select all in list and grid; Rename needs one item", async ({ page }) => {
   await expect(page.getByTestId("action-bar")).toContainText("2 selected");
   await expect(page.getByRole("button", { name: "Rename" })).toBeDisabled();
 
-  await page.locator("#grid").click({ force: true });
+  await showGrid(page);
   await expect(page.locator(".filegrid .filelist-checkbox:checked")).toHaveCount(2);
   await page.getByTestId("action-bar").getByRole("checkbox").uncheck();
   await expect(page.locator(".filegrid .filelist-checkbox:checked")).toHaveCount(0);
