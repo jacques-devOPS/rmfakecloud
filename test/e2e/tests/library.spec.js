@@ -128,11 +128,13 @@ test("select all in list and grid; Rename needs one item", async ({ page }) => {
 
 test("download the selected documents", async ({ page }) => {
   await login(page);
-  await upload(page, n("l1-dl"));
-  await select(page, n("l1-dl"));
+  // no space in the name: WebKit turns spaces in download names into "_"
+  const name = `l1-dl-${id}`;
+  await upload(page, name);
+  await select(page, name);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download" }).click();
-  expect((await download).suggestedFilename()).toBe(`${n("l1-dl")}.pdf`);
+  expect((await download).suggestedFilename()).toBe(`${name}.pdf`);
 });
 
 test("a folder is never offered as a destination inside itself", async ({ page }) => {
