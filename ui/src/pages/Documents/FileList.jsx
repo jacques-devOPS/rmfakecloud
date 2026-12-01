@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Stack } from "react-bootstrap";
 import {
   useReactTable,
@@ -40,7 +40,16 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed }) {
+export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+  // the document just viewed: marked (accent bar), scrolled into view when the folder
+  // opens and when switching list/grid, before the browser paints
+  const lastRef = useRef(null);
+  useLayoutEffect(() => {
+    lastRef.current?.scrollIntoView({ block: "nearest" });
+  }, [lastViewed, listStyle]);
+  const lastProps = (file) =>
+    file.id === lastViewed ? { ref: lastRef, "data-last-viewed": true } : {};
+
   const [sort, setSort] = useState(loadSort);
   const sorted = useMemo(() => sortItems(files, sort), [files, sort]);
 
@@ -152,7 +161,7 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
 
   // the grid in the same order as the list: folders, then documents
   const gridItem = (file) => (
-    <div className={file.isLeaf ? "filegrid-file-item" : "filegrid-folder-item"} key={file.id} {...dragProps(file)}>
+    <div className={file.isLeaf ? "filegrid-file-item" : "filegrid-folder-item"} key={file.id} {...dragProps(file)} {...lastProps(file)}>
       <input
         type="checkbox"
         aria-label={`Select ${file.data.name}`}
@@ -220,6 +229,7 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
                   className="filelist-item p-2"
                   onClick={() => onClickItem(row.original)}
                   {...dragProps(row.original)}
+                  {...lastProps(row.original)}
                 >
                   <Stack direction="horizontal">
                     {row.getVisibleCells().map(cell => (
