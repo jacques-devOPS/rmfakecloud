@@ -151,7 +151,11 @@ None needs its own pull request now.
   while scrolling; on phones (below 800 px): menu button, folder list as a drawer, one line
   per item, no sideways scrolling; pages taller than the window scroll.
 - **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
-  breakpoint. Remove upstream rules that fight the layout instead of overriding them:
+  breakpoint. Starts from `docs/ui-styles-findings.md` (the full list of `!important`
+  rules, inline styles, unstyled buttons and scattered colours) and the maintainer's
+  requirement there: a theme may change colours and structure (e.g. no sidebar, a sliding
+  sidebar) without breaking any function. The design is proposed and approved in S1.
+  Remove upstream rules that fight the layout instead of overriding them:
   50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths,
   the `marginLeft: -12px` on the top line of the viewer and the folder (it cuts the left
   edge of L4's back arrow box).

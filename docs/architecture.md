@@ -58,6 +58,11 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Folders stored before the fix with parent `"root"` are not rewritten; they are shown in My Files and accept moved items; moving one to My Files repairs it.
 - Web page: `ui/src/pages/Documents/Folder.jsx` (selection, Create Folder, Empty Trash), `ActionBar.jsx` (select all, actions, rename dialog), `MoveDialog.jsx` (destinations: My Files and every folder except the moved ones and their contents), `FileList.jsx` (list and grid; the select column reads the selection from the table's `meta`, so its columns never change). API calls in `ui/src/services/api.service.js`.
 
+## Web UI styles
+
+Findings on how the styles are organised today, and the maintainer's requirement for the
+layout (S1) and theme (#101) work: `docs/ui-styles-findings.md`. No design is decided yet.
+
 ## Web library: selection by address, sidebar, drag and drop (L2)
 
 - The address is the only record of the item on show: `/documents` is My Files, `/documents/<id>` any folder or document, `trash` included. `ui/src/pages/Documents/index.jsx` indexes the library once per load (`indexEntries`: id → entry and parent) and builds the item on show from it (`makeNode`: `{id, data, isLeaf, children, parent}`; `parent` is the chain for the breadcrumb). Every page selects by id (`onSelect(id)` pushes the address), so reload, Back and Forward need no extra code. An unknown id returns to My Files.
