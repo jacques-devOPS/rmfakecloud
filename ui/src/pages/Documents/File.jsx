@@ -8,6 +8,7 @@ import constants from "../../common/constants";
 import apiservice from "../../services/api.service"
 import NameTag from "../../components/NameTag"
 
+import { saveBlob } from "../../common/download";
 import { pdfjs, Document, Page } from "react-pdf";
 // import 'react-pdf/dist/Page/AnnotationLayer.css';
 // import 'react-pdf/dist/Page/TextLayer.css';
@@ -54,26 +55,15 @@ export default function FileViewer({ file, onSelect }) {
 		resizeObserver.observe(parent.current);
 	});
 
-  // TODO: add loading and error handling
-  const triggerDownload = (blob, filename) => {
-    var url = window.URL.createObjectURL(blob)
-    var a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  }
-
   const onDownloadPdf = () => {
     apiservice.download(data.id)
-      .then(blob => triggerDownload(blob, data.name + '.pdf'))
+      .then(blob => saveBlob(blob, data.name + '.pdf'))
       .catch(() => {})
   }
 
   const onDownloadRmdoc = () => {
     apiservice.download(data.id, 'rmdoc')
-      .then(blob => triggerDownload(blob, data.name + '.rmdoc'))
+      .then(blob => saveBlob(blob, data.name + '.rmdoc'))
       .catch(() => {})
   }
 

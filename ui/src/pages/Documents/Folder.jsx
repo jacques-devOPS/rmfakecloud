@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from 'react-bootstrap/Navbar';
 import { Button, InputGroup, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
@@ -11,16 +11,29 @@ import styles from "./Documents.module.scss"
 
 import Upload from "./Upload"
 import FileList from "./FileList";
+import ActionBar from "./ActionBar";
 import NameTag from "../../components/NameTag"
 import { toast } from "react-toastify";
 
-export default function Folder({ selection, onSelect, onUpdate }) {
+// true for the Trash and any folder inside it
+const isInTrash = (node) => {
+  for (let n = node; n; n = n.parent) if (n.id === "trash") return true;
+  return false;
+};
+
+export default function Folder({ selection, entries, onSelect, onUpdate }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
 
   const folder = selection
+  const children = folder?.children || [];
+  const inTrash = isInTrash(folder);
+  const selectedItems = children.filter((c) => selectedIds.includes(c.id));
+
+  // a new folder starts with nothing selected
+  useEffect(() => setSelectedIds([]), [folder?.id]);
 
   const onCreateFolderClick = async () => {
     const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
@@ -31,19 +44,18 @@ export default function Folder({ selection, onSelect, onUpdate }) {
     onUpdate();
   }
 
-  const onDeleteClick = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete the selected item(s)?`)) return;
-    for (const id of selectedIds) {
-      const file = folder.children.find(f => f.id === id);
-      const name = file?.data?.name || id;
-      try {
-        await apiservice.deleteDocument(id);
-        toast.success(`Deleted ${name}`);
-      } catch (e) {
-        toast.error(`Failed to delete ${name}`);
-      }
+  const onEmptyTrash = async () => {
+    if (!window.confirm("Empty the trash? Everything in it is deleted permanently.")) return;
+    try {
+      await apiservice.emptyTrash();
+      toast.success("Trash emptied");
+    } catch (e) {
+      toast.error(e?.message || String(e));
     }
+    onUpdate();
+  }
+
+  const onActionDone = () => {
     setSelectedIds([]);
     onUpdate();
   }
@@ -58,6 +70,8 @@ export default function Folder({ selection, onSelect, onUpdate }) {
     );
   };
 
+  const handleSelectAll = (all) => setSelectedIds(all ? children.map((c) => c.id) : []);
+
   // this should generally not happen, but just in case
   if (!folder) {
     return "nothing selected"
@@ -69,9 +83,9 @@ export default function Folder({ selection, onSelect, onUpdate }) {
       </Navbar>
 
       <Navbar className={styles.filedivider}>
-        <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>
+        {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
+        {folder.id === "trash" && <Button size="sm" variant="outline-danger" onClick={onEmptyTrash} disabled={children.length === 0}>Empty Trash</Button>}
         <div className={styles.stretch}></div>
-        <Button size="sm" onClick={onDeleteClick} disabled={selectedIds.length === 0}>Delete</Button>
         <ToggleButtonGroup value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
           <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
             <BsFillGridFill />
@@ -82,10 +96,19 @@ export default function Folder({ selection, onSelect, onUpdate }) {
         </ToggleButtonGroup>
       </Navbar>
 
-      <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>
+      {!inTrash && <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>}
+      <ActionBar
+        items={selectedItems}
+        total={children.length}
+        onToggleAll={handleSelectAll}
+        inTrash={inTrash}
+        entries={entries}
+        currentFolderId={folder.id}
+        onDone={onActionDone}
+      />
       <FileList
         listStyle={listStyle}
-        files={folder.children}
+        files={children}
         onSelect={onSelect}
         selectedIds={selectedIds}
         onSelectItem={handleSelectItem}

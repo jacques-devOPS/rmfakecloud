@@ -25,8 +25,13 @@ type backend interface {
 	Export(uid, doc, exporttype string, opt storage.ExportOption) (stream io.ReadCloser, err error)
 	CreateDocument(uid, name, parent string, stream io.Reader) (doc *storage.Document, err error)
 	CreateFolder(uid, name, parent string) (doc *storage.Document, err error)
-	UpdateDocument(uid, docID, name, parent string) (err error)
-	DeleteDocument(uid, docID string) (err error)
+	// UpdateDocuments renames (one id) and/or moves documents; nil leaves a field unchanged
+	UpdateDocuments(uid string, ids []string, name, parent *string) (err error)
+	// DeleteDocuments removes items in the trash for good, with the contents of folders
+	// among them; items outside the trash are refused
+	DeleteDocuments(uid string, ids []string) (err error)
+	// EmptyTrash removes everything in the trash for good
+	EmptyTrash(uid string) (err error)
 	Sync(uid string)
 }
 type codeGenerator interface {
@@ -46,8 +51,9 @@ type documentHandler interface {
 type blobHandler interface {
 	GetCachedTree(uid string) (tree *models.HashTree, err error)
 	CreateBlobDocument(uid, name, parent string, reader io.Reader) (doc *storage.Document, err error)
-	UpdateBlobDocument(uid, docID, name, parent string) (err error)
-	DeleteBlobDocument(uid, docID string) (err error)
+	UpdateBlobDocuments(uid string, ids []string, name, parent *string) (err error)
+	DeleteBlobDocuments(uid string, ids []string) (err error)
+	EmptyBlobTrash(uid string) (err error)
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)

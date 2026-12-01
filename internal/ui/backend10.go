@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"io"
 	"time"
 
@@ -90,43 +91,102 @@ func (d *backend10) Export(uid, docID, exporttype string, opt storage.ExportOpti
 	return r, nil
 }
 
-func (d *backend10) UpdateDocument(uid, docID, name, parent string) (err error) {
-	metadata, err := d.documentHandler.GetMetadata(uid, docID)
+// libraryItems reads the library for the shared rules; sync 1.0 keeps only metadata
+func (d *backend10) libraryItems(uid string) (storage.Items, error) {
+	all, err := d.documentHandler.GetAllMetadata(uid)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	metadata.VissibleName = name
-	metadata.Parent = parent
-	metadata.Version++
-
-	err = d.documentHandler.UpdateMetadata(uid, metadata)
-	if err != nil {
-		return err
+	items := storage.Items{}
+	for _, m := range all {
+		items[m.ID] = storage.Item{ID: m.ID, Parent: m.Parent, IsFolder: m.Type == common.CollectionType}
 	}
-	ntf := hub.DocumentNotification{
-		ID:      docID,
-		Type:    common.DocumentType,
-		Version: metadata.Version,
-		Parent:  parent,
-		Name:    metadata.VissibleName,
-	}
-
-	log.Info(uiLogger, "Updated document id: ", docID)
-	d.hub.Notify(uid, webDevice, ntf, messages.DocAddedEvent)
-	return nil
-
+	return items, nil
 }
-func (d *backend10) DeleteDocument(uid, docID string) (err error) {
-	err = d.documentHandler.RemoveDocument(uid, docID)
+
+// UpdateDocuments checks every item before changing any; sync 1.0 then writes them
+// one by one (it has no single update for the whole library)
+func (d *backend10) UpdateDocuments(uid string, ids []string, name, parent *string) (err error) {
+	ids = storage.Unique(ids)
+	if name != nil && len(ids) != 1 {
+		return fmt.Errorf("%w: a name can only be set on one item", storage.ErrInvalidMove)
+	}
+	if parent != nil {
+		p := storage.NormalizeParent(*parent)
+		parent = &p
+	}
+	items, err := d.libraryItems(uid)
 	if err != nil {
 		return err
 	}
-
-	ntf := hub.DocumentNotification{
-		ID: docID,
-		//TODO: test if ok with missing fields
+	for _, id := range ids {
+		if parent != nil {
+			err = items.CheckDestination(id, *parent)
+		} else if _, ok := items[id]; !ok {
+			err = fmt.Errorf("%w: %s", storage.ErrNotFound, id)
+		}
+		if err != nil {
+			return err
+		}
 	}
-	log.Info(uiLogger, "Deleted document id: ", docID)
-	d.hub.Notify(uid, webDevice, ntf, messages.DocDeletedEvent)
+	for _, docID := range ids {
+		metadata, err := d.documentHandler.GetMetadata(uid, docID)
+		if err != nil {
+			return err
+		}
+		if name != nil {
+			metadata.VissibleName = *name
+		}
+		if parent != nil {
+			metadata.Parent = *parent
+		}
+		metadata.Version++
+
+		if err = d.documentHandler.UpdateMetadata(uid, metadata); err != nil {
+			return err
+		}
+		ntf := hub.DocumentNotification{
+			ID:      docID,
+			Type:    metadata.Type,
+			Version: metadata.Version,
+			Parent:  metadata.Parent,
+			Name:    metadata.VissibleName,
+		}
+		log.Info(uiLogger, "Updated document id: ", docID)
+		d.hub.Notify(uid, webDevice, ntf, messages.DocAddedEvent)
+	}
+	return nil
+}
+
+func (d *backend10) DeleteDocuments(uid string, ids []string) (err error) {
+	items, err := d.libraryItems(uid)
+	if err != nil {
+		return err
+	}
+	ids = storage.Unique(ids)
+	for _, id := range ids {
+		if err := items.CheckInTrash(id); err != nil {
+			return err
+		}
+	}
+	return d.remove(uid, items.WithDescendants(ids))
+}
+
+func (d *backend10) EmptyTrash(uid string) (err error) {
+	items, err := d.libraryItems(uid)
+	if err != nil {
+		return err
+	}
+	return d.remove(uid, items.WithDescendants(items.InTrash()))
+}
+
+func (d *backend10) remove(uid string, ids []string) error {
+	for _, id := range ids {
+		if err := d.documentHandler.RemoveDocument(uid, id); err != nil {
+			return err
+		}
+		log.Info(uiLogger, "Deleted document id: ", id)
+		d.hub.Notify(uid, webDevice, hub.DocumentNotification{ID: id}, messages.DocDeletedEvent)
+	}
 	return nil
 }

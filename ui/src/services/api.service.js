@@ -131,6 +131,28 @@ class ApiServices {
       headers: this.header(),
     }).then((r) => handleError(r));
   }
+  // changes: { name } and/or { parentId } ("" = My Files, "trash" = Trash)
+  updateDocuments(ids, changes) {
+    return fetch(`${constants.ROOT_URL}/documents`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds: ids, ...changes }),
+    }).then((r) => handleError(r));
+  }
+  // removes documents for good, with the contents of folders among them
+  deleteDocuments(ids) {
+    return fetch(`${constants.ROOT_URL}/documents/delete`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds: ids }),
+    }).then((r) => handleError(r));
+  }
+  emptyTrash() {
+    return fetch(`${constants.ROOT_URL}/trash`, {
+      method: "DELETE",
+      headers: this.header(),
+    }).then((r) => handleError(r));
+  }
   download(id, exportType) {
     let url = `${constants.ROOT_URL}/documents/${id}`;
     if (exportType) url += `?type=${exportType}`;

@@ -86,3 +86,34 @@
     width: 100%;
     background-color: transparent;
 }
+// selection bar above the list: select all, then the actions for the selection
+.actionbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 2.6em;
+    padding: 0.4em 0;
+
+    .selectall {
+        margin: 0 0.5em 0 0.6em;
+        min-width: 7.5em;
+    }
+}
+
+// the select column toggles on a click anywhere in it, so the box is easy to hit
+:global(.filelist-select) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 2em;
+    cursor: pointer;
+}
+
+:global(.filelist-checkbox) {
+    width: 1.1em;
+    height: 1.1em;
+    cursor: pointer;
+}

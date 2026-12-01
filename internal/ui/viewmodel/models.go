@@ -5,11 +5,12 @@ import (
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	log "github.com/sirupsen/logrus"
 )
 
-const trashID = "trash"
+const trashID = storage.TrashID
 
 // LoginForm the login form
 type LoginForm struct {
@@ -229,10 +230,19 @@ type NewUser struct {
 }
 
 // UpdateDoc with somethin
+// UpdateDoc renames and/or moves documents. Name or ParentID left out (null) is
+// unchanged; ParentID "" is My Files, "trash" the trash. DocumentID is the older
+// single-item form.
 type UpdateDoc struct {
-	DocumentID string `json:"documentId" binding:"required"`
-	ParentID   string `json:"parentId"`
-	Name       string `json:"name"`
+	DocumentIDs []string `json:"documentIds"`
+	DocumentID  string   `json:"documentId"`
+	ParentID    *string  `json:"parentId"`
+	Name        *string  `json:"name"`
+}
+
+// DocumentIDs is a list of documents to act on
+type DocumentIDs struct {
+	DocumentIDs []string `json:"documentIds" binding:"required"`
 }
 
 type NewFolder struct {

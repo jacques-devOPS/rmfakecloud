@@ -35,15 +35,19 @@ func (b *backend15) CreateDocument(uid, filename, parent string, stream io.Reade
 	return
 }
 
-func (b *backend15) UpdateDocument(uid, docID, name, parent string) (err error) {
-	return b.blobHandler.UpdateBlobDocument(uid, docID, name, parent)
+func (b *backend15) UpdateDocuments(uid string, ids []string, name, parent *string) (err error) {
+	return b.blobHandler.UpdateBlobDocuments(uid, ids, name, parent)
 }
 func (b *backend15) CreateFolder(uid, name, parent string) (doc *storage.Document, err error) {
 	return b.blobHandler.CreateBlobFolder(uid, name, parent)
 }
 
-func (b *backend15) DeleteDocument(uid, docID string) (err error) {
-	return b.blobHandler.DeleteBlobDocument(uid, docID)
+func (b *backend15) DeleteDocuments(uid string, ids []string) (err error) {
+	return b.blobHandler.DeleteBlobDocuments(uid, ids)
+}
+
+func (b *backend15) EmptyTrash(uid string) (err error) {
+	return b.blobHandler.EmptyBlobTrash(uid)
 }
 
 func (b *backend15) Sync(uid string) {
