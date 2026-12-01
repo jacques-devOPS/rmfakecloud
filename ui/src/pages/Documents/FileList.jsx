@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Stack } from "react-bootstrap";
 import {
   useReactTable,
@@ -41,9 +41,10 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 }
 
 export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
-  // the document just viewed: marked (accent bar) and scrolled into view once
+  // the document just viewed: marked (accent bar), scrolled into view when the folder
+  // opens and when switching list/grid, before the browser paints
   const lastRef = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     lastRef.current?.scrollIntoView({ block: "nearest" });
   }, [lastViewed, listStyle]);
   const lastProps = (file) =>

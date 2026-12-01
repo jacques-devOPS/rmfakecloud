@@ -1,6 +1,6 @@
 import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
@@ -79,16 +79,15 @@ export default function DocumentList() {
   const openIds = useMemo(() => openKey.split(","), [openKey]);
 
   // The document just left for its folder (arrow, Esc, Back or the breadcrumb): the
-  // folder marks it and scrolls to it. Any other move forgets it.
-  const [lastViewed, setLastViewed] = useState(null);
-  const previous = useRef(selectedId);
-  useEffect(() => {
-    const was = previous.current;
-    previous.current = selectedId;
-    if (was === selectedId) return;
-    const left = index.get(was);
-    setLastViewed(left && !left.entry.isFolder && left.parentId === selectedId ? was : null);
-  }, [selectedId, index]);
+  // folder marks it and scrolls to it. Any other move forgets it. Worked out while
+  // rendering, when the item on show changes, so the folder's first paint has the mark.
+  const [shown, setShown] = useState({ id: selectedId, lastViewed: null });
+  if (shown.id !== selectedId) {
+    const left = index.get(shown.id);
+    const backToFolder = left && !left.entry.isFolder && left.parentId === selectedId;
+    setShown({ id: selectedId, lastViewed: backToFolder ? shown.id : null });
+  }
+  const lastViewed = shown.lastViewed;
 
   const onSelect = (id) => {
     if (id === selectedId) return;
@@ -198,7 +197,7 @@ export default function DocumentList() {
           <Col md={4} style={{display: "flex", flexDirection: "column", height: "100%"}}>
             <Navbar style={{flexShrink: 0}}>
               <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
-              <Button variant="outline" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
+              <Button variant="outline" aria-label="Search folders" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
             </Navbar>
 
             {showSearch && <div style={{flexShrink: 0}}>
@@ -207,7 +206,7 @@ export default function DocumentList() {
                   <BsSearch />
                 </InputGroup.Text>
 
-                <Form.Control autoFocus size="sm" type="text" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
+                <Form.Control autoFocus size="sm" type="text" aria-label="Folder name" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
               </InputGroup>
             </div>}
 

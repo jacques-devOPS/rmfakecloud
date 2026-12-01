@@ -44,6 +44,11 @@ test("Esc while renaming only cancels the rename", async ({ page }) => {
   await page.getByLabel("New name").press("Escape");
   await expect(page.getByLabel("New name")).toHaveCount(0);
   await expect(back(page)).toBeVisible(); // still in the viewer
+
+  // Esc in the sidebar search belongs to the search
+  await page.getByRole("button", { name: "Search folders" }).click();
+  await page.getByLabel("Folder name").press("Escape");
+  await expect(back(page)).toBeVisible();
 });
 
 test("browser Back and Forward; the mark in the grid", async ({ page }) => {
@@ -72,6 +77,10 @@ test("the document just viewed is scrolled into view", async ({ page }) => {
   const last = names[names.length - 1];
   await row(page, last).scrollIntoViewIfNeeded();
   await openDoc(page, last);
+  // the page column starts at the top, whatever the viewer's height
+  await back(page).evaluate((el) => {
+    for (let n = el; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight) n.scrollTop = 0;
+  });
   await page.keyboard.press("Escape");
   await expect(marked(page)).toBeInViewport();
 });

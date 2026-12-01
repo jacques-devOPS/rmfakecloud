@@ -76,9 +76,10 @@ What the web interface can do to the library, and the rules that keep the sync d
 
 ## Web library: back to the folder (L4)
 
-- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc (a `keydown` listener on the window while the viewer is open) open the document's folder (`file.parent`, My Files when none). The rename box stops its own Esc (`Rename.jsx`), so Esc there only cancels the rename.
+- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). Esc is one `keydown` listener on the window, added once while the viewer is open; Esc typed in a field (rename box, sidebar search) belongs to the field. Known limit: after using the download menu, its button keeps focus and react-bootstrap's Dropdown takes Esc until a click elsewhere (to go with the viewer work, V1).
 - Browser Back and Forward need nothing: the address is the item on show (L2).
-- Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id is kept as `lastViewed`; any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view once (`block: "nearest"`).
+- Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id becomes `lastViewed` (worked out during render, so the folder's first paint has it); any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view before paint (`useLayoutEffect`, `block: "nearest"`) when the folder opens and when switching list/grid.
+- The list/grid choice is not kept when a document is opened: the folder comes back as a list (#117).
 
 ## PDF export and rendering
 

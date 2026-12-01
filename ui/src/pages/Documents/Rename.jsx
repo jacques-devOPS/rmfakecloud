@@ -49,10 +49,7 @@ export default function RenameInput({ item, onDone, onRenamed, className }) {
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === "Tab") finish(true);
-        if (e.key === "Escape") {
-          e.stopPropagation(); // Esc closes the box, not the viewer around it
-          finish(false);
-        }
+        if (e.key === "Escape") finish(false);
       }}
       // the row around it opens the item on a click
       onClick={(e) => e.stopPropagation()}
