@@ -78,3 +78,6 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 - The tablet syncs with whichever is running. If the two hold different libraries, the tablet adopts the server's library and drops its own recent changes (seen twice). Snapshot before switching; test with throwaway items.
 - On the test server, `deploy.sh [branch]` fetches the branch, builds the image with the version passed in (`--build-arg VERSION=$(git describe --tags --always)`) and restarts the container. Default branch: `rebuild`. To test a pull request: `deploy.sh <its branch>`.
 - The version in the navigation bar is the commit that is running.
+- When asking the maintainer to deploy, always give:
+  - the command, in a `bash` block whose first line is a comment naming the host (`# <host>`); to run it inside a container, `pct enter <id>` in one block, then the command in a second block headed with the container;
+  - the **expected version**, so the maintainer can check the navigation bar after the build: the short hash of the branch head (`git rev-parse --short origin/<branch>`). After a merge into `rebuild`, it is the merge commit.
