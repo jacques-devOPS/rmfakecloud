@@ -78,3 +78,12 @@
     width: auto;
     min-width: 16em;
 }
+
+// a breadcrumb name: one line, cut with "…"
+.crumb {
+    max-width: 20em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}

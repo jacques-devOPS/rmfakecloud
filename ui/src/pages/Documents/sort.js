@@ -11,15 +11,17 @@ const byName = (a, b) => collator.compare(a.data.name, b.data.name);
 const amount = (f) => (f.isLeaf ? f.data.size || 0 : f.children?.length || 0);
 const time = (f) => Date.parse(f.data.lastModified) || 0;
 
-const compare = {
+const primary = {
   name: byName,
-  metadata: (a, b) => amount(a) - amount(b) || byName(a, b),
-  lastModified: (a, b) => time(a) - time(b) || byName(a, b),
+  metadata: (a, b) => amount(a) - amount(b),
+  lastModified: (a, b) => time(a) - time(b),
 };
 
+// equal sizes or dates: by name, A to Z, in both directions
 export function sortItems(items, { id, desc }) {
-  const cmp = compare[id] || byName;
-  return [...items].sort((a, b) => (a.isLeaf - b.isLeaf) || (desc ? -cmp(a, b) : cmp(a, b)));
+  const cmp = primary[id] || byName;
+  const dir = desc ? -1 : 1;
+  return [...items].sort((a, b) => (a.isLeaf - b.isLeaf) || dir * cmp(a, b) || byName(a, b));
 }
 
 // browser storage can be missing or refuse (private windows): the default then

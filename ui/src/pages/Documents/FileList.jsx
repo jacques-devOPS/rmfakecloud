@@ -23,7 +23,8 @@ function formatBytes(bytes) {
 }
 
 // The name of an item: one line, cut with "…" (the full name on hover); a right-click
-// renames it in place.
+// renames it in place, where renaming is offered (onRename; not in the Trash).
+// Touch: iOS has no long-press right-click; Rename in the action bar works everywhere.
 function Name({ item, renamingId, onRename, onRenamed, className }) {
   if (item.id === renamingId) {
     return <RenameInput item={item} onDone={() => onRename(null)} onRenamed={onRenamed} />;
@@ -32,7 +33,7 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
     <div
       className={`filename ${className || ""}`}
       title={item.data.name}
-      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onRename(item.id); }}
+      onContextMenu={onRename && ((e) => { e.preventDefault(); e.stopPropagation(); onRename(item.id); })}
     >
       {item.data.name}
     </div>
@@ -134,6 +135,7 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
     data: sorted,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getRowId: (r) => r.id, // a row keeps its item (and an open rename box) when the list reloads
     meta: { selectedIds, onSelectItem, rename },
     // the rows come sorted (sortItems, shared with the grid); the table only keeps
     // the headers' state

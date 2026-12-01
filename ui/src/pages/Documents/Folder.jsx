@@ -134,7 +134,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
         onSelectItem={handleSelectItem}
         onDrop={onDrop}
         renamingId={renamingId}
-        onRename={setRenamingId}
+        onRename={inTrash ? undefined : setRenamingId}
         onRenamed={onUpdate}
       />
 
