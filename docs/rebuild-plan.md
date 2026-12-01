@@ -33,7 +33,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 |---|---|---|
 | 0 | P1 Process and CI | Rules 4 and 5 need it |
 | 1 | R1 Firmware 3.x rendering | Core value; upstream candidate |
-| 2 | B1 Bug fixes found in upstream | Small; upstream candidates |
+| 2 | B1 Bug fixes found in upstream | Closed 2026-12-01: items moved or settled, see B1 |
 | 3 | L1–L4 Library | Daily use |
 | 4 | S1 Layout (one stylesheet design) | Before more screens are added |
 | 5 | V1–V4 Viewer | Depends on S1 |
@@ -75,14 +75,15 @@ Budgets exclude tests and the copied parser (`internal/rmscene`, MIT, ~2,100 lin
 
 ## B1 — Upstream bugs found during use
 
-Each is a separate small pull request, upstream candidate.
+Reviewed on 2026-12-01 against `rebuild` at `268f0e6` (CT 110, Paper Pro, firmware 3.27.1).
+None needs its own pull request now.
 
-| Bug | Cause | Fix | Budget |
-|---|---|---|---|
-| Folders created in My Files cannot receive moved items (#85) | `parentId: "root"` stored as is | Server treats `"root"` as the empty parent | 20 |
-| Folder tree capped at 25 % height below 769 px (#79) | `.documents-tree { max-height: 25vh !important }` | Delete the rule | −5 |
-| Large PDFs stall in the viewer behind slow proxies | pdf.js range requests | Fetch the whole file, then display | 15 |
-| Upload/convert crash (`logrus.Fatal`) | Fatal in a request path | Return an error | 5 |
+| Bug | Status |
+|---|---|
+| Folders created in My Files cannot receive moved items (#85) | Moved to L1. The cause is still present (`parentId: "root"` stored as is) but only shows once move exists; fixed and checked with L1 |
+| Folder tree capped at 25 % height below 769 px (#79) | Moved to S1. On `rebuild` the tree is stacked above the list on narrow screens and the cap keeps the list visible; it goes with the drawer |
+| Large PDFs stall in the viewer behind slow proxies | Shelved. A 252-page, 48 MB PDF and the PDF that stalled before both open on CT 110. Reopen if it comes back |
+| Upload/convert crash (`logrus.Fatal`) | Done in R1 (#95). The remaining `Fatal` calls run at start-up or in the CLI, none in a request |
 
 ## L1 — Selection and actions
 
@@ -94,6 +95,9 @@ Each is a separate small pull request, upstream candidate.
   folder, not inside itself) and notifies the tablet.
 - **Files:** `Folder.jsx`, `FileList.jsx`, new `ActionBar.jsx`, `api.service.js`;
   `internal/ui/handlers.go`, `internal/storage/fs/blobstore.go`.
+- **Includes #85:** the server treats `"root"` as My Files wherever a parent is set or
+  walked; the page sends `""` for My Files. Check: a folder created in My Files from the
+  web, before and after the fix, accepts moved items and shows on the tablet.
 - **Removes:** upstream's delete-only bar.
 - **Budget:** 350 lines.
 - **Tests:** browser: select, select all (list and grid), each action; Go: move validation.
@@ -132,7 +136,7 @@ Each is a separate small pull request, upstream candidate.
   per item, no sideways scrolling; pages taller than the window scroll.
 - **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
   breakpoint. Remove upstream rules that fight the layout instead of overriding them:
-  50 px page margins, global canvas sizing, the 25 vh tree cap, fixed column widths.
+  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths.
 - **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
 - **Budget:** net negative.
 - **Tests:** browser at 380, 620, 1300, 1900 px: no sideways scroll, ≥ 8 items on a phone,
