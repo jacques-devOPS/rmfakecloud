@@ -58,6 +58,36 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Folders stored before the fix with parent `"root"` are not rewritten; they are shown in My Files and accept moved items; moving one to My Files repairs it.
 - Web page: `ui/src/pages/Documents/Folder.jsx` (selection, Create Folder, Empty Trash), `ActionBar.jsx` (select all, actions, rename dialog), `MoveDialog.jsx` (destinations: My Files and every folder except the moved ones and their contents), `FileList.jsx` (list and grid; the select column reads the selection from the table's `meta`, so its columns never change). API calls in `ui/src/services/api.service.js`.
 
+## Web UI: modules and what goes where
+
+Goal: one concern can be changed (a theme, the phone layout, the list, a behaviour) without touching the others. Five layers; each change belongs to exactly one.
+
+### Today [code, measured on `rebuild` after L3]
+
+- Styles: `ui/src/App.scss` (285 lines: theme mapping, Bootstrap overrides, page frame, tree, list, grid; the only `@media`, at 768 px; 14 `!important`), `ui/src/theme.scss` (12 SCSS variables, fixed at build time, so no switching while running), `ui/src/index.css` (14 lines), `Documents.module.scss` (89), `Login.module.scss` (29), plus `react-toastify` CSS.
+- Inline `style={{…}}` in JSX: 40, mostly layout (most in `ScreenShare/index.jsx` 13, `Documents/index.jsx` 8, `FileList.jsx` 5, `File.jsx` 4).
+- Literal colours outside `theme.scss`: 8.
+- Button variants: `variant="outline"` is used 12 times but is not a Bootstrap variant, so those buttons have no style (#101 comments).
+- Behaviour already sits in style-free modules: `sort.js`, `dnd.js`, `upload.js`, `Rename.jsx` (one rename box), `services/api.service.js`.
+
+### Target (S1 builds layers 1–4; #101 adds theme sets on layer 1)
+
+| Layer | Holds | Where | May use | Never |
+|---|---|---|---|---|
+| 1. Tokens | colours, fonts, sizes, spacing, radius, icon set name | one file of CSS custom properties (`--…`); a theme is another set of the same names | nothing | layout, selectors for components |
+| 2. Base | Bootstrap import and mapping of its variables to tokens; element defaults (body, links, forms); the button variants the app uses, defined once | one global stylesheet | tokens | page layout, component rules, literal colours |
+| 3. Layout | app frame, navigation bar, sidebar and drawer, content column, scrolling areas, the one breakpoint (800 px) | one layout stylesheet; the only place with `@media` | tokens | colours, component internals |
+| 4. Components | list, grid, sidebar tree, breadcrumb, action bar, viewer toolbar, dialogs | a `*.module.scss` next to each component | tokens; size to their container | `@media`, page layout, literal colours, `!important` |
+| 5. Behaviour | sorting, drag and drop, upload, rename, keyboard (#62), API calls | `.js` modules and hooks, no styles | the API | styling, layout |
+
+Rules:
+- A change stays in its layer: a new theme touches layer 1 only; the phone layout touches layer 3 only; a list change touches the list's module only.
+- No literal colours outside layer 1, no `!important`, no inline `style` for layout (inline only for values computed while running, e.g. a page height).
+- Global class names only where a third-party library or a test needs them (e.g. `drop-over`, `filelist-item`), listed in the component's module.
+- Tests follow the layers: unit tests for behaviour modules (e.g. `sort.js`, zoom in V1); browser checks for layout at the sizes in the S1 plan; component behaviour in the existing browser tests.
+
+Not fixed by the stylesheet work (behaviour, layer 5): the download menu keeping Esc while its button has focus (react-bootstrap Dropdown, see L4), the list/grid choice reset (#117), dragging sidebar folders (#112).
+
 ## Web library: selection by address, sidebar, drag and drop (L2)
 
 - The address is the only record of the item on show: `/documents` is My Files, `/documents/<id>` any folder or document, `trash` included. `ui/src/pages/Documents/index.jsx` indexes the library once per load (`indexEntries`: id → entry and parent) and builds the item on show from it (`makeNode`: `{id, data, isLeaf, children, parent}`; `parent` is the chain for the breadcrumb). Every page selects by id (`onSelect(id)` pushes the address), so reload, Back and Forward need no extra code. An unknown id returns to My Files.
