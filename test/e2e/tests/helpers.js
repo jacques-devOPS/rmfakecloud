@@ -1,4 +1,4 @@
-// Shared by the library browser tests: one user per browser, names unique per run.
+// Shared by the library browser tests: one user per browser and file, names unique per run.
 const { test, expect } = require("@playwright/test");
 
 const PDF = Buffer.from(
@@ -8,9 +8,12 @@ const PDF = Buffer.from(
     "trailer<</Root 1 0 R>>\n%%EOF\n"
 );
 
-// one user per browser (see serve.sh): browsers running at once never share a trash
+// one user per browser and spec file (see serve.sh): tests running at the same time
+// never share a library
 async function login(page) {
-  const user = `e2e_${test.info().project.name}`;
+  const info = test.info();
+  const file = require("path").basename(info.file).replace(/\.spec\.js$/, "");
+  const user = `e2e_${info.project.name}_${file}`;
   await page.goto("/");
   await page.getByPlaceholder("Username").fill(user);
   await page.getByPlaceholder("Password").fill("e2e-password");

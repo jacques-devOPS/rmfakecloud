@@ -21,7 +21,7 @@ Files and functions are named rather than line numbers, so the notes survive edi
 | `internal/screenshare`, `internal/mqtt` | Screen-share rooms and MQTT signalling |
 | `internal/email` | SMTP sender |
 | `internal/config` | All environment variables (`go run ./cmd/rmfakecloud -h` lists them) |
-| `ui/src` | React 18, react-bootstrap, react-router 5, react-pdf, react-arborist (folder tree), TanStack Table (file list) |
+| `ui/src` | React 18, react-bootstrap, react-router 5, react-pdf, TanStack Table (file list); the folder sidebar is plain rows (`Tree.jsx`) |
 | `test/e2e` | Browser tests (Playwright) against a server started with an empty data folder (`serve.sh`) |
 
 ## Sync version per user
@@ -63,8 +63,8 @@ What the web interface can do to the library, and the rules that keep the sync d
 - The address is the only record of the item on show: `/documents` is My Files, `/documents/<id>` any folder or document, `trash` included. `ui/src/pages/Documents/index.jsx` indexes the library once per load (`indexEntries`: id → entry and parent) and builds the item on show from it (`makeNode`: `{id, data, isLeaf, children, parent}`; `parent` is the chain for the breadcrumb). Every page selects by id (`onSelect(id)` pushes the address), so reload, Back and Forward need no extra code. An unknown id returns to My Files.
 - Sidebar, `Tree.jsx`: folders only (documents are in the list), plain rows (`role="treeitem"`), no library. The folder on show and the folders above it are open; a click on the open folder on show closes it. Search keeps the folders whose name matches and the folders above them.
 - Drag and drop is native HTML5, in `dnd.js`: `dragItems` (sources: list rows and grid items; a selected item takes the whole selection; ids travel under the type `application/x-rmfakecloud-items`), `dropTarget(folderId, onDrop)` (folder rows, grid folders, sidebar folders and the folder page; the innermost target takes the drop and alone is highlighted with `drop-over`), `dropped` (items or files).
-- One handler, `onDrop` in `index.jsx`: items → `moveInto` (refuses a folder onto itself; skips items already there; `updateDocuments` with the L1 server checks); files → `uploadInto` (refused in the Trash; types and size from `upload.js`), also used by the Upload button. Files dropped outside a target are ignored by the page (a window listener stops the browser opening them).
-- Upload, `upload.js`: `acceptedFiles` (PDF, EPUB, `.rmdoc`, `.zip`, up to 1 GB), `uploadFiles` (100 files per request). An `.rmdoc` keeps its document id; uploading one already in the library answers 409, and Overwrite moves the existing copy to the trash and deletes it for good (the L1 calls) before uploading again.
+- One handler, `onDrop` in `index.jsx`: items → `moveInto` (a drop on a dragged item itself or where the items already are does nothing; `updateDocuments` with the L1 server checks); files → `uploadInto` (refused in the Trash; types and size from `upload.js`), also used by the Upload button. Files, links and images dropped outside a target are ignored by the page (a window listener stops the browser opening them).
+- Upload, `upload.js`: `acceptedFiles` (PDF, EPUB, `.rmdoc`, `.zip`, up to 1 GB), `uploadFiles` (100 files per request, each `.rmdoc` alone). An `.rmdoc` keeps its document id; uploading one already in the library answers 409, and Overwrite moves the existing copy to the trash and deletes it for good (the L1 calls) before sending that file again. The server stores a request's files one by one up to a refusal, so only a one-file request can be sent again without storing a file twice.
 - react-arborist and react-dropzone were removed: arborist's drag-and-drop layer (react-dnd) listens on the whole window even with drag and drop turned off and cancels drags it did not start.
 
 ## PDF export and rendering

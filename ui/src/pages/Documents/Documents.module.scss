@@ -2,6 +2,12 @@
 
 .treeContainer {
     height: 100%;
+
+    // the sidebar scrolls on its own (needed by the 25vh cap below 768 px, #79)
+    :global(.documents-tree) {
+        max-height: 100%;
+        overflow-y: auto;
+    }
 }
 
 .selected {

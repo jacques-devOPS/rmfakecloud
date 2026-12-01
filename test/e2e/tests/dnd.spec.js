@@ -33,8 +33,9 @@ test("files dropped on the folder page upload into the folder on show", async ({
 test("files dropped on a folder upload into that folder", async ({ page }) => {
   await login(page);
   await createFolder(page, n("L2 Into"));
+  await expect(row(page, n("L2 Into")).locator(".filelist-metadata").first()).toHaveText("empty");
   await dropFiles(page, row(page, n("L2 Into")), n("l2-into"));
-  await expect(row(page, n("L2 Into"))).toContainText("1");
+  await expect(row(page, n("L2 Into")).locator(".filelist-metadata").first()).toHaveText("1");
   await expect(row(page, n("l2-into"))).toHaveCount(0);
   await row(page, n("L2 Into")).getByText(n("L2 Into")).click();
   await expect(row(page, n("l2-into"))).toBeVisible();
@@ -63,6 +64,25 @@ test("an item dragged onto a folder row moves; a selection moves together", asyn
   for (const d of ["l2-one", "l2-two", "l2-three"]) await expect(row(page, n(d))).toBeVisible();
 });
 
+test("items moved by a drop leave the selection", async ({ page }) => {
+  await login(page);
+  await createFolder(page, n("L2 First"));
+  await createFolder(page, n("L2 Second"));
+  await upload(page, n("l2-a"), n("l2-b"), n("l2-c"));
+
+  await select(page, n("l2-a"), n("l2-b"));
+  await row(page, n("l2-a")).dragTo(row(page, n("L2 First")));
+  await expect(row(page, n("l2-a"))).toHaveCount(0);
+  await expect(page.getByTestId("action-bar")).not.toContainText("selected");
+
+  // only the newly selected item moves; a and b stay in the first folder
+  await select(page, n("l2-c"));
+  await row(page, n("l2-c")).dragTo(row(page, n("L2 Second")));
+  await expect(row(page, n("l2-c"))).toHaveCount(0);
+  await expect(row(page, n("L2 First")).locator(".filelist-metadata").first()).toHaveText("2");
+  await expect(row(page, n("L2 Second")).locator(".filelist-metadata").first()).toHaveText("1");
+});
+
 test("an item dragged onto a grid folder or a sidebar folder moves", async ({ page }) => {
   await login(page);
   await createFolder(page, n("L2 Grid"));
@@ -89,19 +109,19 @@ test("an item dragged onto a grid folder or a sidebar folder moves", async ({ pa
   await expect(gridFile("l2-grid")).toBeVisible();
 });
 
-test("a folder dropped onto itself or into its own folder is refused", async ({ page }) => {
+test("a folder dropped on itself does nothing; into its own folder is refused", async ({ page }) => {
   await login(page);
   await createFolder(page, n("L2 Self"));
   await row(page, n("L2 Self")).getByText(n("L2 Self")).click();
   await createFolder(page, n("L2 Inner"));
   await openTree(page, "My Files");
 
+  // released on itself (a short drag): nothing happens
   await row(page, n("L2 Self")).dragTo(row(page, n("L2 Self")), { targetPosition: { x: 200, y: 10 } });
-  await expect(toast(page, "cannot go inside itself")).toBeVisible();
-  await toast(page, "cannot go inside itself").locator(".Toastify__close-button").click();
-  await expect(toast(page, "cannot go inside itself")).toHaveCount(0);
+  await expect(row(page, n("L2 Self"))).toBeVisible();
+  await expect(page.locator(".Toastify__toast")).toHaveCount(0);
 
-  // into a folder inside it: refused by the server, with the same reason
+  // into a folder inside it: refused by the server
   await openTree(page, n("L2 Self"));
   await openTree(page, "My Files");
   await expect(treeItem(page, n("L2 Inner"))).toBeVisible();
@@ -124,9 +144,17 @@ test("an .rmdoc already in the library is replaced when Overwrite is accepted", 
   const rmdoc = await (await download).path();
   await page.getByRole("button", { name: n("L2 Again") }).click();
 
+  // the conflict asks; Overwrite (accepted by the dialog handler) replaces the copy
+  const asked = page.waitForEvent("dialog");
   await page.locator('input[type="file"]').setInputFiles({
     name: `${n("l2-again")}.rmdoc`, mimeType: "application/zip", buffer: require("fs").readFileSync(rmdoc),
   });
+  expect((await asked).message()).toContain("already exists");
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeEnabled();
+  await expect(page.locator(".Toastify__toast", { hasText: "Upload failed" })).toHaveCount(0);
+
+  // from the server again: one copy in the folder, none left in the trash
+  await page.reload();
   await expect(row(page, n("l2-again"))).toHaveCount(1);
   await openTree(page, "Trash");
   await expect(row(page, n("l2-again"))).toHaveCount(0);

@@ -63,7 +63,7 @@ export default function DocumentList() {
   const [showSearch, setShowSearch] = useState(false);
   const [counter, setCounter] = useState(0);
   const [entries, setEntries] = useState(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploads, setUploads] = useState(0); // uploads running
 
   // the address is where the item on show is: /documents is My Files
   const { itemId } = useParams();
@@ -74,7 +74,9 @@ export default function DocumentList() {
   const index = useMemo(() => indexEntries(entries), [entries]);
   const selected = useMemo(() => makeNode(index, selectedId), [index, selectedId]);
   // the sidebar shows the folder on show open, and the folders above it
-  const openIds = useMemo(() => [selectedId, ...ancestors(index, selectedId)], [index, selectedId]);
+  // (keyed by value: a reload of the library does not reopen a folder closed by hand)
+  const openKey = [selectedId, ...ancestors(index, selectedId)].join();
+  const openIds = useMemo(() => openKey.split(","), [openKey]);
 
   const onSelect = (id) => {
     if (id === selectedId) return;
@@ -85,10 +87,12 @@ export default function DocumentList() {
     setCounter(prev => prev+1);
   };
 
-  // a file dropped outside a drop target is not opened by the browser in place of the page
+  // a file, link or image dropped outside a drop target is not opened by the browser
+  // in place of the page
   useEffect(() => {
     const refuse = (e) => {
-      if (!e.dataTransfer?.types.includes("Files")) return;
+      const types = e.dataTransfer?.types || [];
+      if (!types.includes("Files") && !types.includes("text/uri-list")) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "none";
     };
@@ -146,24 +150,22 @@ export default function DocumentList() {
       toast.error(`Not uploaded (PDF, EPUB or .rmdoc up to 1 GB only): ${refused.map((f) => f.name).join(", ")}`);
     }
     if (!ok.length) return;
-    setUploading(true);
+    setUploads((u) => u + 1);
     try {
       await uploadFiles(ok, folderId);
     } catch (e) {
       toast.error(`Upload failed: ${e?.message || e}`);
     } finally {
-      setUploading(false);
+      setUploads((u) => u - 1);
       onUpdate();
     }
   };
 
   // moves items into a folder: dropped from the list or grid
   const moveInto = async (folderId, ids) => {
-    if (ids.includes(folderId)) {
-      toast.error("A folder cannot go inside itself");
-      return;
-    }
-    // already there: nothing to change
+    // released on itself (a short drag) or where the items already are: nothing to do;
+    // a folder dropped inside its own folders is refused by the server
+    if (ids.includes(folderId)) return;
     if (ids.every((id) => index.get(id)?.parentId === folderId)) return;
     try {
       await apiservice.updateDocuments(ids, { parentId: folderId === "root" ? "" : folderId });
@@ -204,7 +206,7 @@ export default function DocumentList() {
           <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
             <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
               {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploading} />}
+              {selected && !selected.isLeaf && <Folder selection={selected} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} />}
             </div>
           </Col>
         </Row>

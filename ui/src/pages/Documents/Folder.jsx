@@ -38,6 +38,14 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   // a new folder starts with nothing selected
   useEffect(() => setSelectedIds([]), [folder?.id]);
 
+  // items that left the folder (moved by a drop, or on the tablet) leave the selection,
+  // so a later drag or action never takes them along
+  const childIds = children.map((c) => c.id).join();
+  useEffect(() => {
+    const here = new Set(childIds.split(","));
+    setSelectedIds((prev) => (prev.every((id) => here.has(id)) ? prev : prev.filter((id) => here.has(id))));
+  }, [childIds]);
+
   const onCreateFolderClick = async () => {
     const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
     console.log("created folder with id", res.ID);

@@ -30,6 +30,10 @@ const accepts = (dataTransfer) =>
 const clearHighlight = () =>
   document.querySelectorAll(`.${OVER}`).forEach((el) => el.classList.remove(OVER));
 
+// The highlight is a class set on the element itself, not React state: no re-render of
+// the list on every dragover. A re-render during a drag may drop it; the next dragover
+// (several per second) puts it back.
+
 // Props for an element that accepts drops into the folder folderId. The innermost
 // target takes the drop, so a folder row inside the folder page gets it, not the page.
 export function dropTarget(folderId, onDrop) {
