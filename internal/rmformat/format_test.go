@@ -1,0 +1,183 @@
+package rmformat
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func read(t testing.TB, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestDetect(t *testing.T) {
+	for name, want := range map[string]int{"test_v3.rm": 3, "test_v5.rm": 5, "Normal_AB.rm": 6} {
+		if v, err := Detect(read(t, name)); err != nil || v != want {
+			t.Errorf("%s: %d, %v; want %d", name, v, err, want)
+		}
+	}
+	for _, bad := range []string{"", "hello", strings.Repeat("x", 60), headerPrefix + "x"} {
+		if _, err := Detect([]byte(bad)); err == nil {
+			t.Errorf("%q: no error", bad)
+		}
+	}
+}
+
+func TestDecodeEachVersion(t *testing.T) {
+	for _, name := range []string{
+		"test_v3.rm", "test_v5.rm",
+		"Normal_AB.rm", "Bold_Heading_Bullet_Normal.rm", "Color_and_tool_v3.14.4.rm",
+		"Wikipedia_highlighted_p1.rm", "pen_with_shapes_and_text_boxes_bullets.rm",
+		"highlighter_all_colours.rm", "marker_and_brush.rm", "ballpoint_all_colours.rm",
+	} {
+		p, err := Decode(read(t, name), Options{})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if p.Empty() || !p.Valid() {
+			t.Errorf("%s: empty %v, valid %v", name, p.Empty(), p.Valid())
+		}
+	}
+}
+
+func TestTypedText(t *testing.T) {
+	p, err := Decode(read(t, "Bold_Heading_Bullet_Normal.rm"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Face{}
+	for _, r := range p.Text {
+		got[r.Text] = r.Face
+	}
+	want := map[string]Face{"A": FaceBold, "new line": FaceHeading, "B is a letter of the alphabet": FaceRegular, "C": FaceRegular}
+	for text, face := range want {
+		if f, ok := got[text]; !ok || f != face {
+			t.Errorf("%q: face %d, found %v; want face %d", text, f, ok, face)
+		}
+	}
+	if len(p.Paths) != 1 { // the bullet before "B"
+		t.Errorf("%d paths, want 1 bullet", len(p.Paths))
+	}
+}
+
+func TestUnknownVersionFallsBack(t *testing.T) {
+	v7 := withVersion(read(t, "Normal_AB.rm"), 7)
+	p, err := Decode(v7, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Version != 7 || p.Empty() {
+		t.Errorf("version %d, empty %v", p.Version, p.Empty())
+	}
+}
+
+func TestUnsupported(t *testing.T) {
+	data := withVersion(bytes.Repeat([]byte{0xff}, 200), 9)
+	_, err := Decode(data, Options{})
+	var u ErrUnsupported
+	if !errors.As(err, &u) || u.Version != 9 {
+		t.Errorf("err %v, want ErrUnsupported{9}", err)
+	}
+}
+
+func TestNearest(t *testing.T) {
+	got := nearest(7)
+	if len(got) != 2 || got[0] != 6 || got[1] != 5 {
+		t.Errorf("nearest(7) = %v, want [6 5]", got)
+	}
+	if got := nearest(4); got[0] != 5 { // tie between 3 and 5: newer first
+		t.Errorf("nearest(4) = %v, want 5 first", got)
+	}
+}
+
+type panicky struct{}
+
+func (panicky) Versions() []int                       { return nil }
+func (panicky) Decode([]byte, Options) (*Page, error) { panic("boom") }
+
+type slow struct{}
+
+func (slow) Versions() []int { return nil }
+func (slow) Decode([]byte, Options) (*Page, error) {
+	time.Sleep(time.Hour)
+	return nil, nil
+}
+
+func TestAttemptProtections(t *testing.T) {
+	if _, err := attempt(panicky{}, nil, Options{}); err == nil {
+		t.Error("panic not reported")
+	}
+	if testing.Short() {
+		return
+	}
+	start := time.Now()
+	if _, err := attempt(slow{}, nil, Options{}); err == nil || time.Since(start) > decodeTimeout+time.Second {
+		t.Errorf("timeout not applied: %v", err)
+	}
+}
+
+func TestSizeLimit(t *testing.T) {
+	data := make([]byte, MaxPageSize+1)
+	copy(data, withVersion(nil, 6))
+	if _, err := Decode(data, Options{}); err == nil {
+		t.Error("oversized page accepted")
+	}
+}
+
+func TestParseContent(t *testing.T) {
+	refs, dev, err := ParseContent(read(t, "multi2.content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 2 || refs[0].ID != "611007e8-5642-4a16-abbc-899d40e8045b" {
+		t.Errorf("refs %+v", refs)
+	}
+	if dev.DPI == 0 {
+		t.Error("no device")
+	}
+	legacy := `{"pages":["a","b","c"],"redirectionPageMap":[0,-1,1],"customZoomPageWidth":1620}`
+	refs, dev, _ = ParseContent([]byte(legacy))
+	if len(refs) != 3 || refs[1].DocPage != 0 || refs[2].DocPage != 2 || dev != DeviceRMPP {
+		t.Errorf("legacy refs %+v dev %+v", refs, dev)
+	}
+}
+
+func FuzzDecode(f *testing.F) {
+	for _, name := range []string{"test_v5.rm", "Normal_AB.rm", "Bold_Heading_Bullet_Normal.rm"} {
+		f.Add(read(f, name))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		p, err := Decode(data, Options{})
+		if err == nil && p == nil {
+			t.Fatal("nil page without error")
+		}
+	})
+}
+
+// crafted files from the review of #95: each must return quickly
+func TestCraftedFiles(t *testing.T) {
+	for name, wantPaths := range map[string]int{"selfparent.rm": 0, "fanout.rm": 1, "alloc.rm": 0, "nan.rm": 0} {
+		start := time.Now()
+		p, err := Decode(read(t, name), Options{})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(p.Paths) != wantPaths || !p.Valid() {
+			t.Errorf("%s: %d paths, valid %v; want %d", name, len(p.Paths), p.Valid(), wantPaths)
+		}
+		if d := time.Since(start); d > 2*time.Second {
+			t.Errorf("%s: took %v", name, d)
+		}
+	}
+}

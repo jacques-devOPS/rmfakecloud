@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -134,15 +135,21 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 	}
 	reader, writer := io.Pipe()
 	go func() {
-		err = exporter.RenderRmapi(archive, writer)
-		if err != nil {
+		// a panic here would stop the whole server: report it as a failed export
+		defer func() {
+			if r := recover(); r != nil {
+				log.Errorf("export %s: panic: %v", docid, r)
+				writer.CloseWithError(fmt.Errorf("export failed"))
+			}
+		}()
+		if err := exporter.RenderRmapi(archive, writer); err != nil {
 			log.Error(err)
-			writer.Close()
+			writer.CloseWithError(err)
 			return
 		}
 		writer.Close()
 	}()
-	return reader, err
+	return reader, nil
 }
 
 // UpdateBlobDocument updates metadata
