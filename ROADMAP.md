@@ -34,6 +34,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Issue templates and labels | done (PR #32) |
 | Version in the web interface; working checks; changelog | #34, #35 |
 | Build overhaul: build on GitHub, lighter web build | #50 |
+| Protocol and format reference (`docs/protocol.md`), filled as work touches each area | #105 |
 
 ## B. Library
 
@@ -50,6 +51,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Bug: error messages hid the server's reason | done (#86) |
 | Bug: hidden tree node in the address bar | done (#90) |
 | Move dialog: create a new folder from it | #67 |
+| Tags: show, filter, edit (document and page tags) | #97 |
 
 ## C. Viewer
 
@@ -98,6 +100,10 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Integrations and Admin restyled | #25 |
 | Research: slow on an older Galaxy Tab | #87 |
 | Keyboard and game controller navigation | #62 |
+| Themes: colours, icon set (folders, files, navigation) and font | #101 |
+| Navigation bar: icons per entry, themed, fits all widths | #102 |
+| Login screen redesign | #103 |
+| Last sync time visible in the web interface | #104 |
 | Bug: narrow window hides the file list | done (#41) |
 | Phones and foldables (Fold 8) | done (#76, #78) |
 | Bug: drawer tree capped at 25 % height | done (#79) |
@@ -113,6 +119,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Send by email | #26 |
 | Convert to text: tune, stop keeping captures | #27 |
 | Research: Connect features (Convert and Share) | #28 |
+| Transcribe handwriting from the web viewer | #96 |
 
 ## H. Clients
 
@@ -123,5 +130,12 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Bug: documents named with a full Windows path | #53 |
 | Pairing for rM Manager's cloud backend | #31 |
 | Research: tablet SSH features from the web interface | #37 |
+
+## I. Screen casting and screen control
+
+| Item | Status |
+|---|---|
+| Screen casting: view the tablet from the web through a tablet mod; screenshots | #99 |
+| Research: screen control from the browser (pen, touch, page turn) | #100 |
 
 Out of scope here: server operations (firewall, storage, secrets) and the rM Manager desktop app.
