@@ -1,0 +1,80 @@
+# Start here
+
+For anyone, person or AI agent, picking up work on this repository. Read this page first; it says what the project is, how work is done, and where everything else is written down. If something here is out of date, fixing it is part of your change.
+
+## What this is
+
+A copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud), the self-hosted replacement for the reMarkable cloud. It is being **rebuilt from upstream one reviewed change at a time**, then extended.
+
+- **Now:** rebuild the earlier work (rendering, library, viewer, layout) cleanly on top of upstream. Order and designs: [`docs/rebuild-plan.md`](rebuild-plan.md).
+- **Then:** add features from the backlog in [`ROADMAP.md`](../ROADMAP.md). Many are features found in tablet managers (reManager, RCU, and a separate desktop manager app): library management, previews, export, templates. **Only features that work through the cloud are in scope.** Anything that needs an SSH connection to the tablet is out of scope for now.
+- **Constraint:** everything upstream does keeps working (tablets, firmware 2.x and 3.x, sync 1.0 and 1.5, apps). Upstream changes are merged in regularly, so changes to upstream files are kept small and new code goes in new files.
+
+## Branches
+
+| Branch | Role |
+|---|---|
+| `rebuild` | The current line. Every pull request targets it |
+| `main` | The earlier line, kept for reference only. Its features are being rebuilt; do not base work on it |
+| one branch per step or issue | e.g. `l1/selection-actions`; deleted after merge |
+
+## How work is done
+
+The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short:
+
+1. **Design first.** A change starts as a design in the plan or an issue: what the user sees, the approach, files, what is removed, tests. The maintainer approves it.
+2. **One change, one purpose**, one pull request. Commit messages state cause, fix and tests.
+3. **Independent review.** An agent that did not write the change reviews it and posts findings on the pull request; each finding gets an answer.
+4. **Tests on GitHub** (Go, and browser tests in Chrome, Firefox, WebKit) must pass.
+5. **The maintainer tests** on the test server with a real tablet, then **merges**. The assistant never merges without being asked.
+6. **No workarounds** (special cases, `!important`, timing delays): revise the design. **Replace, do not stack** on upstream code.
+7. **Keep the docs true:** a change to a protocol, an endpoint or a file format updates [`docs/protocol.md`](protocol.md); a module read or changed updates [`docs/architecture.md`](architecture.md). The issue and pull-request templates ask for it.
+8. **No personal data** in the repository, issues or pull requests: no hostnames, IP addresses, domains, names, emails or document titles.
+9. When mentioning an issue or pull request number to the maintainer, add a few words saying what it is.
+
+New ideas go in as issues (feature, bug, research) and, once accepted, as a row in `ROADMAP.md`. Issues record the need and the facts found; the design is decided when the work is picked up.
+
+## Where things are written down
+
+| Question | Look in |
+|---|---|
+| What is next, and the design of each step | [`docs/rebuild-plan.md`](rebuild-plan.md) |
+| The whole backlog | [`ROADMAP.md`](../ROADMAP.md) and the issues |
+| What crosses the wire, what the stored files look like | [`docs/protocol.md`](protocol.md) — each statement marked `[code]`, `[captured]` or `[docs]` |
+| Where things live in the code, who calls what | [`docs/architecture.md`](architecture.md) |
+| What changed, by date | [`CHANGELOG.md`](../CHANGELOG.md) |
+| Installing and configuring the server | [`docs/install`](install), upstream's documentation |
+
+## Status (update with every merged step)
+
+| Step | State |
+|---|---|
+| P1 Process and CI | Merged |
+| R1 Firmware 3.x rendering | Merged |
+| B1 Upstream bugs | Closed: items moved to L1 and S1, or settled |
+| L1 Selection and actions (+ #85) | Pull request #109, tested on a tablet |
+| L2 Drag and drop, L3 Order and names, L4 Back to the folder | Next |
+| S1 Layout, V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
+
+Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62).
+
+## Building and testing
+
+```bash
+cd ui && pnpm install --frozen-lockfile && pnpm build && cd ..   # web interface into ui/dist
+go test ./...                                                     # Go tests
+go build -o rmfakecloud ./cmd/rmfakecloud
+cd test/e2e && npm ci && npx playwright install chromium
+RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
+```
+
+- The browser tests start their own server with an empty data folder and one user per browser (`test/e2e/serve.sh`). Test names are unique per run, so tests can repeat.
+- The smoke test expects a build version: build the web interface with `VITE_APP_VERSION` set, as CI does.
+- **Restricted environments** (no access to `proxy.golang.org`): Go can still build if modules are fetched straight from GitHub (`GOPROXY=direct`, `GOSUMDB=off`). The few modules hosted elsewhere (`golang.org/x/*`, `google.golang.org/*`, `gopkg.in/*`) can be cloned from their GitHub mirrors and pointed to with `replace` lines in a separate go.mod passed as `-modfile`, so the repository's `go.mod` is not touched.
+
+## Test server and deployment
+
+- The maintainer runs two containers: the **live server** (earlier line) and a **test server** (this line). They share one address and one tunnel, so **only one runs at a time**.
+- The tablet syncs with whichever is running. If the two hold different libraries, the tablet adopts the server's library and drops its own recent changes (seen twice). Snapshot before switching; test with throwaway items.
+- On the test server, `deploy.sh [branch]` fetches the branch, builds the image with the version passed in (`--build-arg VERSION=$(git describe --tags --always)`) and restarts the container. Default branch: `rebuild`. To test a pull request: `deploy.sh <its branch>`.
+- The version in the navigation bar is the commit that is running.

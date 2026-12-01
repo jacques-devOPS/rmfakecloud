@@ -10,12 +10,14 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 ## Rules
 
 1. **Design first.** Every change starts as a design in this file or its issue: what the
-   user sees, the approach, files touched, what is removed, line budget, tests. The
+   user sees, the approach, files touched, what is removed, tests. The
    maintainer approves it before code is written.
-2. **The maintainer merges.** Pull requests are opened, never merged, by the assistant.
-3. **Line budget.** Each design states a budget for added lines (excluding tests and
-   copied third-party code). A pull request over budget is stopped and the design revised.
-   Consolidation work must remove more lines than it adds.
+2. **The maintainer merges.** Pull requests are opened, not merged, by the assistant,
+   unless the maintainer asks for the merge.
+3. **Measured by results, not lines.** Line budgets were dropped by the maintainer
+   (2026-11-30). A change is judged by file size (download, binary, image), resources
+   (memory idle and under load, build memory), speed and reliability; a change that makes
+   them worse needs a stated reason.
 4. **Independent review.** Each pull request is reviewed by an agent that did not write
    it; findings are posted on the pull request before the maintainer reviews.
 5. **Tests on GitHub.** Go tests and browser tests (Chrome, Firefox, WebKit) run on every
@@ -40,7 +42,6 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 
-Budgets exclude tests and the copied parser (`internal/rmscene`, MIT, ~2,100 lines).
 
 ---
 
@@ -54,7 +55,6 @@ Budgets exclude tests and the copied parser (`internal/rmscene`, MIT, ~2,100 lin
 - **Files:** `.github/workflows/*`, `.github/ISSUE_TEMPLATE/*`, `Dockerfile` (Node 24,
   version), `Makefile`, `ui/src/components/Navigation.jsx`, `test/e2e/*`, `README.md`.
 - **Removes:** 5 workflows and the CodeQL config.
-- **Budget:** 120 lines (workflow and version), docs not counted.
 - **Tests:** the workflow itself; a deliberately failing test blocks a pull request.
 
 ## R1 — Firmware 3.x notebooks and annotated PDFs render
@@ -68,7 +68,6 @@ Budgets exclude tests and the copied parser (`internal/rmscene`, MIT, ~2,100 lin
 - **Files:** `internal/rmscene/*` (copied), `internal/storage/exporter/{scene,text,fonts,pdf}.go`,
   `internal/storage/models/archive.go`.
 - **Removes:** `logrus.Fatal` in export (returns an error instead).
-- **Budget:** 1,200 lines (current: ~1,550).
 - **Tests:** render tests on real files from the tablet (notebook, typed text, highlights,
   annotated PDF, Paper Pro); unchanged PDF bytes for passthrough.
 - **Upstream candidate:** yes, as its own pull request.
@@ -102,7 +101,6 @@ None needs its own pull request now.
 - **Safety:** permanent delete only for items in the trash; every check runs inside the
   root update, so a change on the tablet at the same moment is checked again.
 - **Removes:** upstream's delete-only bar.
-- **Budget:** 350 lines.
 - **Tests:** browser: select, select all (list and grid), each action; Go: move validation.
 
 ## L2 — Drag and drop
@@ -111,7 +109,6 @@ None needs its own pull request now.
   same gesture on the list, the folder page and the sidebar. Upload button.
 - **Approach:** one drop handler; native drag-and-drop on rows and tree folders.
 - **Removes:** the permanent drop zone; documents in the sidebar (folders only).
-- **Budget:** 150 lines.
 - **Tests:** browser: upload by drop, move by drop on list and tree.
 
 ## L3 — Order and names
@@ -119,7 +116,6 @@ None needs its own pull request now.
 - **User sees:** folders first whatever the sort; name order by default, natural (2 before
   10), last choice remembered; long names on one line with "…"; rename in place
   (right-click a name, or click the name in the viewer).
-- **Budget:** 80 lines.
 - **Tests:** browser: sort cases; rename in place in list, grid, viewer.
 
 ## L4 — Back to the folder
@@ -129,7 +125,6 @@ None needs its own pull request now.
 - **Approach:** the address is the only source of the current item (no separate
   selection state), so Back/Forward work without special handling.
 - **Removes:** the history listener and the "same address" guard.
-- **Budget:** 60 lines.
 - **Tests:** browser: arrow, Esc, Back, Forward.
 
 ## S1 — Layout and stylesheet
@@ -141,7 +136,6 @@ None needs its own pull request now.
   breakpoint. Remove upstream rules that fight the layout instead of overriding them:
   50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths.
 - **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
-- **Budget:** net negative.
 - **Tests:** browser at 380, 620, 1300, 1900 px: no sideways scroll, ≥ 8 items on a phone,
   drawer, pinned bars.
 
@@ -153,7 +147,6 @@ None needs its own pull request now.
   only nearby pages drawn), `zoom.js` (pure functions, unit-tested). Fit computed once per
   document in continuous and two-page layouts. Keyboard handled in one place that knows
   which element has focus (no "dialog open" checks).
-- **Budget:** 500 lines (current viewer: 642 in one file).
 - **Tests:** unit: zoom; browser: each control, layouts, keyboard.
 
 ## V2 — Properties panel
@@ -162,7 +155,6 @@ None needs its own pull request now.
   model, templates, typed text, formats.
 - **Approach:** server fills the existing metadata endpoint; panel shows rows that have a
   value.
-- **Budget:** 350 lines (server 250, page 100).
 - **Tests:** Go on a notebook, PDF, EPUB; browser: panel rows.
 
 ## V3 — Thumbnail strip — included in V1.
@@ -176,7 +168,6 @@ None needs its own pull request now.
   notebook in the same folder that reaches the tablet.
 - **Approach:** server: page selection parser; PDF extraction; `.rmdoc` extraction that
   keeps strokes, typed text and templates, cuts the PDF to the pages used.
-- **Budget:** 450 lines (server 350, page 100).
 - **Tests:** Go: selections, notebook page, annotated PDF re-ordered, PDF without page list;
   browser: each menu entry.
 - **Not verified yet:** an extracted notebook opened and edited on the tablet.
@@ -187,7 +178,6 @@ None needs its own pull request now.
 - **Approach:** the tablet does not upload its thumbnails. The browser draws page 1 from a
   page-1 export and sends the JPEG to the server, which keeps one per document (keyed on
   its pages) for every device; removed on permanent deletion.
-- **Budget:** 200 lines (server 100, page 100).
 - **Tests:** Go: store, key, delete; browser: second device draws nothing.
 
 ## Not rebuilt
