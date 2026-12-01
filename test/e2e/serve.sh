@@ -8,7 +8,7 @@ DATADIR=$(mktemp -d)
 export DATADIR JWT_SECRET_KEY=e2e PORT=3000
 USERS=e2e
 for b in chromium firefox webkit; do
-  for f in library dnd order; do USERS="$USERS e2e_${b}_${f}"; done
+  for f in library dnd order back; do USERS="$USERS e2e_${b}_${f}"; done
 done
 for u in $USERS; do
   "$BIN" setuser -u "$u" -p e2e-password -a

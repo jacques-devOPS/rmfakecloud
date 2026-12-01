@@ -54,8 +54,8 @@ New ideas go in as issues (feature, bug, research) and, once accepted, as a row 
 | B1 Upstream bugs | Closed: items moved to L1 and S1, or settled |
 | L1 Selection and actions (+ #85) | Merged (#109), tested on a tablet |
 | L2 Drag and drop | Merged (#111), tested on a tablet |
-| L3 Order and names | Pull request open |
-| L4 Back to the folder | Next |
+| L3 Order and names | Merged (#115), tested |
+| L4 Back to the folder | Pull request open |
 | S1 Layout, V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
 Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62).

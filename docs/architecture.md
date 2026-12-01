@@ -74,6 +74,14 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Rename in place, one component, `Rename.jsx` (`RenameInput`): Enter, Tab or a click elsewhere on the page saves (a `pointerdown` listener while the box is open); Esc keeps the old name; leaving the window does not save, so a name can be pasted from another app. One `updateDocuments` call, then the library reloads; the old name shows meanwhile, and a refused name is reported in a toast. Opened by a right-click on a name (list and grid), by Rename in the action bar (it no longer has a dialog), or by a click on the item's own name in the breadcrumb (`NameTag.jsx`, viewer and folder). Never in the Trash, nor for My Files. The item stays selected. List rows are keyed by item id (`getRowId`), so a reload does not close an open box. Touch: iOS has no long-press right-click; Rename in the action bar works on every device.
 - Breadcrumb names are one line with "…" too (`.crumb`), the full name on hover. Folders in the list are bold (the old check read a field nodes do not have).
 
+## Web library: back to the folder (L4)
+
+- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). Esc is one `keydown` listener on the window, added once while the viewer is open; Esc typed in a field (rename box, sidebar search) belongs to the field. Known limit: after using the download menu, its button keeps focus and react-bootstrap's Dropdown takes Esc until a click elsewhere (to go with the viewer work, V1).
+- The arrow sits in a fixed slot (`.backslot`) that folders keep empty, so the breadcrumb starts at the same place in the viewer and in a folder.
+- Browser Back and Forward need nothing: the address is the item on show (L2).
+- Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id becomes `lastViewed` (worked out during render, so the folder's first paint has it); any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view before paint (`useLayoutEffect`, `block: "nearest"`) when the folder opens and when switching list/grid.
+- The list/grid choice is not kept when a document is opened: the folder comes back as a list (#117).
+
 ## PDF export and rendering
 
 - Web entry: `GET /ui/api/documents/:docid?type=pdf|rmdoc`, handler `getDocument` (`internal/ui/handlers.go`).

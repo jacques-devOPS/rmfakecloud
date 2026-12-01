@@ -23,7 +23,7 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading }) {
+export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
@@ -95,6 +95,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   return (
     <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <Navbar style={{ marginLeft: '-12px' }}>
+        <div className={styles.backslot} /> {/* the viewer's back arrow sits here: the breadcrumb never moves */}
         { folder && (<div><NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 
@@ -134,6 +135,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
         onSelectItem={handleSelectItem}
         onDrop={onDrop}
         renamingId={renamingId}
+        lastViewed={lastViewed}
         onRename={inTrash ? undefined : setRenamingId}
         onRenamed={onUpdate}
       />
