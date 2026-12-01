@@ -15,4 +15,4 @@
 
 ## Test on the test server
 
-<!-- deploy.sh <branch>, then the steps to check -->
+<!-- deploy.sh <branch>, the expected version in the navigation bar (short hash of the branch head), then the steps to check -->
