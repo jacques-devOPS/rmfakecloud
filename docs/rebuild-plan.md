@@ -89,15 +89,18 @@ None needs its own pull request now.
 
 - **User sees:** checkboxes easy to hit; select all in list and grid; an action bar for the
   selection: Rename, Move to…, Download, Move to trash; in Trash: Restore, Delete
-  permanently, Empty trash. Keys: F2 rename, Delete trash.
+  permanently, Empty trash. Keyboard shortcuts moved to keyboard navigation (#62).
 - **Approach:** one selection model shared by list and grid; one action bar component.
   Server: rename and move in one update call that validates the destination (exists, is a
   folder, not inside itself) and notifies the tablet.
 - **Files:** `Folder.jsx`, `FileList.jsx`, new `ActionBar.jsx`, `api.service.js`;
   `internal/ui/handlers.go`, `internal/storage/fs/blobstore.go`.
 - **Includes #85:** the server treats `"root"` as My Files wherever a parent is set or
-  walked; the page sends `""` for My Files. Check: a folder created in My Files from the
-  web, before and after the fix, accepts moved items and shows on the tablet.
+  walked. Check: a folder created in My Files from the web, before and after the fix,
+  accepts moved items and shows on the tablet. Folders already stored with parent
+  `"root"` are not rewritten; moving one to My Files repairs it.
+- **Safety:** permanent delete only for items in the trash; every check runs inside the
+  root update, so a change on the tablet at the same moment is checked again.
 - **Removes:** upstream's delete-only bar.
 - **Budget:** 350 lines.
 - **Tests:** browser: select, select all (list and grid), each action; Go: move validation.
