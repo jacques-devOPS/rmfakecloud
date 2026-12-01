@@ -23,7 +23,7 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading }) {
+export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
@@ -134,6 +134,7 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
         onSelectItem={handleSelectItem}
         onDrop={onDrop}
         renamingId={renamingId}
+        lastViewed={lastViewed}
         onRename={inTrash ? undefined : setRenamingId}
         onRenamed={onUpdate}
       />

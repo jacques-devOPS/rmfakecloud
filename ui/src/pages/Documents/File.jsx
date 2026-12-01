@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
 import Navbar from 'react-bootstrap/Navbar';
-import { FaChevronRight, FaChevronLeft, } from "react-icons/fa6";
+import { FaChevronRight, FaChevronLeft, FaArrowLeft } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
 import constants from "../../common/constants";
 
@@ -67,6 +67,17 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
       .catch(() => {})
   }
 
+  // back to the folder the document is in: the arrow, or Esc (a rename box takes its
+  // own Esc and stops it here)
+  const folderId = file.parent?.id || "root";
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onSelect(folderId);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [folderId, onSelect]);
+
   let options = useMemo(()=> {
     return {
       worker: new pdfjs.PDFWorker()
@@ -76,6 +87,8 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   return (
     <>
       <Navbar style={{ marginLeft: '-12px' }}>
+        <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
+          onClick={() => onSelect(folderId)}><FaArrowLeft /></Button>
         { file && (<div><NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
       </Navbar>
 

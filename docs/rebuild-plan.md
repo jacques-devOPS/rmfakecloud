@@ -138,9 +138,12 @@ None needs its own pull request now.
 - **User sees:** from a document: back arrow, Esc, browser Back; the list returns to the
   document, highlighted.
 - **Approach:** the address is already the only source of the current item (done in L2),
-  so Back/Forward work without special handling.
-- **Removes:** the history listener and the "same address" guard.
-- **Tests:** browser: arrow, Esc, Back, Forward.
+  so Back/Forward work without special handling. Back arrow and Esc in the viewer open
+  the document's folder (Esc in a rename box only cancels the rename). The document just
+  left for its folder gets an accent bar on the left (no change of size) and is scrolled
+  into view; opening anything else forgets it.
+- **Tests:** browser: arrow, Esc, Esc while renaming, Back, Forward, mark in list and
+  grid, scrolled into view.
 
 ## S1 — Layout and stylesheet
 

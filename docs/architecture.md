@@ -74,6 +74,12 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Rename in place, one component, `Rename.jsx` (`RenameInput`): Enter, Tab or a click elsewhere on the page saves (a `pointerdown` listener while the box is open); Esc keeps the old name; leaving the window does not save, so a name can be pasted from another app. One `updateDocuments` call, then the library reloads; the old name shows meanwhile, and a refused name is reported in a toast. Opened by a right-click on a name (list and grid), by Rename in the action bar (it no longer has a dialog), or by a click on the item's own name in the breadcrumb (`NameTag.jsx`, viewer and folder). Never in the Trash, nor for My Files. The item stays selected. List rows are keyed by item id (`getRowId`), so a reload does not close an open box. Touch: iOS has no long-press right-click; Rename in the action bar works on every device.
 - Breadcrumb names are one line with "…" too (`.crumb`), the full name on hover. Folders in the list are bold (the old check read a field nodes do not have).
 
+## Web library: back to the folder (L4)
+
+- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc (a `keydown` listener on the window while the viewer is open) open the document's folder (`file.parent`, My Files when none). The rename box stops its own Esc (`Rename.jsx`), so Esc there only cancels the rename.
+- Browser Back and Forward need nothing: the address is the item on show (L2).
+- Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id is kept as `lastViewed`; any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view once (`block: "nearest"`).
+
 ## PDF export and rendering
 
 - Web entry: `GET /ui/api/documents/:docid?type=pdf|rmdoc`, handler `getDocument` (`internal/ui/handlers.go`).

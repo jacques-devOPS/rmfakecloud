@@ -87,3 +87,9 @@
     text-overflow: ellipsis;
     vertical-align: middle;
 }
+
+// the document just viewed, back in its folder: an accent bar on the left, no change
+// of size (list row or grid item)
+:global([data-last-viewed]) {
+    box-shadow: inset 3px 0 0 $action;
+}

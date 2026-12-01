@@ -1,6 +1,6 @@
 import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
@@ -77,6 +77,18 @@ export default function DocumentList() {
   // (keyed by value: a reload of the library does not reopen a folder closed by hand)
   const openKey = [selectedId, ...ancestors(index, selectedId)].join();
   const openIds = useMemo(() => openKey.split(","), [openKey]);
+
+  // The document just left for its folder (arrow, Esc, Back or the breadcrumb): the
+  // folder marks it and scrolls to it. Any other move forgets it.
+  const [lastViewed, setLastViewed] = useState(null);
+  const previous = useRef(selectedId);
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = selectedId;
+    if (was === selectedId) return;
+    const left = index.get(was);
+    setLastViewed(left && !left.entry.isFolder && left.parentId === selectedId ? was : null);
+  }, [selectedId, index]);
 
   const onSelect = (id) => {
     if (id === selectedId) return;
@@ -206,7 +218,7 @@ export default function DocumentList() {
           <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
             <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
               {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} onUpdate={onUpdate} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} />}
+              {selected && !selected.isLeaf && <Folder selection={selected} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
             </div>
           </Col>
         </Row>
