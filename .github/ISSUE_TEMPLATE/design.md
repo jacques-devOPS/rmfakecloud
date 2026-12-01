@@ -11,8 +11,8 @@ about: A change to approve before any code is written
 
 **Removes:**
 
-**Line budget** (added lines, excluding tests):
-
 **Tests:**
+
+**Specification** (sections of `docs/protocol.md` or `docs/architecture.md` this changes, or "none"):
 
 <!-- Do not paste hostnames, IP addresses, domains, names, emails or document titles. -->

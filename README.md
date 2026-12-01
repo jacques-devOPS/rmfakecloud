@@ -5,6 +5,8 @@
 > It is not the official project: report upstream bugs at
 > [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud/issues). Licence unchanged (AGPL-3.0).
 >
+> **Working on this copy?** Start with [docs/START-HERE.md](docs/START-HERE.md).
+>
 > **AI-assisted development.** Changes in this copy are written with the help of an AI
 > assistant (Claude, by Anthropic), then tested and reviewed before the maintainer merges them.
 > Review them as you would any third-party contribution.
