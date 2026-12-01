@@ -34,6 +34,19 @@ The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short:
 
 New ideas go in as issues (feature, bug, research) and, once accepted, as a row in `ROADMAP.md`. Issues record the need and the facts found; the design is decided when the work is picked up.
 
+## Working with the maintainer
+
+Rules gathered while working; they apply to every agent.
+
+- **Design before code.** Propose, wait for an explicit approval, then build. An answer to one question is not an approval of the whole design. Planning talk produces no code.
+- **Plain words.** Explain a finding with what it is, where (file:line) and what it does; no jargon, no bare counts. Offer a drawing (mockup) when a choice is visual.
+- **Short and in bullets.** Instructions and queries as bullet points; at most 3 queries at a time.
+- **Numbers with words and links.** Every issue or pull request number gets a few words saying what it is, and a link.
+- **Record every finding**, also those outside the current change: in the doc it belongs to, or as an issue with the need, the facts found (file:line) and "done when"; no design in issues. Say where it was recorded.
+- **Deploy requests:** the command in a copyable `bash` block (see "Test server and deployment"), `pct enter` in its own block, and the expected version.
+- **Order:** deploy the branch, the maintainer tests, then merges and deletes the branch, then `deploy.sh` with no branch to run `rebuild` (expected version: the merge commit).
+- **Do not rush fixes found while testing:** if a fix belongs to a later step, record it there and leave it.
+
 ## Where things are written down
 
 | Question | Look in |
@@ -55,10 +68,11 @@ New ideas go in as issues (feature, bug, research) and, once accepted, as a row 
 | L1 Selection and actions (+ #85) | Merged (#109), tested on a tablet |
 | L2 Drag and drop | Merged (#111), tested on a tablet |
 | L3 Order and names | Merged (#115), tested |
-| L4 Back to the folder | Pull request open |
-| S1 Layout, V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
+| L4 Back to the folder | Merged (#116), tested |
+| S1 Layout and stylesheet | **Next. Design approved** (plan, S1) |
+| V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
-Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62).
+Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); styles findings for S1 and themes (`docs/ui-styles-findings.md`); for later research: viewer resize watcher (#121), unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
 
 ## Building and testing
 
