@@ -149,7 +149,9 @@ None needs its own pull request now.
   per item, no sideways scrolling; pages taller than the window scroll.
 - **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
   breakpoint. Remove upstream rules that fight the layout instead of overriding them:
-  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths.
+  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths,
+  the `marginLeft: -12px` on the top line of the viewer and the folder (it cuts the left
+  edge of L4's back arrow box).
 - **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
 - **Findings to carry over:** #76 (phone and foldable layout, with the Fold 8 screenshots
   and its "done when"), #78 (phone follow-ups: toolbar, export menu, tall pages), #79.
