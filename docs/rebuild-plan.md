@@ -152,10 +152,24 @@ None needs its own pull request now.
   per item, no sideways scrolling; pages taller than the window scroll.
 - **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
   breakpoint. Remove upstream rules that fight the layout instead of overriding them:
-  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths.
+  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths,
+  the `marginLeft: -12px` on the top line of the viewer and the folder (it cuts the left
+  edge of L4's back arrow box).
 - **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
-- **Tests:** browser at 380, 620, 1300, 1900 px: no sideways scroll, ≥ 8 items on a phone,
-  drawer, pinned bars.
+- **Findings to carry over:** #76 (phone and foldable layout, with the Fold 8 screenshots
+  and its "done when"), #78 (phone follow-ups: toolbar, export menu, tall pages), #79.
+  These were fixed once on the old line; the causes and checks are in those issues.
+- **Sizes measured on the maintainer's main phone** (Galaxy Z Fold 8, Brave; #76), browser
+  area in CSS px: folded 396 × 532, folded landscape 593 × 312, unfolded 586 × 685,
+  unfolded landscape 777 × 494. All are below the 800 px breakpoint.
+- **Constraint:** the sizes are checks, not a reason for special cases. One mobile-first
+  stylesheet and one breakpoint; nothing per device, and desktop must not change for them.
+- **Tests:** browser at the four Fold sizes, an iPhone size in WebKit (touch), 1300 and
+  1900 px: no sideways scroll; items visible on a phone (≥ 8 where the height allows, at
+  least some at 312 px); drawer; pinned bars. Phone projects (Chromium with touch and
+  WebKit with touch) are added to CI here, not before: until S1 they would only fail on
+  known layout problems. Emulation is not the real browser: the check on the phone
+  stays the last step.
 
 ## V1 — Viewer toolbar
 
