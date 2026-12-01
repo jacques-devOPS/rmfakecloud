@@ -148,9 +148,10 @@ None needs its own pull request now.
   while scrolling; on phones (below 800 px): menu button, folder list as a drawer, one line
   per item, no sideways scrolling; pages taller than the window scroll.
 - **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
-  breakpoint, into the five layers of `docs/architecture.md` ("Web UI: modules and what
-  goes where"): tokens, base, layout, components, behaviour. #101 (themes) then only adds
-  token sets. Remove upstream rules that fight the layout instead of overriding them:
+  breakpoint. Starts from `docs/ui-styles-findings.md` (the full list of `!important`
+  rules, inline styles, unstyled buttons and scattered colours) and the maintainer's
+  requirement there: a theme may change colours and structure (e.g. no sidebar, a sliding
+  sidebar) without breaking any function. The design is proposed and approved in S1. Remove upstream rules that fight the layout instead of overriding them:
   50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths.
 - **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
 - **Tests:** browser at 380, 620, 1300, 1900 px: no sideways scroll, ≥ 8 items on a phone,
