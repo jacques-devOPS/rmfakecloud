@@ -147,33 +147,45 @@ None needs its own pull request now.
 
 ## S1 — Layout and stylesheet
 
-- **User sees:** sidebar resizable and collapsible; action bar and headers stay on top
-  while scrolling; on phones (below 800 px): menu button, folder list as a drawer, one line
-  per item, no sideways scrolling; pages taller than the window scroll.
-- **Approach:** rewrite the stylesheet per area (layout, list, viewer), mobile-first, one
-  breakpoint. Starts from `docs/ui-styles-findings.md` (the full list of `!important`
-  rules, inline styles, unstyled buttons and scattered colours) and the maintainer's
-  requirement there: a theme may change colours and structure (e.g. no sidebar, a sliding
-  sidebar) without breaking any function. The design is proposed and approved in S1.
-  Remove upstream rules that fight the layout instead of overriding them:
-  50 px page margins, global canvas sizing, the 25 vh tree cap (#79), fixed column widths,
-  the `marginLeft: -12px` on the top line of the viewer and the folder (it cuts the left
-  edge of L4's back arrow box).
-- **Removes:** every `!important` added here; target `App.scss` ≤ 400 lines (now 724).
-- **Findings to carry over:** #76 (phone and foldable layout, with the Fold 8 screenshots
-  and its "done when"), #78 (phone follow-ups: toolbar, export menu, tall pages), #79.
-  These were fixed once on the old line; the causes and checks are in those issues.
+**Design approved by the maintainer on 2026-12-01.** Inputs: `docs/ui-styles-findings.md`
+(every `!important`, inline style, unstyled button and colour, with file:line), #76, #78,
+#79 (phone findings from the earlier line, with causes and checks).
+
+- **Requirement (maintainer):** the UI is made of pieces: top bar, menu, sidebar, viewer
+  toolbar, action bar. A theme may remove, move or swap any piece (examples: no sidebar,
+  a sliding sidebar, no top bar, a reorganised menu) without breaking any function or any
+  other piece. The layout only places areas; what sits inside an area styles itself and
+  fits the room it is given.
+- **User sees, 800 px and wider:** sidebar resizable (drag its edge) and foldable (a
+  button); breadcrumb, action bar and list headers stay at the top while the list
+  scrolls; side margins small (the 50 px margins go: the list gains about 100 px).
+- **User sees, below 800 px** (all four Fold states): top bar becomes a menu button;
+  sidebar becomes a drawer over the list, closed by default, closed after picking a
+  folder, always opening with "My Files" fully visible (#79); list rows: the name on one
+  line, then size and date on a small line below (option B); no sideways scroll anywhere.
+- **Viewer:** the toolbar is its own strip; when it holds more controls than fit, the
+  strip scrolls sideways and the page layout does not move. V1 adds buttons inside it.
+- **Every page:** pages taller than the window scroll (#78).
+- **Approach:** one breakpoint, 800 px, set once in Bootstrap's settings (`md`), so
+  Bootstrap and the layout switch together. Stylesheet split by area (frame, top bar,
+  sidebar, content; each component's own module). Every function stays reachable without
+  the sidebar (breadcrumb and list open folders; drops work on the list and the page).
+- **Removes:** the 14 `!important` rules; the inline styles used for layout (including
+  both `marginLeft: -12px`); the size rule applied to every `canvas` on every page (scoped
+  to the viewer instead); the 25 % sidebar cap (#79); fixed column widths.
+- **Not in S1:** colours and button looks: the 12 buttons that look like plain text get
+  the fixed look with the themes work (#101); screen share internals.
 - **Sizes measured on the maintainer's main phone** (Galaxy Z Fold 8, Brave; #76), browser
   area in CSS px: folded 396 × 532, folded landscape 593 × 312, unfolded 586 × 685,
-  unfolded landscape 777 × 494. All are below the 800 px breakpoint.
-- **Constraint:** the sizes are checks, not a reason for special cases. One mobile-first
-  stylesheet and one breakpoint; nothing per device, and desktop must not change for them.
+  unfolded landscape 777 × 494. All are below 800 px.
+- **Constraint:** the sizes are checks, not a reason for special cases: one mobile-first
+  stylesheet, one breakpoint, nothing per device. Desktop changes only as approved above.
 - **Tests:** browser at the four Fold sizes, an iPhone size in WebKit (touch), 1300 and
   1900 px: no sideways scroll; items visible on a phone (≥ 8 where the height allows, at
-  least some at 312 px); drawer; pinned bars. Phone projects (Chromium with touch and
-  WebKit with touch) are added to CI here, not before: until S1 they would only fail on
-  known layout problems. Emulation is not the real browser: the check on the phone
-  stays the last step.
+  least some at 312 px); drawer; pinned bars; a check that fills the viewer toolbar with
+  extra buttons and asserts the page layout does not move. Phone projects (Chromium with
+  touch, WebKit with touch) are added to CI here. Emulation is not the real browser: the
+  check on the phone stays the last step.
 
 ## V1 — Viewer toolbar
 
