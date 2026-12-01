@@ -8,12 +8,14 @@ const PDF = Buffer.from(
     "trailer<</Root 1 0 R>>\n%%EOF\n"
 );
 
+// one user per browser (see serve.sh): browsers running at once never share a trash
 async function login(page) {
+  const user = `e2e_${test.info().project.name}`;
   await page.goto("/");
-  await page.getByPlaceholder("Username").fill("e2e");
+  await page.getByPlaceholder("Username").fill(user);
   await page.getByPlaceholder("Password").fill("e2e-password");
   await page.getByRole("button", { name: "Login" }).click();
-  await expect(page.locator("#userMenu")).toHaveText("e2e");
+  await expect(page.locator("#userMenu")).toHaveText(user);
   await page.goto("/documents");
   await expect(page.getByTestId("action-bar")).toBeVisible();
 }
@@ -73,9 +75,8 @@ test("rename, move into a folder made on the web (#85), trash and restore", asyn
   await row(page, n("L1 Dest")).getByText(n("L1 Dest")).click();
   await expect(row(page, n("l1-renamed"))).toBeVisible();
 
-  // Delete key moves to Trash
   await select(page, n("l1-renamed"));
-  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Move to Trash" }).click();
   await expect(row(page, n("l1-renamed"))).toHaveCount(0);
 
   await openTree(page, "Trash");
@@ -106,17 +107,15 @@ test("delete permanently and empty the trash", async ({ page }) => {
   await expect(row(page, n("l1-gone-c"))).toHaveCount(0);
 });
 
-test("select all in list and grid; F2 renames one item", async ({ page }) => {
+test("select all in list and grid; Rename needs one item", async ({ page }) => {
   await login(page);
   await createFolder(page, n("L1 Select"));
   await row(page, n("L1 Select")).getByText(n("L1 Select")).click();
   await upload(page, n("l1-sel-a"), n("l1-sel-b"));
 
-  await page.getByLabel("Select all").first().check();
+  await page.getByLabel("Select all").check();
   await expect(page.getByTestId("action-bar")).toContainText("2 selected");
-  // F2 needs exactly one item
-  await page.keyboard.press("F2");
-  await expect(page.getByLabel("New name")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Rename" })).toBeDisabled();
 
   await page.locator("#grid").click({ force: true });
   await expect(page.locator(".filegrid .filelist-checkbox:checked")).toHaveCount(2);
@@ -124,8 +123,16 @@ test("select all in list and grid; F2 renames one item", async ({ page }) => {
   await expect(page.locator(".filegrid .filelist-checkbox:checked")).toHaveCount(0);
 
   await page.locator(".filegrid .filelist-checkbox").first().check();
-  await page.keyboard.press("F2");
-  await expect(page.getByLabel("New name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rename" })).toBeEnabled();
+});
+
+test("download the selected documents", async ({ page }) => {
+  await login(page);
+  await upload(page, n("l1-dl"));
+  await select(page, n("l1-dl"));
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  expect((await download).suggestedFilename()).toBe(`${n("l1-dl")}.pdf`);
 });
 
 test("a folder is never offered as a destination inside itself", async ({ page }) => {

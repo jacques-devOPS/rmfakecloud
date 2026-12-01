@@ -105,16 +105,14 @@ export default function Folder({ selection, entries, onSelect, onUpdate }) {
         entries={entries}
         currentFolderId={folder.id}
         onDone={onActionDone}
-      >
-        <FileList
-          listStyle={listStyle}
-          files={children}
-          onSelect={onSelect}
-          selectedIds={selectedIds}
-          onSelectItem={handleSelectItem}
-          onSelectAll={handleSelectAll}
-        />
-      </ActionBar>
+      />
+      <FileList
+        listStyle={listStyle}
+        files={children}
+        onSelect={onSelect}
+        selectedIds={selectedIds}
+        onSelectItem={handleSelectItem}
+      />
 
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
         <Modal.Header closeButton>

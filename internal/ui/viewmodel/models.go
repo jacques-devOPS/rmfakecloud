@@ -5,11 +5,12 @@ import (
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	log "github.com/sirupsen/logrus"
 )
 
-const trashID = "trash"
+const trashID = storage.TrashID
 
 // LoginForm the login form
 type LoginForm struct {

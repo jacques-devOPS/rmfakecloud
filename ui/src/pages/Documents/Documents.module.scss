@@ -86,11 +86,6 @@
     width: 100%;
     background-color: transparent;
 }
-// the action bar and the list: keyboard actions apply while focus is inside
-.selectionArea {
-    outline: none;
-}
-
 // selection bar above the list: select all, then the actions for the selection
 .actionbar {
     display: flex;

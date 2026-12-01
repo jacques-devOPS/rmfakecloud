@@ -11,10 +11,8 @@ const count = (n) => (n === 1 ? "1 item" : `${n} items`);
 
 // Actions on the selected items of a folder. Outside the trash: Rename, Move to…,
 // Download, Move to Trash. In the trash: Restore, Delete permanently.
-// Keys, while the bar or the list below it (children) has focus: F2 renames, Delete
-// moves to Trash (in the trash: deletes permanently). The dialogs are outside that
-// area, so typing in them never triggers an action.
-export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone, children }) {
+// Keyboard shortcuts are planned with keyboard navigation (#62).
+export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone }) {
   const [renaming, setRenaming] = useState(null);
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +29,7 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
       onDone();
     } catch (e) {
       toast.error(e?.message || String(e));
+      onDone(); // reload: the library may have changed on the tablet
     } finally {
       setBusy(false);
     }
@@ -60,20 +59,7 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
     }
   };
 
-  const onKeyDown = (e) => {
-    if (busy || items.length === 0) return;
-    if (e.key === "F2" && !inTrash && items.length === 1) {
-      e.preventDefault();
-      setRenaming(items[0].data.name);
-    } else if (e.key === "Delete") {
-      e.preventDefault();
-      inTrash ? deleteForGood() : trash();
-    }
-  };
-
   return (
-    <>
-    <div className={styles.selectionArea} tabIndex={-1} onKeyDown={onKeyDown}>
     <div className={styles.actionbar} data-testid="action-bar">
       <Form.Check
         type="checkbox"
@@ -101,9 +87,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
           <Button size="sm" variant="outline-danger" disabled={busy} onClick={deleteForGood}>Delete permanently</Button>
         </>
       )}
-    </div>
-    {children}
-    </div>
 
       <Modal show={renaming !== null} onHide={() => setRenaming(null)}>
         <Modal.Header closeButton>Rename</Modal.Header>
@@ -127,6 +110,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
         onHide={() => setMoving(false)}
         onMove={(parentId) => { setMoving(false); moveTo(parentId, `Moved ${count(ids.length)}`); }}
       />
-    </>
+    </div>
   );
 }

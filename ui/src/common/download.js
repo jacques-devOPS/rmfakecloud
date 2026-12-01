@@ -7,5 +7,4 @@ export function saveBlob(blob, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }

@@ -33,7 +33,7 @@ export default function MoveDialog({ show, items, entries, currentFolderId, onMo
   const move = () => { onMove(target); setTarget(null); };
 
   return (
-    <Modal show={show} onHide={close} scrollable>
+    <Modal show={show} onHide={close} onShow={() => setTarget(null)} scrollable>
       <Modal.Header closeButton>
         Move {items.length === 1 ? `"${items[0].data.name}"` : `${items.length} items`} to…
       </Modal.Header>
@@ -46,7 +46,7 @@ export default function MoveDialog({ show, items, entries, currentFolderId, onMo
               active={target === d.id}
               disabled={d.id === current}
               onClick={() => setTarget(d.id)}
-              onDoubleClick={() => d.id !== current && onMove(d.id)}
+              onDoubleClick={() => d.id !== current && (setTarget(null), onMove(d.id))}
               style={{ paddingLeft: `${1 + d.depth * 1.25}em` }}
             >
               {d.id === "" ? <BsTablet /> : <BsFolder />} {d.name}

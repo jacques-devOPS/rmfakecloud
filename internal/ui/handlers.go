@@ -11,7 +11,6 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/integrations"
 	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/gin-gonic/gin"
@@ -313,7 +312,7 @@ func (app *ReactAppWrapper) createFolder(c *gin.Context) {
 
 	backend := app.getBackend(c)
 
-	doc, err := backend.CreateFolder(uid, upd.Name, fs.NormalizeParent(upd.ParentID))
+	doc, err := backend.CreateFolder(uid, upd.Name, storage.NormalizeParent(upd.ParentID))
 	if err != nil {
 		log.Error(err)
 		c.AbortWithStatus(http.StatusInternalServerError)
@@ -336,9 +335,7 @@ func (app *ReactAppWrapper) createDocument(c *gin.Context) {
 	}
 	parentID := ""
 	if parent, ok := form.Value["parent"]; ok {
-		if parent[0] != "root" {
-			parentID = parent[0]
-		}
+		parentID = storage.NormalizeParent(parent[0])
 	}
 
 	log.Info("Parent: " + parentID)

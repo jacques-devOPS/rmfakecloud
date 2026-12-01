@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/ddvk/rmfakecloud/internal/storage/fs"
+	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
@@ -27,7 +27,7 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 		ids = append(ids, upd.DocumentID)
 	}
 	if len(ids) == 0 {
-		badReq(c, "no document given")
+		badReq(c, "no item given")
 		return
 	}
 	if upd.Name != nil {
@@ -39,19 +39,18 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 		upd.Name = &name
 	}
 	uid := userID(c)
-	err := app.getBackend(c).UpdateDocuments(uid, ids, upd.Name, upd.ParentID)
-	libraryResponse(c, uid, "update", ids, err)
+	backend := app.getBackend(c)
+	libraryResponse(c, backend, uid, "update", backend.UpdateDocuments(uid, ids, upd.Name, upd.ParentID))
 }
 
-// deleteDocument removes one document for good
+// deleteDocument removes one item in the trash for good
 func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
 	uid := userID(c)
-	ids := []string{c.Param(docIDParam)}
-	err := app.getBackend(c).DeleteDocuments(uid, ids)
-	libraryResponse(c, uid, "delete", ids, err)
+	backend := app.getBackend(c)
+	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, []string{c.Param(docIDParam)}))
 }
 
-// deleteDocuments removes several documents for good
+// deleteDocuments removes items in the trash for good
 func (app *ReactAppWrapper) deleteDocuments(c *gin.Context) {
 	req := viewmodel.DocumentIDs{}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -59,31 +58,32 @@ func (app *ReactAppWrapper) deleteDocuments(c *gin.Context) {
 		return
 	}
 	uid := userID(c)
-	err := app.getBackend(c).DeleteDocuments(uid, req.DocumentIDs)
-	libraryResponse(c, uid, "delete", req.DocumentIDs, err)
+	backend := app.getBackend(c)
+	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, req.DocumentIDs))
 }
 
 // emptyTrash removes everything in the trash for good
 func (app *ReactAppWrapper) emptyTrash(c *gin.Context) {
 	uid := userID(c)
 	backend := app.getBackend(c)
-	ids, err := backend.TrashIDs(uid)
-	if err == nil {
-		err = backend.DeleteDocuments(uid, ids)
-	}
-	libraryResponse(c, uid, "empty trash", ids, err)
+	libraryResponse(c, backend, uid, "empty trash", backend.EmptyTrash(uid))
 }
 
-// libraryResponse answers a library action: 200, 400 with the reason for a refused
-// move, 500 otherwise
-func libraryResponse(c *gin.Context, uid, action string, ids []string, err error) {
+// libraryResponse answers a library action and tells the tablet to sync after a
+// change: 200; 400 with the reason for a refused change; 404 for an item that no
+// longer exists (e.g. removed on the tablet); 500 otherwise.
+func libraryResponse(c *gin.Context, b backend, uid, action string, err error) {
 	switch {
 	case err == nil:
-		log.Info(uiLogger, action, " ", len(ids), " item(s) for ", uid)
+		b.Sync(uid)
 		c.Status(http.StatusOK)
-	case errors.Is(err, fs.ErrInvalidMove):
-		log.Warn(uiLogger, action, " refused: ", err)
-		badReq(c, strings.TrimPrefix(err.Error(), fs.ErrInvalidMove.Error()+": "))
+	case errors.Is(err, storage.ErrInvalidMove):
+		log.Warn(uiLogger, action, ": ", err)
+		badReq(c, strings.TrimPrefix(err.Error(), storage.ErrInvalidMove.Error()+": "))
+	case errors.Is(err, storage.ErrNotFound):
+		log.Warn(uiLogger, action, ": ", err)
+		c.AbortWithStatusJSON(http.StatusNotFound,
+			viewmodel.NewErrorResponse("an item no longer exists, it may have changed on the tablet"))
 	default:
 		log.Error(uiLogger, action, ": ", err)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(action+" failed"))

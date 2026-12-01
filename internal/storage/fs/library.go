@@ -1,67 +1,51 @@
 package fs
 
-// Library changes made from the web interface: rename, move, trash, restore and
-// permanent delete. Each call changes any number of documents in one root update,
-// so the tablet syncs once per action, not once per item.
+// Library changes made from the web interface on sync 1.5: rename, move, trash,
+// restore, permanent delete and empty trash. Each call is one root update, however
+// many items it changes, and every check runs inside the update: when the tablet
+// changes the library at the same moment, the update is retried on the tablet's new
+// tree and checked again.
 
 import (
-	"errors"
+	"bytes"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 )
-
-// WebRootID is the web interface's id for My Files. In the sync data My Files is
-// the empty parent. Folders created from the web before this was handled were
-// stored with "root" as parent; they are treated as top-level folders.
-const WebRootID = "root"
-
-// TrashID is the parent of documents in the trash, on the tablet and in the sync data.
-const TrashID = "trash"
-
-// ErrInvalidMove is returned when a destination is refused. The message says why.
-var ErrInvalidMove = errors.New("invalid move")
-
-// NormalizeParent maps the web interface's id for My Files to the empty parent.
-func NormalizeParent(parent string) string {
-	if parent == WebRootID {
-		return ""
-	}
-	return parent
-}
 
 // UpdateBlobDocuments renames and/or moves documents. A nil name or parent is left
 // unchanged; a name can only be given for a single document.
 func (fs *FileSystemStorage) UpdateBlobDocuments(uid string, ids []string, name, parent *string) error {
+	ids = storage.Unique(ids)
 	if len(ids) == 0 {
 		return nil
 	}
 	if name != nil && len(ids) != 1 {
-		return fmt.Errorf("%w: a name can only be set on one item", ErrInvalidMove)
-	}
-	tree, err := fs.GetCachedTree(uid)
-	if err != nil {
-		return err
+		return fmt.Errorf("%w: a name can only be set on one item", storage.ErrInvalidMove)
 	}
 	if parent != nil {
-		p := NormalizeParent(*parent)
+		p := storage.NormalizeParent(*parent)
 		parent = &p
 	}
-	blobStorage := fs.BlobStorage(uid)
 	now := models.FromTime(time.Now())
-
-	return updateTree(tree, blobStorage, func(t *models.HashTree) error {
+	return fs.changeTree(uid, func(t *models.HashTree, blobs *LocalBlobStorage) error {
+		items := libraryItems(t)
 		for _, id := range ids {
-			doc, err := t.FindDoc(id)
-			if err != nil {
-				return err
-			}
 			if parent != nil {
-				if err := checkDestination(t, id, *parent); err != nil {
+				if err := items.CheckDestination(id, *parent); err != nil {
 					return err
 				}
+			} else if _, ok := items[id]; !ok {
+				return fmt.Errorf("%w: %s", storage.ErrNotFound, id)
+			}
+		}
+		for _, id := range ids {
+			doc, _ := t.FindDoc(id)
+			if parent != nil {
 				doc.Parent = *parent
 			}
 			if name != nil {
@@ -69,119 +53,97 @@ func (fs *FileSystemStorage) UpdateBlobDocuments(uid string, ids []string, name,
 			}
 			doc.LastModified = now
 			doc.Version++
-			if err := writeDocMetadata(doc, blobStorage); err != nil {
+			if err := writeDocMetadata(doc, blobs); err != nil {
 				return err
 			}
 		}
-		t.Rehash()
-		return nil
+		return t.Rehash()
 	})
 }
 
-// DeleteBlobDocuments removes documents for good, with everything inside the folders
-// among them.
+// DeleteBlobDocuments removes items in the trash for good, with everything inside the
+// folders among them. Items outside the trash are refused.
 func (fs *FileSystemStorage) DeleteBlobDocuments(uid string, ids []string) error {
-	if len(ids) == 0 {
-		return nil
-	}
+	ids = storage.Unique(ids)
+	return fs.changeTree(uid, func(t *models.HashTree, _ *LocalBlobStorage) error {
+		items := libraryItems(t)
+		for _, id := range ids {
+			if err := items.CheckInTrash(id); err != nil {
+				return err
+			}
+		}
+		return removeDocs(t, items.WithDescendants(ids))
+	})
+}
+
+// EmptyBlobTrash removes everything in the trash for good. What is in the trash is
+// read inside the update, so an item restored on the tablet meanwhile is kept.
+func (fs *FileSystemStorage) EmptyBlobTrash(uid string) error {
+	return fs.changeTree(uid, func(t *models.HashTree, _ *LocalBlobStorage) error {
+		items := libraryItems(t)
+		return removeDocs(t, items.WithDescendants(items.InTrash()))
+	})
+}
+
+func (fs *FileSystemStorage) changeTree(uid string, change func(*models.HashTree, *LocalBlobStorage) error) error {
 	tree, err := fs.GetCachedTree(uid)
 	if err != nil {
 		return err
 	}
-	return updateTree(tree, fs.BlobStorage(uid), func(t *models.HashTree) error {
-		for _, id := range withDescendants(t, ids) {
-			if err := t.Remove(id); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	blobs := fs.BlobStorage(uid)
+	return updateTree(tree, blobs, func(t *models.HashTree) error { return change(t, blobs) })
 }
 
-// TrashIDs returns the documents directly in the trash.
-func (fs *FileSystemStorage) TrashIDs(uid string) ([]string, error) {
-	tree, err := fs.GetCachedTree(uid)
-	if err != nil {
-		return nil, err
-	}
-	var ids []string
-	for _, d := range tree.Docs {
-		if d.Parent == TrashID && !d.Deleted {
-			ids = append(ids, d.EntryName)
+func libraryItems(t *models.HashTree) storage.Items {
+	items := storage.Items{}
+	for _, d := range t.Docs {
+		items[d.EntryName] = storage.Item{
+			ID:       d.EntryName,
+			Parent:   d.Parent,
+			IsFolder: d.CollectionType == common.CollectionType,
 		}
 	}
-	return ids, nil
+	return items
 }
 
-// checkDestination refuses a parent that is missing or not a folder, and moving a
-// folder into itself or one of its own subfolders.
-func checkDestination(t *models.HashTree, id, parent string) error {
-	if parent == "" || parent == TrashID {
-		return nil
-	}
-	for p, hops := parent, 0; p != "" && p != TrashID && p != WebRootID; hops++ {
-		if p == id {
-			return fmt.Errorf("%w: a folder cannot go inside itself", ErrInvalidMove)
+func removeDocs(t *models.HashTree, ids []string) error {
+	for _, id := range ids {
+		if err := t.Remove(id); err != nil {
+			return fmt.Errorf("%w: %s", storage.ErrNotFound, id)
 		}
-		if hops > len(t.Docs) {
-			return fmt.Errorf("%w: folder loop", ErrInvalidMove)
-		}
-		d, err := t.FindDoc(p)
-		if err != nil {
-			return fmt.Errorf("%w: destination not found", ErrInvalidMove)
-		}
-		if hops == 0 && d.CollectionType != common.CollectionType {
-			return fmt.Errorf("%w: destination is not a folder", ErrInvalidMove)
-		}
-		p = d.Parent
 	}
 	return nil
 }
 
-// withDescendants returns ids followed by every document inside them, each once.
-func withDescendants(t *models.HashTree, ids []string) []string {
-	children := map[string][]string{}
-	for _, d := range t.Docs {
-		children[d.Parent] = append(children[d.Parent], d.EntryName)
-	}
-	seen := map[string]bool{}
-	var out []string
-	var walk func(id string)
-	walk = func(id string) {
-		if seen[id] {
-			return
-		}
-		seen[id] = true
-		out = append(out, id)
-		for _, c := range children[id] {
-			walk(c)
-		}
-	}
-	for _, id := range ids {
-		walk(id)
-	}
-	return out
-}
-
-// writeDocMetadata stores a document's changed metadata and its new index.
-func writeDocMetadata(doc *models.HashDoc, blobStorage *LocalBlobStorage) error {
+// writeDocMetadata stores a document's changed metadata and its new index, with the
+// size of the new metadata blob, so the index and the root summary stay exact.
+func writeDocMetadata(doc *models.HashDoc, blobs *LocalBlobStorage) error {
 	metadataHash, metadataReader, err := doc.MetadataReader()
 	if err != nil {
 		return err
 	}
-	if err := blobStorage.Write(metadataHash, metadataReader); err != nil {
+	metadata, err := io.ReadAll(metadataReader)
+	if err != nil {
+		return err
+	}
+	if err := blobs.Write(metadataHash, bytes.NewReader(metadata)); err != nil {
 		return err
 	}
 	for _, f := range doc.Files {
 		if f.IsMetadata() {
+			// the document's size moves by the same amount as its metadata file
+			doc.Size += int64(len(metadata)) - f.Size
 			f.Hash = metadataHash
+			f.Size = int64(len(metadata))
 			break
 		}
 	}
-	doc.Rehash()
+	if err := doc.Rehash(); err != nil {
+		return err
+	}
 	indexReader, err := doc.IndexReader()
 	if err != nil {
 		return err
 	}
-	return blobStorage.Write(doc.Hash, indexReader)
+	return blobs.Write(doc.Hash, indexReader)
 }
