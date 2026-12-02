@@ -48,9 +48,9 @@ export function useSidebar() {
     drawer,
     toggle: () => (isWide() ? fold() : setDrawer(true)),
     close: () => setDrawer(false),
-    // while the edge moves; kept in the browser when it is let go (keepWidth)
+    // while the edge moves; kept in the browser once it is let go (keepWidth)
     resize: (width) => setSaved((prev) => ({ ...prev, width })),
-    keepWidth: () => save(latest.current),
+    keepWidth: (width) => save({ ...latest.current, width }),
   };
 }
 
@@ -104,18 +104,30 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
   const onPointerDown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
     // where on the edge it was taken: the edge stays under the pointer
     const grab = e.clientX - panel.current.getBoundingClientRect().right;
     setDragging({ ...limits(), grab });
   };
-  const onPointerMove = (e) => {
-    if (dragging) sidebar.resize(clamp(e.clientX - dragging.grab - dragging.left, dragging.max));
-  };
-  const onPointerUp = () => {
-    if (dragging) sidebar.keepWidth();
-    setDragging(null);
-  };
+  // while dragging, the window follows the pointer (it soon leaves the thin edge)
+  useEffect(() => {
+    if (!dragging) return;
+    const widthAt = (e) => clamp(e.clientX - dragging.grab - dragging.left, dragging.max);
+    const move = (e) => sidebar.resize(widthAt(e));
+    const end = (e) => {
+      const width = widthAt(e);
+      sidebar.resize(width);
+      sidebar.keepWidth(width);
+      setDragging(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [dragging]); // eslint-disable-line react-hooks/exhaustive-deps
   const onEdgeKey = (e) => {
     const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
     if (!step) return;
@@ -123,7 +135,7 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
     sidebar.resize(clamp(panel.current.offsetWidth + step, limits().max));
   };
   const onEdgeKeyUp = (e) => {
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") sidebar.keepWidth();
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") sidebar.keepWidth(panel.current.offsetWidth);
   };
 
   return (
@@ -173,9 +185,6 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
         data-folded={sidebar.folded || undefined}
         data-dragging={dragging ? true : undefined}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
         onKeyDown={onEdgeKey}
         onKeyUp={onEdgeKeyUp}
       />

@@ -97,7 +97,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   `lead`), so the sidebar can be folded or left out and every folder is still reached
   through the breadcrumb and the list; drops work on the list and the folder page.
 - Sidebar (`Sidebar.jsx`, `useSidebar`): wide layout: a column, width set by dragging its
-  edge (`role="separator"`, pointer or arrow keys; 160 px to 60 % of the page, the
+  edge (`role="separator"`, pointer or arrow keys; while dragging, window listeners follow the pointer; 160 px to 60 % of the page, the
   default a third) and folded by the button; width and fold are kept in the browser
   (`localStorage` key `rmfakecloud.sidebar`). Phone layout: the same element is a drawer
   over the list (CSS only; `role="dialog"` while open), closed by default, closed by a
