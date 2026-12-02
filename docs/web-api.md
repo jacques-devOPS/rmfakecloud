@@ -159,15 +159,15 @@ A tablet asks for a passcode reset (`docs/protocol.md` section 9); the user appr
 
 ## 7. Integrations
 
-The storage and messaging services offered on the tablet (Dropbox, FTP, WebDAV, local folder, webhook), stored in the user profile. **[code]** `handlers.go`, `internal/model/user.go` (`IntegrationConfig`)
+The storage, messaging and calendar services offered on the tablet (WebDAV, FTP, Dropbox, local folder, webhook, ICS calendar), stored in the user profile. **[code]** `handlers.go`, `internal/model/user.go` (`IntegrationConfig`)
 
 An integration object holds `ID`, `Provider`, `Name` and the provider's settings: `Username`, `Password`, `Address`, `ActiveTransfers`, `Insecure`, `Accesstoken`, `Path`, `Endpoint` (Go field names, capitalised). Settings used per provider **[code]** `internal/integrations`:
 
 | `Provider` | Settings |
 |---|---|
 | `webdav` | `Address` (URL), `Username`, `Password`, `Insecure` (skip certificate checks) |
-| `ftp` | `Address` (`host:port`; prefix `ftps://` for TLS, `ftpes://` for explicit TLS), `Username`, `Password`, `ActiveTransfers` |
-| `dropbox` | `Accesstoken` |
+| `ftp` | `Address` (`host:port`; prefix `ftps://` for TLS, `ftpes://` for explicit TLS, `ftp://` or none for plain), `Username`, `Password`, `ActiveTransfers` |
+| `dropbox` | `Accesstoken`. **(this server)** not working: listing empty, download fails, upload discarded |
 | `localfs` | `Path` (a folder on the server; only by editing `.userprofile`) |
 | `webhook` | `Endpoint` (URL) |
 | `ics` | `Address` (URL of the `.ics` feed), `Insecure` |
