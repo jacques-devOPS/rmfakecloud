@@ -4,6 +4,8 @@ import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
 import { NavLink } from "react-router-dom";
 
+import styles from "./Navigation.module.scss";
+
 const NavigationBar = () => {
   const { state:{user}, dispatch } = useAuthState();
 
@@ -15,46 +17,47 @@ const NavigationBar = () => {
     return user && user.Roles && user.Roles[0] === "Admin";
   }
   return (
-    <Navbar className="sticky-top">
+    // below the breakpoint (md, 800 px) the links fold into a menu button; a pick closes it
+    <Navbar expand="md" collapseOnSelect className={styles.topbar}>
       <Container fluid>
         <Navbar.Brand>
-          <Nav.Link as={NavLink} to="/">
+          <Nav.Link as={NavLink} to="/" eventKey="/">
             rmfakecloud
             <small className="text-muted ms-2" data-testid="version">
               {import.meta.env.VITE_APP_VERSION || "dev"}
             </small>
           </Nav.Link>
         </Navbar.Brand>
-        <Navbar.Toggle />
         {user && (
           <>
-            <Navbar.Collapse>
+            <Navbar.Toggle aria-controls="topbar-menu" label="Menu" />
+            <Navbar.Collapse id="topbar-menu">
               <Nav>
                 {" "}
                 <Nav.Item>
-                  <Nav.Link as={NavLink} to="/documents">
+                  <Nav.Link as={NavLink} to="/documents" eventKey="/documents">
                     Documents
                   </Nav.Link>
                 </Nav.Item>
                 <Nav.Item>
-                  <Nav.Link as={NavLink} to="/integrations">
+                  <Nav.Link as={NavLink} to="/integrations" eventKey="/integrations">
                     Integrations
                   </Nav.Link>
                 </Nav.Item>
                 <Nav.Item>
-                  <Nav.Link as={NavLink} to="/connect">
+                  <Nav.Link as={NavLink} to="/connect" eventKey="/connect">
                     Connect
                   </Nav.Link>
                 </Nav.Item>
                 <Nav.Item>
-                  <Nav.Link as={NavLink} to="/screenshare">
+                  <Nav.Link as={NavLink} to="/screenshare" eventKey="/screenshare">
                     Screen Share
                   </Nav.Link>
                 </Nav.Item>
 				{ isAdmin() &&
 
 					<Nav.Item>
-					  <Nav.Link as={NavLink} to="/admin">
+					  <Nav.Link as={NavLink} to="/admin" eventKey="/admin">
 						Admin	
 					  </Nav.Link>
 					</Nav.Item>
@@ -62,9 +65,9 @@ const NavigationBar = () => {
               </Nav>
               <Nav className="ms-auto">
                 <NavDropdown id="userMenu" title={user.UserID} align="end">
-                  <NavDropdown.Item as={NavLink} to="/profile">Profile</NavDropdown.Item>
+                  <NavDropdown.Item as={NavLink} to="/profile" eventKey="/profile">Profile</NavDropdown.Item>
                   <NavDropdown.Divider />
-                  <NavDropdown.Item as={Button} onClick={handleLogout}>Log out</NavDropdown.Item>
+                  <NavDropdown.Item as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>
                 </NavDropdown>
               </Nav>
             </Navbar.Collapse>

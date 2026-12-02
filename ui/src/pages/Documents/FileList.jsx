@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Stack } from "react-bootstrap";
 import {
   useReactTable,
   getCoreRowModel,
@@ -10,6 +9,7 @@ import moment from "moment";
 import { dragItems, dragEnd, dropTarget } from "./dnd";
 import { loadSort, saveSort, sortItems } from "./sort";
 import RenameInput from "./Rename";
+import "./FileList.scss";
 
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
@@ -40,12 +40,22 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
   );
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+// The folder's content as a list or a grid. `top` (the folder's top bars) comes first;
+// `head` (the action bar) and the list's column headers form the head, pinned while the
+// items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
+// the page scrolls and `top` goes away. Column places and widths are in FileList.scss: on
+// a phone a row is the name, then size and date on a small line below.
+export default function FileListViewer({ top, head, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
+  // (below the head, pinned over the top of the items)
   const lastRef = useRef(null);
+  const headRef = useRef(null);
   useLayoutEffect(() => {
-    lastRef.current?.scrollIntoView({ block: "nearest" });
+    const mark = lastRef.current;
+    if (!mark) return;
+    mark.style.scrollMarginTop = `${headRef.current.offsetHeight}px`;
+    mark.scrollIntoView({ block: "nearest" });
   }, [lastViewed, listStyle]);
   const lastProps = (file) =>
     file.id === lastViewed ? { ref: lastRef, "data-last-viewed": true } : {};
@@ -94,14 +104,12 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
           );
         },
         enableSorting: false,
-        size: 40,
       },
       {
         id: 'icon',
         header: '',
         cell: ({ row }) => <FileIcon file={row.original.data} />,
         enableSorting: false,
-        size: 40,
       },
       {
         id: 'name',
@@ -185,85 +193,71 @@ export default function FileListViewer({ listStyle, files, onSelect, selectedIds
   const gridFolderItems = sorted.filter((f) => !f.isLeaf).map(gridItem);
   const gridFileItems = sorted.filter((f) => f.isLeaf).map(gridItem);
 
+  // a cell's place in the row comes from its column (FileList.scss)
+  const cellClass = (column) => `filelist-cell filelist-cell-${column.id}`;
+
   return (
     <>
-      {files && (listStyle === "list") && (
-        <div>
-          <div style={{ height: '1em', width: '100%' }}></div>
+      <div className="filelist-top">{top}</div>
+      <div className="filelist-scroll" data-testid="list-scroll">
+        <div className="filelist-head" ref={headRef}>
+          {head}
+          {files && listStyle === "list" && table.getHeaderGroups().map(headerGroup => (
+            <div key={headerGroup.id} className="filelist-header">
+              {headerGroup.headers.map(header => (
+                <div
+                  key={header.id}
+                  className={`filelist-header-cell ${cellClass(header.column)} ${header.column.getCanSort() ? 'sortable' : ''}`}
+                  onClick={header.column.getToggleSortingHandler()}
+                >
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )}
+                  {header.column.getCanSort() && (
+                    <span className="sort-indicator">
+                      {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ' ⇅'}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {files && (listStyle === "list") && (
           <div className="filelist">
-            {/* Table header */}
-            {table.getHeaderGroups().map(headerGroup => (
-              <div key={headerGroup.id} className="filelist-header">
-                {headerGroup.headers.map(header => (
-                  <div
-                    key={header.id}
-                    className={`filelist-header-cell ${header.column.getCanSort() ? 'sortable' : ''}`}
-                    style={{
-                      width: header.getSize() !== 150 ? `${header.getSize()}px` : 'auto',
-                      flex: header.getSize() === 150 ? 1 : undefined,
-                      cursor: header.column.getCanSort() ? 'pointer' : 'default',
-                    }}
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                    {header.column.getCanSort() && (
-                      <span className="sort-indicator">
-                        {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ' ⇅'}
-                      </span>
-                    )}
+            {table.getRowModel().rows.map(row => (
+              <div
+                key={row.id}
+                className="filelist-item"
+                onClick={() => onClickItem(row.original)}
+                {...dragProps(row.original)}
+                {...lastProps(row.original)}
+              >
+                {row.getVisibleCells().map(cell => (
+                  <div key={cell.id} className={cellClass(cell.column)}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </div>
                 ))}
               </div>
             ))}
+          </div>
+        )}
 
-            {/* Table body */}
-            <Stack gap={1}>
-              {table.getRowModel().rows.map(row => (
-                <div
-                  key={row.id}
-                  className="filelist-item p-2"
-                  onClick={() => onClickItem(row.original)}
-                  {...dragProps(row.original)}
-                  {...lastProps(row.original)}
-                >
-                  <Stack direction="horizontal">
-                    {row.getVisibleCells().map(cell => (
-                      <div
-                        key={cell.id}
-                        style={{
-                          width: cell.column.getSize() !== 150 ? `${cell.column.getSize()}px` : 'auto',
-                          flex: cell.column.getSize() === 150 ? 1 : undefined,
-                          minWidth: 0, // lets a long name shrink to "…"
-                        }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </div>
-                    ))}
-                  </Stack>
-                </div>
-              ))}
-            </Stack>
-          </div>
-        </div>
-      )}
-
-      {files && (listStyle === "grid") && (
-        <div>
-          <div style={{ height: '1em', width: '100%' }}></div>
-          <div className="filegrid">
-            {gridFolderItems}
-          </div>
-          <div style={{ height: '1em', width: '100%' }}></div>
-          <div className="filegrid">
-            {gridFileItems}
-          </div>
-        </div>
-      )}
+        {files && (listStyle === "grid") && (
+          <>
+            <div className="filegrid">
+              {gridFolderItems}
+            </div>
+            <div className="filegrid">
+              {gridFileItems}
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 }

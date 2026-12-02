@@ -7,8 +7,8 @@ BIN=${RMFAKECLOUD_BIN:-../../rmfakecloud}
 DATADIR=$(mktemp -d)
 export DATADIR JWT_SECRET_KEY=e2e PORT=3000
 USERS=e2e
-for b in chromium firefox webkit; do
-  for f in library dnd order back; do USERS="$USERS e2e_${b}_${f}"; done
+for b in chromium firefox webkit phone_chromium phone_webkit; do
+  for f in library dnd order back layout; do USERS="$USERS e2e_${b}_${f}"; done
 done
 for u in $USERS; do
   "$BIN" setuser -u "$u" -p e2e-password -a

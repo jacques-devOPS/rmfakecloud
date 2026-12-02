@@ -100,7 +100,7 @@ export default function UserList() {
   return (
     <>
       <h3>Users</h3>
-      <Table striped bordered hover>
+      <Table striped bordered hover className="cardtable">
         <thead>
           <tr>
             <th>#</th>
@@ -115,12 +115,12 @@ export default function UserList() {
         <tbody>
           {userList.map((x, index) => (
             <tr key={x.userid} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-              <td>{index}</td>
-              <td>{x.userid}</td>
-              <td>{x.email}</td>
-              <td>{x.Name}</td>
-              <td>{x.isAdmin && "admin"}</td>
-              <td>{formatDate(x.CreatedAt)}</td>
+              <td data-card-hide>{index}</td>
+              <td data-label="User id">{x.userid}</td>
+              <td data-label="Email">{x.email}</td>
+              <td data-label="Name">{x.Name}</td>
+              <td data-label="Role">{x.isAdmin && "admin"}</td>
+              <td data-label="Created at">{formatDate(x.CreatedAt)}</td>
               <td><Button variant="danger" onClick={(e) => remove(e,x.userid)}>Delete</Button></td>
             </tr>
           ))}

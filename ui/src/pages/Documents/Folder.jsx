@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import Navbar from 'react-bootstrap/Navbar';
 import { Button, InputGroup, Form } from "react-bootstrap";
 import Modal from 'react-bootstrap/Modal';
 import Spinner from 'react-bootstrap/Spinner';
@@ -23,7 +22,7 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
+export default function Folder({ selection, lead, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
@@ -91,23 +90,25 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
   if (!folder) {
     return "nothing selected"
   }
-  // the whole folder page takes drops into this folder
-  return (
-    <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
-      <Navbar style={{ marginLeft: '-12px' }}>
+  // The folder's bars. `top`: the top line (sidebar button, breadcrumb) and the folder's
+  // buttons, pinned in the wide layout only. `selection`: the action bar, pinned at every
+  // width with the list's column headers (FileList.jsx).
+  const top = (
+    <>
+      <div className={styles.topline}>
+        {lead}
         <div className={styles.backslot} /> {/* the viewer's back arrow sits here: the breadcrumb never moves */}
-        { folder && (<div><NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
-      </Navbar>
+        <NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} />
+      </div>
 
-      <Navbar className={styles.filedivider}>
+      <div className={styles.folderbar}>
         {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
         {!inTrash && <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInput.current.click()}>
           {uploading ? <><Spinner animation="border" size="sm" /> Uploading…</> : "Upload"}
         </Button>}
         <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
         {folder.id === "trash" && <Button size="sm" variant="outline-danger" onClick={onEmptyTrash} disabled={children.length === 0}>Empty Trash</Button>}
-        <div className={styles.stretch}></div>
-        <ToggleButtonGroup value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
+        <ToggleButtonGroup className={styles.viewswitch} value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
           <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
             <BsFillGridFill />
           </ToggleButton>
@@ -115,19 +116,28 @@ export default function Folder({ selection, entries, onSelect, onUpdate, onDrop,
             <FaList />
           </ToggleButton>
         </ToggleButtonGroup>
-      </Navbar>
+      </div>
+    </>
+  );
+  const selectionBar = (
+    <ActionBar
+      items={selectedItems}
+      total={children.length}
+      onToggleAll={handleSelectAll}
+      inTrash={inTrash}
+      entries={entries}
+      currentFolderId={folder.id}
+      onDone={onActionDone}
+      onRename={setRenamingId}
+    />
+  );
 
-      <ActionBar
-        items={selectedItems}
-        total={children.length}
-        onToggleAll={handleSelectAll}
-        inTrash={inTrash}
-        entries={entries}
-        currentFolderId={folder.id}
-        onDone={onActionDone}
-        onRename={setRenamingId}
-      />
+  // the whole folder page takes drops into this folder
+  return (
+    <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <FileList
+        top={top}
+        head={selectionBar}
         listStyle={listStyle}
         files={children}
         onSelect={onSelect}

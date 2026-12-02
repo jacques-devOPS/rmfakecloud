@@ -1,0 +1,41 @@
+// The document viewer (File.jsx): the top line, the toolbar strip, then the page, which
+// takes the rest of the room.
+.viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+// one row; more controls than fit scroll sideways inside the strip, never the page
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem 0;
+  overflow-x: auto;
+  white-space: nowrap;
+
+  > * {
+    flex: none;
+  }
+}
+
+.pagenumber {
+  margin: 0 .5rem;
+}
+
+// the download menu at the end of the strip
+.end {
+  margin-left: auto;
+}
+
+// the page, centred; its size is worked out from this box (File.jsx)
+.pagebox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  padding-bottom: .5rem;
+}

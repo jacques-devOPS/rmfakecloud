@@ -55,7 +55,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        # project: the Playwright project; browser: the engine it installs
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+          - { project: phone_chromium, browser: chromium }
+          - { project: phone_webkit, browser: webkit }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -70,11 +76,11 @@ jobs:
       - name: Install Playwright
         run: cd test/e2e && npm ci --no-audit --no-fund && npx playwright install --with-deps ${{ matrix.browser }}
       - name: Browser tests
-        run: cd test/e2e && npx playwright test --project=${{ matrix.browser }}
+        run: cd test/e2e && npx playwright test --project=${{ matrix.project }}
         env:
           RMFAKECLOUD_BIN: ${{ github.workspace }}/rmfakecloud
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: report-${{ matrix.browser }}
+          name: report-${{ matrix.project }}
           path: test/e2e/test-results

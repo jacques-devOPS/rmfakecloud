@@ -1,0 +1,37 @@
+// Build-time settings shared by every stylesheet: the colours (theme.scss) and Bootstrap's
+// settings. Emits no CSS, so any stylesheet can import it for a colour or the breakpoint.
+@import "../theme.scss";
+
+// The layout's one breakpoint: below md (800 px) the phone layout, from md up the wide one.
+// Bootstrap's classes and the layout switch together; the layout uses
+// `@include media-breakpoint-up(md)`, scripts read --layout-wide (App.scss).
+$grid-breakpoints: (
+  xs: 0,
+  sm: 576px,
+  md: 800px,
+  lg: 992px,
+  xl: 1200px,
+  xxl: 1400px
+);
+
+// The page runs with data-bs-theme="dark" (index.html): Bootstrap's dark colours
+$body-bg-dark: $background1;
+$body-tertiary-bg-dark: $background1;
+$border-color-dark: $foreground2;
+$code-color-dark: $action;
+
+// focused text fields: accent border, no glow
+$input-focus-border-color: $action;
+$input-focus-box-shadow: none;
+
+// disabled buttons and fields (button colours: App.scss, Bootstrap sets them per variant)
+$btn-disabled-opacity: .7;
+$input-disabled-color: $foreground2;
+$input-disabled-bg: $background2;
+$form-check-input-disabled-opacity: .7;
+
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";

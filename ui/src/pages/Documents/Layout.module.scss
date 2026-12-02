@@ -1,0 +1,138 @@
+@import "../../styles/settings";
+
+// The Documents page: the folder sidebar and the content. The layout only places the two
+// areas; what sits inside each styles itself and fits the room it is given.
+// Mobile first: the phone layout, then the wide one from md (800 px).
+
+.documents {
+  display: flex;
+  height: 100%;
+}
+
+// the folder or the viewer: takes the rest, scrolls on its own
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 0 .75rem;
+}
+
+// Sidebar, phone: a drawer over the list
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: $zindex-offcanvas;
+  width: min(20rem, 85vw);
+  display: flex;
+  flex-direction: column;
+  padding: 0 .5rem;
+  background-color: var(--bs-body-bg);
+  border-right: 1px solid var(--bs-border-color);
+  outline: none;
+  visibility: hidden;
+  transform: translateX(-100%);
+  // closing: hidden once it has slid out; opening: visible at once, so it takes the focus
+  transition: transform .2s ease-in-out, visibility 0s .2s;
+
+  &[data-open] {
+    visibility: visible;
+    transform: none;
+    transition: transform .2s ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $zindex-offcanvas-backdrop;
+  background-color: rgba(0, 0, 0, .5);
+}
+
+// the edge that resizes the sidebar: wide layout only
+.edge {
+  display: none;
+}
+
+// the user name, folder search and (phone) the drawer's close button
+.sidebartop {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .25rem;
+  padding: .5rem 0;
+}
+
+.userid {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: bold;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search {
+  flex: none;
+  margin-bottom: .5rem;
+}
+
+// the folders: the rest of the sidebar, scrolling on their own
+.tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+@include media-breakpoint-up(md) {
+  // a column beside the content, as wide as set by dragging its edge (Sidebar.jsx)
+  .sidebar {
+    position: static;
+    z-index: auto;
+    flex: none;
+    width: var(--sidebar-width, 33.333%);
+    min-width: 160px; // also in Sidebar.jsx
+    max-width: 60%;
+    padding: 0 0 0 .75rem;
+    background-color: transparent;
+    border-right: 0;
+    visibility: visible;
+    transform: none;
+    transition: none;
+
+    &[data-folded] {
+      display: none;
+    }
+  }
+
+  .backdrop,
+  .drawerclose {
+    display: none;
+  }
+
+  .edge {
+    display: block;
+    flex: none;
+    width: .5rem;
+    margin-left: .25rem;
+    border-left: 1px solid var(--bs-border-color);
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+
+    &:hover,
+    &:focus-visible,
+    &[data-dragging] {
+      background-color: rgba($action, .4);
+    }
+
+    &[data-folded] {
+      display: none;
+    }
+  }
+}

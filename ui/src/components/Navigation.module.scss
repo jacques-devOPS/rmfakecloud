@@ -1,0 +1,11 @@
+@import "../styles/settings";
+
+// The top bar: the brand and version, then the pages and the user menu (folded into a
+// menu button below the breakpoint, Navigation.jsx)
+.topbar {
+  flex: none;
+  // above the page, so its menus open over the page's pinned bars
+  z-index: $zindex-sticky;
+  backdrop-filter: blur(12px);
+  background-color: $background1;
+}

@@ -1,20 +1,14 @@
-import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
-import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
 import Folder from "./Folder";
-import Navbar from 'react-bootstrap/Navbar';
-import { BsSearch } from "react-icons/bs";
-import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
-import InputGroup from 'react-bootstrap/InputGroup';
+import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
 import { acceptedFiles, uploadFiles } from "./upload";
 
-import styles from "./Documents.module.scss";
+import styles from "./Layout.module.scss";
 
 const count = (n) => (n === 1 ? "1 item" : `${n} items`);
 
@@ -59,8 +53,7 @@ function ancestors(index, id) {
 }
 
 export default function DocumentList() {
-  const [term, setTerm] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
+  const sidebar = useSidebar();
   const [counter, setCounter] = useState(0);
   const [entries, setEntries] = useState(null);
   const [uploads, setUploads] = useState(0); // uploads running
@@ -88,6 +81,9 @@ export default function DocumentList() {
     setShown({ id: selectedId, lastViewed: backToFolder ? shown.id : null });
   }
   const lastViewed = shown.lastViewed;
+
+  // the phone's folder drawer closes whenever the item on show changes (a pick, Back)
+  useEffect(() => sidebar.close(), [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSelect = (id) => {
     if (id === selectedId) return;
@@ -191,36 +187,17 @@ export default function DocumentList() {
   const onDrop = (folderId, { ids, files }) =>
     ids ? moveInto(folderId, ids) : uploadInto(folderId, files);
 
+  // The page: the folder sidebar and the content (a folder or the viewer). The content
+  // starts its top line with the sidebar's button, so the sidebar can be folded or hidden
+  // and every folder is still reached through the breadcrumb and the list.
+  const lead = <SidebarButton sidebar={sidebar} />;
   return (
-    <Container fluid style={{height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", padding: "25px 0 20px 0"}}>
-        <Row style={{flex: "1 1 auto", minHeight: 0}}>
-          <Col md={4} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <Navbar style={{flexShrink: 0}}>
-              <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
-              <Button variant="outline" aria-label="Search folders" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
-            </Navbar>
-
-            {showSearch && <div style={{flexShrink: 0}}>
-              <InputGroup className="mb-3">
-                <InputGroup.Text>
-                  <BsSearch />
-                </InputGroup.Text>
-
-                <Form.Control autoFocus size="sm" type="text" aria-label="Folder name" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
-              </InputGroup>
-            </div>}
-
-            <div className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              {entries && <DocumentTree entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} term={term} />}
-            </div>
-          </Col>
-          <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} onUpdate={onUpdate} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
-            </div>
-          </Col>
-        </Row>
-    </Container>
+    <div className={styles.documents} style={sidebar.width ? { "--sidebar-width": `${sidebar.width}px` } : undefined}>
+      <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />
+      <div className={styles.content} data-testid="content">
+        {selected && selected.isLeaf && <File file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
+        {selected && !selected.isLeaf && <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
+      </div>
+    </div>
   );
 }

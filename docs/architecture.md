@@ -58,10 +58,79 @@ What the web interface can do to the library, and the rules that keep the sync d
 - Folders stored before the fix with parent `"root"` are not rewritten; they are shown in My Files and accept moved items; moving one to My Files repairs it.
 - Web page: `ui/src/pages/Documents/Folder.jsx` (selection, Create Folder, Empty Trash), `ActionBar.jsx` (select all, actions, rename dialog), `MoveDialog.jsx` (destinations: My Files and every folder except the moved ones and their contents), `FileList.jsx` (list and grid; the select column reads the selection from the table's `meta`, so its columns never change). API calls in `ui/src/services/api.service.js`.
 
-## Web UI styles
+## Web UI styles and layout (S1)
 
-Findings on how the styles are organised today, and the maintainer's requirement for the
-layout (S1) and theme (#101) work: `docs/ui-styles-findings.md`. No design is decided yet.
+Requirement and findings: `docs/ui-styles-findings.md`. The layout only places areas;
+what sits inside an area styles itself and fits the room it is given, so a theme can
+remove, move or swap a piece (top bar, sidebar, toolbars) without breaking another.
+
+- One breakpoint, `md` = 800 px, set once in Bootstrap's settings
+  (`ui/src/styles/settings.scss`, `$grid-breakpoints`). Below it the phone layout, from
+  it the wide one; Bootstrap's classes (the top bar's `expand="md"`) switch at the same
+  width. Stylesheets use `@include media-breakpoint-up(md)`; scripts read
+  `--layout-wide` (`App.scss`) through `isWide()` in `ui/src/common/layout.js`.
+  Stylesheets are mobile first.
+- Stylesheets, in load order (react-toastify's comes first, upstream's `ui/src/index.css`,
+  the font and a `canvas { max-width: 100% }`, last):
+  | File | Holds |
+  |---|---|
+  | `ui/src/styles/settings.scss` | Colours (`theme.scss`) and Bootstrap's settings: breakpoint, dark colours, focused and disabled fields. Emits no CSS; any stylesheet imports it |
+  | `ui/src/App.scss` | Base: Bootstrap, the colours of Bootstrap's buttons and menus, plain elements. Imported first, in `index.jsx`, so every component stylesheet comes after it and wins at equal specificity (before S1 it came after them, which is why 14 rules needed `!important`) |
+  | `ui/src/Frame.module.scss` | App frame (`App.jsx`): top bar, then the page area, which scrolls when a page is taller than the window (#78) |
+  | `ui/src/components/Navigation.module.scss` | Top bar |
+  | `ui/src/pages/Documents/Layout.module.scss` | Documents page: sidebar (column or drawer), its edge, the content area |
+  | `ui/src/pages/Documents/Documents.module.scss` | Parts of a folder and of the viewer: top line, breadcrumb, folder buttons, action bar, marks |
+  | `ui/src/pages/Documents/FileList.scss`, `Tree.scss`, `Viewer.module.scss` | The list and grid, the sidebar's rows, the viewer |
+  | `ui/src/pages/Connect/Connect.module.scss` | Connect page |
+- No `!important` in the app's stylesheets. Bootstrap is changed through its settings
+  (Sass variables) or, for buttons, its CSS variables (`App.scss`), not overridden.
+- Frame (`App.jsx`): `.app` column of the full height; `.page` (`data-testid="page"`)
+  fills the rest and scrolls. A page that scrolls inside itself (Documents) is exactly
+  as tall as `.page`.
+- Top bar (`Navigation.jsx`): `Navbar expand="md" collapseOnSelect`; below 800 px the
+  links fold into a menu button (`label="Menu"`), and a pick closes it (each link has an
+  `eventKey`). It sits above the page (`z-index: $zindex-sticky`), so its menus open over
+  the folder's pinned bars.
+- Documents page (`index.jsx`): `.documents` places the sidebar (`Sidebar.jsx`) and
+  `.content` (`data-testid="content"`, scrolls on its own; the folder or the viewer).
+  Each page starts its top line with the sidebar's button (`SidebarButton`, passed as
+  `lead`), so the sidebar can be folded or left out and every folder is still reached
+  through the breadcrumb and the list; drops work on the list and the folder page.
+- Sidebar (`Sidebar.jsx`, `useSidebar`): wide layout: a column, width set by dragging its
+  edge (`role="separator"`, pointer or arrow keys; while dragging, window listeners follow the pointer; 160 px to 60 % of the page, the
+  default a third) and folded by the button; width and fold are kept in the browser
+  (`localStorage` key `rmfakecloud.sidebar`). Phone layout: the same element is a drawer
+  over the list (CSS only; `role="dialog"` while open), closed by default, closed by a
+  pick, Esc, the close button, the backdrop or any change of the item on show (Back); it
+  opens at the top with the focus in it (#79) and gives the focus back on close. The
+  width is saved when the edge is let go, not while it moves. Esc in the drawer is
+  marked handled (`preventDefault`), and the viewer's Esc ignores handled keys.
+- Folder (`Folder.jsx`): its bars go to `FileList` in two parts: `top` (top line, folder
+  buttons) and `head` (the action bar). The action bar and the column headers form
+  `.filelist-head`, sticky at the top of the scrolling area at every width. Wide: the folder
+  page is a full-height column and only `.filelist-scroll` (`data-testid="list-scroll"`)
+  scrolls, so `top` stays above it. Phone: the content area scrolls, so `top` goes away and
+  the head stays (maintainer's choice on #125, option A). The document just viewed is
+  scrolled into view below the head (`scroll-margin-top` = the head's height).
+- List (`FileList.jsx`, `FileList.scss`): rows and headers are CSS grids; each cell has
+  `filelist-cell-<column>` and its place comes from `grid-template-areas`. Phone: the
+  name on one line, size and date on a small line below; headers on one line. Wide: one
+  line, size and date columns. Column widths are in the stylesheet, not in the column
+  definitions.
+- Breadcrumb (`NameTag.jsx`): one line in `.crumbs`; the folders above shrink first
+  (`flex-shrink: 100`, at least 2.5em), then the item's own name; names end with "…".
+- Viewer (`File.jsx`, `Viewer.module.scss`): `.viewer` column: top line, the toolbar strip
+  (`data-testid="viewer-toolbar"`, one row; more controls than fit scroll sideways inside
+  it, the page does not move), then `.pagebox` (`data-testid="viewer-page"`). The page is
+  sized from the box: one `ResizeObserver` while the viewer is open (removed on close,
+  #121) and the page's own ratio, so it fits whole (`width` = the smaller of the box's
+  width and its height times the ratio). The download menu uses `strategy: "fixed"`, so
+  the strip does not cut it. The layout no longer sizes every `canvas` (the old rule capped every canvas's height); only upstream's `max-width: 100%` in `index.css` stays.
+- Tables of records (`App.scss`, `.cardtable`; Users in `pages/Admin/UserList.jsx`,
+  Integrations in `pages/Integrations/index.tsx`): below 800 px each row is a card, one
+  "label: value" line per cell (label from `data-label`, drawn by `::before`); the header
+  row shows only its last cell (the New button); cells marked `data-card-hide` (the row
+  number) are left out. The wide layout is the plain table (maintainer's choice on #125).
 
 ## Web library: selection by address, sidebar, drag and drop (L2)
 
@@ -75,13 +144,13 @@ layout (S1) and theme (#101) work: `docs/ui-styles-findings.md`. No design is de
 ## Web library: order and names (L3)
 
 - Order, `ui/src/pages/Documents/sort.js`: `sortItems(items, {id, desc})` for the list and the grid alike: folders first, then by name (`Intl.Collator`, numeric: "2" before "10", case and accents ignored), size (folders by item count) or last change. Equal sizes or dates: by name, A to Z, both directions. Default: name, A to Z. The last choice is kept in the browser (`localStorage` key `rmfakecloud.sort`; `loadSort`/`saveSort` fall back to the default when storage is refused; the choice then lasts until the list is opened again). `FileList.jsx` passes the sorted rows to TanStack Table with `manualSorting`; the table only keeps the header state.
-- Names on one line with "…" and the full name on hover (`.filename` in `ui/src/App.scss`; the list cells have `min-width: 0` so the name column can shrink).
+- Names on one line with "…" and the full name on hover (`.filename` in `ui/src/pages/Documents/FileList.scss`; the list cells have `min-width: 0` so the name column can shrink).
 - Rename in place, one component, `Rename.jsx` (`RenameInput`): Enter, Tab or a click elsewhere on the page saves (a `pointerdown` listener while the box is open); Esc keeps the old name; leaving the window does not save, so a name can be pasted from another app. One `updateDocuments` call, then the library reloads; the old name shows meanwhile, and a refused name is reported in a toast. Opened by a right-click on a name (list and grid), by Rename in the action bar (it no longer has a dialog), or by a click on the item's own name in the breadcrumb (`NameTag.jsx`, viewer and folder). Never in the Trash, nor for My Files. The item stays selected. List rows are keyed by item id (`getRowId`), so a reload does not close an open box. Touch: iOS has no long-press right-click; Rename in the action bar works on every device.
 - Breadcrumb names are one line with "…" too (`.crumb`), the full name on hover. Folders in the list are bold (the old check read a field nodes do not have).
 
 ## Web library: back to the folder (L4)
 
-- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). Esc is one `keydown` listener on the window, added once while the viewer is open; Esc typed in a field (rename box, sidebar search) belongs to the field. Known limit: after using the download menu, its button keeps focus and react-bootstrap's Dropdown takes Esc until a click elsewhere (to go with the viewer work, V1).
+- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). Esc is one `keydown` listener on the window, added once while the viewer is open; Esc typed in a field (rename box, sidebar search) belongs to the field, and an Esc already handled (the phone's folder drawer) is ignored. Known limit: after using the download menu, its button keeps focus and react-bootstrap's Dropdown takes Esc until a click elsewhere (to go with the viewer work, V1).
 - The arrow sits in a fixed slot (`.backslot`) that folders keep empty, so the breadcrumb starts at the same place in the viewer and in a folder.
 - Browser Back and Forward need nothing: the address is the item on show (L2).
 - Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id becomes `lastViewed` (worked out during render, so the folder's first paint has it); any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view before paint (`useLayoutEffect`, `block: "nearest"`) when the folder opens and when switching list/grid.
@@ -117,8 +186,8 @@ layout (S1) and theme (#101) work: `docs/ui-styles-findings.md`. No design is de
 
 ## Web interface: layout, theme, icons
 
-- Navigation bar: `ui/src/components/Navigation.jsx`, react-bootstrap `Navbar`, `sticky-top`, build version next to the brand.
-- Some layouts assume the bar's height: `ui/src/App.scss` (`canvas` `max-height: calc(100vh - 230px)`), Screen Share canvas (`topPad` in `index.jsx`). A taller bar breaks them (#101, #102, #104).
-- Documents page: folder sidebar (`Tree.jsx`) and content side by side; below 768 px they stack and the tree is capped at 25 % height (`App.scss`, #79; replaced in S1).
+- Navigation bar: `ui/src/components/Navigation.jsx`, react-bootstrap `Navbar`, build version next to the brand; layout in "Web UI styles and layout (S1)".
+- Screen Share's canvas assumes the bar's height (`topPad` in `ui/src/pages/ScreenShare/index.jsx`); a taller bar breaks it (#101, #102, #104). Its code is not changed by S1, but since the global canvas rule is gone its own inline sizes apply: up to 600 px wide, no height cap (the page scrolls).
+- Documents page: folder sidebar and content; see "Web UI styles and layout (S1)".
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.

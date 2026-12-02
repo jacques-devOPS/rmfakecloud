@@ -147,7 +147,21 @@ None needs its own pull request now.
 
 ## S1 — Layout and stylesheet
 
-**Design approved by the maintainer on 2026-12-01.** Inputs: `docs/ui-styles-findings.md`
+**Design approved by the maintainer on 2026-12-01. Built on branch `s1/layout`** (how it
+works: `docs/architecture.md`, "Web UI styles and layout (S1)"). Choices made while
+building, for the maintainer to confirm: the sidebar button sits at the start of the
+top line of a folder and of the viewer (one button: folds the column in the wide layout,
+opens the drawer on a phone); the viewer's resize watcher is rewritten with the page
+sizing (#121). Decided by the maintainer after testing #125 on the phone: the action bar
+and column headers stay pinned at every width (option A); tables of records (Users,
+Integrations) become cards below 800 px (option A). Open after
+the review of #125: (a) Screen Share's canvas lost the global height cap and now follows
+its own inline sizes (up to 600 px wide, no height cap); the maintainer asked for fit
+options in both the viewer and Screen Share instead: #126, with V1; (b) where scroll bars
+take room (classic scroll bars on a desktop), a full viewer toolbar gets a scroll bar and
+the page moves down by its height; decided 2026-12-02: nothing changes in S1, settled in
+V1 (the maintainer leans to no visible scroll bar: the strip scrolls by swipe, trackpad
+or Shift + wheel). Inputs: `docs/ui-styles-findings.md`
 (every `!important`, inline style, unstyled button and colour, with file:line), #76, #78,
 #79 (phone findings from the earlier line, with causes and checks).
 
@@ -188,6 +202,10 @@ None needs its own pull request now.
   check on the phone stays the last step.
 
 ## V1 — Viewer toolbar
+
+- From S1 (#125): when the strip holds more controls than fit, no visible horizontal
+  scroll bar (maintainer's lean, 2026-12-02), so the page never moves; confirm in the V1
+  design. Fit options: #126.
 
 - **User sees:** one toolbar: thumbnails, page box, zoom − % +, fit page / width, rotate,
   layout (one page, continuous, two pages), properties, export. Ctrl/Cmd + − 0, arrows.

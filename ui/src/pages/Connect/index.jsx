@@ -4,6 +4,8 @@ import Stack from 'react-bootstrap/Stack';
 import Button from 'react-bootstrap/Button';
 import { FaRepeat } from "react-icons/fa6";
 
+import styles from "./Connect.module.scss";
+
 export default function CodeGenerator() {
 
   const [code, setCode] = useState("")
@@ -28,7 +30,7 @@ export default function CodeGenerator() {
 
   return (
     <>
-      <Stack gap={5} style={{alignItems: 'center', marginTop: '15vh'}}>
+      <Stack gap={5} className={styles.connect}>
         <div className="p-2">
           <Button onClick={newCode}>
             <FaRepeat />
