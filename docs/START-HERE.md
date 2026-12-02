@@ -28,7 +28,7 @@ The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short:
 4. **Tests on GitHub** (Go, and browser tests in Chrome, Firefox, WebKit) must pass.
 5. **The maintainer tests** on the test server with a real tablet, then **merges**. The assistant never merges without being asked.
 6. **No workarounds** (special cases, `!important`, timing delays): revise the design. **Replace, do not stack** on upstream code.
-7. **Keep the docs true:** a change to a protocol, an endpoint or a file format updates [`docs/protocol.md`](protocol.md); a module read or changed updates [`docs/architecture.md`](architecture.md). The issue and pull-request templates ask for it.
+7. **Keep the docs true:** a change to a protocol, an endpoint or a file format updates [`docs/protocol.md`](protocol.md); a module read or changed updates [`docs/architecture.md`](architecture.md); a web route added or changed updates [`docs/web-api.md`](web-api.md). The issue and pull-request templates ask for it.
 8. **No personal data** in the repository, issues or pull requests: no hostnames, IP addresses, domains, names, emails or document titles.
 9. When mentioning an issue or pull request number to the maintainer, add a few words saying what it is.
 
@@ -55,6 +55,7 @@ Rules gathered while working; they apply to every agent.
 | The whole backlog | [`ROADMAP.md`](../ROADMAP.md) and the issues |
 | What crosses the wire, what the stored files look like | [`docs/protocol.md`](protocol.md) — each statement marked `[code]`, `[captured]` or `[docs]` |
 | Where things live in the code, who calls what | [`docs/architecture.md`](architecture.md) |
+| The web page's API (`/ui/api`): routes, sign-in, answers | [`docs/web-api.md`](web-api.md); a test fails when a route is missing from it |
 | What changed, by date | [`CHANGELOG.md`](../CHANGELOG.md) |
 | Installing and configuring the server | [`docs/install`](install), upstream's documentation |
 

@@ -28,9 +28,9 @@ The reference is built in five passes:
 | Pass | Scope | State |
 |---|---|---|
 | 1 | Sync server core: pairing and tokens, sync 1.5, notifications, error answers, a checklist for a minimal compatible server (section 12). Module map in `docs/architecture.md` | Done (#129) |
-| 2 | Document files: `.rm` version 6 block and field layout, `.content`, `.metadata`, `.pagedata`, `.highlights`, thumbnails, `.rmdoc` (section 7) | This pass |
-| 3 | The web interface API `/ui/api` and web sign-in (#114) | Next |
-| 4 | Side services: sync 1.0, email, handwriting, Read on reMarkable, integrations, passcode reset, screen share and MQTT | |
+| 2 | Document files: `.rm` version 6 block and field layout, `.content`, `.metadata`, `.pagedata`, `.highlights`, thumbnails, `.rmdoc` (section 7) | Done (#132) |
+| 3 | The web interface API `/ui/api` and web sign-in: [`docs/web-api.md`](web-api.md) (#114) | This pass |
+| 4 | Side services: sync 1.0, email, handwriting, Read on reMarkable, integrations, passcode reset, screen share and MQTT | Next |
 | 5 | Clean-room audit: someone who has not read the code checks each section can be implemented from the text alone; remaining **[open]** items listed for capture; a conformance test list | |
 
 **[code]** statements still need a capture from a tablet to become **[captured]**; the passes do not replace that.
@@ -556,7 +556,7 @@ A ZIP holding one document's files under the same names as in its index (`<docid
 - MQTT signaling: clients publish to `remarkable/screenshare/signaling/user/<userId>/...`; message `{"type", "room", "roomId", "userdata", "accessCodes", "clientId", "payload", "iceServers"}`; types `create-room`, `join-auth-room`, `join-active-room`, `broadcast`, `direct`. The server answers `room-created` on `user/<userId>/signaling` and `room-not-found` on `user/<userId>/client/<clientId>/signaling/<roomId>`, and publishes to `user/<userId>/client/<clientId>/signaling/screenshare`. **[code]** `internal/mqtt/broker.go:57-66,221-226,380-460,576-603`
 - ICE servers come from `ICE_SERVERS`. **[code]** `config.go:82,107,140`
 - Video: WebRTC data channel. Frame wire format seen by the web viewer: `[type (1), rectCount (2, big-endian), deflatedSize (4, big-endian), zlib data]`; after inflating, each rectangle is `[x (2), y (2), w (2), h (2), pixel data length (4), pixels]`. Message types: framebuffer 0, cursor 100, shutdown 101, rotation 102, ping 103, handshake 104. **[code]** `ui/src/pages/ScreenShare/index.jsx` (`MSG`, `HEADER_SIZE`, `RECT_HEADER_SIZE`). Pixel format **[open]**.
-- Web interface routes (`/ui/api/screenshare/...`) are this server's own API, listed in `docs/architecture.md`.
+- Web interface routes (`/ui/api/screenshare/...`) are this server's own API: [`docs/web-api.md`](web-api.md) section 8.
 
 ## 11. Firmware notes
 
