@@ -76,7 +76,7 @@ The reference is built in five passes:
 - Response body: the token as plain text (not JSON). **[code]** `handlers.go:115`
 - Token: JWT, HS256, header `kid: "1"`, signed with the server's JWT secret. Claims: `auth0-userid` (user id), `device-desc`, `device-id`, `aud: "api"`. No expiry. **[code]** `handlers.go:99-107`, `internal/app/claims.go`, `internal/common/common.go:18,47-51`
 - Changing the server's JWT secret invalidates every device token; every tablet must pair again.
-- When the device token is used, the server checks only the signature (HS256) and that `auth0-userid` is not empty. It does not check `aud`, an expiry or a version. **[code]** `internal/app/handlers.go` (`getDeviceClaims`)
+- When the device token is used, the server checks only the signature (HS256) and that `auth0-userid` is not empty. It does not check `aud` or a version; `exp`, `nbf` and `iat` are checked only if present, and this server never puts them in a device token. **[code]** `internal/app/handlers.go` (`getDeviceClaims`)
 - The user id in the token may carry the prefix `auth0|`; the server removes it before looking the user up. **[code]** `handlers.go` (`newUserToken`), `internal/app/middleware.go` (`authMiddleware`)
 
 ### 3.3 User token
@@ -86,7 +86,7 @@ The reference is built in five passes:
 - Response body: the user token as plain text. **[code]** `handlers.go:129-224`
 - Claims: `auth0-profile` (`UserID`, `Name`, `NickName`, `Email` as `"<email> (via <STORAGE_URL>)"`, …), `device-desc`, `device-id`, `scopes` (space-separated), `version: 10`, `level: "connect"`, `tectonic: "eu"`, `exp` = now + 3 h, `nbf`, `iat`, `sub` = user id, `iss: "rM WebApp"`, `jti` = base64 of `rM-` + 3 random bytes + `/E`. **[code]** `handlers.go:182-210`
 - A user token whose `version` is not 10 is rejected. **[code]** `handlers.go:74-76`
-- The server checks the signature (HS256 only), `exp`, `nbf` and `iat`, a non-empty `auth0-profile.UserID`, and `version == 10`. A device token sent where a user token is expected fails because it has no `auth0-profile`. **[code]** `handlers.go` (`getUserClaims`), `internal/common/common.go` (`ClaimsFromToken`)
+- The server checks the signature (HS256 only), `exp`, `nbf` and `iat` (each only if present, no clock leeway), a non-empty `auth0-profile.UserID`, and `version == 10`. A device token sent where a user token is expected fails because it has no `auth0-profile`. **[code]** `handlers.go` (`getUserClaims`), `internal/common/common.go` (`ClaimsFromToken`)
 - The device token is refused with `401` (no body) when it is invalid or when its user no longer exists. **[code]** `handlers.go` (`newUserToken`)
 - Claim names exactly as sent: `auth0-profile` holds `UserID`, `IsSocial` (false), `Connection` (`Username-Password-Authentication`), `Name` (the user's email), `NickName`, `GivenName`, `FamilyName`, `Email`, `EmailVerified` (true), `CreatedAt`, `UpdatedAt` (RFC 3339 times). **[code]** `internal/app/claims.go`
 
@@ -147,13 +147,13 @@ Text, one entry per line, `:`-separated. **[code]** `hashtree.go:17-22,94-131,16
 
 - Line 1: schema version, `3` or `4`.
 - Schema `4` adds a summary line after the version: `0:.:<entry count>:<total size>`, where total size is the sum of the size fields of the entries. The parser checks the entry count, not the total. **[code]** `hashtree.go` (`parseIndex`, `RootIndex`)
-- Which schema the server writes: document indexes always `3`; the root index in the schema set by `HASH_SCHEMA_VERSION` (`3` or `4`, default `3`). The server reads both for either. **[code]** `hashdoc.go` (`IndexReader`), `hashtree.go` (`RootIndex`), `internal/config/config.go`. (Corrected in pass 1: an earlier version of this file said the root was always written in schema 4.)
+- Which schema the server writes: document indexes always `3`; the root index in the schema set by `HASH_SCHEMA_VERSION` (`3` or `4`, default `3`). The server reads both for either. **(this server)** the recovery tool `cmd/relinkfile15` writes schema 4 whatever the setting. **[code]** `hashdoc.go` (`IndexReader`), `hashtree.go` (`RootIndex`), `internal/config/config.go`. (Corrected in pass 1: an earlier version of this file said the root was always written in schema 4.)
 - Which schema the tablet requires for the root: **[open]**. `GET /sync/v4/root` always announces `schemaVersion: 3` (section 4.3).
 - Empty lines are skipped. Fields are split on `:` and empty fields are dropped, so a line has to have exactly 5 non-empty fields; names cannot contain `:`. **[code]** `fieldreader.go` (`NewFieldReader`), `hashtree.go` (`parseEntry`)
 - Entry fields: hash (hex SHA-256), type (`80000000` = document, `0` = file), name (document id, or file name such as `<docid>.metadata`, `<docid>/<pageid>.rm`), subfile count (number of files for a document, `0` for a file), size in bytes. **[code]** `hashtree.go:20-22`, `hashentry.go`, `hashdoc.go:212-231`
 - Document hash: entries sorted by name, then SHA-256 over the concatenated **binary** hashes of its files. Root hash: same rule over the documents. **[code]** `hashtree.go:24-38,290-303`, `hashdoc.go:53-61`
 - The order of lines in an index file does not change the hash (the entries are sorted before hashing). **(this server)** writes root entries in no particular order. **[code]** `hashtree.go` (`HashEntries`, `Remove`)
-- A document's size field: when the server builds a document it writes the sum of its files' sizes; when it reads one from the tablet it keeps `sizeInBytes` from the `.content` file if present. What the tablet expects there: **[open]**. **[code]** `hashdoc.go` (`AddFile`, `readContent`)
+- A document's size field: when the server builds a document it writes the sum of its files' sizes; when it reads one from the tablet it keeps the size from the tablet's root index line, replaced by `sizeInBytes` from the `.content` file when that file is new or changed and has the field. What the tablet expects there: **[open]**. **[code]** `hashdoc.go` (`AddFile`, `readContent`)
 - A document index also lists the blob of every file by name: `<docid>.metadata`, `<docid>.content`, `<docid>.pagedata`, `<docid>.pdf` / `.epub`, `<docid>/<pageid>.rm`, and others (section 7). The `.metadata` and `.content` files are how a server learns a document's name, folder, type and trash state without opening its pages.
 
 Example **(illustrative)**: a root index in schema 3 with one notebook, and that notebook's index.
@@ -182,7 +182,7 @@ All need the user token (section 3.4). **[code]** `internal/app/routes.go:149-16
 | `GET /sync/v3/files/:hash` | — | the blob, `application/octet-stream`, header `x-goog-hash: crc32c=<base64>`; `404` if missing |
 | `PUT /sync/v3/files/:hash` | the blob | `200`, no body. Headers `rm-filename` and `x-goog-hash` are read but not checked; the content is not checked against the hash in the address |
 | `POST /sync/v3/check-files` | `{"filename": "...", "files": ["<hash>", ...], "reason": "..."}` | `{"missingFiles": [...]}` |
-| `GET /sync/v3/missing` | — | `{"hashes": []}`, always empty (not implemented) |
+| `GET /sync/v3/missing` | — | `{"hashes": null}`, always (not implemented) |
 | `POST /sync/v2/signed-urls/downloads`, `/api/v1/signed-urls/downloads` | `{"http_method": "GET", "relative_path": "<hash or root>"}` | `{"expires", "method": "GET", "relative_path", "url"}` |
 | `POST /sync/v2/signed-urls/uploads`, `/api/v1/signed-urls/uploads` | `{"http_method": "PUT", "relative_path": "...", "initial_sync": bool}` | same, `method: "PUT"`, plus `maxuploadsize_bytes: 7000000000` |
 | `POST /sync/v2/sync-complete` | `{"generation": n}` | `{"id": "<notification id>", "generation": 0}`; notifies other devices |
@@ -194,7 +194,7 @@ Notes **[code]**:
 - `PUT /sync/v3/root` answered `500` instead of `412` on a stale generation before upstream issue [#503](https://github.com/ddvk/rmfakecloud/issues/503) (closed 2026-10-19). At `962a73b` the handler returns `412` (`handlers.go:751-755`).
 - `check-files` reports a hash as missing only if a signed URL cannot be made, which never depends on the blob existing (`handlers.go:859-878`, `blobstore.go:614-640`). In practice it always answers "nothing missing", as `{"missingFiles": null}`.
 - Blob names: `.`, `/` and `\` are removed from the name in the address before use, so a blob can only be a flat name in the user's store. **[code]** `internal/common/common.go` (`ParamS`, `Sanitize`)
-- The name `root` is special in every blob path: reading it gives the current root hash as text, exactly as the client sent it; writing it is a root move (section 4.5). Through `PUT /sync/v3/files/root` the move is attempted from generation `0`, so it succeeds only on an empty account and otherwise fails with `500` **(this server)**. **[code]** `internal/storage/fs/blobstore.go` (`LoadBlob`, `StoreBlob`)
+- The name `root` is special in every blob path: reading it gives the current root hash as text, exactly as the client sent it; writing it is a root move (section 4.5). Through `PUT /sync/v3/files/root` the move is attempted from generation `0`, so it succeeds only when there is no root file or no root history yet and otherwise fails with `500` **(this server)**. **[code]** `internal/storage/fs/blobstore.go` (`LoadBlob`, `StoreBlob`)
 - `PUT /sync/v3/root` with `broadcast: true` notifies the user's other devices (section 6) after the move; `generation` in the answer is the new generation. **[code]** `handlers.go` (`syncUpdateRootV3`)
 - `sync-complete` (both forms) only notifies the other devices; the generation in the request is logged and ignored. **[code]** `handlers.go` (`syncComplete`, `syncCompleteV2`)
 - No endpoint lists the blobs or deletes one. Blobs no longer referenced stay on disk. **[code]** `internal/app/routes.go`
@@ -206,9 +206,9 @@ Notes **[code]**:
 
 ### 4.5 Generation
 
-- The protocol only needs the generation to be a number that grows by one with every accepted root move, per account. **[code]**
+- The server only compares generations for equality. **[code]** Whether the tablet needs the generation to grow by exactly one per root move: **[open]**.
 - **(this server)** appends `<UTC RFC3339 time> <root hash>\n` to `.root.history` on every root move. The generation is the file size divided by 86 (20 + 1 + 64 + 1 bytes per line), so it equals the number of root moves as long as every root hash is 64 characters. Root reads and moves hold a file lock on `.root.history`. **[code]** `blobstore.go` (`StoreBlob`, `generationFromFileSize`)
-- A root move is accepted when the client's generation equals the current one, or when no root exists yet (any generation is then accepted). **[code]** `blobstore.go` (`StoreBlob`)
+- A root move is accepted when the client's generation equals the current one, or when there is no root file or no root history yet (any generation is then accepted). **[code]** `blobstore.go` (`StoreBlob`)
 - The server never merges. It stores the root the client sends. How the tablet merges after a `412` happens inside xochitl. **[open]**
 - When the server's root is not one the tablet last synced (e.g. the same tablet switched between two servers holding different copies of the library), the tablet adopts the server's library and drops its own changes since. Seen twice. **[captured]** firmware 3.27.1, 2026-12-01
 
@@ -254,9 +254,15 @@ Server-to-client message **[code]** `internal/messages/messages.go:52-82`, `inte
 
 - Events: `SyncComplete` (sync 1.5), `DocAdded`, `DocDeleted` (sync 1.0, with `id`, `type`, `version`, `vissibleName`, `parent`), `PasscodeResetApproved`, `ScreenshareMessage`.
 - Sent to every connected device of the user except the source device; a direct message goes to one device only. **[code]** `hub.go:155-176`
-- `sourceDeviceID` is the `device-id` claim of the token that caused the event; the server already leaves that device out. Changes made on the web carry a random device id, so every device gets them. **[code]** `hub.go` (`send`), `internal/ui/backend15.go` (`Sync`)
-- Message id fields: a `SyncComplete` message carries only `messageid` (Unix nanoseconds as a decimal string). `DocAdded`, `DocDeleted` and `ScreenshareMessage` carry `messageId`, `message_id` and `messageid` with the same UUID, and `publishTime` and `publish_time` (RFC 3339, nanoseconds); `subscription` is `"dummy-subscription"` for `DocAdded`/`DocDeleted`. `ScreenshareMessage` and `PasscodeResetApproved` carry `data`: base64 of the JSON payload, or of the event name for a passcode reset. **[code]** `hub.go` (`NotifySync`, `Notify`, `NotifyScreenshareTo`, `NotifyPasscodeReset`), `internal/messages/messages.go`
-- `POST /sync/v2/sync-complete` answers with the `messageid` of the `SyncComplete` it sent. **[code]** `handlers.go` (`syncCompleteV2`)
+- `sourceDeviceID` is the device id of whoever caused the event, and the server leaves that device out:
+  - tablet requests: the `device-id` claim of the user token;
+  - sync 1.5 changes made on the web: a new random UUID each time, so every device gets them;
+  - sync 1.0 changes made on the web: the fixed id `web`;
+  - `GET /ui/api/sync` and web screen share: the browser's own id;
+  - `PasscodeResetApproved`: empty, sent to every device.
+  **[code]** `internal/ui/backend15.go` (`Sync`), `internal/ui/backend10.go` (`webDevice`), `internal/ui/routes.go`, `hub.go` (`NotifyPasscodeReset`) **[code]** `hub.go` (`send`), `internal/ui/backend15.go` (`Sync`)
+- Message id fields: `SyncComplete` and `PasscodeResetApproved` carry only `messageid` (Unix nanoseconds as a decimal string), no publish time. `DocAdded`, `DocDeleted` and `ScreenshareMessage` carry `messageId`, `message_id` and `messageid` with the same UUID, and `publishTime` and `publish_time` (RFC 3339, nanoseconds); `subscription` is `"dummy-subscription"` for `DocAdded`/`DocDeleted`. `ScreenshareMessage` and `PasscodeResetApproved` carry `data`: base64 of the JSON payload, or of the event name for a passcode reset. `auth0UserID`, `event`, `sourceDeviceID` and `sourceDeviceDesc` are always present (`sourceDeviceDesc` is `"some-client"` for `DocAdded`/`DocDeleted`, `""` otherwise). **[code]** `hub.go` (`NotifySync`, `Notify`, `NotifyScreenshareTo`, `NotifyPasscodeReset`), `internal/messages/messages.go`
+- `POST /sync/v2/sync-complete` and `POST /api/v1/sync-complete` answer `{"id": "<messageid of the SyncComplete sent>", "generation": 0}`; `generation` is always `0`. A v2 body that is not JSON gets `400 {"error": ...}`. **[code]** `handlers.go` (`syncComplete`, `syncCompleteV2`)
 
 Connection behaviour **[code]** `hub.go` (`ConnectWs`, `readMessages`, `writeMessages`):
 - The server sends no pings of its own and sets no read timeout; it answers WebSocket pings with pongs (library default). Messages from the client are read and ignored.
@@ -374,7 +380,7 @@ What a server needs for a firmware 3.x tablet to pair and sync, collected from t
 5. Root: `GET /sync/v4/root` and `GET`/`PUT /sync/v3/root` with the generation rule (sections 4.3, 4.5): accept a move only from the current generation, answer `412` otherwise.
 6. `POST /sync/v3/check-files` answering `{"missingFiles": []}` or the hashes really missing.
 7. Notifications: the WebSocket at `/notifications/ws/json/1` and a `SyncComplete` message to the user's other devices after each root move with `broadcast` and after `sync-complete` (section 6).
-8. Accept and ignore the reporting endpoints (`/sync/reports/v1`, `/analytics/v2/events`, `/v1/reports`, `/v2/reports`, `/report/v1`, `/v2/events`) with `200`. Whether the tablet stops syncing without them: **[open]**.
+8. Accept and ignore the reporting endpoints: `/sync/reports/v1` (user token required), `/v1/reports`, `/v2/reports`, `/report/v1`, `/v2/events` (no token) with `200` and no body; `/analytics/v2/events` (no token) with `201 {"message": "Success"}`. Whether the tablet stops syncing without them: **[open]**.
 
 Not needed for sync: the signed-URL endpoints (section 4.4; which firmware still uses them is **[open]**), sync 1.0 (section 5), MQTT, screen share, handwriting, email, integrations.
 
@@ -384,9 +390,9 @@ Not part of the protocol; listed so data can be carried between implementations.
 
 ```
 <DATADIR>/users/<user id>/
-  .userprofile        the user: YAML (internal/model/user.go `User`); password stored as an Argon2 hash
+  .userprofile        the user profile (YAML), password stored as an Argon2 hash; keys written out in pass 4
   .tree               cache of the library tree (JSON); can be deleted, it is rebuilt from the blobs
-  .cache/             rendered PDFs
+  .cache/             rendered PDFs of sync 1.0 documents (<id>-annotated.pdf)
   sync/               sync 1.5 blobs, one file per SHA-256 hex name
   sync/root           the current root hash (text)
   sync/.root.history  one line per root move (section 4.5)
