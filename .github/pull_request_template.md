@@ -10,6 +10,7 @@
 - [ ] Independent review posted, each finding answered
 - [ ] `docs/protocol.md` updated for any protocol, endpoint or file-format change (each statement marked `[code]`, `[captured]` or `[docs]`), or not affected
 - [ ] `docs/architecture.md` updated for any module read or changed, or not affected
+- [ ] `docs/web-api.md` updated for any `/ui/api` route added or changed, or not affected
 - [ ] `docs/START-HERE.md` status updated when a plan step is finished
 - [ ] No hostnames, IP addresses, domains, names, emails or document titles
 

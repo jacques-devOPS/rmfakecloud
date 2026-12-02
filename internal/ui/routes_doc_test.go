@@ -2,14 +2,17 @@ package ui
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 )
 
-// TestWebAPIDocumented fails when a /ui/api route is missing from docs/web-api.md.
-// Each route must appear there as `METHOD /path`, with gin's parameter syntax.
+// TestWebAPIDocumented keeps docs/web-api.md and the /ui/api routes in step: it
+// fails when a registered route is missing from the doc, and when the doc names a
+// route that is not registered. Routes appear in the doc as `METHOD /path`, with
+// gin's parameter syntax.
 func TestWebAPIDocumented(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -22,18 +25,25 @@ func TestWebAPIDocumented(t *testing.T) {
 	}
 	text := string(doc)
 
-	n := 0
+	registered := map[string]bool{}
 	for _, r := range router.Routes() {
-		if !strings.HasPrefix(r.Path, "/ui/api") {
-			continue
-		}
-		n++
-		key := "`" + r.Method + " " + r.Path + "`"
-		if !strings.Contains(text, key) {
-			t.Errorf("route %s is not documented in docs/web-api.md", key)
+		if strings.HasPrefix(r.Path, "/ui/api") {
+			registered[r.Method+" "+r.Path] = true
 		}
 	}
-	if n == 0 {
+	if len(registered) == 0 {
 		t.Fatal("no /ui/api routes registered")
+	}
+	for route := range registered {
+		if !strings.Contains(text, "`"+route+"`") {
+			t.Errorf("route `%s` is not documented in docs/web-api.md", route)
+		}
+	}
+
+	named := regexp.MustCompile("`((?:GET|POST|PUT|DELETE|HEAD) /ui/api[^`]*)`")
+	for _, m := range named.FindAllStringSubmatch(text, -1) {
+		if !registered[m[1]] {
+			t.Errorf("docs/web-api.md names `%s`, which is not registered", m[1])
+		}
 	}
 }
