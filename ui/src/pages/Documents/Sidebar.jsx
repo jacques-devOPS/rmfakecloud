@@ -3,7 +3,7 @@ import { Button, CloseButton, Form, InputGroup } from "react-bootstrap";
 import { BsSearch, BsLayoutSidebar } from "react-icons/bs";
 
 import DocumentTree, { folders, INDENT } from "./Tree";
-import { isWide } from "../../common/layout";
+import { isWide, wideQuery } from "../../common/layout";
 import styles from "./Layout.module.scss";
 
 // The folder sidebar. Wide layout (md, 800 px, and up): a column beside the list, resized
@@ -104,7 +104,8 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
     const first = tree.current?.querySelector(".treeitem-nodename");
     if (!first || !entries || !panel.current.offsetWidth) return null; // folded: not drawn
     const ctx = document.createElement("canvas").getContext("2d");
-    ctx.font = getComputedStyle(first).font;
+    const font = getComputedStyle(first);
+    ctx.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
     const text = (name) => ctx.measureText(name).width;
     const icon = first.firstElementChild?.getBoundingClientRect().width || 0;
     let widest = 0;
@@ -117,19 +118,27 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
     return Math.ceil(widest + chrome + 16);
   };
 
-  // once per page open, when the library and the fonts are there (and the sidebar is
-  // drawn: folded at the start, it is fitted when first shown)
+  // Once per page open, in the wide layout (the phone's drawer has other padding), when the
+  // library and the fonts are there and the sidebar is drawn: folded at the start, it is
+  // fitted when first shown; opened on a phone, when the window first becomes wide.
   const fitted = useRef(false);
   useEffect(() => {
     if (fitted.current || !entries || sidebar.folded) return;
     let gone = false;
-    document.fonts.ready.then(() => {
-      const width = !gone && !fitted.current && measure();
+    const wide = wideQuery();
+    const attempt = () => document.fonts.ready.then(() => {
+      if (gone || fitted.current || !wide.matches) return;
+      const width = measure();
       if (!width) return;
       fitted.current = true;
       sidebar.setFit(width);
     });
-    return () => { gone = true; };
+    attempt();
+    wide.addEventListener("change", attempt);
+    return () => {
+      gone = true;
+      wide.removeEventListener("change", attempt);
+    };
   }, [entries, sidebar.folded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (id) => {
@@ -155,17 +164,24 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
     e.preventDefault();
     // where on the edge it was taken: the edge stays under the pointer
     const grab = e.clientX - panel.current.getBoundingClientRect().right;
-    setDragging({ ...limits(), grab });
+    setDragging({ ...limits(), grab, from: e.clientX });
   };
   // while dragging, the window follows the pointer (it soon leaves the thin edge)
   useEffect(() => {
     if (!dragging) return;
     const widthAt = (e) => clamp(e.clientX - dragging.grab - dragging.left, dragging.max);
-    const move = (e) => sidebar.resize(widthAt(e));
+    let moved = false; // a click on the edge is not a drag: it changes and keeps nothing
+    const move = (e) => {
+      if (!moved && Math.abs(e.clientX - dragging.from) < 2) return;
+      moved = true;
+      sidebar.resize(widthAt(e));
+    };
     const end = (e) => {
-      const width = widthAt(e);
-      sidebar.resize(width);
-      sidebar.keepWidth(width);
+      if (moved) {
+        const width = widthAt(e);
+        sidebar.resize(width);
+        sidebar.keepWidth(width);
+      }
       setDragging(null);
     };
     window.addEventListener("pointermove", move);
@@ -240,7 +256,8 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
         data-dragging={dragging ? true : undefined}
         onPointerDown={onPointerDown}
         onDoubleClick={refit}
-        title="Drag to resize; double-click to fit the folder names"
+        title="Drag to resize; double-click (or Enter) to fit the folder names"
+        aria-keyshortcuts="Enter ArrowLeft ArrowRight"
         onKeyDown={onEdgeKey}
         onKeyUp={onEdgeKeyUp}
       />

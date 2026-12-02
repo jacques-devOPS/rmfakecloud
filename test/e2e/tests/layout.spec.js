@@ -364,33 +364,40 @@ test("wide: the sidebar fits the longest folder name, once per page open", async
   await inFolder(page, parent);
   await createFolder(page, long);
   await page.reload(); // the width is worked out when the page opens
-  await expect(page.getByTestId("action-bar")).toBeVisible();
+  const edge = page.getByRole("separator", { name: "Resize folders" });
+  await expect(edge).toHaveAttribute("aria-valuenow", /^\d+$/); // fitted
 
   // the long folder (shown: its folder is open) is whole, not cut with "…"
   const name = sidebar(page).locator(".treeitem-nodename", { hasText: long });
   await expect(name).toBeVisible();
-  await expect.poll(() => name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const fit = (await sidebar(page).boundingBox()).width;
   expect(fit).toBeLessThan(WIDE[0].width * 0.6);
+  const width = async () => (await sidebar(page).boundingBox()).width;
 
-  // browsing does not change it: closing and opening folders, opening another folder
+  // browsing does not change it: closing and opening folders, opening another folder, a
+  // library reload with a longer folder name created while the page is open
   await treeItem(page, parent).click(); // closes it
   await expect(name).toBeHidden();
-  expect((await sidebar(page).boundingBox()).width).toBe(fit);
+  expect(await width()).toBe(fit);
   await treeItem(page, "My Files").click();
-  expect((await sidebar(page).boundingBox()).width).toBe(fit);
+  expect(await width()).toBe(fit);
+  await createFolder(page, n("S1 Fit an even longer folder name, created while the page is open"));
+  expect(await width()).toBe(fit);
 
-  // dragged, then a double-click on the edge: fitted again
-  const edge = page.getByRole("separator", { name: "Resize folders" });
+  // a click on the edge changes nothing; a drag does; a double-click fits again
+  await edge.click();
+  expect(await width()).toBe(fit);
   const e = await edge.boundingBox();
   await page.mouse.move(e.x + e.width / 2, e.y + 50);
   await page.mouse.down();
-  await page.mouse.move(e.x + e.width / 2 + 80, e.y + 50);
+  await page.mouse.move(e.x + e.width / 2 - 80, e.y + 50);
   await page.mouse.up();
-  expect((await sidebar(page).boundingBox()).width).toBeCloseTo(fit + 80, -1);
-  await edge.dblclick();
-  expect((await sidebar(page).boundingBox()).width).toBeCloseTo(fit, 0);
-  await page.reload(); // the dragged width is forgotten
-  await expect(page.getByTestId("action-bar")).toBeVisible();
-  await expect.poll(async () => (await sidebar(page).boundingBox()).width).toBeCloseTo(fit, 0);
+  expect(await width()).toBeCloseTo(fit - 80, -1);
+  await edge.dblclick(); // fits the names as they are now: the longer folder counts
+  const refit = await width();
+  expect(refit).toBeGreaterThanOrEqual(fit); // equal when an earlier run left a longer name
+  await page.reload(); // the dragged width is forgotten: fitted the same way
+  await expect(edge).toHaveAttribute("aria-valuenow", /^\d+$/);
+  expect(await width()).toBeCloseTo(refit, 0);
 });
