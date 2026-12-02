@@ -201,6 +201,16 @@ or Shift + wheel). Inputs: `docs/ui-styles-findings.md`
   touch, WebKit with touch) are added to CI here. Emulation is not the real browser: the
   check on the phone stays the last step.
 
+### S1 follow-up — sidebar fits the folder names
+
+**Approved by the maintainer on 2026-12-02 (option B).** Wide layout, until the edge is
+dragged: the sidebar is as wide as the longest folder name in the whole library (closed
+folders included) plus a small margin, between 160 px and 60 % of the page. Worked out
+once when the Documents page opens; nothing while browsing changes it (no moving width).
+A dragged width wins and is kept; a double-click on the edge fits again. Caveat
+(maintainer): very long folder names, to be discussed when it comes up; today they are
+capped at 60 % of the page, where names are cut with "…".
+
 ## V1 — Viewer toolbar
 
 - From S1 (#125): when the strip holds more controls than fit, no visible horizontal

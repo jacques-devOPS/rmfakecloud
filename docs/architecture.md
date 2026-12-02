@@ -97,9 +97,15 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   `lead`), so the sidebar can be folded or left out and every folder is still reached
   through the breadcrumb and the list; drops work on the list and the folder page.
 - Sidebar (`Sidebar.jsx`, `useSidebar`): wide layout: a column, width set by dragging its
-  edge (`role="separator"`, pointer or arrow keys; while dragging, window listeners follow the pointer; 160 px to 60 % of the page, the
-  default a third) and folded by the button; width and fold are kept in the browser
-  (`localStorage` key `rmfakecloud.sidebar`). Phone layout: the same element is a drawer
+  edge (`role="separator"`, pointer or arrow keys; while dragging, window listeners follow the pointer; 160 px to 60 % of the page)
+  and folded by the button; a dragged width and the fold are kept in the browser
+  (`localStorage` key `rmfakecloud.sidebar`). Until dragged, the width fits the longest
+  folder name of the whole library, closed folders included (`measure`: indent
+  `INDENT` × depth + the icon + the name in the tree's font, by canvas `measureText`, plus
+  the sidebar's padding and 16 px), worked out once when the page opens (after the fonts
+  load; if folded then, when first shown). Browsing, reloads of the library and new
+  folders do not change it. A double-click on the edge, or Enter on it, forgets the
+  dragged width and fits again. Phone layout: the same element is a drawer
   over the list (CSS only; `role="dialog"` while open), closed by default, closed by a
   pick, Esc, the close button, the backdrop or any change of the item on show (Back); it
   opens at the top with the focus in it (#79) and gives the focus back on close. The
