@@ -30,6 +30,8 @@ jobs:
         run: echo "VERSION=$(git describe --tags --always ${{ github.event.pull_request.head.sha || github.sha }})" >> "$GITHUB_ENV"
       - name: Web build
         run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$VERSION pnpm build
+      - name: Web unit tests
+        run: node --test ui/src/pages/Documents/zoom.test.js
       - name: Go build
         run: go build -ldflags "-X main.version=$VERSION" -o rmfakecloud ./cmd/rmfakecloud
       - name: Go test

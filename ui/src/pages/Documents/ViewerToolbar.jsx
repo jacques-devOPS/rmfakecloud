@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { Button, ButtonGroup, Dropdown, Form } from "react-bootstrap";
+import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-icons/fa6";
+import { AiOutlineDownload } from "react-icons/ai";
+import { BsEye } from "react-icons/bs";
+
+import { percent } from "./zoom";
+import viewer from "./Viewer.module.scss";
+
+// The viewer's toolbar (V1): pages and zoom, then the View menu (fit, layout, rotate,
+// thumbnails) and export. One row at every width. The pages and zoom part scrolls
+// sideways if it ever holds more than fits, with no visible scroll bar, so the page never
+// moves; the two menus stay outside it, so nothing cuts them.
+
+const FIT_NAMES = { page: "Whole page", width: "Width", height: "Height", actual: "Tablet size (100 %)" };
+const LAYOUT_NAMES = { single: "One page", continuous: "Continuous", spread: "Two pages" };
+
+function Choice({ checked, onClick, children }) {
+  return (
+    <Dropdown.Item as="button" role="menuitemradio" aria-checked={checked} onClick={onClick} className={viewer.choice}>
+      <span>{children}</span>
+      {checked && <FaCheck aria-hidden="true" />}
+    </Dropdown.Item>
+  );
+}
+
+// the page box: type a page number, Enter jumps; leaving it shows the page again
+function PageBox({ page, pages, onPage }) {
+  const [draft, setDraft] = useState(String(page));
+  useEffect(() => setDraft(String(page)), [page]);
+  const go = () => {
+    const n = parseInt(draft, 10);
+    if (n >= 1 && n <= pages) onPage(n);
+    else setDraft(String(page));
+  };
+  return (
+    <Form.Control
+      size="sm"
+      className={viewer.pagebox_input}
+      aria-label="Page"
+      inputMode="numeric"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") go();
+        if (e.key === "Escape") {
+          e.preventDefault(); // the box's Esc: back to the page shown, not to the folder
+          setDraft(String(page));
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => setDraft(String(page))}
+    />
+  );
+}
+
+export default function ViewerToolbar({
+  page, pages, onPage, onPrev, onNext,
+  scale, onZoomIn, onZoomOut, onRefit,
+  fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
+  onDownloadPdf, onDownloadRmdoc,
+}) {
+  return (
+    <div className={viewer.toolbar} data-testid="viewer-toolbar">
+      <div className={viewer.strip} data-testid="viewer-strip">
+        {pages > 1 && (
+          <div className={viewer.group}>
+            <ButtonGroup aria-label="Pages">
+              <Button size="sm" variant="outline-secondary" aria-label="Previous page" title="Previous page (←)" onClick={onPrev} disabled={page <= 1}><FaChevronLeft /></Button>
+              <Button size="sm" variant="outline-secondary" aria-label="Next page" title="Next page (→)" onClick={onNext} disabled={page >= pages}><FaChevronRight /></Button>
+            </ButtonGroup>
+            <PageBox page={page} pages={pages} onPage={onPage} />
+            <span className={viewer.pages}>/ {pages}</span>
+          </div>
+        )}
+
+        <ButtonGroup aria-label="Zoom">
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={onZoomOut}><FaMinus /></Button>
+          <Button size="sm" variant="outline-secondary" className={viewer.percent} title="Back to the fit (Ctrl 0)" aria-label={`Zoom ${scale ? percent(scale) : ""}, back to the fit`} onClick={onRefit}>
+            {scale ? percent(scale) : "…"}
+          </Button>
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={onZoomIn}><FaPlus /></Button>
+        </ButtonGroup>
+      </div>
+
+      <Dropdown>
+        <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="View" title="View">
+          <BsEye /> <span className={viewer.label}>View</span>
+        </Dropdown.Toggle>
+        <Dropdown.Menu>
+          <Dropdown.Header>Fit</Dropdown.Header>
+          {Object.entries(FIT_NAMES).map(([key, name]) => (
+            <Choice key={key} checked={fit === key} onClick={() => onFit(key)}>{name}</Choice>
+          ))}
+          <Dropdown.Divider />
+          <Dropdown.Header>Layout</Dropdown.Header>
+          {Object.entries(LAYOUT_NAMES).map(([key, name]) => (
+            <Choice key={key} checked={layout === key} onClick={() => onLayout(key)}>{name}</Choice>
+          ))}
+          <Dropdown.Divider />
+          <Dropdown.Item as="button" onClick={onRotate}>Rotate</Dropdown.Item>
+          <Dropdown.Item as="button" role="menuitemcheckbox" aria-checked={thumbnails} onClick={onThumbnails} className={viewer.choice}>
+            <span>Thumbnails</span>
+            {thumbnails && <FaCheck aria-hidden="true" />}
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown>
+
+      <Dropdown align="end" className={viewer.end}>
+        <Dropdown.Toggle size="sm" variant="secondary" aria-label="Download" title="Download">
+          <AiOutlineDownload />
+        </Dropdown.Toggle>
+        <Dropdown.Menu>
+          <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
+          <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown>
+    </div>
+  );
+}

@@ -213,17 +213,26 @@ capped at 60 % of the page, where names are cut with "…".
 
 ## V1 — Viewer toolbar
 
-- From S1 (#125): when the strip holds more controls than fit, no visible horizontal
-  scroll bar (maintainer's lean, 2026-12-02), so the page never moves; confirm in the V1
-  design. Fit options: #126.
+**Design approved by the maintainer on 2026-12-02** (toolbar option B of the mockups;
+Focus mode considered and declined). Built on branch `v1/viewer-toolbar`.
 
-- **User sees:** one toolbar: thumbnails, page box, zoom − % +, fit page / width, rotate,
-  layout (one page, continuous, two pages), properties, export. Ctrl/Cmd + − 0, arrows.
-- **Approach:** split into `ViewerToolbar`, `PageView` (single, spread, continuous with
-  only nearby pages drawn), `zoom.js` (pure functions, unit-tested). Fit computed once per
-  document in continuous and two-page layouts. Keyboard handled in one place that knows
-  which element has focus (no "dialog open" checks).
-- **Tests:** unit: zoom; browser: each control, layouts, keyboard.
+- **User sees:** the top line (sidebar button, back arrow, breadcrumb) unchanged; one
+  toolbar: previous / next, page box ("3 / 12", type a number), zoom − % + (% goes back
+  to the fit), a View menu, then export at the end. View menu: Fit (whole page, width,
+  height, tablet size 100 %), Layout (one page, continuous, two pages), Rotate,
+  Thumbnails (a side column of small pages; a click jumps). Fit and layout are kept in the
+  browser. Keys: Ctrl/Cmd + − zoom, Ctrl/Cmd 0 fits, arrows turn pages, Esc back to the
+  folder; a key typed in a field belongs to the field. Same toolbar at every width; it
+  fits a phone, and if it ever overflows it scrolls with no visible scroll bar (decided
+  in S1), so the page never moves.
+- **Not in V1:** properties (V2); Screen Share fit options (#126, a small step after
+  V1, reusing `zoom.js`); Focus mode (declined).
+- **Approach:** `File.jsx` split into `ViewerToolbar`, `PageView` (one page, two pages,
+  continuous with only nearby pages drawn) and `zoom.js` (pure functions, unit-tested).
+  Fit computed once per document in continuous and two-page layouts. Keyboard in one
+  place that decides by where the focus is (no "dialog open" checks).
+- **Tests:** unit: zoom and fit; browser: each control, the layouts, the keys, the
+  thumbnails, at a phone size and a desktop size.
 
 ## V2 — Properties panel
 

@@ -137,13 +137,35 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   definitions.
 - Breadcrumb (`NameTag.jsx`): one line in `.crumbs`; the folders above shrink first
   (`flex-shrink: 100`, at least 2.5em), then the item's own name; names end with "…".
-- Viewer (`File.jsx`, `Viewer.module.scss`): `.viewer` column: top line, the toolbar strip
-  (`data-testid="viewer-toolbar"`, one row; more controls than fit scroll sideways inside
-  it, the page does not move), then `.pagebox` (`data-testid="viewer-page"`). The page is
-  sized from the box: one `ResizeObserver` while the viewer is open (removed on close,
-  #121) and the page's own ratio, so it fits whole (`width` = the smaller of the box's
-  width and its height times the ratio). The download menu uses `strategy: "fixed"`, so
-  the strip does not cut it. The layout no longer sizes every `canvas` (the old rule capped every canvas's height); only upstream's `max-width: 100%` in `index.css` stays.
+- Viewer (V1; `File.jsx`, `ViewerToolbar.jsx`, `PageView.jsx`, `zoom.js`,
+  `Viewer.module.scss`): `.viewer` column: top line, the toolbar
+  (`data-testid="viewer-toolbar"`), then the body (react-pdf's `<Document>`): the
+  thumbnails column when shown, beside the pages (`data-testid="viewer-page"`).
+  - Toolbar: the pages and zoom part (`data-testid="viewer-strip"`: previous, next, page
+    box, "/ n", −, %, +) scrolls sideways if it ever holds more than fits, with no visible
+    scroll bar, so the page never moves; the View menu (fit, layout, rotate, thumbnails)
+    and the download menu sit outside it, so their menus open under their buttons (S1's
+    `strategy: "fixed"` placed them at the window's edge; removed). Clicking % goes back to
+    the fit.
+  - State (`File.jsx`): page and `jump` (a page to show; continuous scrolls to it), fit and
+    layout (kept in the browser, `localStorage` key `rmfakecloud.viewer`), manual zoom,
+    rotation and thumbnails (per document: `File` is keyed by the document id).
+  - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI): page size at 100 %
+    (one PDF unit = one CSS px; a notebook page is the tablet's pixels, so 100 % is "tablet
+    size"), turned by rotation; two pages with the gap; the scale for each fit (whole page,
+    width, height, 100 %), kept between 25 % and 400 %; zoom steps; page steps (by two in
+    two-page layout).
+  - `PageView.jsx`: one `ResizeObserver` on the page area (#121). The fit is worked out
+    from the page shown (one page) or from the first page or two (continuous, two pages:
+    once per document, every page the same scale). Page boxes (`[data-page]`) get their
+    size before drawing, so nothing jumps; continuous draws only pages within one window's
+    height (`IntersectionObserver`) and reports the page at the top while scrolling. The
+    page area keeps its scroll bar's room (`scrollbar-gutter: stable`), so a fit does not
+    change when a scroll bar appears.
+  - Thumbnails: a column of small pages (96 px wide), drawn when near; a click shows the
+    page; the page shown is marked (`aria-current`).
+  - The layout no longer sizes every `canvas`; only upstream's `max-width: 100%` in
+    `index.css` stays.
 - Tables of records (`App.scss`, `.cardtable`; Users in `pages/Admin/UserList.jsx`,
   Integrations in `pages/Integrations/index.tsx`): below 800 px each row is a card, one
   "label: value" line per cell (label from `data-label`, drawn by `::before`); the header
@@ -168,7 +190,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 
 ## Web library: back to the folder (L4)
 
-- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). Esc is one `keydown` listener on the window, added once while the viewer is open; Esc typed in a field (rename box, sidebar search) belongs to the field, and an Esc already handled (the phone's folder drawer) is ignored. Known limit: after using the download menu, its button keeps focus and react-bootstrap's Dropdown takes Esc until a click elsewhere (to go with the viewer work, V1).
+- Viewer (`File.jsx`): a back arrow (`aria-label` "Back to the folder") and Esc open the document's folder (`file.parent`). All the viewer's keys are one `keydown` listener on the window in the capture phase (it looks before react-bootstrap's menu button, which keeps Esc even once its menu is closed), added once while the viewer is open. Where the focus is decides: a key typed in a field (rename box, page box, sidebar search) belongs to the field, a key in an open menu to the menu, a key in the folder sidebar (the phone's drawer, `#folders`) to the sidebar. Keys: Esc, ← → Page Up / Down, Ctrl/Cmd + − 0.
 - The arrow sits in a fixed slot (`.backslot`) that folders keep empty, so the breadcrumb starts at the same place in the viewer and in a folder.
 - Browser Back and Forward need nothing: the address is the item on show (L2).
 - Mark (`index.jsx`): when the item on show changes from a document to that document's folder, by any route, the document's id becomes `lastViewed` (worked out during render, so the folder's first paint has it); any other change clears it. `FileList.jsx` puts `data-last-viewed` on that row or grid item (accent bar: `box-shadow: inset 3px 0 0`, `Documents.module.scss`) and scrolls it into view before paint (`useLayoutEffect`, `block: "nearest"`) when the folder opens and when switching list/grid.

@@ -226,6 +226,7 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
   await upload(page, n("s1-viewer"));
   await row(page, n("s1-viewer")).getByText(n("s1-viewer")).click();
   const toolbar = page.getByTestId("viewer-toolbar");
+  const strip = page.getByTestId("viewer-strip"); // the part that scrolls (V1)
   const pageBox = page.getByTestId("viewer-page");
   await expect(pageBox.locator("canvas")).toBeVisible();
 
@@ -234,8 +235,8 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
     await expect(pageBox.locator("canvas")).toBeVisible();
     const before = { bar: await toolbar.boundingBox(), page: await pageBox.boundingBox() };
 
-    // V1 adds controls here: fill the strip far past the window's width
-    await toolbar.evaluate((el) => {
+    // more controls than fit: fill the strip far past the window's width
+    await strip.evaluate((el) => {
       for (let i = 0; i < 30; i++) {
         const b = document.createElement("button");
         b.className = "btn btn-sm btn-outline-secondary";
@@ -244,7 +245,7 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
         el.prepend(b);
       }
     });
-    expect(await toolbar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await toolbar.boundingBox()).toEqual(before.bar);
     expect(await pageBox.boundingBox()).toEqual(before.page);
     expect(await sidewaysScrollers(page)).toEqual([]);
@@ -253,15 +254,19 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
     expect(canvas.width).toBeLessThanOrEqual(before.page.width + 1);
     expect(canvas.height).toBeLessThanOrEqual(before.page.height + 1);
 
-    // the download menu, at the end of the strip, opens fully inside the window
-    await toolbar.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    // the menus stay outside the strip: the download menu opens under its button, inside
+    // the window
+    const toggle = page.getByRole("button", { name: "Download", exact: true });
+    await toggle.click();
     const item = page.getByRole("button", { name: "Download .rmdoc" });
     await expect(item).toBeVisible();
+    const menu = await page.locator(".dropdown-menu.show").boundingBox();
+    const t = await toggle.boundingBox();
+    expect(menu.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
     expect(await inWindow(page, page.locator(".dropdown-menu.show"))).toBe(true);
-    await page.getByRole("button", { name: "Download", exact: true }).click(); // closes the menu
+    await toggle.click(); // closes the menu
     await expect(item).toBeHidden();
-    await toolbar.evaluate((el) => el.querySelectorAll("[data-extra]").forEach((b) => b.remove()));
+    await strip.evaluate((el) => el.querySelectorAll("[data-extra]").forEach((b) => b.remove()));
   }
 });
 

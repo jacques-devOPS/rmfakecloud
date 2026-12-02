@@ -1,41 +1,171 @@
-// The document viewer (File.jsx): the top line, the toolbar strip, then the page, which
-// takes the rest of the room.
+@import "../../styles/settings";
+
+// The document viewer (File.jsx): the top line, the toolbar, then the body: thumbnails
+// (when shown) beside the pages, which take the rest of the room.
 .viewer {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-// one row; more controls than fit scroll sideways inside the strip, never the page
+// The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
+// sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
+// visible scroll bar: the page never moves. The View and export menus sit outside it.
 .toolbar {
   display: flex;
   flex: none;
   align-items: center;
-  gap: .5rem;
+  gap: .25rem;
   padding: .5rem 0;
-  overflow-x: auto;
   white-space: nowrap;
 
   > * {
     flex: none;
   }
+
+  @include media-breakpoint-up(md) {
+    gap: .375rem;
+  }
 }
 
-.pagenumber {
-  margin: 0 .5rem;
+.strip {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar > & {
+    flex: 0 1 auto;
+  }
+
+  > * {
+    flex: none;
+  }
+
+  @include media-breakpoint-up(md) {
+    gap: .375rem;
+  }
 }
 
-// the download menu at the end of the strip
+.group {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+
+// the page number box: as wide as three digits
+.pagebox_input {
+  width: 3.25em;
+  text-align: center;
+}
+
+.pages {
+  color: $foreground2;
+}
+
+// the zoom in % between − and +, wide enough for "100 %"
+.percent {
+  min-width: 4.25em;
+}
+
+// "View" next to the eye: wide layout only
+.label {
+  display: none;
+
+  @include media-breakpoint-up(md) {
+    display: inline;
+  }
+}
+
+// a menu choice with its check mark at the end
+.choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+// export at the end of the toolbar
 .end {
   margin-left: auto;
 }
 
-// the page, centred; its size is worked out from this box (File.jsx)
-.pagebox {
+// The body: thumbnails beside the pages
+.body {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  justify-content: center;
-  overflow: hidden;
   padding-bottom: .5rem;
+}
+
+.thumbs {
+  flex: none;
+  width: 7.5rem;
+  overflow-y: auto;
+  padding-right: .5rem;
+  margin-right: .5rem;
+  border-right: 1px solid var(--bs-border-color);
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  margin-bottom: .5rem;
+  padding: .25rem;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--bs-border-radius);
+  color: inherit;
+  font-size: .8em;
+
+  &[aria-current] {
+    border-color: $action;
+  }
+
+  span {
+    display: block;
+    text-align: center;
+  }
+}
+
+// The pages (PageView.jsx): scroll when larger than the room; a page smaller than the room
+// is centred. The scroll bar's room is kept, so a fit never changes when one appears.
+.pagebox {
+  position: relative; // the pages' offset parent (PageView.jsx)
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  outline: none;
+}
+
+// one page or two side by side
+.spread {
+  display: flex;
+  gap: 8px; // GAP in PageView.jsx
+  width: max-content;
+  margin: 0 auto;
+}
+
+// continuous: one page below the other
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px; // GAP in PageView.jsx
+  width: max-content;
+  min-width: 100%;
+}
+
+// a page's box: its size is set before the page is drawn, so the pages never jump
+.pageslot {
+  flex: none;
+  margin: 0 auto;
+  background-color: $background2;
 }
