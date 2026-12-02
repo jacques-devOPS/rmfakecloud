@@ -47,9 +47,14 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 export default function FileListViewer({ head, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
+  // (below the head, which the wide layout pins over the top of the list)
   const lastRef = useRef(null);
+  const headRef = useRef(null);
   useLayoutEffect(() => {
-    lastRef.current?.scrollIntoView({ block: "nearest" });
+    const mark = lastRef.current;
+    if (!mark) return;
+    mark.style.scrollMarginTop = `${headRef.current.offsetHeight}px`;
+    mark.scrollIntoView({ block: "nearest" });
   }, [lastViewed, listStyle]);
   const lastProps = (file) =>
     file.id === lastViewed ? { ref: lastRef, "data-last-viewed": true } : {};
@@ -192,7 +197,7 @@ export default function FileListViewer({ head, listStyle, files, onSelect, selec
 
   return (
     <>
-      <div className="filelist-head">
+      <div className="filelist-head" ref={headRef}>
         {head}
         {files && listStyle === "list" && table.getHeaderGroups().map(headerGroup => (
           <div key={headerGroup.id} className="filelist-header">

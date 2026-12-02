@@ -35,18 +35,22 @@ function save(state) {
 export function useSidebar() {
   const [saved, setSaved] = useState(load);
   const [drawer, setDrawer] = useState(false);
-  const update = (change) => setSaved((prev) => {
-    const next = { ...prev, ...change };
+  const latest = useRef(saved);
+  latest.current = saved;
+  const fold = () => {
+    const next = { ...saved, folded: !saved.folded };
+    setSaved(next);
     save(next);
-    return next;
-  });
+  };
   return {
     width: saved.width,
     folded: saved.folded,
     drawer,
-    toggle: () => (isWide() ? update({ folded: !saved.folded }) : setDrawer(true)),
+    toggle: () => (isWide() ? fold() : setDrawer(true)),
     close: () => setDrawer(false),
-    resize: (width) => update({ width }),
+    // while the edge moves; kept in the browser when it is let go (keepWidth)
+    resize: (width) => setSaved((prev) => ({ ...prev, width })),
+    keepWidth: () => save(latest.current),
   };
 }
 
@@ -54,7 +58,7 @@ export function useSidebar() {
 export function SidebarButton({ sidebar }) {
   return (
     <Button variant="outline" aria-label="Folders" title="Folders" onClick={sidebar.toggle}
-      aria-expanded={!sidebar.folded || sidebar.drawer}>
+      aria-controls="folders">
       <BsLayoutSidebar />
     </Button>
   );
@@ -67,11 +71,16 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
   const tree = useRef(null);
   const [dragging, setDragging] = useState(null); // { left, max, grab } while the edge is dragged
 
-  // the drawer opens at the top, with the focus in it (Esc closes it)
+  // the drawer opens at the top, with the focus in it (Esc closes it); on close the focus
+  // goes back where it was (the Folders button)
   useEffect(() => {
     if (!sidebar.drawer) return;
+    const before = document.activeElement;
     tree.current.scrollTop = 0;
     panel.current.focus();
+    return () => {
+      if (panel.current?.contains(document.activeElement) || document.activeElement === document.body) before?.focus?.();
+    };
   }, [sidebar.drawer]);
 
   const pick = (id) => {
@@ -103,12 +112,18 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
   const onPointerMove = (e) => {
     if (dragging) sidebar.resize(clamp(e.clientX - dragging.grab - dragging.left, dragging.max));
   };
-  const onPointerUp = () => setDragging(null);
+  const onPointerUp = () => {
+    if (dragging) sidebar.keepWidth();
+    setDragging(null);
+  };
   const onEdgeKey = (e) => {
     const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
     if (!step) return;
     e.preventDefault();
     sidebar.resize(clamp(panel.current.offsetWidth + step, limits().max));
+  };
+  const onEdgeKeyUp = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") sidebar.keepWidth();
   };
 
   return (
@@ -116,8 +131,12 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
       {sidebar.drawer && <div className={styles.backdrop} onClick={sidebar.close} />}
       <aside
         ref={panel}
+        id="folders"
         className={styles.sidebar}
         aria-label="Folders"
+        // open on a phone: a dialog over the list
+        role={sidebar.drawer ? "dialog" : undefined}
+        aria-modal={sidebar.drawer || undefined}
         tabIndex={-1}
         data-testid="sidebar"
         data-open={sidebar.drawer || undefined}
@@ -148,6 +167,8 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize folders"
+        aria-valuemin={MIN}
+        aria-valuenow={sidebar.width ?? undefined}
         tabIndex={0}
         data-folded={sidebar.folded || undefined}
         data-dragging={dragging ? true : undefined}
@@ -156,6 +177,7 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onEdgeKey}
+        onKeyUp={onEdgeKeyUp}
       />
     </>
   );

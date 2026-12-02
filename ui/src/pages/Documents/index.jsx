@@ -82,6 +82,9 @@ export default function DocumentList() {
   }
   const lastViewed = shown.lastViewed;
 
+  // the phone's folder drawer closes whenever the item on show changes (a pick, Back)
+  useEffect(() => sidebar.close(), [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onSelect = (id) => {
     if (id === selectedId) return;
     history.push(id === "root" ? "/documents" : `/documents/${id}`);

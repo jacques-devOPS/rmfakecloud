@@ -30,6 +30,8 @@ async function resize(page, size) {
 const sidebar = (page) => page.getByTestId("sidebar");
 const content = (page) => page.getByTestId("content");
 const foldersButton = (page) => page.getByRole("button", { name: "Folders", exact: true });
+// the phones tap, the desktop projects click
+const open = (page, info) => (isPhone(info) ? foldersButton(page).tap() : foldersButton(page).click());
 
 // Every box that scrolls sideways, and the page itself. The viewer's toolbar is the one
 // place allowed to (it scrolls inside its strip).
@@ -62,16 +64,26 @@ test("no page scrolls sideways", async ({ page }, info) => {
   await login(page);
   const name = n("S1 a folder with a rather long name that does not fit on a phone");
   await inFolder(page, name);
-  await upload(page, n("s1 a document with a very long name that never fits on one line of a phone"));
+  const doc = n("s1 a document with a very long name that never fits on one line of a phone");
+  await upload(page, doc);
   const folderUrl = page.url();
 
-  const pages = ["/", "/documents", folderUrl, "/connect", "/integrations", "/profile", "/admin", "/screenshare"];
+  // each page, and what shows once its data has arrived
+  const pages = {
+    "/": page.getByRole("heading", { name: "Welcome to your own reMarkable Cloud!" }),
+    "/documents": page.getByTestId("action-bar"),
+    [folderUrl]: row(page, doc),
+    "/connect": page.locator("h1").filter({ hasText: /\S/ }),
+    "/integrations": page.getByRole("heading", { name: "Integrations" }),
+    "/profile": page.getByRole("heading", { name: "Reset password" }),
+    "/admin": page.getByRole("cell", { name: "e2e", exact: true }),
+    "/screenshare": page.locator(".alert"),
+  };
   for (const size of sizesFor(info, [...FOLD, ...WIDE])) {
     await resize(page, size);
-    for (const path of pages) {
+    for (const [path, ready] of Object.entries(pages)) {
       await page.goto(path);
-      await expect(page.getByTestId("page")).toBeVisible();
-      await page.waitForTimeout(300); // the page's data arrives
+      await expect(ready.first()).toBeVisible();
       expect(await sidewaysScrollers(page), `${path} at ${JSON.stringify(size || page.viewportSize())}`).toEqual([]);
     }
   }
@@ -110,8 +122,9 @@ test("phone: the folders are a drawer, closed after a pick, opening at the top",
     await expect(page.getByTestId("action-bar")).toBeVisible();
     await expect(sidebar(page)).toBeHidden(); // closed by default
 
-    await foldersButton(page).click();
+    await open(page, info);
     await expect(sidebar(page)).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Folders" })).toBeVisible();
     const myFiles = sidebar(page).locator(".treeitem-nodename", { hasText: /^My Files$/ });
     await expect.poll(() => inWindow(page, myFiles)).toBe(true);
 
@@ -119,7 +132,8 @@ test("phone: the folders are a drawer, closed after a pick, opening at the top",
     await sidebar(page).locator(".documents-tree").evaluate((el) => el.parentElement.scrollTo(0, 10000));
     await page.keyboard.press("Escape");
     await expect(sidebar(page)).toBeHidden();
-    await foldersButton(page).click();
+    await expect(foldersButton(page)).toBeFocused(); // the focus is back on the button
+    await open(page, info);
     await expect.poll(() => inWindow(page, myFiles)).toBe(true);
     const tree = await sidebar(page).locator(".documents-tree").evaluate((el) => el.parentElement.scrollTop);
     expect(tree).toBe(0);
@@ -129,6 +143,15 @@ test("phone: the folders are a drawer, closed after a pick, opening at the top",
     await sidebar(page).locator(".treeitem-nodename", { hasText: pick }).click();
     await expect(sidebar(page)).toBeHidden();
     await expect(page.getByRole("button", { name: pick })).toBeVisible();
+
+    // the close button and a tap beside the drawer close it too
+    await open(page, info);
+    await page.getByRole("button", { name: "Close folders" }).click();
+    await expect(sidebar(page)).toBeHidden();
+    await open(page, info);
+    const { width, height } = page.viewportSize();
+    await page.mouse.click(width - 5, height / 2);
+    await expect(sidebar(page)).toBeHidden();
   }
 });
 
@@ -202,7 +225,8 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
     const item = page.getByRole("button", { name: "Download .rmdoc" });
     await expect(item).toBeVisible();
     expect(await inWindow(page, page.locator(".dropdown-menu.show"))).toBe(true);
-    await page.mouse.click(5, (await pageBox.boundingBox()).y + 5); // close the menu
+    await page.getByRole("button", { name: "Download", exact: true }).click(); // closes the menu
+    await expect(item).toBeHidden();
     await toolbar.evaluate((el) => el.querySelectorAll("[data-extra]").forEach((b) => b.remove()));
   }
 });
@@ -226,6 +250,14 @@ test("wide: bars pinned, sidebar resized and folded, no side margins", async ({ 
     for (let i = 0; i < bars.length; i++) {
       expect((await bars[i].boundingBox()).y).toBeCloseTo(tops[i], 0);
     }
+    // the user menu opens over the pinned bars
+    await page.locator("#userMenu").click();
+    const profile = page.getByRole("link", { name: "Profile" });
+    await expect(profile).toBeVisible();
+    const p = await profile.boundingBox();
+    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.textContent, [p.x + p.width / 2, p.y + p.height / 2]);
+    expect(top).toBe("Profile");
+    await page.locator("#userMenu").click();
     await content(page).evaluate((el) => el.scrollTo(0, 0));
 
     // the edge: dragged 120 px to the right, the sidebar is 120 px wider, kept after a reload
@@ -261,5 +293,29 @@ test("wide: bars pinned, sidebar resized and folded, no side margins", async ({ 
     await expect(sidebar(page)).toBeVisible();
     await expect(treeItem(page, "My Files")).toBeVisible();
     await row(page, folder).getByText(folder).click();
+  }
+});
+
+test("wide: the document just viewed is never hidden under the pinned bars", async ({ page }, info) => {
+  test.skip(isPhone(info), "wide layout only");
+  await page.setViewportSize(WIDE[0]);
+  await login(page);
+  await inFolder(page, n("S1 Mark"));
+  const names = Array.from({ length: 30 }, (_, i) => n(`s1-mark-${String(i).padStart(2, "0")}`));
+  await upload(page, ...names);
+
+  await row(page, names[12]).getByText(names[12]).click();
+  await page.keyboard.press("Escape");
+  const mark = page.locator("[data-last-viewed]");
+  await expect(mark).toContainText(names[12]);
+
+  // scrolled past the mark, then list -> grid -> list: the mark shows below the bars
+  for (const view of ["grid", "list"]) {
+    await content(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.locator(`label[for="${view}"]`).click();
+    const head = await page.locator(".filelist-head").boundingBox();
+    const m = await mark.boundingBox();
+    expect(m.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+    expect(await inWindow(page, mark)).toBe(true);
   }
 });

@@ -21,7 +21,7 @@ const NavigationBar = () => {
     <Navbar expand="md" collapseOnSelect className={styles.topbar}>
       <Container fluid>
         <Navbar.Brand>
-          <Nav.Link as={NavLink} to="/">
+          <Nav.Link as={NavLink} to="/" eventKey="/">
             rmfakecloud
             <small className="text-muted ms-2" data-testid="version">
               {import.meta.env.VITE_APP_VERSION || "dev"}

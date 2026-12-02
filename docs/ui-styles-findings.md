@@ -118,7 +118,10 @@ plain text (#101 comments: Create Folder, Upload, Restore).
 | `pages/Documents/NameTag.jsx:26` | breadcrumb: each folder above |
 | `NameTag.jsx:35` | breadcrumb: the item on show |
 
-L4 (#116) adds a thirteenth: the viewer's back arrow (`File.jsx`).
+L4 (#116) adds a thirteenth: the viewer's back arrow (`File.jsx`). S1 adds a fourteenth:
+the Folders button (`pages/Documents/Sidebar.jsx`, `SidebarButton`), and moves the
+breadcrumb, Create Folder, Upload and view switch buttons into plain boxes (no
+`Navbar`); their `variant="outline"` is unchanged.
 
 ### 4. Colours written in several places
 

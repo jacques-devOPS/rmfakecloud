@@ -70,7 +70,8 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   width. Stylesheets use `@include media-breakpoint-up(md)`; scripts read
   `--layout-wide` (`App.scss`) through `isWide()` in `ui/src/common/layout.js`.
   Stylesheets are mobile first.
-- Stylesheets, in load order:
+- Stylesheets, in load order (react-toastify's comes first, upstream's `ui/src/index.css`,
+  the font and a `canvas { max-width: 100% }`, last):
   | File | Holds |
   |---|---|
   | `ui/src/styles/settings.scss` | Colours (`theme.scss`) and Bootstrap's settings: breakpoint, dark colours, focused and disabled fields. Emits no CSS; any stylesheet imports it |
@@ -88,7 +89,8 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   as tall as `.page`.
 - Top bar (`Navigation.jsx`): `Navbar expand="md" collapseOnSelect`; below 800 px the
   links fold into a menu button (`label="Menu"`), and a pick closes it (each link has an
-  `eventKey`).
+  `eventKey`). It sits above the page (`z-index: $zindex-sticky`), so its menus open over
+  the folder's pinned bars.
 - Documents page (`index.jsx`): `.documents` places the sidebar (`Sidebar.jsx`) and
   `.content` (`data-testid="content"`, scrolls on its own; the folder or the viewer).
   Each page starts its top line with the sidebar's button (`SidebarButton`, passed as
@@ -98,13 +100,16 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   edge (`role="separator"`, pointer or arrow keys; 160 px to 60 % of the page, the
   default a third) and folded by the button; width and fold are kept in the browser
   (`localStorage` key `rmfakecloud.sidebar`). Phone layout: the same element is a drawer
-  over the list (CSS only), closed by default, closed by a pick, Esc, the close button or
-  the backdrop; it opens at the top with the focus in it (#79). Esc in the drawer is
+  over the list (CSS only; `role="dialog"` while open), closed by default, closed by a
+  pick, Esc, the close button, the backdrop or any change of the item on show (Back); it
+  opens at the top with the focus in it (#79) and gives the focus back on close. The
+  width is saved when the edge is let go, not while it moves. Esc in the drawer is
   marked handled (`preventDefault`), and the viewer's Esc ignores handled keys.
 - Folder (`Folder.jsx`): its bars (top line, buttons, action bar) go to `FileList` as
   `head`; the list puts them above its column headers in `.filelist-head`, which the wide
   layout keeps at the top (`position: sticky`) while the list scrolls. On a phone the
-  bars scroll away with the list, leaving room for items.
+  bars scroll away with the list, leaving room for items. The document just viewed is
+  scrolled into view below the head (`scroll-margin-top` = the head's height).
 - List (`FileList.jsx`, `FileList.scss`): rows and headers are CSS grids; each cell has
   `filelist-cell-<column>` and its place comes from `grid-template-areas`. Phone: the
   name on one line, size and date on a small line below; headers on one line. Wide: one
@@ -118,7 +123,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   sized from the box: one `ResizeObserver` while the viewer is open (removed on close,
   #121) and the page's own ratio, so it fits whole (`width` = the smaller of the box's
   width and its height times the ratio). The download menu uses `strategy: "fixed"`, so
-  the strip does not cut it. No rule applies to every `canvas` any more.
+  the strip does not cut it. The layout no longer sizes every `canvas` (the old rule capped every canvas's height); only upstream's `max-width: 100%` in `index.css` stays.
 - Tables (`App.scss`): long words and ids break (`overflow-wrap: anywhere`), so a table
   never widens a page.
 
@@ -177,7 +182,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 ## Web interface: layout, theme, icons
 
 - Navigation bar: `ui/src/components/Navigation.jsx`, react-bootstrap `Navbar`, build version next to the brand; layout in "Web UI styles and layout (S1)".
-- Screen Share's canvas assumes the bar's height (`topPad` in `ui/src/pages/ScreenShare/index.jsx`); a taller bar breaks it (#101, #102, #104). Its size rules are its own inline styles (not changed by S1).
+- Screen Share's canvas assumes the bar's height (`topPad` in `ui/src/pages/ScreenShare/index.jsx`); a taller bar breaks it (#101, #102, #104). Its code is not changed by S1, but since the global canvas rule is gone its own inline sizes apply: up to 600 px wide, no height cap (the page scrolls).
 - Documents page: folder sidebar and content; see "Web UI styles and layout (S1)".
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.
