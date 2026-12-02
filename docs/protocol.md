@@ -27,9 +27,9 @@ The reference is built in five passes:
 
 | Pass | Scope | State |
 |---|---|---|
-| 1 | Sync server core: pairing and tokens, sync 1.5, notifications, error answers, a checklist for a minimal compatible server (section 12). Module map in `docs/architecture.md` | This pass |
-| 2 | Document files: `.rm` version 6 block and field layout, `.content`, `.metadata`, `.pagedata`, `.highlights`, thumbnails, `.rmdoc` | Next |
-| 3 | The web interface API `/ui/api` and web sign-in (#114) | |
+| 1 | Sync server core: pairing and tokens, sync 1.5, notifications, error answers, a checklist for a minimal compatible server (section 12). Module map in `docs/architecture.md` | Done (#129) |
+| 2 | Document files: `.rm` version 6 block and field layout, `.content`, `.metadata`, `.pagedata`, `.highlights`, thumbnails, `.rmdoc` (section 7) | This pass |
+| 3 | The web interface API `/ui/api` and web sign-in (#114) | Next |
 | 4 | Side services: sync 1.0, email, handwriting, Read on reMarkable, integrations, passcode reset, screen share and MQTT | |
 | 5 | Clean-room audit: someone who has not read the code checks each section can be implemented from the text alone; remaining **[open]** items listed for capture; a conformance test list | |
 
@@ -279,31 +279,231 @@ Connection behaviour **[code]** `hub.go` (`ConnectWs`, `readMessages`, `writeMes
 
 ## 7. Document files
 
+Written in pass 2 (2026-12-02), read on `rebuild`. Paths below are relative to the repository root. A document is the set of files its index lists (section 4.2), named after the document id (`<docid>`, a UUID).
+
+| File | Present in | Section |
+|---|---|---|
+| `<docid>.metadata` | every document and folder | 7.1 |
+| `<docid>.content` | every document. Folders made by this server: none under sync 1.5; `{"tags": []}` under sync 1.0 | 7.2 |
+| `<docid>.pdf` / `<docid>.epub` | documents made from a PDF or EPUB | the original file, unchanged |
+| `<docid>/<pageid>.rm` | each page with something written on it | 7.3 |
+| `<docid>.pagedata`, `<docid>.highlights/`, `<docid>.thumbnails/`, others | written by the tablet | 7.4 |
+
 ### 7.1 `.metadata` (JSON)
 
 `visibleName`, `type` (`DocumentType` | `CollectionType`), `parent` (folder id; empty for My Files; `trash` for the trash), `createdTime`, `lastModified`, `lastOpened` (Unix milliseconds as strings), `lastOpenedPage`, `version`, `pinned`, `synced`, `modified`, `deleted`, `metadatamodified`. **[code]** `internal/storage/models/metadatafile.go`. An item in the trash has `parent: "trash"`; a trashed folder keeps its contents inside it. **[captured]** firmware 3.27.1, 2026-12-01. Restoring on the web moves the item to My Files; what the tablet's own restore does: **[open]**.
+
+- Times after year 9999 are written as `"0"` by this server. **[code]** `FromTime`
+- `"deleted": true` marks a document removed for good; a server that re-reads the library drops it (section 4.6).
+- Unknown keys: this server reads only the keys above and writes only those keys, so a `.metadata` it rewrites (rename, move) loses any other key the tablet wrote. Whether the tablet writes other keys: **[open]**. **[code]** `MetadataFile`
+- What this server writes for a new item **[code]** `internal/storage/fs/blobstore.go` (`CreateBlobFolder`, `CreateBlobDocument`): `visibleName` (the file name without extension), `type`, `parent`, `version: 1`, `createdTime` and `lastModified` (now), `synced: true`, `metadatamodified: true`; the other keys at their zero values (`lastOpened: ""`). Folders made this way appear on the tablet and take moves. **[captured]** firmware 3.27.1, 2026-12-01 (L1, #85)
 
 ### 7.2 `.content` (JSON)
 
 Keys in a firmware 3.x notebook: `cPages`, `coverPageNumber`, `customZoomCenterX`, `customZoomCenterY`, `customZoomOrientation`, `customZoomPageHeight`, `customZoomPageWidth`, `customZoomScale`, `documentMetadata`, `extraMetadata`, `fileType`, `fontName`, `formatVersion`, `lineHeight`, `orientation`, `pageCount`, `pageTags`, `sizeInBytes`, `tags`, `textAlignment`, `textScale`, `zoomMode`. **[code]** sample `internal/rmformat/testdata/multi2.content` (a public sample file, not from this tablet)
 
-- **Page list, old format:** `pages` (page ids in order) and `redirectionPageMap` (for each page, the 0-based page of the PDF/EPUB behind it; `-1` = page added on the tablet).
-- **Page list, firmware 3.x:** `cPages.pages[]`, each `{"id", "idx", "redir", "deleted", "modifed", ...}`. Values are last-writer-wins registers `{"timestamp": "<a>:<b>", "value": ...}`. `idx.value` is a string sort key (e.g. `"ba"`); `redir.value` is the 0-based PDF page; a non-zero `deleted.value` means the page is deleted. `cPages` also has `lastOpened`, `original`, `uuids`. The `modifed` spelling is in the format. **[code]** `internal/rmformat/content.go` (`ParseContent`); sample above
+- **`fileType`:** `notebook` (sample above), `pdf`, `epub` (written by this server for uploads). **[code]** `internal/storage/fs/documentcreator.go` (`createContent`)
+- **Page list, old format:** `pages` (page ids in order) and `redirectionPageMap` (for each page, the 0-based page of the PDF/EPUB behind it; `-1` = page added on the tablet). The map is used only when it has as many entries as `pages`; otherwise page *i* is PDF page *i*.
+- **Page list, firmware 3.x:** `cPages.pages[]`, each `{"id", "idx", "redir", "deleted", "modifed", ...}`. Values are last-writer-wins registers `{"timestamp": "<a>:<b>", "value": ...}`. `idx.value` is a string sort key (e.g. `"ba"`); `redir.value` is the 0-based PDF page (absent: a page with no PDF behind it); a non-zero `deleted.value` means the page is deleted. `cPages` also has `lastOpened`, `original`, `uuids`. The `modifed` spelling is in the format. **[code]** `internal/rmformat/content.go` (`ParseContent`); sample above
+- **Page order:** this server takes `pages` when it is non-empty, else `cPages.pages` in array order; it does not sort by `idx`. Whether the tablet writes the array already in `idx` order: **[open]**.
 - **Tags:** `tags` (document) and `pageTags` (pages), each tag with `name` and `timestamp`. Not read by this server yet (#97). **[docs]** [rmapi-js DocumentContent](https://erikbrinkman.github.io/rmapi-js/interfaces/DocumentContent.html)
-- **Device:** `customZoomPageWidth`/`Height`. reMarkable 1/2 pages are 1404 × 1872 at 226 DPI; Paper Pro 1620 × 2160 at 229 DPI. **[code]** `internal/rmformat/content.go`
+- **Device:** `customZoomPageWidth`/`Height`. reMarkable 1/2 pages are 1404 × 1872 at 226 DPI; Paper Pro 1620 × 2160 at 229 DPI. A width of 1620 is read as a Paper Pro whatever the height; any other positive width and height are taken as given (at 226 DPI); missing: reMarkable 1/2. **[code]** `internal/rmformat/content.go`
+- **What this server writes for an upload** (the tablet fills in the rest when it opens the document) **[code]** `createContent`. This template is written as text; the Go type `models.ContentFile` (which has `sizeInBytes`) is used only for reading:
 
-### 7.3 `.rm` pages, version 6 (firmware 3.x)
+```json
+{"dummyDocument": false,
+ "extraMetadata": {"LastPen": "Finelinerv2", "LastTool": "Finelinerv2", "ThicknessScale": "", "LastFinelinerv2Size": "1"},
+ "fileType": "pdf", "fontName": "", "lastOpenedPage": 0, "lineHeight": -1, "margins": 180,
+ "orientation": "portrait", "pageCount": 0, "pages": [], "textScale": 1,
+ "transform": {"m11": 1, "m12": 0, "m13": 0, "m21": 0, "m22": 1, "m23": 0, "m31": 0, "m32": 0, "m33": 1}}
+```
 
-- Header: `reMarkable .lines file, version=6` padded with spaces to 43 bytes. **[code]** `internal/rmscene/datastream.go` (`HeaderV6`)
-- Then blocks. Block header: length (uint32), one unknown byte, min version (uint8), current version (uint8), type (uint8). **[code]** `internal/rmscene/block_reader.go`
-- Block types: `0x00` migration info, `0x01` scene tree, `0x02` tree node, `0x03` glyph item (highlight on PDF/EPUB text), `0x04` group item, `0x05` line item (stroke), `0x06` text item, `0x07` root text (typed text), `0x08` tombstone, `0x09` author ids. **[code]** `internal/rmscene/scene_stream.go`
-- Inside blocks, values are tagged (tag types `0x1`, `0x4`, `0x8`, `0xC` length-prefixed, `0xF` id). **[code]** `internal/rmscene/types.go`
-- Parser source: rmc-go (MIT), itself a port of rmscene (MIT). Full field layout: **[docs]** [ricklupton/rmscene](https://github.com/ricklupton/rmscene). To be written out here. **[open]**
-- Versions 3 and 5 (firmware 2.x) are read with `github.com/juruen/rmapi` `encoding/rm` (which rejects version 6), wrapped as a decoder in `internal/rmformat/v3v5.go`; version 6 by `internal/rmformat/v6.go` on `internal/rmscene`. A file version without a decoder is tried with the nearest one. **[code]** `internal/rmformat/format.go`
+### 7.3 `.rm` pages
+
+#### 7.3.1 Header and versions
+
+- The first 43 bytes: `reMarkable .lines file, version=<n>` padded with spaces to 43 bytes. `n` is `3`, `5` (firmware 1.x and 2.x) or `6` (firmware 3.x). **[code]** `internal/rmformat/format.go` (`Detect`), `internal/rmscene/datastream.go` (`HeaderV6`)
+- All numbers are little-endian. **[code]** `datastream.go`
+
+#### 7.3.2 Versions 3 and 5
+
+**[code]** `internal/rmformat/v3v5.go` (`checkCounts`); field meanings **[docs]** [juruen/rmapi `encoding/rm`](https://github.com/juruen/rmapi/tree/master/encoding/rm)
+
+```
+header (43 bytes)
+uint32 layer count
+per layer:  uint32 line count
+  per line: uint32 brush, uint32 colour, uint32 padding, float32 brush size,
+            (version 5 only: float32 unknown), uint32 point count
+    per point (24 bytes): float32 x, y, speed, direction, width, pressure
+```
+
+Coordinates: screen units of a 1404 × 1872 screen, origin top-left. **[code]** `v3v5.go`
+
+#### 7.3.3 Version 6: primitives
+
+**[code]** `internal/rmscene/datastream.go`, `block_reader.go`
+
+| Primitive | Encoding |
+|---|---|
+| varuint | 7 bits per byte, least significant group first, high bit set on every byte but the last (LEB128) |
+| CRDT id | `uint8` author, then varuint counter. Written `(author, counter)` below |
+| tag | varuint: `index << 4 | type`. Types: `0x1` 1 byte, `0x4` 4 bytes, `0x8` 8 bytes, `0xC` subblock, `0xF` CRDT id |
+| tagged value | the tag, then the value: `0x1` uint8 or bool; `0x4` uint32 or float32; `0x8` float64; `0xF` CRDT id |
+| subblock | tag of type `0xC`, then uint32 length in bytes, then that many bytes |
+| string | inside a subblock: varuint byte length, uint8 "is ASCII" flag, then UTF-8 bytes |
+| LWW value | a subblock holding tag 1 (`0xF`, timestamp) and tag 2 (the value; a string value is itself a subblock: tag 2 `0xC` { string }). Last writer wins: the later timestamp **[docs]**. **(this server)** compares no timestamps: the last block or entry in the file wins |
+
+Fields inside a block come in a fixed order; an optional field is recognised by its tag. **(this server)** reads fields in that order and ignores subblock lengths, except for the points subblock; a robust reader can use the lengths to skip unknown trailing fields. **[code]**
+
+#### 7.3.4 Version 6: blocks
+
+After the header, the file is a list of blocks until the end of the file. Block header (8 bytes): uint32 length of the block body (not counting the header), uint8 unknown (`0` in known files), uint8 minimum version, uint8 current version, uint8 block type. A reader skips any body bytes it did not use, and skips unknown block types whole. **[code]** `block_reader.go` (`ReadBlock`, `EndBlock`), `scene_stream.go` (`processBlock`)
+
+| Type | Block | Read by this server |
+|---|---|---|
+| `0x00` | migration info | skipped |
+| `0x01` | scene tree | yes |
+| `0x02` | tree node | yes |
+| `0x03` | glyph item (highlight on PDF/EPUB text) | yes |
+| `0x04` | group item | parsed, but dropped in practice (below) |
+| `0x05` | line item (stroke) | yes |
+| `0x06` | text item | skipped |
+| `0x07` | root text (typed text) | yes |
+| `0x08` | tombstone | skipped |
+| `0x09` | author ids | skipped |
+| `0x0A` | page info | skipped |
+| `0x0D` | scene info | skipped |
+
+Layout of the skipped blocks: **[open]**; see [ricklupton/rmscene](https://github.com/ricklupton/rmscene) **[docs]**.
+
+**Scene model.** The page is a tree of groups (layers and groups). The root group is `(0, 1)`. Each group holds a CRDT sequence of items: child groups, lines, glyph ranges. Typed text is a separate CRDT sequence of characters (root text). **[code]** `scene_stream.go` (`NewSceneTree`)
+
+**`0x01` scene tree** (declares a group and its parent). **(this server)** also adds the group to its parent's sequence with no left/right links, so sibling layers are ordered by the tie-break rule of section 7.3.5 only. This is the only way groups reach their parent in this server (see the group item note). **[code]** `readSceneTreeBlock`
+```
+tag 1 (0xF) tree id          the group being declared
+tag 2 (0xF) node id
+tag 3 (0x1) is-update flag
+subblock 4 { tag 1 (0xF) parent id }
+```
+
+**`0x02` tree node** (a group's properties):
+```
+tag 1 (0xF) node id
+LWW 2  string  label
+LWW 3  bool    visible           invisible groups and their contents are not drawn
+optional, all four together, when subblock 7 follows:
+LWW 7  CRDT id anchor id         a character of the root text, or a special id (below)
+LWW 8  uint8   anchor type       1 = anchored to a character
+LWW 9  float32 anchor threshold
+LWW 10 float32 anchor origin x
+```
+**(this server)** applies a tree node's anchor only when an earlier block has already referenced the group id (any block naming it, or the root `(0, 1)`); otherwise it records label and visibility and drops the anchor. The anchor threshold (tag 9) is never used. **[code]** `readTreeNodeBlock`
+
+**Items in a group** (`0x03`, `0x04`, `0x05`) share a header:
+```
+tag 1 (0xF) parent group id
+tag 2 (0xF) item id
+tag 3 (0xF) left id              item to the left in the sequence; (0, 0) = start
+tag 4 (0xF) right id             item to the right; (0, 0) = end
+tag 5 (0x4) deleted length       non-zero: the item is deleted
+optional subblock 6 { uint8 item type; value fields }
+```
+An item without subblock 6 carries no value (usually a deleted item). **(this server)** drops such items, so links to them are treated as start or end. Item type byte: `0x02` group, `0x03` line per rmscene **[docs]**; for glyphs **[open]**; this server reads and ignores it for all three. **[code]** `readSceneGroupItemBlock`, `readSceneLineItemBlock`, `readSceneGlyphItemBlock`
+
+**(this server)** never attaches a group item: it looks for subblock 6 by peeking 10 bytes, and a group item's subblock 6 is 9 bytes at the end of the block, so the peek fails. Seen in every group item of the 24 version 6 test files. Groups still appear through the scene tree block (#131). **[code]** `block_reader.go` (`HasSubblock`)
+
+- **Group item** value: `tag 2 (0xF)` the child group's id.
+- **Line item** value:
+```
+tag 1 (0x4) tool (pen id, table below)
+tag 2 (0x4) colour (colour id, table below)
+tag 3 (0x8) thickness scale (float64)
+tag 4 (0x4) starting length (float32)
+subblock 5  points: (subblock length / point size) points; leftover bytes ignored
+tag 6 (0xF) timestamp
+optional tag 7 (0xF) move id
+optional colour override: tag 8 (0x4) per rmscene **[docs]**, value 4 bytes B, G, R, A (uint32 little-endian A<<24 | R<<16 | G<<8 | B)
+```
+  Point, block current version other than `1` (14 bytes): float32 x, float32 y, uint16 speed, uint16 width, uint8 direction, uint8 pressure. Block current version `1` (24 bytes): float32 x, y, speed, direction, width, pressure; this server converts them to the version 2 scale as speed × 4, direction × 255 / 2π, width × 4, pressure × 255, truncated to integers. **[code]** `readPoint`
+  **(this server)** never reads the move id: it checks for tag 7 as a subblock (`0xC`) rather than a CRDT id (`0xF`). It reads the colour override as "if at least 6 bytes remain in the block, skip 2 bytes (assumed to be the tag, not checked) and read B, G, R, A", so when a move id is present the colour is read from the move id's bytes. **[code]** `readLine`, `parseColorOverride`
+- **Glyph item** value (highlight of PDF/EPUB text):
+```
+optional tag 2 (0x4) start (character offset)     optional since firmware 3.6
+optional tag 3 (0x4) length                       absent: the number of characters of the text
+tag 4 (0x4) colour id
+subblock 5  string: the highlighted text
+subblock 6  varuint count, then count × (float64 x, y, w, h) rectangles
+optional tag 10 (0x4) colour override, packed A<<24 | R<<16 | G<<8 | B
+```
+  **[code]** `readSceneGlyphItemBlock`
+
+**`0x07` root text** (typed text; **(this server)** keeps the last such block):
+```
+tag 1 (0xF) block id
+subblock 2 {
+  subblock 1 { subblock 1 { varuint n; n × text item } }
+  subblock 2 { subblock 1 { varuint n; n × paragraph format } }
+  subblock 3 { float64 x; float64 y }             position of the text box
+  tag 4 (0x4) float32 width                         width of the text box
+}
+text item:
+  subblock 0 {
+    tag 2 (0xF) item id; tag 3 (0xF) left id; tag 4 (0xF) right id; tag 5 (0x4) deleted length
+    optional subblock 6 { string; optional tag 2 (0x4) format code }
+  }
+paragraph format:
+  CRDT id (no tag) of the character the style applies to
+  tag 1 (0xF) timestamp
+  subblock 2 { uint8 (17 in known files); uint8 paragraph style }
+```
+**[code]** `readRootTextBlock`, `readTextItem`, `readTextFormat`
+
+- A text item's string holds several characters; character *k* (counting Unicode code points from 0) has the id `(author, counter + k)`. Inside an item, character *k* is linked to *k − 1* and *k + 1*; the first keeps the item's left id, the last its right id. Left and right ids of other items may name any single character. A deleted item stands for `deleted length` deleted characters with consecutive ids. A format-code item takes one id and is not expanded. **[code]** `internal/rmformat/v6text.go` (`textParagraphs`)
+- An empty string with a format code is an inline marker: `1` bold on, `2` bold off, `3` italic on, `4` italic off. **[code]** `readTextItem`, `textParagraphs`; codes beyond these: **[open]**.
+- Paragraphs are split at each `\n` that is not deleted. A paragraph's style is the format entry keyed by the id of the `\n` that starts it; the first paragraph has no `\n` and takes the entry keyed `(0, 0)`, if any. Without an entry a paragraph is plain. **[code]** `textParagraphs`
+- Special anchor ids for groups placed relative to the text: `(0, 0xfffffffffffe)` top of the text, `(0, 0xffffffffffff)` bottom of the text. **[code]** `v6text.go`
+
+#### 7.3.5 Version 6: sequence order
+
+Items of a group, and characters of the text, are put in order from their left and right ids, not from their order in the file. **[code]** `internal/rmscene/crdt_order.go` (`Ordered`), a port of rmscene's `toposort_items` **[docs]**
+
+1. Each item must come after its left item and before its right item. A left or right id that is `(0, 0)` or is not in the sequence means the start or the end.
+2. Among items whose constraints are met, the next one is the item with the higher author, then the lower counter.
+3. **(this server)** If the links are inconsistent (a cycle), the file order is used.
+
+For text, deleted characters stay in the sequence (others may link to them) but are not drawn. For scene items see the note on items without a value (section 7.3.4).
+
+#### 7.3.6 Version 6: coordinates and values
+
+- Screen units of the device (section 7.2): y grows downwards from the top of the page; x = 0 is the horizontal centre of the page. **[code]** `internal/rmformat/format.go` (`Page`)
+- Anchored groups **[code]** `v6text.go` (`groupAnchor`), `internal/rmformat/v6.go` (`group`):
+  - The anchor applies only when the anchor id and anchor origin x are both present.
+  - x offset = anchor origin x; when the anchor type is 1 and origin x is 0, the x of the anchor character in the laid-out text (or the text box x).
+  - y offset = the y of the anchor id in the laid-out text (0 if unknown); the special ids give the top or bottom of the text.
+  - Offsets add up through nested groups; groups without an anchor add nothing.
+  - Where a character sits depends on how the text is laid out (font, line breaks), so this is **(this server)**'s approximation of the tablet's layout; the tablet's exact layout rules: **[open]**.
+
+Pen ids **[code]** `internal/rmscene/types.go`: 0 paintbrush, 1 pencil, 2 ballpoint, 3 marker, 4 fineliner, 5 highlighter, 6 eraser, 7 mechanical pencil, 8 area eraser, 12 paintbrush 2, 13 mechanical pencil 2, 14 pencil 2, 15 ballpoint 2, 16 marker 2, 17 fineliner 2, 18 highlighter 2, 21 calligraphy, 23 shader.
+
+Colour ids **[code]** `types.go`: 0 black, 1 grey, 2 white, 3 yellow, 4 green, 5 pink, 6 blue, 7 red, 8 grey overlap, 9 highlight, 10 green 2, 11 cyan, 12 magenta, 13 yellow 2, 14–19 highlight yellow, blue, pink, orange, green, grey, 20–27 shader grey, orange, magenta, blue, red, green, yellow, cyan. When present, the override (lines and glyphs) is used instead of the colour id.
+
+Paragraph styles **[code]** `types.go`: 0 basic, 1 plain, 2 heading, 3 bold, 4 bullet, 5 bullet 2, 6 checkbox, 7 checkbox checked, 8 checkbox 2, 9 checkbox 2 checked, 10 numbered, 11 numbered 2. Ids 8–11 are named from observed files, not from published documentation **[open]**.
+
+How this server draws strokes (widths per pen, opacity) is a rendering choice, not part of the format: `internal/rmformat/v6.go`.
 
 ### 7.4 Other files
 
-`.pagedata` (template name per page, one per line), `.thumbnails/`, `.highlights/`, original `.pdf` / `.epub`, `.rmdoc` archive used for export and import. **[open]**
+- `.pagedata`: template name per page, one per line **[docs]**. Not read by this server. Firmware 3.x keeps templates in `cPages`: **[open]**.
+- `.highlights/`, `.thumbnails/` and any other files the tablet writes: not read by this server. Layout: **[open]**.
+
+### 7.5 `.rmdoc` archive
+
+A ZIP holding one document's files under the same names as in its index (`<docid>.metadata`, `<docid>.content`, `<docid>/<pageid>.rm`, …). **[code]** `internal/storage/fs/blobstore.go` (`ExportRmDoc`, `createFromRmDoc`)
+
+- **Export (this server):** every file of the document, as stored.
+- **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The parent chosen on upload is applied to the server's cache but not to the stored `.metadata`, so the tablet places the document where the archive says (#130).
+- Whether the tablet's own `.rmdoc` export (desktop app) holds more than these files: **[open]**.
 
 ## 8. Handwriting recognition (Convert to text)
 
@@ -407,8 +607,11 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] Order of requests in a full sync (cold start, incremental, after `412`), and how xochitl merges.
 - [ ] Which of `/sync/v3/*`, `/sync/v4/root`, signed URLs each firmware uses.
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.
-- [ ] `.rm` v6 field layout per block, written out here.
-- [ ] `.pagedata`, `.highlights`, `.thumbnails`, `.rmdoc` layout.
+- [x] `.rm` v6 field layout of the blocks this server reads (section 7.3, pass 2).
+- [ ] `.rm` v6 layout of the skipped blocks: migration info, text item, tombstone, author ids, page info, scene info; the glyph item type byte.
+- [ ] `.pagedata`, `.highlights`, `.thumbnails` layout, other files the tablet writes; the tablet's own `.rmdoc`.
+- [ ] `.content`: order of `cPages.pages` relative to `idx`; keys of `.metadata` beyond those listed.
+- [ ] How the tablet lays out typed text (font metrics, line breaks), which anchored groups depend on.
 - [ ] Deletion and the tablet's own restore as seen on the wire.
 - [ ] Passcode reset, integrations and calendar request and response bodies.
 - [ ] Screen share: full message sequence between tablet, server and viewer; pixel format.
