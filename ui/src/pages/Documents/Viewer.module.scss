@@ -72,6 +72,14 @@
   }
 }
 
+// phone: the two menu buttons a little narrower, so the toolbar fits an iPhone (390 px)
+.toolbar :global(.dropdown-toggle) {
+  @include media-breakpoint-down(md) {
+    padding-left: .375rem;
+    padding-right: .375rem;
+  }
+}
+
 .pagesgroup {
   flex-wrap: nowrap;
   width: auto;
@@ -90,11 +98,16 @@
 
 .pages {
   color: $foreground2;
+
+  .pagesgroup & {
+    padding-left: .375rem;
+    padding-right: .375rem;
+  }
 }
 
 // the zoom in % between − and +, wide enough for "100 %"
 .percent {
-  min-width: 3.75em;
+  min-width: 3.5em;
 }
 
 // "View" next to the eye: wide layout only
@@ -103,6 +116,7 @@
 
   @include media-breakpoint-up(md) {
     display: inline;
+    margin-left: .25rem;
   }
 }
 
