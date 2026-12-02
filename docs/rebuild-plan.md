@@ -147,7 +147,12 @@ None needs its own pull request now.
 
 ## S1 — Layout and stylesheet
 
-**Design approved by the maintainer on 2026-12-01.** Inputs: `docs/ui-styles-findings.md`
+**Design approved by the maintainer on 2026-12-01. Built on branch `s1/layout`** (how it
+works: `docs/architecture.md`, "Web UI styles and layout (S1)"). Choices made while
+building, for the maintainer to confirm: the sidebar button sits at the start of the
+top line of a folder and of the viewer (one button: folds the column in the wide layout,
+opens the drawer on a phone); the viewer's resize watcher is rewritten with the page
+sizing (#121); tables break long words to fit a phone (see the findings doc). Inputs: `docs/ui-styles-findings.md`
 (every `!important`, inline style, unstyled button and colour, with file:line), #76, #78,
 #79 (phone findings from the earlier line, with causes and checks).
 

@@ -1,5 +1,13 @@
 # Web UI styles: findings
 
+**State after S1** (layout and stylesheet): finding 1 is resolved (no `!important` left);
+in finding 2 the page-layout rows are resolved (frame, Documents page, both
+`marginLeft: -12px`, the viewer's spacer and 95 % height, Connect's placement) and the
+list's column widths moved to the stylesheet; the component-detail rows stay, as do
+findings 3 (buttons, with the themes work, #101) and 4 (colours, #101). Where things are
+now: `docs/architecture.md`, "Web UI styles and layout (S1)". The tables below describe
+the code before S1.
+
 Measured on `rebuild` at `8f2095f` (after L3). Line numbers refer to that commit. These are
 findings only: no design is decided here. The layout work (S1) and themes (#101) design the
 fix, with the maintainer's approval.
@@ -151,3 +159,6 @@ borders), partly with `!important` (finding 1).
 - The download menu (react-bootstrap Dropdown) keeps Esc while its button has focus (L4).
 - The list/grid choice resets after opening a document (#117).
 - Sidebar folders cannot be dragged (#112).
+- Found in S1: on a phone, the Integrations and Admin tables fit the width only by
+  breaking words (headers such as "IntegrationId" break mid-word); a phone layout for
+  these tables is not designed.
