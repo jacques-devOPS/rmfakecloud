@@ -29,8 +29,8 @@ The reference is built in five passes:
 |---|---|---|
 | 1 | Sync server core: pairing and tokens, sync 1.5, notifications, error answers, a checklist for a minimal compatible server (section 12). Module map in `docs/architecture.md` | Done (#129) |
 | 2 | Document files: `.rm` version 6 block and field layout, `.content`, `.metadata`, `.pagedata`, `.highlights`, thumbnails, `.rmdoc` (section 7) | Done (#132) |
-| 3 | The web interface API `/ui/api` and web sign-in: [`docs/web-api.md`](web-api.md) (#114) | This pass |
-| 4 | Side services: sync 1.0, email, handwriting, Read on reMarkable, integrations, passcode reset, screen share and MQTT | Next |
+| 3 | The web interface API `/ui/api` and web sign-in: [`docs/web-api.md`](web-api.md) (#114) | Done (#134) |
+| 4 | Side services. 4a: sync 1.0 (section 5), passcode reset, email, Read on reMarkable, integrations (section 9), data folder (section 13). 4b: handwriting (section 8), screen share and MQTT (section 10) | 4a this pass |
 | 5 | Clean-room audit: someone who has not read the code checks each section can be implemented from the text alone; remaining **[open]** items listed for capture; a conformance test list | |
 
 **[code]** statements still need a capture from a tablet to become **[captured]**; the passes do not replace that.
@@ -222,19 +222,40 @@ Notes **[code]**:
 
 ## 5. Sync 1.0 (firmware before 2.10)
 
-**[code]** `internal/app/handlers.go:515-637,1145-1180`, `internal/messages/messages.go:84-123`, `internal/storage/fs/app.go:60-127`
+Written in pass 4 (2026-12-02), read on `rebuild`. Every route needs the user token (section 3.4) except `/storage/<token>` and `/service/json/1/<service>`. Errors that this server calls internal are answered `400 {"error": ...}` (`internalError`, section 3.4.1). **[code]** `internal/app/routes.go`, `internal/app/handlers.go` (`listDocuments`, `uploadRequest`, `updateStatus`, `deleteDocument`), `internal/messages/messages.go`, `internal/storage/fs/app.go`, `documents.go`, `metadata.go`
 
-| Request | Body | Response |
+**Model.** Each document is two things on the server: a metadata object (below) and one ZIP archive with all its files. The client lists metadata, asks for a signed URL per archive, uploads or downloads the archive at that URL, then writes the metadata. The server does not open the archive to sync it.
+
+Metadata object (key spelling as on the wire, including `VissibleName`):
+
+| Key | Type | Meaning |
 |---|---|---|
-| `GET /document-storage/json/2/docs?withBlob=true&doc=<id>` | — | array of metadata objects (below); with `withBlob`, `BlobURLGet` and `BlobURLGetExpires` |
-| `PUT /document-storage/json/2/upload/request` | `[{"ID", "Parent", "Type", "Version"}]` | `[{"ID", "Mesasge", "Success", "BlobURLPut", "BlobURLPutExpires", "Version"}]` (the `Mesasge` spelling is in the wire format) |
-| `PUT /document-storage/json/2/upload/update-status` | array of metadata objects | `[{"ID", "Success", "Message", "Version"}]`; notifies `DocAdded` |
-| `PUT /document-storage/json/2/delete` | `[{"ID"}]` | `[{"ID", "Success"}]`; notifies `DocDeleted` |
-| `GET/PUT /storage/:token` | the document as one zip | `200` |
+| `ID` | string | document id (UUID) |
+| `Version` | int | set by the client |
+| `Message`, `Success` | string, bool | answer fields; `Success` is set to `true` in list answers; `Message` is stored and echoed as sent |
+| `BlobURLGet`, `BlobURLGetExpires` | string | signed download URL and its expiry (RFC 3339, UTC) when asked for |
+| `ModifiedClient` | string | time set by the client |
+| `Type` | string | `DocumentType` or `CollectionType` |
+| `VissibleName` | string | name |
+| `CurrentPage` | int | |
+| `Bookmarked` | bool | |
+| `Parent` | string | folder id; `""` = My Files; `trash` = trash (a client convention; this server never reads it) **[docs]** |
 
-Metadata object: `ID`, `Version`, `Message`, `Success`, `BlobURLGet`, `BlobURLGetExpires`, `ModifiedClient`, `Type` (`DocumentType` or `CollectionType`), `VissibleName` (spelling as on the wire), `CurrentPage`, `Bookmarked`, `Parent`.
+| Request | Body | Answer |
+|---|---|---|
+| `GET /document-storage/json/2/docs` | query `doc=<id>` (one document) and/or `withBlob` (any true value: `true`, `1`, `t`, …) | `200` with an array of metadata objects. With `withBlob`, each has a new `BlobURLGet` and `BlobURLGetExpires`; without it, `BlobURLGetExpires` is `0001-01-01T00:00:00Z` and `BlobURLGet` is whatever was stored. Unknown `doc`, or no user folder yet: `400 {"error": "cant get metadata"}` |
+| `PUT /document-storage/json/2/upload/request` | `[{"ID", "Parent", "Type", "Version"}]` | `200` with `[{"ID", "Mesasge", "Success": true, "BlobURLPut", "BlobURLPutExpires", "Version"}]` (`Mesasge` spelled so on the wire); `Version` echoes the request |
+| `PUT /document-storage/json/2/upload/update-status` | array of metadata objects | stores the 12 keys above for each (other keys dropped, missing ones zero); `200` with `[{"ID", "Success", "Message", "Version"}]`; for each stored one, a `DocAdded` notification to the user's other devices; on a write failure `Success: false`, `Message: "Internal Error"`, no notification |
+| `PUT /document-storage/json/2/delete` | `[{"ID"}]` | `200` with `[{"ID", "Success", "Message": "", "Version": 0}]`; for each removed one, a `DocDeleted` notification; an unknown id gives `Success: false` |
+| `PUT /storage/<token>` | the archive | `200 {}` |
+| `GET /storage/<token>` | — | `200`, the archive as `application/octet-stream`, no `Content-Length`; `500` (no body) when there is no archive. `PUT` answers `500` when it cannot write |
 
-The `/storage/:token` token is a JWT with audience `storage` naming the user and the document. **[code]** `app.go:68-78`
+- **Signed URL.** `<storage URL>/storage/<token>`, the token URL-escaped. The token is a JWT (HS256, the server's secret) with claims `documentId`, `userId`, `aud: ["storage"]` and `exp` 5 minutes ahead. The same URL serves upload and download. A token that fails: `400`, no body. **[code]** `documents.go` (`GetStorageURL`), `app.go` (`parseToken`), `internal/config/config.go` (`ReadStorageExpirationInMinutes`)
+- **No versions checked.** The server stores whatever `Version` it is sent and never refuses an older one; conflict handling is the client's.
+- **Delete** moves the metadata and the archive into the user's `.trash/` folder; nothing is removed for good. **(this server)** when the metadata moves but the archive does not exist, the answer is `Success: false` with the metadata already in the trash (#136).
+- **Archive layout.** The client's own format: the document's files (`<id>.content`, `<id>.pagedata`, `<id>/<page>.rm`, the PDF or EPUB, …) in one ZIP **[docs]** [juruen/rmapi `archive`](https://github.com/juruen/rmapi/tree/master/archive). This server opens an archive only to render a PDF. It writes archives for web and Read on reMarkable uploads: the file as `<id>.pdf` or `<id>.epub`, an empty `<id>.pagedata` and a `<id>.content`. **[code]** `documents.go` (`ExportDocument`), `documentcreator.go` (`CreateDocument`)
+- **Errors (this server).** Bad JSON: `400` (`{"error": ...}` on update-status and delete, no body on upload/request). `upload/request` with an empty `ID` writes a `400` answer but goes on and appends the list to it (#136).
+- **Service locator.** Old firmware asks `GET /service/json/1/<service>` (no token) for each service host. **(this server)** answers the fixed name `{"Host": "local.appspot.com", "Status": "OK"}` (`"https://local.appspot.com"` for `blob-storage`), which the tablet's host rewrite (section 1) sends back to this server. What reMarkable's cloud answers: **[open]**. **[code]** `handlers.go` (`locateService`), `internal/config/config.go` (`DefaultHost`)
 
 ## 6. Notifications
 
@@ -530,14 +551,112 @@ A ZIP holding one document's files under the same names as in its index (`<docid
 
 ## 9. Other device services
 
-| Request | Format | Mark |
+Written in pass 4 (2026-12-02), read on `rebuild`. Every route here needs the user token (section 3.4) unless stated. **[code]** `internal/app/routes.go`, `internal/app/handlers.go`, `internal/app/passcode.go`
+
+### 9.1 Passcode (PIN) reset
+
+The tablet asks the account owner to approve a passcode reset; the owner approves it in the web interface (`docs/web-api.md` section 6).
+
+| Request | Answer |
+|---|---|
+| `POST /passcode/v1/resets/<request id>` (no body read) | `201`. The server stores `{DeviceID, DeviceName, RequestID, Created, Expires, Approved: false}` for 24 hours; `DeviceName` is the token's `device-desc`, or `reMarkable` |
+| `GET /passcode/v1/resets/<request id>` | `200` with `{"DeviceID", "DeviceName", "RequestID", "Created", "Expires", "Approved"}` (times RFC 3339); `404` if unknown, expired or another user's |
+
+- On approval the server sends `PasscodeResetApproved` (section 6.1) to the user's devices.
+- Whether the tablet polls `GET`, waits for the notification, or both: **[open]**. Requests are kept in memory only (lost on restart). **(this server)**
+- **(this server)** a second `POST` with the same request id answers `201` and replaces the stored request (new times, `Approved: false`), and the poster becomes its owner even when the id belonged to another user (#136). An empty id cannot reach the handler. **[code]** `internal/app/passcodestore/store.go` (`Create`)
+
+### 9.2 Email (Share by email)
+
+`POST /share/v1/email` (and the older `POST /api/v2/document`): a multipart form with `to` (one or more addresses), `from`, `subject`, `html` (the body) and `attachment` (files). **[code]** `handlers.go` (`sendEmail`, `emailForm`)
+
+- `200`, no body, once the mail is sent.
+- `500`, no body, when no mail server is set up (`RM_SMTP_SERVER`).
+- `400` when the form, the `to` list or the sender cannot be parsed.
+- `400 {"error": "cant open attachment"}`; `400 {"error": "cant send email"}` when sending fails.
+
+**(this server)** how the mail is built and sent:
+- **Sender:** the user's email from their profile when it parses as an address, else the form's `from`.
+- **From override:** with `RM_SMTP_FROM` set, that address is the sender and the user's address becomes `Reply-To`.
+- **Body:** cut at the first `<br>--<br>`, which drops the tablet's signature.
+- **Server:** `RM_SMTP_SERVER` = `host:port` (no default port). Boolean settings accept `true`, `1`, `t`, ….
+- **Connection:** implicit TLS by default; `RM_SMTP_NOTLS=true` for plain SMTP; `RM_SMTP_NOTLS=true` plus `RM_SMTP_STARTTLS=true` for STARTTLS (STARTTLS alone tries it inside the TLS connection). `RM_SMTP_INSECURE_TLS` skips certificate checks.
+- **Login:** AUTH PLAIN with `RM_SMTP_USERNAME`/`RM_SMTP_PASSWORD` when set; Go refuses it on an unencrypted connection unless the host is `localhost`. `RM_SMTP_HELO` sets the greeting name, but fails together with STARTTLS (the greeting was already sent). An `RM_SMTP_FROM` that does not parse is ignored with a warning.
+- **Message format:** `multipart/mixed`. The HTML part is labelled `quoted-printable` but written as is. Each attachment is base64, with its type plus `; charset="utf-8"` (`application/octet-stream` when the type is empty) and an RFC 2231 file name.
+- The body cut at `<br>--<br>` happens only when that marker is not at the very start.
+
+**[code]** `internal/email/smtp.go`, `internal/config/config.go`
+
+### 9.3 Read on reMarkable and Print to E-Paper
+
+Upload a PDF or EPUB from a browser extension or print driver. The new document goes to My Files. **[code]** `handlers.go` (`uploadDoc`, `uploadDocV2`, `saveUpload`, `extFromContentType`)
+
+| Request | Body | Answer |
 |---|---|---|
-| `POST /share/v1/email`, `POST /api/v2/document` | multipart form: `to`, `from`, `subject`, `html`, `attachment` (files) | **[code]** `handlers.go:410-513` |
-| `POST /doc/v1/files`, `POST /doc/v2/files` | header `rm-meta`: base64 of `{"file_name": "..."}`; `Content-Type` `application/pdf` or `application/epub+zip`; body = the file. Used by Read on reMarkable and by Print to E-Paper | **[code]** `handlers.go:232-382` |
-| `POST/GET /passcode/v1/resets/:uuid` | passcode reset requests | **[code]** `routes.go:106-107`; body **[open]** |
-| `GET /integrations/v1/...`, `/integrations/v2/...` | storage, messaging, calendar integrations | **[code]** `routes.go:134-146`; bodies **[open]** |
-| `POST /analytics/v2/events`, `/v1/reports`, `/v2/reports`, `/report/v1`, `/v2/events` | accepted and discarded | **[code]** `routes.go:78-83` |
-| `GET/POST /settings/v1/beta` | stub | **[code]** `routes.go:68-76` |
+| `POST /doc/v2/files` | the file. Header `rm-meta`: base64 (standard alphabet, `=` padding) of `{"file_name": "<name without extension>"}`. `Content-Type`: exactly `application/pdf` or `application/epub+zip`, no parameters | `200`, no body |
+| `POST /doc/v1/files` | multipart form: `meta` = `{"file_name": ...}` as JSON text, `file` = the file with its own `Content-Type` | `200`, no body |
+| `OPTIONS /doc/v2/files` | — | `200` (needs the user token, so it does not serve a browser's CORS preflight) **(this server)** |
+
+- The document's visible name is `file_name`; the content type picks the file type (PDF or EPUB).
+  - When the user token has sync 1.5 scopes (`sync:tortoise`), the server makes a new document in the blob store (section 7.1) and sends `SyncComplete` to the user's other devices.
+  - Otherwise (sync 1.0) it makes a new archive and metadata and sends `DocAdded`.
+- Refusals, v2: `400` (no body) when `rm-meta` is missing, empty, not base64 or not JSON, or `Content-Type` is missing; `400 {"error": "unsupported content type"}` for any other type.
+- Refusals, v1: `400 {"error": "not multiform"}` when the body is not multipart; `400` (no body) when `meta` is empty or not JSON, or no `file` part; `400 {"error": "unsupported content type"}` when the file part's type is missing or other; `400 {"error": "cant open attachment"}`.
+- Both: `400 {"error": "can't upload"}` when storing fails (this server's `internalError`).
+- **(this server)** `v1` without a `meta` field panics (index out of range). The router recovers and answers `500` (#136).
+
+### 9.4 Integrations (tablet side)
+
+The storage, messaging and calendar services set up in the web interface (`docs/web-api.md` section 7) appear on the tablet through these routes. **[code]** `handlers.go` (`integrations*`), `internal/integrations`, `internal/messages/messages.go`, `calendar.go`
+
+| Request | Answer |
+|---|---|
+| `GET /integrations/v1/`, `GET /integrations/v2/instances` | `{"integrations": [{"added", "id", "issues", "name", "provider", "providerType", "userID"}]}`. **(this server)** `added` is always `0001-01-01T00:00:00Z`, `issues` always `""`, `userID` the server's user id; with no entries the list is `null` |
+| `GET /integrations/v1/<int>/folders/<folder>`, `GET /integrations/v2/storage/<int>/folders/<folder>` | a folder (below); query `folderDepth` (default 1) |
+| `GET .../files/<file>/metadata` (v1 and v2 storage) | `{"id", "name", "thumbnail", "sourceFileType", "providedFileType", "fileType"}` |
+| `GET .../files/<file>` (v1 and v2 storage) | the file, `application/octet-stream`, with `Content-Length` |
+| `POST .../files/<folder>?name=<name>&fileType=<ext>` (v1 and v2 storage) | body: the file, stored as `<name>.<fileType>` in the folder (`.`, `/`, `\` removed from both values). `200 {"id": "<new file id>"}` |
+| `POST /integrations/v2/messaging/<int>/message` | multipart: `attachment` (a PNG image; other formats are refused) and `data` (`{"destinations": [...]}`). `200 {"id": ...}`; `400 {"error": ...}` when the body is not multipart, the image is missing or does not decode, `data` is missing, or sending fails (`"unable to send the message"`) |
+| `GET /integrations/v2/calendars/<int>/events` | `{"retrievedAtUtc", "events": [{"id", "seriesId"?, "title", "startTimeUtc", "endTimeUtc", "lastModifiedTimeUtc", "startTime", "endTime", "locations"?, "responseStatus", "organizer"?, "attendees"?}]}`, events from now to 72 hours ahead (`events` is `null` when none). `…Utc` times end in `Z`; `startTime`/`endTime` carry the event's offset. A repeated event has `id` = `<uid>_<start, UTC>` and `seriesId` = its uid |
+
+- **Folder:** `{"folderID", "id", "name", "path", "files": [...], "subFolders": [...]}`; `folderID` = `id`. **File:** `{"dateChanged", "fileExtension", "fileID", "fileType", "id", "name", "providedFileType", "supportedFileTypes", "size", "sourceFileType"}`. The root folder id is `root`. A `folderDepth` that is not a number counts as 0 and gives an empty listing. **[code]** `internal/integrations/integrations.go` (`visitDir`)
+- **(this server)** for WebDAV, FTP and local folder:
+  - ids are base64url with `=` padding of the item's path from the service root, starting with `/`;
+  - only `.pdf` and `.epub` files are listed (lower case);
+  - a file's `name` has no extension; `fileType` = `fileExtension` = the extension without its dot; `sourceFileType` = `providedFileType` = the MIME type; `supportedFileTypes` = `[MIME type]`;
+  - a folder's `path` is always `""`; root names are `WebDav root`, `FTP root`, `LocalFS root`;
+  - metadata keeps the extension in `name` and has an empty `thumbnail`;
+  - an uploaded file's new id is the base64url of its path.
+- **Calendar (ICS, this server):** the feed is fetched with a 30-second timeout and kept 5 minutes per URL; a feed that does not answer `200` gives `500`. **[code]** `internal/integrations/ics.go`
+- **Provider names.** The tablet knows only reMarkable's own providers, so this server reports its services under those names **(this server)**:
+
+  | Configured | `provider` | `providerType` |
+  |---|---|---|
+  | `webhook`, `slack` | `Slack` | `Messaging` |
+  | `ftp`, `dropbox` | `Dropbox` | `Storage` |
+  | `webdav` | `GoogleDrive` | `Storage` |
+  | `google` | `GoogleDrive` | `google` |
+  | `ics` | `IcsCalendar` | `Calendar` |
+  | any other (`localfs`, …) | unchanged | unchanged |
+
+  `slack` and `google` have no implementation: they are listed, but their routes answer `500`. `dropbox` is a stub: its listing is an empty root, metadata answers `200 null`, download fails with `500`, upload stores nothing and answers `{"id": ""}`. When an FTP server cannot be reached, every FTP route answers `500` (the handler panics, #136). Whether the tablet shows a `localfs` entry: **[open]**. **[code]** `fixProviderName`, `ProviderType`
+- **Calendar filter.** Calendar entries are left out of the list when the `User-Agent` names `xochitl/<major>.<minor>` older than 3.27. **[code]** `supportsCalendarIntegration`
+- **Errors (this server).** An unknown integration id, or one of the wrong kind, answers `500` on every route except the list (which answers `401` when the user cannot be read). In the messaging route a `data` value that is not JSON is not refused: `destinations` is then empty (#136).
+- **Webhook.** The messaging integration forwards a multipart `POST` to its `Endpoint`, with `data` (re-encoded with only `destinations`, `null` when absent) and `attachment` (`reMarkable.png`, the image re-encoded as PNG). The webhook's answer body, as text, becomes the `id`; its HTTP status is not checked. **(this server)** **[code]** `webhook.go`
+
+### 9.5 Other routes
+
+| Request | Answer | Mark |
+|---|---|---|
+| `POST /analytics/v2/events` | `201 {"message": "Success"}`; no token needed | **[code]** |
+| `POST /v1/reports`, `/v2/reports`, `/report/v1`, `/v2/events` | `200`, no body; no token needed | **[code]** |
+| `POST /sync/reports/v1` | `200`; needs the user token | **[code]** |
+| `GET /settings/v1/beta` | `{"enrolled": false, "available": true}`; no token needed | **[code]** |
+| `POST /settings/v1/beta` | `200`; the body is logged | **[code]** |
+| `POST /token/json/2/device/delete`, `/token/json/3/device/delete` | `204` with a valid device token, `401` otherwise (section 3.5) | **[code]** |
+| `GET /service/json/1/<service>` | section 5 | **[code]** |
+
+Handwriting (section 8), screen share and MQTT (section 10) are covered in pass 4b.
 
 ## 10. Screen share
 
@@ -590,20 +709,28 @@ Not part of the protocol; listed so data can be carried between implementations.
 
 ```
 <DATADIR>/users/<user id>/
-  .userprofile        the user profile (YAML), password stored as an Argon2 hash; keys written out in pass 4
+  .userprofile        the user profile (YAML, keys below)
   .tree               cache of the library tree (JSON); can be deleted, it is rebuilt from the blobs
   .cache/             rendered PDFs of sync 1.0 documents (<id>-annotated.pdf)
   sync/               sync 1.5 blobs, one file per SHA-256 hex name
   sync/root           the current root hash (text)
   sync/.root.history  one line per root move (section 4.5)
+  <docid>.metadata    sync 1.0: the metadata object of section 5 (its 12 keys, JSON)
+  <docid>.zip         sync 1.0: the document archive, stored as sent
+  .trash/             sync 1.0: deleted metadata and archives, moved here, never removed
 ```
 
-Sync 1.0 documents are kept as files in the user folder (`<docid>.zip`, `.metadata`, …); trash in `.trash/`. Details in pass 4.
+`.userprofile` keys (YAML; Go field names in lower case) **[code]** `internal/model/user.go`:
+- `id`, `email`, `emailverified`, `password` (`$argon2id$v=19$m=3072,t=5,p=4$<salt>$<hash>`), `name`, `nickname`, `givenname`, `familyname`, `createdat`, `updatedat`, `isadmin`, `sync15` (true: sync 1.5; false: sync 1.0), `additionalscopes` (list, added to the user token's scopes), `integrations`.
+- Each integration: `id`, `provider` (`webdav`, `ftp`, `dropbox`, `localfs`, `webhook`, `ics`), `name`, and the settings the provider uses: `username`, `password`, `address`, `activetransfers`, `insecure`, `accesstoken`, `path`, `endpoint` (left out when empty).
+- Passwords of integrations are stored as plain text.
 
 ## Gaps
 
 Tracked in #105. To be filled as work touches each area. Each needs a capture from a real tablet unless stated.
-
+- [ ] Passcode reset: whether the tablet polls `GET /passcode/v1/resets/<id>`, waits for the notification, or both (section 9.1).
+- [ ] Integrations: whether the tablet shows a `localfs` entry; which `fileType` values it sends on upload (section 9.4).
+- [ ] Sync 1.0: the order of requests in a sync, and whether any firmware still in use speaks it (section 5).
 - [ ] Order of requests in a full sync (cold start, incremental, after `412`), and how xochitl merges.
 - [ ] Which of `/sync/v3/*`, `/sync/v4/root`, signed URLs each firmware uses.
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.

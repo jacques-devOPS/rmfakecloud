@@ -159,9 +159,18 @@ A tablet asks for a passcode reset (`docs/protocol.md` section 9); the user appr
 
 ## 7. Integrations
 
-The storage and messaging services offered on the tablet (Dropbox, FTP, WebDAV, local folder, webhook), stored in the user profile. **[code]** `handlers.go`, `internal/model/user.go` (`IntegrationConfig`)
+The storage, messaging and calendar services offered on the tablet (WebDAV, FTP, Dropbox, local folder, webhook, ICS calendar), stored in the user profile. **[code]** `handlers.go`, `internal/model/user.go` (`IntegrationConfig`)
 
-An integration object holds `ID`, `Provider`, `Name` and the provider's settings: `Username`, `Password`, `Address`, `ActiveTransfers`, `Insecure`, `Accesstoken`, `Path`, `Endpoint` (Go field names, capitalised). Which settings each provider uses is left to pass 4.
+An integration object holds `ID`, `Provider`, `Name` and the provider's settings: `Username`, `Password`, `Address`, `ActiveTransfers`, `Insecure`, `Accesstoken`, `Path`, `Endpoint` (Go field names, capitalised). Settings used per provider **[code]** `internal/integrations`:
+
+| `Provider` | Settings |
+|---|---|
+| `webdav` | `Address` (URL), `Username`, `Password`, `Insecure` (skip certificate checks) |
+| `ftp` | `Address` (`host:port`; prefix `ftps://` for TLS, `ftpes://` for explicit TLS, `ftp://` or none for plain), `Username`, `Password`, `ActiveTransfers` |
+| `dropbox` | `Accesstoken`. **(this server)** not working: listing empty, download fails, upload discarded |
+| `localfs` | `Path` (a folder on the server; only by editing `.userprofile`) |
+| `webhook` | `Endpoint` (URL) |
+| `ics` | `Address` (URL of the `.ics` feed), `Insecure` |
 
 | Route | Answer |
 |---|---|
@@ -176,7 +185,7 @@ An integration object holds `ID`, `Provider`, `Name` and the provider's settings
 
 - Creating or updating a local-folder integration (`Provider` `localfs`) is refused with `403 {"error": "<explanation and the YAML to add to .userprofile by hand>"}`.
 - `400 {"error": ...}` when the JSON does not parse; **(this server)** `401` (no body) when the user cannot be read, and `500` (not `404`) for an unknown `:intid` on explore, metadata and download.
-- The shapes of the listing and file details are left to pass 4 (`internal/integrations`). `*path` is an item id taken from a listing (for WebDAV, FTP and local folder: base64url of the service path), or empty, which means the service's root (`"root"`). `.`, `/` and `\` are removed from it (`common.ParamS`); they never occur in a valid id. **[code]** `internal/integrations/webdav.go` (`encodeName`), `handlers.go` (`exploreIntegration`)
+- Listing and file details have the same shapes as on the tablet side, `docs/protocol.md` section 9.4. `*path` is an item id taken from a listing (for WebDAV, FTP and local folder: base64url of the service path), or empty, which means the service's root (`"root"`). `.`, `/` and `\` are removed from it (`common.ParamS`); they never occur in a valid id. **[code]** `internal/integrations/webdav.go` (`encodeName`), `handlers.go` (`exploreIntegration`)
 
 ## 8. Screen share (viewer side)
 
@@ -224,5 +233,4 @@ Weaknesses found while writing this reference. Tracked in #133.
 
 ## 11. Not covered yet
 
-- Shapes of the integration listings and file details, and each provider's settings: pass 4.
 - How the web page uses these routes (screens, refresh): `docs/architecture.md`.
