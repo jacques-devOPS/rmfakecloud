@@ -30,6 +30,13 @@
 // the open folder fills its column, so a drop anywhere below the list lands in it
 .folderpage {
     min-height: 100%;
+
+    // wide: a column of the full height; only the items scroll (FileList.scss)
+    @include media-breakpoint-up(md) {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
 }
 
 // a folder (row, grid item, sidebar folder or the folder page) a drag is over

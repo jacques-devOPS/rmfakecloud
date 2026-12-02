@@ -90,10 +90,10 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
   if (!folder) {
     return "nothing selected"
   }
-  // The folder's bars: the top line (sidebar button, breadcrumb), the folder's buttons and
-  // the action bar. The list puts them above its column headers; in the wide layout they
-  // stay at the top while the list scrolls.
-  const bars = (
+  // The folder's bars. `top`: the top line (sidebar button, breadcrumb) and the folder's
+  // buttons, pinned in the wide layout only. `selection`: the action bar, pinned at every
+  // width with the list's column headers (FileList.jsx).
+  const top = (
     <>
       <div className={styles.topline}>
         {lead}
@@ -117,25 +117,27 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
           </ToggleButton>
         </ToggleButtonGroup>
       </div>
-
-      <ActionBar
-        items={selectedItems}
-        total={children.length}
-        onToggleAll={handleSelectAll}
-        inTrash={inTrash}
-        entries={entries}
-        currentFolderId={folder.id}
-        onDone={onActionDone}
-        onRename={setRenamingId}
-      />
     </>
+  );
+  const selectionBar = (
+    <ActionBar
+      items={selectedItems}
+      total={children.length}
+      onToggleAll={handleSelectAll}
+      inTrash={inTrash}
+      entries={entries}
+      currentFolderId={folder.id}
+      onDone={onActionDone}
+      onRename={setRenamingId}
+    />
   );
 
   // the whole folder page takes drops into this folder
   return (
     <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
       <FileList
-        head={bars}
+        top={top}
+        head={selectionBar}
         listStyle={listStyle}
         files={children}
         onSelect={onSelect}

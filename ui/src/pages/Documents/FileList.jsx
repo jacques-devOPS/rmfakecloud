@@ -40,14 +40,15 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
   );
 }
 
-// The folder's content as a list or a grid. `head` (the folder's bars) goes above the
-// list's column headers, in one block that the wide layout keeps at the top while the
-// list scrolls. Column places and widths are in FileList.scss: on a phone a row is the
-// name, then size and date on a small line below.
-export default function FileListViewer({ head, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+// The folder's content as a list or a grid. `top` (the folder's top bars) comes first;
+// `head` (the action bar) and the list's column headers form the head, pinned while the
+// items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
+// the page scrolls and `top` goes away. Column places and widths are in FileList.scss: on
+// a phone a row is the name, then size and date on a small line below.
+export default function FileListViewer({ top, head, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
-  // (below the head, which the wide layout pins over the top of the list)
+  // (below the head, pinned over the top of the items)
   const lastRef = useRef(null);
   const headRef = useRef(null);
   useLayoutEffect(() => {
@@ -197,63 +198,66 @@ export default function FileListViewer({ head, listStyle, files, onSelect, selec
 
   return (
     <>
-      <div className="filelist-head" ref={headRef}>
-        {head}
-        {files && listStyle === "list" && table.getHeaderGroups().map(headerGroup => (
-          <div key={headerGroup.id} className="filelist-header">
-            {headerGroup.headers.map(header => (
-              <div
-                key={header.id}
-                className={`filelist-header-cell ${cellClass(header.column)} ${header.column.getCanSort() ? 'sortable' : ''}`}
-                onClick={header.column.getToggleSortingHandler()}
-              >
-                {header.isPlaceholder
-                  ? null
-                  : flexRender(
-                      header.column.columnDef.header,
-                      header.getContext()
-                    )}
-                {header.column.getCanSort() && (
-                  <span className="sort-indicator">
-                    {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ' ⇅'}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-
-      {files && (listStyle === "list") && (
-        <div className="filelist">
-          {table.getRowModel().rows.map(row => (
-            <div
-              key={row.id}
-              className="filelist-item"
-              onClick={() => onClickItem(row.original)}
-              {...dragProps(row.original)}
-              {...lastProps(row.original)}
-            >
-              {row.getVisibleCells().map(cell => (
-                <div key={cell.id} className={cellClass(cell.column)}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+      <div className="filelist-top">{top}</div>
+      <div className="filelist-scroll" data-testid="list-scroll">
+        <div className="filelist-head" ref={headRef}>
+          {head}
+          {files && listStyle === "list" && table.getHeaderGroups().map(headerGroup => (
+            <div key={headerGroup.id} className="filelist-header">
+              {headerGroup.headers.map(header => (
+                <div
+                  key={header.id}
+                  className={`filelist-header-cell ${cellClass(header.column)} ${header.column.getCanSort() ? 'sortable' : ''}`}
+                  onClick={header.column.getToggleSortingHandler()}
+                >
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )}
+                  {header.column.getCanSort() && (
+                    <span className="sort-indicator">
+                      {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ' ⇅'}
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
           ))}
         </div>
-      )}
 
-      {files && (listStyle === "grid") && (
-        <>
-          <div className="filegrid">
-            {gridFolderItems}
+        {files && (listStyle === "list") && (
+          <div className="filelist">
+            {table.getRowModel().rows.map(row => (
+              <div
+                key={row.id}
+                className="filelist-item"
+                onClick={() => onClickItem(row.original)}
+                {...dragProps(row.original)}
+                {...lastProps(row.original)}
+              >
+                {row.getVisibleCells().map(cell => (
+                  <div key={cell.id} className={cellClass(cell.column)}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
-          <div className="filegrid">
-            {gridFileItems}
-          </div>
-        </>
-      )}
+        )}
+
+        {files && (listStyle === "grid") && (
+          <>
+            <div className="filegrid">
+              {gridFolderItems}
+            </div>
+            <div className="filegrid">
+              {gridFileItems}
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 }

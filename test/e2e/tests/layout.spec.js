@@ -28,7 +28,8 @@ async function resize(page, size) {
 }
 
 const sidebar = (page) => page.getByTestId("sidebar");
-const content = (page) => page.getByTestId("content");
+// what scrolls the items: the folder's list area in the wide layout
+const listArea = (page) => page.getByTestId("list-scroll");
 const foldersButton = (page) => page.getByRole("button", { name: "Folders", exact: true });
 // the phones tap, the desktop projects click
 const open = (page, info) => (isPhone(info) ? foldersButton(page).tap() : foldersButton(page).click());
@@ -89,7 +90,7 @@ test("no page scrolls sideways", async ({ page }, info) => {
   }
 });
 
-test("a phone shows at least 8 items where the height allows", async ({ page }, info) => {
+test("a phone shows at least 8 items where the height allows, the selection bar pinned", async ({ page }, info) => {
   test.setTimeout(120000);
   await login(page);
   await inFolder(page, n("S1 Items"));
@@ -98,12 +99,25 @@ test("a phone shows at least 8 items where the height allows", async ({ page }, 
 
   for (const size of sizesFor(info, FOLD)) {
     await resize(page, size);
+    // the first item just below the pinned head (action bar and column headers)
     const first = row(page, names[0]);
-    await first.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await first.evaluate((el) => {
+      el.style.scrollMarginTop = `${document.querySelector(".filelist-head").offsetHeight}px`;
+      el.scrollIntoView({ block: "start" });
+    });
+    const head = await page.locator(".filelist-head").boundingBox();
     let shown = 0;
-    for (const name of names) if (await inWindow(page, row(page, name))) shown++;
+    for (const name of names) {
+      const box = await row(page, name).boundingBox();
+      if (box.y >= head.y + head.height - 0.5 && (await inWindow(page, row(page, name)))) shown++;
+    }
     const { height } = page.viewportSize();
-    expect(shown, `items at ${JSON.stringify(page.viewportSize())}`).toBeGreaterThanOrEqual(height >= 480 ? 8 : 3);
+    expect(shown, `items at ${JSON.stringify(page.viewportSize())}`).toBeGreaterThanOrEqual(height >= 520 ? 8 : 3);
+    // the selection bar and the column headers stay in view (pinned), also at the end
+    await row(page, names[11]).scrollIntoViewIfNeeded();
+    expect(await inWindow(page, row(page, names[11]))).toBe(true);
+    expect(await inWindow(page, page.getByTestId("action-bar"))).toBe(true);
+    expect(await inWindow(page, page.locator(".filelist-header"))).toBe(true);
     // the name on one line: a row is no taller than two short lines
     const box = await first.boundingBox();
     expect(box.height).toBeLessThan(60);
@@ -245,8 +259,8 @@ test("wide: bars pinned, sidebar resized and folded, no side margins", async ({ 
     const bars = [page.getByRole("button", { name: folder }), page.getByTestId("action-bar"), page.locator(".filelist-header")];
     const tops = [];
     for (const b of bars) tops.push((await b.boundingBox()).y);
-    await content(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await listArea(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect.poll(() => listArea(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     for (let i = 0; i < bars.length; i++) {
       expect((await bars[i].boundingBox()).y).toBeCloseTo(tops[i], 0);
     }
@@ -258,7 +272,7 @@ test("wide: bars pinned, sidebar resized and folded, no side margins", async ({ 
     const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.textContent, [p.x + p.width / 2, p.y + p.height / 2]);
     expect(top).toBe("Profile");
     await page.locator("#userMenu").click();
-    await content(page).evaluate((el) => el.scrollTo(0, 0));
+    await listArea(page).evaluate((el) => el.scrollTo(0, 0));
 
     // the edge: dragged 120 px to the right, the sidebar is 120 px wider, kept after a reload
     const edge = page.getByRole("separator", { name: "Resize folders" });
@@ -311,7 +325,7 @@ test("wide: the document just viewed is never hidden under the pinned bars", asy
 
   // scrolled past the mark, then list -> grid -> list: the mark shows below the bars
   for (const view of ["grid", "list"]) {
-    await content(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await listArea(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await page.locator(`label[for="${view}"]`).click();
     const head = await page.locator(".filelist-head").boundingBox();
     const m = await mark.boundingBox();

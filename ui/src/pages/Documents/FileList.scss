@@ -3,13 +3,26 @@
 // The folder's content (FileList.jsx): the head (the folder's bars and the list's column
 // headers), then the list or the grid. Mobile first; the wide layout from md (800 px).
 
-// in the wide layout the head stays at the top while the list scrolls
+// The head (action bar and column headers) stays at the top of the scrolling area at every
+// width. Phone: the page's content area scrolls, so the folder's top bars go away. Wide:
+// only .filelist-scroll scrolls, so the top bars stay above it (the folder page is a
+// column of the full height, Documents.module.scss).
 .filelist-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--bs-body-bg);
+}
+
+.filelist-top {
+  flex: none;
+}
+
+.filelist-scroll {
   @include media-breakpoint-up(md) {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background-color: var(--bs-body-bg);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
   }
 }
 
