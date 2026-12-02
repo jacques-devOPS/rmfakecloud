@@ -200,6 +200,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - `RM_SMTP_*` variables in `internal/config/config.go`. Without a server: log `smtp not configured`, no `mail:-1` scope for the tablet.
 - Tablet: `POST /api/v2/document`, `POST /share/v1/email` → `sendEmail` (`internal/app/handlers.go`), multipart form `to`, `from`, `subject`, `html`, `attachment`.
 - `internal/email/smtp.go`: TLS from the start by default; with `RM_SMTP_FROM` set, that is `From:` and the account email goes into `Reply-To`.
+- Wire format and answers: `docs/protocol.md` section 9.2. Other device services (passcode reset, Read on reMarkable, integrations, sync 1.0) are in sections 5 and 9; integration providers live in `internal/integrations` (one file per provider; `integrations.go` maps provider names and lists folders with `visitDir`).
 
 ## Screen share
 
