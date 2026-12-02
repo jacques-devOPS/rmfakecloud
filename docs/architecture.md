@@ -21,6 +21,15 @@ Files and functions are named rather than line numbers, so the notes survive edi
 | `internal/screenshare`, `internal/mqtt` | Screen-share rooms and MQTT signalling |
 | `internal/email` | SMTP sender |
 | `internal/config` | All environment variables (`go run ./cmd/rmfakecloud -h` lists them) |
+| `internal/app/hub` | Notification hub: the tablets' WebSockets, per-user fan-out (see "Device API and notifications") |
+| `internal/app/passcodestore` | Passcode (PIN) reset requests, in memory only (lost on restart) |
+| `internal/messages` | JSON shapes of the device API (requests, responses, notifications, calendar) |
+| `internal/model` | The user profile (`user.go`): fields, Argon2 password hash, YAML on disk, per-user integrations |
+| `internal/integrations` | Storage integrations offered to the tablet (Dropbox, FTP, WebDAV, local folder), messaging (webhook) and calendar (`ics.go`) |
+| `internal/ui/viewmodel` | JSON shapes of the web API: forms, error answer, the document tree sent to the page |
+| `internal/cli` | User commands run as `rmfakecloud <command>` (`listusers`, `setuser`, …); handled before the server starts |
+| `cmd/history2git15`, `cmd/relinkfile15` | Recovery tools: turn `.root.history` into a git history; relink a document from an older root |
+| `cmd/testclient` | A small device-API client for manual tests |
 | `ui/src` | React 18, react-bootstrap, react-router 5, react-pdf, TanStack Table (file list); the folder sidebar is plain rows (`Tree.jsx`) |
 | `test/e2e` | Browser tests (Playwright) against a server started with an empty data folder (`serve.sh`) |
 
@@ -191,3 +200,16 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - Documents page: folder sidebar and content; see "Web UI styles and layout (S1)".
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.
+
+## Device API and notifications
+
+Read on `rebuild` for documentation pass 1 (2026-12-02). The wire format is in `docs/protocol.md` sections 2–6.
+
+- Start: `cmd/rmfakecloud/main.go` reads the config, lets `internal/cli` handle a command if one is given, else `app.NewApp` then `Start`. `NewApp` (`internal/app/app.go`) builds the file storage (`fs.NewStorage`), the notification hub (`hub.NewHub`), the passcode store, the pairing-code store (`NewCodeConnector`), the screen-share rooms, the MQTT broker, and registers three route sets on one gin router: device API (`internal/app/routes.go`), web API (`internal/ui`), signed-URL blob routes (`fs.NewApp`, `internal/storage/fs/app.go`).
+- Auth: `authMiddleware` (`internal/app/middleware.go`) parses the user token (`getUserClaims`, `handlers.go`), strips `auth0|` from the user id and stores user id, device id and sync version in the request context. Handlers read them with `userID(c)` and `c.GetString(deviceIDKey)`.
+- Tokens: `newDevice` (pairing code → device token), `newUserToken` (device token → user token, scopes from config and the user profile), both in `internal/app/handlers.go`; claim types in `claims.go`; signing in `internal/common/common.go` (`SignClaims`, `ClaimsFromToken`).
+- Sync 1.5 calls: `syncGetRootV3`, `syncGetRootV4`, `syncUpdateRootV3`, `blobStorageRead`, `blobStorageWrite` (`handlers.go`) go to `FileSystemStorage.LoadBlob` / `StoreBlob` (`internal/storage/fs/blobstore.go`); `checkFilesPresence` only signs URLs (`GetBlobURL`) and never touches the blobs. `StoreBlob` with the id `root` is the root move: lock `.root.history`, compare generations, append a line, write the `root` file. There is no separate root store.
+- Server-side changes (web, uploads, Read on reMarkable): `updateTree` (`blobstore.go`) on the cached tree (`GetCachedTree`: `.tree` JSON, refreshed with `HashTree.Mirror`); writes the root index (`HashTree.RootIndex`), then the root move through `LocalBlobStorage.WriteRootIndex`.
+- Index files: `internal/storage/models` `hashtree.go` (root index, `parseIndex`, `Mirror`, `RootIndex`), `hashdoc.go` (document index, `IndexReader`, `Line`), `hashentry.go`, `fieldreader.go`.
+- Notifications: `hub.Hub` (`internal/app/hub/hub.go`) runs one goroutine (`start`) that owns the client maps and takes additions, removals and notifications from channels (notification channel buffer 5). `connectWebSocket` (`handlers.go`) upgrades the request and calls `ConnectWs`, which runs a reader (ignores input) and a writer (64-message queue, 10 s write timeout) per connection. Senders: `NotifySync` (root moves with `broadcast`, `sync-complete`, device uploads in `saveUpload`, web changes through `backend15.Sync`, `GET /ui/api/sync`), `Notify` (sync 1.0 `DocAdded` / `DocDeleted`), `NotifyPasscodeReset`, `NotifyScreenshare` / `NotifyScreenshareTo`.
+- Known issue: in `Hub.send`, a client whose connection is closing can end the loop with `return`, so the other devices of that user may miss that one notification (#128).
