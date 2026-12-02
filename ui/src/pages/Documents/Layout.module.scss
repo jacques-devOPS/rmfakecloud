@@ -82,11 +82,13 @@
   margin-bottom: .5rem;
 }
 
-// the folders: the rest of the sidebar, scrolling on their own
+// the folders: the rest of the sidebar, scrolling on their own; the scroll bar's room is
+// always kept, so a scroll bar that appears later never covers the fitted names
 .tree {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 @include media-breakpoint-up(md) {

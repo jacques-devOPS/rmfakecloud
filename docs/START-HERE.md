@@ -69,7 +69,8 @@ Rules gathered while working; they apply to every agent.
 | L2 Drag and drop | Merged (#111), tested on a tablet |
 | L3 Order and names | Merged (#115), tested |
 | L4 Back to the folder | Merged (#116), tested |
-| S1 Layout and stylesheet | **Open**: branch `s1/layout`, pull request to be tested on a phone |
+| S1 Layout and stylesheet | Merged (#125), tested on a phone |
+| S1 follow-up: sidebar fits the folder names | **Open**: branch `s1/sidebar-fit` |
 | V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
 Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fit options for the viewer and Screen Share (#126, with V1); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).

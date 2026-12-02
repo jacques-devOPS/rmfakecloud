@@ -8,7 +8,10 @@ import "./Tree.scss";
 // The sidebar: My Files and Trash with their folders (documents are in the list). A click
 // opens a folder and shows or hides its folders; every folder accepts drops.
 
-const folders = (children) => (children || []).filter((c) => c.isFolder);
+export const folders = (children) => (children || []).filter((c) => c.isFolder);
+
+// indent per level of a sidebar row, px (also used to fit the sidebar to the names)
+export const INDENT = 36;
 
 // with a search term: the folders whose name matches, and the folders above them
 function matching(entries, term) {
@@ -58,7 +61,7 @@ export default function DocumentTree({ entries, selectedId, openIds, onSelect, o
         aria-selected={entry.id === selectedId}
         aria-expanded={folders(entry.children).length > 0 ? isOpen : undefined}
         className={entry.id === selectedId ? styles.selected : ""}
-        style={{ height: 36, paddingLeft: depth * 36 }}
+        style={{ height: 36, paddingLeft: depth * INDENT }}
         tabIndex={0}
         onClick={() => click(entry)}
         onKeyDown={(e) => e.key === "Enter" && click(entry)}
