@@ -44,7 +44,7 @@ function PageBox({ page, pages, onPage }) {
       onKeyDown={(e) => {
         if (e.key === "Enter") go();
         if (e.key === "Escape") {
-          e.preventDefault(); // the box's Esc: back to the page shown, not to the folder
+          // Esc in the box: back to the page shown (the viewer leaves keys in fields alone)
           setDraft(String(page));
           e.currentTarget.blur();
         }
@@ -55,8 +55,8 @@ function PageBox({ page, pages, onPage }) {
 }
 
 export default function ViewerToolbar({
-  page, pages, onPage, onPrev, onNext,
-  scale, onZoomIn, onZoomOut, onRefit,
+  page, pages, onPage, onPrev, onNext, canPrev, canNext,
+  zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
   fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
   onDownloadPdf, onDownloadRmdoc,
 }) {
@@ -66,8 +66,8 @@ export default function ViewerToolbar({
         {pages > 1 && (
           <div className={viewer.group}>
             <ButtonGroup aria-label="Pages">
-              <Button size="sm" variant="outline-secondary" aria-label="Previous page" title="Previous page (←)" onClick={onPrev} disabled={page <= 1}><FaChevronLeft /></Button>
-              <Button size="sm" variant="outline-secondary" aria-label="Next page" title="Next page (→)" onClick={onNext} disabled={page >= pages}><FaChevronRight /></Button>
+              <Button size="sm" variant="outline-secondary" aria-label="Previous page" title="Previous page (←)" onClick={onPrev} disabled={!canPrev}><FaChevronLeft /></Button>
+              <Button size="sm" variant="outline-secondary" aria-label="Next page" title="Next page (→)" onClick={onNext} disabled={!canNext}><FaChevronRight /></Button>
             </ButtonGroup>
             <PageBox page={page} pages={pages} onPage={onPage} />
             <span className={viewer.pages}>/ {pages}</span>
@@ -75,30 +75,34 @@ export default function ViewerToolbar({
         )}
 
         <ButtonGroup aria-label="Zoom">
-          <Button size="sm" variant="outline-secondary" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={onZoomOut}><FaMinus /></Button>
-          <Button size="sm" variant="outline-secondary" className={viewer.percent} title="Back to the fit (Ctrl 0)" aria-label={`Zoom ${scale ? percent(scale) : ""}, back to the fit`} onClick={onRefit}>
-            {scale ? percent(scale) : "…"}
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={onZoomOut} disabled={!canZoomOut}><FaMinus /></Button>
+          <Button size="sm" variant="outline-secondary" className={viewer.percent} title="Back to the fit (Ctrl 0)" aria-label={`Zoom ${zoom ? percent(zoom) : ""}, back to the fit`} onClick={onRefit}>
+            {zoom ? percent(zoom) : "…"}
           </Button>
-          <Button size="sm" variant="outline-secondary" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={onZoomIn}><FaPlus /></Button>
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={onZoomIn} disabled={!canZoomIn}><FaPlus /></Button>
         </ButtonGroup>
       </div>
 
-      <Dropdown>
+      <Dropdown align="end">
         <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="View" title="View">
           <BsEye /> <span className={viewer.label}>View</span>
         </Dropdown.Toggle>
-        <Dropdown.Menu>
-          <Dropdown.Header>Fit</Dropdown.Header>
-          {Object.entries(FIT_NAMES).map(([key, name]) => (
-            <Choice key={key} checked={fit === key} onClick={() => onFit(key)}>{name}</Choice>
-          ))}
+        <Dropdown.Menu role="menu" aria-label="View">
+          <div role="group" aria-labelledby="view-fit">
+            <Dropdown.Header id="view-fit">Fit</Dropdown.Header>
+            {Object.entries(FIT_NAMES).map(([key, name]) => (
+              <Choice key={key} checked={fit === key} onClick={() => onFit(key)}>{name}</Choice>
+            ))}
+          </div>
           <Dropdown.Divider />
-          <Dropdown.Header>Layout</Dropdown.Header>
-          {Object.entries(LAYOUT_NAMES).map(([key, name]) => (
-            <Choice key={key} checked={layout === key} onClick={() => onLayout(key)}>{name}</Choice>
-          ))}
+          <div role="group" aria-labelledby="view-layout">
+            <Dropdown.Header id="view-layout">Layout</Dropdown.Header>
+            {Object.entries(LAYOUT_NAMES).map(([key, name]) => (
+              <Choice key={key} checked={layout === key} onClick={() => onLayout(key)}>{name}</Choice>
+            ))}
+          </div>
           <Dropdown.Divider />
-          <Dropdown.Item as="button" onClick={onRotate}>Rotate</Dropdown.Item>
+          <Dropdown.Item as="button" role="menuitem" onClick={onRotate}>Rotate</Dropdown.Item>
           <Dropdown.Item as="button" role="menuitemcheckbox" aria-checked={thumbnails} onClick={onThumbnails} className={viewer.choice}>
             <span>Thumbnails</span>
             {thumbnails && <FaCheck aria-hidden="true" />}

@@ -1,5 +1,6 @@
 // V1: the viewer's toolbar. Pages, zoom, fit, layout, rotate, thumbnails, the keys, at a
-// desktop size and a phone size (the Fold, folded).
+// desktop size and a phone size (the Fold, folded). The phone projects (touch) run the
+// phone tests at their own size.
 const { test, expect } = require("@playwright/test");
 
 const { login, row, inFolder, uploadPdf, pdfPages, n, perTest } = require("./helpers");
@@ -16,7 +17,8 @@ const slot = (page, p) => pageArea(page).locator(`[data-page="${p}"]`);
 
 async function view(page, name) {
   await page.getByRole("button", { name: "View", exact: true }).click();
-  await page.getByRole("menuitemradio", { name }).or(page.getByRole("menuitemcheckbox", { name })).or(page.getByRole("button", { name, exact: true })).first().click();
+  const menu = page.getByRole("menu", { name: "View" });
+  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
 }
 
 // a 12-page document (300 x 400 units a page), opened in the viewer
@@ -30,14 +32,22 @@ async function openDocument(page, pages = 12, width = 300, height = 400) {
   return name;
 }
 
+const isPhone = (info) => info.project.name.startsWith("phone_");
+// a test for `size`: desktop projects take that size; phone projects run the phone tests
+// only, at their own size
+async function sizeFor(page, info, size) {
+  test.skip(isPhone(info) && size !== PHONE, "desktop size");
+  if (!isPhone(info)) await page.setViewportSize(size);
+}
+
 const zoomValue = async (page) => parseInt(await percent(page).innerText(), 10);
 const box = async (page) => pageArea(page).evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight }));
 
 for (const size of [WIDE, PHONE]) {
   const at = `${size.width}x${size.height}`;
 
-  test(`pages: buttons, page box, keys (${at})`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`pages: buttons, page box, keys (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
     await openDocument(page);
     await expect(page.getByTestId("viewer-strip")).toHaveJSProperty("scrollWidth", await page.getByTestId("viewer-strip").evaluate((el) => el.clientWidth)); // fits
     await expect(pageBox(page)).toHaveValue("1");
@@ -69,8 +79,8 @@ for (const size of [WIDE, PHONE]) {
     await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
 
-  test(`zoom: − + and back to the fit, with the keys too (${at})`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`zoom: − + and back to the fit, with the keys too (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
     await openDocument(page);
     const fitted = await zoomValue(page);
     const w = async () => (await slot(page, 1).boundingBox()).width;
@@ -94,8 +104,8 @@ for (const size of [WIDE, PHONE]) {
     await expect.poll(() => zoomValue(page)).toBeLessThan(fitted);
   });
 
-  test(`fit: whole page, width, height, tablet size; kept after a reload (${at})`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`fit: whole page, width, height, tablet size; kept after a reload (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
     await openDocument(page);
     const s = async () => slot(page, 1).boundingBox();
 
@@ -111,7 +121,7 @@ for (const size of [WIDE, PHONE]) {
     b = await box(page);
     await expect.poll(async () => Math.abs((await s()).height - b.height)).toBeLessThan(2);
     await view(page, "Tablet size (100 %)");
-    await expect.poll(async () => (await s()).width).toBe(300); // the page's own size
+    await expect.poll(async () => (await s()).width).toBe(400); // real size: 300 units × 96/72
     await expect.poll(() => zoomValue(page)).toBe(100);
 
     await page.reload();
@@ -123,8 +133,8 @@ for (const size of [WIDE, PHONE]) {
     await expect(pageArea(page)).toBeVisible();
   });
 
-  test(`layout: two pages, continuous; rotate; thumbnails (${at})`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`layout: two pages, continuous; rotate; thumbnails (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
     await openDocument(page);
 
     // two pages: 1-2 side by side, next shows 3-4
@@ -143,6 +153,7 @@ for (const size of [WIDE, PHONE]) {
     await view(page, "Continuous");
     await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
     await expect(slot(page, 3)).toBeInViewport(); // the page shown stays the page shown
+    await expect.poll(() => pageArea(page).locator("canvas").count()).toBeGreaterThan(0);
     expect(await pageArea(page).locator("canvas").count()).toBeLessThan(12);
     await pageArea(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(pageBox(page)).toHaveValue("12");
@@ -176,8 +187,8 @@ for (const size of [WIDE, PHONE]) {
     await expect(thumbs).toHaveCount(0);
   });
 
-  test(`menus: under their buttons, inside the window; their keys stay theirs (${at})`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`menus: under their buttons, inside the window; their keys stay theirs (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
     await openDocument(page);
     const toggle = page.getByRole("button", { name: "View", exact: true });
     await toggle.click();
@@ -201,13 +212,15 @@ for (const size of [WIDE, PHONE]) {
   });
 }
 
-test("a document opens at page 1 with its own zoom; the fit and layout carry over", async ({ page }) => {
+test("a document opens at page 1 with its own zoom and rotation; the fit and layout carry over", async ({ page }, info) => {
+  test.skip(isPhone(info), "desktop size");
   await page.setViewportSize(WIDE);
-  const first = await openDocument(page, 4);
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  await view(page, "Rotate");
+  await openDocument(page, 4);
   await view(page, "Width");
+  await page.getByRole("button", { name: "Zoom in" }).click(); // a zoom of its own
+  await view(page, "Rotate");
   await page.getByRole("button", { name: "Next page" }).click();
+  await pageArea(page).focus();
   await page.keyboard.press("Escape");
   const second = n("v1-second");
   await uploadPdf(page, second, pdfPages(3));
@@ -217,12 +230,73 @@ test("a document opens at page 1 with its own zoom; the fit and layout carry ove
   const s = await slot(page, 1).boundingBox();
   expect(s.height).toBeGreaterThan(s.width); // not rotated
   const b = await box(page);
-  expect(Math.abs(s.width - b.width)).toBeLessThan(2); // fit: width, carried over
-  expect(first).not.toBe(second);
+  expect(Math.abs(s.width - b.width)).toBeLessThan(2); // fit: width, carried over; the zoom is not
 });
 
-test("phone: Esc in the folder drawer closes the drawer, the document stays", async ({ page }) => {
-  await page.setViewportSize(PHONE);
+test("one page and two pages: the page area never empties on a page turn", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page);
+  for (const layout of ["One page", "Two pages"]) {
+    await view(page, layout);
+    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      await page.getByRole("button", { name: "Next page" }).click();
+      // right after the click: a page is there, and soon drawn
+      expect(await pageArea(page).locator("[data-page]").count()).toBeGreaterThan(0);
+      await expect(pageArea(page).locator("canvas").first()).toBeVisible();
+    }
+    await pageBox(page).fill("1");
+    await pageBox(page).press("Enter");
+  }
+});
+
+test("two pages: an odd count ends with the last page alone; Next stops there", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page, 5);
+  await view(page, "Two pages");
+  const next = page.getByRole("button", { name: "Next page" });
+  const prev = page.getByRole("button", { name: "Previous page" });
+  await expect(prev).toBeDisabled();
+  await next.click();
+  await next.click();
+  await expect(slot(page, 5)).toBeVisible();
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(1);
+  await expect(next).toBeDisabled();
+  // the thumbnails mark both pages of a spread
+  await prev.click();
+  await view(page, "Thumbnails");
+  const thumbs = page.getByTestId("viewer-thumbnails");
+  await expect(thumbs.locator("[aria-current]")).toHaveCount(2);
+});
+
+test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page);
+  await view(page, "Continuous");
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
+  await pageArea(page).evaluate((el) => el.scrollTo(0, el.querySelector('[data-page="8"]').offsetTop + 20));
+  await expect(pageBox(page)).toHaveValue("8");
+  for (const button of ["Zoom out", "Zoom in", "Zoom in"]) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(pageBox(page)).toHaveValue("8");
+    await expect(slot(page, 8)).toBeInViewport();
+    const top = await pageArea(page).evaluate((el) => el.scrollTop - el.querySelector('[data-page="8"]').offsetTop);
+    expect(top).toBeGreaterThanOrEqual(0); // page 8 starts at or above the top
+    expect(top).toBeLessThan((await slot(page, 8).boundingBox()).height / 3);
+  }
+});
+
+test("thumbnails open at the page shown", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page, 30);
+  await pageBox(page).fill("25");
+  await pageBox(page).press("Enter");
+  await view(page, "Thumbnails");
+  await expect(page.getByTestId("viewer-thumbnails").getByRole("button", { name: "Page 25" })).toBeInViewport();
+});
+
+test("phone: Esc in the folder drawer closes the drawer, the document stays", async ({ page }, info) => {
+  await sizeFor(page, info, PHONE);
   await openDocument(page, 2);
   await page.getByRole("button", { name: "Folders", exact: true }).click();
   await expect(page.getByTestId("sidebar")).toBeVisible();

@@ -7,7 +7,7 @@ import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
-import { FITS, LAYOUTS, pageSize, step, zoomIn, zoomOut } from "./zoom";
+import { FITS, LAYOUTS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
@@ -33,21 +33,22 @@ function saveView(view) {
 }
 
 // the thumbnails column: every page small, drawn when near; a click shows that page
-function Thumbnails({ pdf, pages, page, rotation, onPage }) {
+function Thumbnails({ pdf, pages, shownPages, rotation, onPage }) {
   const column = useRef(null);
   const first = usePageInfo(pdf, 1);
   const size = first && pageSize(first.view, first.rotate + rotation);
-  const scale = size ? 96 / size.width : null;
-  const near = useNear(column, [pdf, pages, !!scale]);
+  const zoom = size ? 96 / shown(size, 1).width : null; // 96 px wide
+  const near = useNear(column, [pdf, pages, !!zoom]);
+  const marked = shownPages[0];
   useEffect(() => {
-    column.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [page]);
+    column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [marked, !!zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={column} className={viewer.thumbs} data-testid="viewer-thumbnails" aria-label="Thumbnails">
-      {scale && Array.from({ length: pages }, (_, i) => (
+      {zoom && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
-          aria-current={i + 1 === page ? "page" : undefined} onClick={() => onPage(i + 1)}>
-          <PdfPage pdf={pdf} n={i + 1} scale={scale} rotation={rotation} estimate={size} near={near.has(i + 1)} />
+          aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
+          <PdfPage pdf={pdf} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} />
           <span>{i + 1}</span>
         </button>
       ))}
@@ -78,22 +79,25 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   // how it is shown
   const [view, setView] = useState(loadView);
-  const changeView = (change) => setView((prev) => {
-    const next = { ...prev, ...change };
+  const changeView = (change) => {
+    const next = { ...view, ...change };
+    setView(next);
     saveView(next);
-    return next;
-  });
+  };
   const [manual, setManual] = useState(null); // a zoom set with − or +; null: the fit
-  const [scale, setScale] = useState(null); // the scale in use (PageView reports it)
+  const [zoom, setZoom] = useState(null); // the zoom in use, 1 = real size (PageView reports it)
   const [rotation, setRotation] = useState(0);
   const [thumbnails, setThumbnails] = useState(false);
 
   const prev = () => goto(step(view.layout, page, pages, -1));
   const next = () => goto(step(view.layout, page, pages, 1));
-  const zoom = (to) => scale && setManual(to(scale));
+  const zoomTo = (to) => zoom && setManual(to(zoom));
   const refit = () => setManual(null);
   const actions = useRef({});
-  actions.current = { prev, next, zoomIn: () => zoom(zoomIn), zoomOut: () => zoom(zoomOut), refit };
+  // continuous: Page Up / Down scroll the page area the browser's way (a window at a time)
+  actions.current = { prev, next, zoomIn: () => zoomTo(zoomIn), zoomOut: () => zoomTo(zoomOut), refit, continuous: view.layout === "continuous" };
+  const first = viewStart(view.layout, page);
+  const shownPages = view.layout === "spread" && first + 1 <= pages ? [first, first + 1] : [view.layout === "spread" ? first : page];
 
   const onDownloadPdf = () => {
     apiservice.download(data.id)
@@ -108,11 +112,12 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   }
 
   // The keys, in one place, decided by where the focus is. Esc: back to the folder the
-  // document is in (also the arrow). Arrows, Page Up / Down: pages. Ctrl/Cmd + − 0: zoom
-  // in, out, back to the fit (instead of the browser's zoom). A key typed in a field
-  // belongs to the field, a key in an open menu to the menu, a key in the folder sidebar
-  // (the phone's drawer) to the sidebar. The viewer looks first (capture), because a
-  // menu's button keeps Esc even once its menu is closed (react-bootstrap).
+  // document is in (also the arrow). Arrows, Page Up / Down: pages (continuous: Page Up /
+  // Down scroll a window). Ctrl/Cmd + − 0: zoom in, out, back to the fit (instead of the
+  // browser's zoom). A key typed in a field belongs to the field and a key in an open menu
+  // to the menu; plain keys in the folder sidebar belong to the sidebar. The viewer looks
+  // first (capture), because a menu's button keeps Esc even once its menu is closed
+  // (react-bootstrap).
   const back = () => onSelect(file.parent.id);
   const backRef = useRef(back);
   backRef.current = back;
@@ -121,7 +126,6 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       const t = e.target;
       if (t.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (t.closest?.(".dropdown-menu, .dropdown-toggle[aria-expanded='true']")) return;
-      if (t.closest?.("#folders")) return;
       const a = actions.current;
       if (e.ctrlKey || e.metaKey) {
         const act = { "+": a.zoomIn, "=": a.zoomIn, "-": a.zoomOut, "0": a.refit }[e.key];
@@ -130,8 +134,9 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         act();
         return;
       }
-      if (e.altKey || e.shiftKey) return;
-      const act = { Escape: backRef.current, ArrowLeft: a.prev, PageUp: a.prev, ArrowRight: a.next, PageDown: a.next }[e.key];
+      if (e.altKey || e.shiftKey || t.closest?.("#folders")) return;
+      const pageKeys = a.continuous ? {} : { PageUp: a.prev, PageDown: a.next };
+      const act = { Escape: backRef.current, ArrowLeft: a.prev, ArrowRight: a.next, ...pageKeys }[e.key];
       if (!act) return;
       e.preventDefault();
       act();
@@ -140,11 +145,9 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  let options = useMemo(()=> {
-    return {
-      worker: new pdfjs.PDFWorker()
-    }
-  },[pdfjs])
+  // one pdf.js worker per open document, ended when the viewer closes
+  const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
+  useEffect(() => () => options.worker.destroy(), [options]);
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
   return (
@@ -155,12 +158,14 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
           <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
             onClick={back}><FaArrowLeft /></Button>
         </div>
-        <NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} />
+        <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} />
       </div>
 
       <ViewerToolbar
         page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
-        scale={scale} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
+        canPrev={hasPrev(view.layout, page)} canNext={hasNext(view.layout, page, pages)}
+        zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
+        canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
         fit={view.fit} onFit={(fit) => { changeView({ fit }); setManual(null); }}
         layout={view.layout} onLayout={(layout) => { changeView({ layout }); setManual(null); goto(page); }}
         onRotate={() => setRotation((r) => (r + 90) % 360)}
@@ -169,10 +174,10 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       />
 
       <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}>
-        {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} page={page} rotation={rotation} onPage={goto} />}
+        {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
         {pdf && (
           <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} manual={manual}
-            rotation={rotation} jump={jump} onSeen={setPage} onScale={setScale} />
+            rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
         )}
       </Document>
     </div>

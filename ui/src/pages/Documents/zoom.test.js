@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { pageSize, spreadSize, fitScale, zoomIn, zoomOut, percent, viewStart, step, MIN, MAX } from "./zoom.js";
+import { pageSize, spreadSize, fitScale, shown, zoomIn, zoomOut, percent, viewStart, step, hasPrev, hasNext, UNIT, MIN, MAX } from "./zoom.js";
 
 const a4 = { width: 595, height: 842 };
 
@@ -21,13 +21,25 @@ test("spreadSize: two pages side by side with the gap; one page alone", () => {
   assert.deepEqual(spreadSize(a4, undefined, 10), a4);
 });
 
+test("100 % is the real size: one unit (1/72 inch) is 96/72 CSS px", () => {
+  assert.equal(UNIT, 96 / 72);
+  assert.deepEqual(shown({ width: 72, height: 144 }, 1), { width: 96, height: 192 });
+  assert.deepEqual(shown({ width: 72, height: 144 }, 0.5), { width: 48, height: 96 });
+});
+
 test("fitScale: whole page takes the smaller of width and height", () => {
-  const box = { width: 1190, height: 842 };
+  const box = { width: 1190 * UNIT, height: 842 * UNIT }; // two A4 pages wide, one high
   assert.equal(fitScale("page", a4, box), 1);
   assert.equal(fitScale("width", a4, box), 2);
   assert.equal(fitScale("height", a4, box), 1);
   assert.equal(fitScale("actual", a4, box), 1);
-  assert.equal(fitScale("page", a4, { width: 297.5, height: 842 }), 0.5);
+  assert.equal(fitScale("page", a4, { width: 297.5 * UNIT, height: 842 * UNIT }), 0.5);
+});
+
+test("fitScale: two pages side by side fit as one", () => {
+  const two = spreadSize(a4, a4, 10);
+  assert.equal(fitScale("page", two, { width: 1200 * UNIT, height: 2000 }), 1);
+  assert.equal(fitScale("width", two, { width: 600 * UNIT, height: 2000 }), 0.5);
 });
 
 test("fitScale: kept between the smallest and largest zoom; no size gives 100 %", () => {
@@ -64,4 +76,18 @@ test("viewStart and step: one page, or two in a spread", () => {
   assert.equal(step("spread", 5, 12, -1), 3);
   assert.equal(step("spread", 11, 12, 1), 12);
   assert.equal(step("spread", 1, 12, -1), 1);
+  assert.equal(step("spread", 3, 5, 1), 5); // odd count: the last view is page 5 alone
+  assert.equal(viewStart("spread", 5), 5);
+});
+
+test("hasPrev and hasNext: the first and last view, also in a spread", () => {
+  assert.equal(hasPrev("single", 1), false);
+  assert.equal(hasPrev("single", 2), true);
+  assert.equal(hasPrev("spread", 2), false); // 1-2 is the first view
+  assert.equal(hasNext("single", 12, 12), false);
+  assert.equal(hasNext("single", 11, 12), true);
+  assert.equal(hasNext("spread", 11, 12), false); // 11-12 is the last view
+  assert.equal(hasNext("spread", 12, 12), false);
+  assert.equal(hasNext("spread", 3, 5), true);
+  assert.equal(hasNext("spread", 5, 5), false);
 });

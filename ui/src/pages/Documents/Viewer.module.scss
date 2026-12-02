@@ -59,10 +59,14 @@
   gap: .25rem;
 }
 
-// the page number box: as wide as three digits
+// the page number box: as wide as three digits; 16 px text, or iPhones zoom the whole
+// page when it gets the focus
 .pagebox_input {
-  width: 3.25em;
+  width: 2.75em;
   text-align: center;
+  font-size: 1rem;
+  padding-left: .25rem;
+  padding-right: .25rem;
 }
 
 .pages {
@@ -71,7 +75,7 @@
 
 // the zoom in % between − and +, wide enough for "100 %"
 .percent {
-  min-width: 4.25em;
+  min-width: 4em;
 }
 
 // "View" next to the eye: wide layout only

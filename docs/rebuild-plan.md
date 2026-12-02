@@ -220,7 +220,10 @@ Focus mode considered and declined). Built on branch `v1/viewer-toolbar`.
   toolbar: previous / next, page box ("3 / 12", type a number), zoom − % + (% goes back
   to the fit), a View menu, then export at the end. View menu: Fit (whole page, width,
   height, tablet size 100 %), Layout (one page, continuous, two pages), Rotate,
-  Thumbnails (a side column of small pages; a click jumps). Fit and layout are kept in the
+  Thumbnails (a side column of small pages; a click jumps). 100 % is the page's real size
+  (as in PDF readers), so a notebook page shows about as big as on the tablet (settled in
+  the review of #135: the first build drew one PDF point as one pixel, about three
+  quarters of the real size). Fit and layout are kept in the
   browser. Keys: Ctrl/Cmd + − zoom, Ctrl/Cmd 0 fits, arrows turn pages, Esc back to the
   folder; a key typed in a field belongs to the field. Same toolbar at every width; it
   fits a phone, and if it ever overflows it scrolls with no visible scroll bar (decided
