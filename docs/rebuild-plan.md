@@ -152,7 +152,12 @@ works: `docs/architecture.md`, "Web UI styles and layout (S1)"). Choices made wh
 building, for the maintainer to confirm: the sidebar button sits at the start of the
 top line of a folder and of the viewer (one button: folds the column in the wide layout,
 opens the drawer on a phone); the viewer's resize watcher is rewritten with the page
-sizing (#121); tables break long words to fit a phone (see the findings doc). Inputs: `docs/ui-styles-findings.md`
+sizing (#121); tables break long words to fit a phone (see the findings doc). Open after
+the review of #125, for the maintainer: (a) Screen Share's canvas lost the global height
+cap and now follows its own inline sizes (up to 600 px wide, no height cap); keep, or give
+it its own rule; (b) where scroll bars take room (classic scroll bars on a desktop), a
+full viewer toolbar gets a scroll bar about 15 px tall and the page moves down by that
+much; the browser tests cannot see it (their scroll bars take no room). Inputs: `docs/ui-styles-findings.md`
 (every `!important`, inline style, unstyled button and colour, with file:line), #76, #78,
 #79 (phone findings from the earlier line, with causes and checks).
 
