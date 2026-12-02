@@ -72,7 +72,7 @@ Rules gathered while working; they apply to every agent.
 | S1 Layout and stylesheet | **Open**: branch `s1/layout`, pull request to be tested on a phone |
 | V1–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
-Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); styles findings for themes (`docs/ui-styles-findings.md`; phone tables found in S1); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
+Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
 
 ## Building and testing
 

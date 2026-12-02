@@ -162,6 +162,5 @@ borders), partly with `!important` (finding 1).
 - The download menu (react-bootstrap Dropdown) keeps Esc while its button has focus (L4).
 - The list/grid choice resets after opening a document (#117).
 - Sidebar folders cannot be dragged (#112).
-- Found in S1: on a phone, the Integrations and Admin tables fit the width only by
-  breaking words (headers such as "IntegrationId" break mid-word); a phone layout for
-  these tables is not designed.
+- Found in S1: on a phone, the Integrations and Admin tables did not fit; resolved in S1
+  (cards below 800 px, `.cardtable`).

@@ -105,10 +105,12 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   opens at the top with the focus in it (#79) and gives the focus back on close. The
   width is saved when the edge is let go, not while it moves. Esc in the drawer is
   marked handled (`preventDefault`), and the viewer's Esc ignores handled keys.
-- Folder (`Folder.jsx`): its bars (top line, buttons, action bar) go to `FileList` as
-  `head`; the list puts them above its column headers in `.filelist-head`, which the wide
-  layout keeps at the top (`position: sticky`) while the list scrolls. On a phone the
-  bars scroll away with the list, leaving room for items. The document just viewed is
+- Folder (`Folder.jsx`): its bars go to `FileList` in two parts: `top` (top line, folder
+  buttons) and `head` (the action bar). The action bar and the column headers form
+  `.filelist-head`, sticky at the top of the scrolling area at every width. Wide: the folder
+  page is a full-height column and only `.filelist-scroll` (`data-testid="list-scroll"`)
+  scrolls, so `top` stays above it. Phone: the content area scrolls, so `top` goes away and
+  the head stays (maintainer's choice on #125, option A). The document just viewed is
   scrolled into view below the head (`scroll-margin-top` = the head's height).
 - List (`FileList.jsx`, `FileList.scss`): rows and headers are CSS grids; each cell has
   `filelist-cell-<column>` and its place comes from `grid-template-areas`. Phone: the
@@ -124,8 +126,11 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   #121) and the page's own ratio, so it fits whole (`width` = the smaller of the box's
   width and its height times the ratio). The download menu uses `strategy: "fixed"`, so
   the strip does not cut it. The layout no longer sizes every `canvas` (the old rule capped every canvas's height); only upstream's `max-width: 100%` in `index.css` stays.
-- Tables (`App.scss`): long words and ids break (`overflow-wrap: anywhere`), so a table
-  never widens a page.
+- Tables of records (`App.scss`, `.cardtable`; Users in `pages/Admin/UserList.jsx`,
+  Integrations in `pages/Integrations/index.tsx`): below 800 px each row is a card, one
+  "label: value" line per cell (label from `data-label`, drawn by `::before`); the header
+  row shows only its last cell (the New button); cells marked `data-card-hide` (the row
+  number) are left out. The wide layout is the plain table (maintainer's choice on #125).
 
 ## Web library: selection by address, sidebar, drag and drop (L2)
 

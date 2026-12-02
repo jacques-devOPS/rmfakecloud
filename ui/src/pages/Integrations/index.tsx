@@ -76,7 +76,7 @@ const Integrations = () => {
     <Container>
       <h3>Integrations</h3>
       <Card>
-        <Table striped bordered hover className="mb-0">
+        <Table striped bordered hover className="mb-0 cardtable">
           <thead>
             <tr>
               <th>#</th>
@@ -94,10 +94,10 @@ const Integrations = () => {
             )}
             {integrationList.map((i, index) => (
               <tr key={i.ID} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-                <td>{index}</td>
-                <td>{i.ID}</td>
-                <td>{i.Name}</td>
-                <td>{i.Provider}</td>
+                <td data-card-hide>{index}</td>
+                <td data-label="Integration id">{i.ID}</td>
+                <td data-label="Name">{i.Name}</td>
+                <td data-label="Provider">{i.Provider}</td>
                 <td><Button variant="danger" onClick={(e) => remove(e,i.ID,i.Name)}>Delete</Button></td>
               </tr>
             ))}

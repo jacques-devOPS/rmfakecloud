@@ -77,7 +77,7 @@ test("no page scrolls sideways", async ({ page }, info) => {
     "/connect": page.locator("h1").filter({ hasText: /\S/ }),
     "/integrations": page.getByRole("heading", { name: "Integrations" }),
     "/profile": page.getByRole("heading", { name: "Reset password" }),
-    "/admin": page.getByRole("cell", { name: "e2e", exact: true }),
+    "/admin": page.locator('td[data-label="User id"]', { hasText: /^e2e$/ }),
     "/screenshare": page.locator(".alert"),
   };
   for (const size of sizesFor(info, [...FOLD, ...WIDE])) {
@@ -181,6 +181,26 @@ test("phone: the top bar is a menu button", async ({ page }, info) => {
     await integrations.click();
     await expect(page).toHaveURL(/\/integrations$/);
     await expect(integrations).toBeHidden(); // a pick closes the menu
+  }
+});
+
+test("phone: tables of records are cards", async ({ page }, info) => {
+  await login(page);
+  for (const size of sizesFor(info, FOLD)) {
+    await resize(page, size);
+    await page.goto("/admin");
+    const user = page.locator("tbody tr").filter({ has: page.locator('td[data-label="User id"]', { hasText: /^e2e$/ }) });
+    await expect(user).toBeVisible();
+    // one card per row: the cells are stacked, each on its own line, labelled
+    const cells = user.locator("td:visible");
+    const boxes = [];
+    for (let i = 0; i < (await cells.count()); i++) boxes.push(await cells.nth(i).boundingBox());
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 1);
+    const label = await user.locator('td[data-label="Email"]').evaluate((el) => getComputedStyle(el, "::before").content);
+    expect(label).toBe('"Email"');
+    // the column names are not shown; the New button is, above the cards
+    await expect(page.getByRole("columnheader", { name: "Email" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "New User" })).toBeVisible();
   }
 });
 
