@@ -13,6 +13,6 @@ about: A change to approve before any code is written
 
 **Tests:**
 
-**Specification** (sections of `docs/protocol.md` or `docs/architecture.md` this changes, or "none"):
+**Specification** (sections of `docs/protocol.md`, `docs/architecture.md` or `docs/web-api.md` this changes, or "none"):
 
 <!-- Do not paste hostnames, IP addresses, domains, names, emails or document titles. -->

@@ -48,6 +48,8 @@ Files and functions are named rather than line numbers, so the notes survive edi
 
 ## Web library actions (L1)
 
+The full web API, with every route and the sign-in, is in `docs/web-api.md`.
+
 What the web interface can do to the library, and the rules that keep the sync data safe.
 
 - Routes (`internal/ui/routes.go`), handlers in `internal/ui/library_handlers.go`:

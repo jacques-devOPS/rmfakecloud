@@ -14,6 +14,6 @@ about: Something does not work as expected
 
 **Seen:**
 
-**Specification** (if the cause is found: sections of `docs/protocol.md` or `docs/architecture.md` to correct, or "none"):
+**Specification** (if the cause is found: sections of `docs/protocol.md`, `docs/architecture.md` or `docs/web-api.md` to correct, or "none"):
 
 <!-- Do not paste hostnames, IP addresses, domains, names, emails or document titles. Use <host>, <ip>, <domain>, <name>, <document>. -->
