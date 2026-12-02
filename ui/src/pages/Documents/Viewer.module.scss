@@ -15,7 +15,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: .25rem;
+  gap: .125rem;
   padding: .5rem 0;
   white-space: nowrap;
 
@@ -31,7 +31,7 @@
 .strip {
   display: flex;
   align-items: center;
-  gap: .25rem;
+  gap: .125rem;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -57,6 +57,7 @@
   display: flex;
   align-items: center;
   gap: .25rem;
+  margin-right: .125rem;
 }
 
 // the page number box: as wide as three digits; 16 px text, or iPhones zoom the whole
@@ -75,7 +76,7 @@
 
 // the zoom in % between − and +, wide enough for "100 %"
 .percent {
-  min-width: 4em;
+  min-width: 3.75em;
 }
 
 // "View" next to the eye: wide layout only
