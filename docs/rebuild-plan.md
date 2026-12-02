@@ -216,6 +216,45 @@ capped at 60 % of the page, where names are cut with "…".
 **Design approved by the maintainer on 2026-12-02** (toolbar option B of the mockups;
 Focus mode considered and declined). Built on branch `v1/viewer-toolbar`.
 
+**Revision after testing #135 (2026-12-02), awaiting approval:** the View menu goes;
+its choices become visible buttons in two bars, and a hide button is added. Where each
+piece sits is recorded below, because themes (#101) will move these pieces.
+
+#### Viewer pieces and their places
+
+| Piece | What it holds |
+|---|---|
+| Top line | Sidebar button, hide button, back arrow, breadcrumb (always shown) |
+| Pages | ‹ › page box "/ n" (always shown, also when hidden) |
+| Zoom | − % + (% goes back to the fit) |
+| Fit | Whole page, width, height, 1:1 (tablet size, 100 % = real size) |
+| Export | Download menu (PDF, .rmdoc) |
+| Layout | One page, continuous, two pages |
+| Thumbnails | Side column of small pages, on / off |
+| Rotate | 90° left, 90° right |
+| Page area | The pages; takes all the room left |
+
+| Place | Desktop (800 px and wider) | Phone |
+|---|---|---|
+| Top bar | Pages, Zoom, Fit, then Export at the right end; group names above the buttons | Pages, Zoom, Export; no names |
+| Bottom bar (under the page) | Layout, Thumbnails, Rotate; group names under the buttons (mirror of the top) | Fit, Layout, Thumbnails, Rotate; no names |
+| Hidden (hide button on) | Pages only; no bottom bar | Pages only; no bottom bar |
+| Loading | Every control in place, off; text names the kind ("Loading notebook…") | Same |
+
+Rules:
+- **Shared columns (desktop):** the two bars share one set of columns. Layout starts at
+  the same x as Pages, Thumbnails as Zoom, Rotate as Fit. Each column is as wide as
+  the wider of its two groups; Export keeps the right end.
+- **One control:** every control (button, page box, "/ n", %) has the same height and
+  style. A group is controls joined edge to edge; text inside a group ("/ 28") is a cell
+  of the group, never loose text.
+- **The choice in use** (fit, layout, thumbnails on) is highlighted.
+- **Hide button:** at every width, kept after a reload and between documents, like the
+  sidebar button.
+- **For themes:** each group has a named place (grid area) and the places are set in one
+  stylesheet. A theme moves a group to another bar or column, or leaves it out, by
+  changing the places only; the groups themselves do not change.
+
 - **User sees:** the top line (sidebar button, back arrow, breadcrumb) unchanged; one
   toolbar: previous / next, page box ("3 / 12", type a number), zoom − % + (% goes back
   to the fit), a View menu, then export at the end. View menu: Fit (whole page, width,

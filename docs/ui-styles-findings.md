@@ -20,6 +20,10 @@ slides in and out. Every function (open folders, move, upload, rename, Trash) ke
 working whatever the theme does: with no sidebar, folders are still reached through the
 breadcrumb and the list, and drops still work on the list and the folder page.
 
+Viewer (V1 revision): its controls are groups with named places in two bars; the table
+of pieces and places, and the rule that a theme only changes the places, is in
+`docs/rebuild-plan.md`, V1, "Viewer pieces and their places".
+
 ## Why a change today can break something else
 
 Style rules for colours, page layout and single components are mixed in the same files,
