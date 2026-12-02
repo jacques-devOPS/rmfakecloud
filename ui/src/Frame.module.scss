@@ -1,0 +1,14 @@
+// The app frame: the top bar, then the page area, which fills the rest of the window.
+// A page taller than the window scrolls inside the page area (#78); a page that manages
+// its own scrolling (Documents) fills it exactly.
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

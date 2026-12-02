@@ -21,7 +21,7 @@ import NoMatch from "./pages/404";
 
 import "react-toastify/dist/ReactToastify.css";
 
-import "./App.scss"
+import frame from "./Frame.module.scss";
 
 import { pdfjs } from "react-pdf";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -39,10 +39,10 @@ export default function App() {
     <>
       <AuthProvider>
         <Router>
-          <div style={{display: "flex", flexDirection: "column", height: "100%"}}>
+          <div className={frame.app}>
             <Navigationbar />
             <PasscodeResets />
-            <div style={{flex: "1 1 auto", minHeight: 0, overflow: "hidden"}}>
+            <div className={frame.page} data-testid="page">
               <Switch>
                 <PrivateRoute exact path="/" component={Home} />
                 <PrivateRoute path="/documents/:itemId?" component={Documents} />

@@ -3,6 +3,7 @@ import FileIcon from "./FileIcon";
 import { dropTarget } from "./dnd";
 
 import styles from "./Documents.module.scss";
+import "./Tree.scss";
 
 // The sidebar: My Files and Trash with their folders (documents are in the list). A click
 // opens a folder and shows or hides its folders; every folder accepts drops.

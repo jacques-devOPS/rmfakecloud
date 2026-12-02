@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from "react";
+import { Button, CloseButton, Form, InputGroup } from "react-bootstrap";
+import { BsSearch, BsLayoutSidebar } from "react-icons/bs";
+
+import DocumentTree from "./Tree";
+import { isWide } from "../../common/layout";
+import styles from "./Layout.module.scss";
+
+// The folder sidebar. Wide layout (md, 800 px, and up): a column beside the list, resized
+// by dragging its edge and folded with the Folders button; both are kept in the browser.
+// Phone layout: a drawer over the list, closed by default, closed after picking a folder,
+// always opening at the top so My Files is fully visible (#79).
+
+const KEY = "rmfakecloud.sidebar";
+const MIN = 160; // px; the most is 60 % of the page (also in Layout.module.scss)
+
+function load() {
+  try {
+    const { width, folded } = JSON.parse(localStorage.getItem(KEY)) || {};
+    return { width: Number.isFinite(width) ? width : null, folded: folded === true };
+  } catch {
+    return { width: null, folded: false };
+  }
+}
+
+function save(state) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // storage refused: the choice lasts until the page is reloaded
+  }
+}
+
+// the sidebar's state, and the one button that shows or hides it, whatever the layout
+export function useSidebar() {
+  const [saved, setSaved] = useState(load);
+  const [drawer, setDrawer] = useState(false);
+  const update = (change) => setSaved((prev) => {
+    const next = { ...prev, ...change };
+    save(next);
+    return next;
+  });
+  return {
+    width: saved.width,
+    folded: saved.folded,
+    drawer,
+    toggle: () => (isWide() ? update({ folded: !saved.folded }) : setDrawer(true)),
+    close: () => setDrawer(false),
+    resize: (width) => update({ width }),
+  };
+}
+
+// the button, placed by the page at the start of its top line
+export function SidebarButton({ sidebar }) {
+  return (
+    <Button variant="outline" aria-label="Folders" title="Folders" onClick={sidebar.toggle}
+      aria-expanded={!sidebar.folded || sidebar.drawer}>
+      <BsLayoutSidebar />
+    </Button>
+  );
+}
+
+export default function Sidebar({ sidebar, user, entries, selectedId, openIds, onSelect, onDrop }) {
+  const [term, setTerm] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const panel = useRef(null);
+  const tree = useRef(null);
+  const [dragging, setDragging] = useState(null); // { left, max, grab } while the edge is dragged
+
+  // the drawer opens at the top, with the focus in it (Esc closes it)
+  useEffect(() => {
+    if (!sidebar.drawer) return;
+    tree.current.scrollTop = 0;
+    panel.current.focus();
+  }, [sidebar.drawer]);
+
+  const pick = (id) => {
+    sidebar.close();
+    onSelect(id);
+  };
+
+  // Esc closes the drawer, and only the drawer (the viewer's Esc ignores a handled key)
+  const onKeyDown = (e) => {
+    if (e.key !== "Escape" || !sidebar.drawer) return;
+    e.preventDefault();
+    sidebar.close();
+  };
+
+  // the edge: drag with a pointer, or the arrow keys
+  const limits = () => ({
+    left: panel.current.getBoundingClientRect().left,
+    max: panel.current.parentElement.clientWidth * 0.6,
+  });
+  const clamp = (w, max) => Math.round(Math.max(MIN, Math.min(w, max)));
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // where on the edge it was taken: the edge stays under the pointer
+    const grab = e.clientX - panel.current.getBoundingClientRect().right;
+    setDragging({ ...limits(), grab });
+  };
+  const onPointerMove = (e) => {
+    if (dragging) sidebar.resize(clamp(e.clientX - dragging.grab - dragging.left, dragging.max));
+  };
+  const onPointerUp = () => setDragging(null);
+  const onEdgeKey = (e) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    sidebar.resize(clamp(panel.current.offsetWidth + step, limits().max));
+  };
+
+  return (
+    <>
+      {sidebar.drawer && <div className={styles.backdrop} onClick={sidebar.close} />}
+      <aside
+        ref={panel}
+        className={styles.sidebar}
+        aria-label="Folders"
+        tabIndex={-1}
+        data-testid="sidebar"
+        data-open={sidebar.drawer || undefined}
+        data-folded={sidebar.folded || undefined}
+        onKeyDown={onKeyDown}
+      >
+        <div className={styles.sidebartop}>
+          <div className={styles.userid}>{user.UserID}</div>
+          <Button variant="outline" aria-label="Search folders" onClick={() => { setShowSearch(!showSearch); setTerm(""); }}><BsSearch /></Button>
+          <CloseButton className={styles.drawerclose} aria-label="Close folders" onClick={sidebar.close} />
+        </div>
+
+        {showSearch && (
+          <InputGroup size="sm" className={styles.search}>
+            <InputGroup.Text>
+              <BsSearch />
+            </InputGroup.Text>
+            <Form.Control autoFocus type="text" aria-label="Folder name" value={term} onChange={(e) => setTerm(e.currentTarget.value)} />
+          </InputGroup>
+        )}
+
+        <div ref={tree} className={styles.tree}>
+          {entries && <DocumentTree entries={entries} selectedId={selectedId} openIds={openIds} onSelect={pick} onDrop={onDrop} term={term} />}
+        </div>
+      </aside>
+      <div
+        className={styles.edge}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize folders"
+        tabIndex={0}
+        data-folded={sidebar.folded || undefined}
+        data-dragging={dragging ? true : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onKeyDown={onEdgeKey}
+      />
+    </>
+  );
+}

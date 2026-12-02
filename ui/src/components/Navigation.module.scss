@@ -1,0 +1,9 @@
+@import "../theme.scss";
+
+// The top bar: the brand and version, then the pages and the user menu (folded into a
+// menu button below the breakpoint, Navigation.jsx)
+.topbar {
+  flex: none;
+  backdrop-filter: blur(12px);
+  background-color: $background1;
+}

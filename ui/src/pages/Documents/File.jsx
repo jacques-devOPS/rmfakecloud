@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
-import Navbar from 'react-bootstrap/Navbar';
 import { FaChevronRight, FaChevronLeft, FaArrowLeft } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
 import constants from "../../common/constants";
@@ -8,6 +7,7 @@ import constants from "../../common/constants";
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import styles from "./Documents.module.scss"
+import viewer from "./Viewer.module.scss"
 
 import { saveBlob } from "../../common/download";
 import { pdfjs, Document, Page } from "react-pdf";
@@ -21,15 +21,13 @@ import { pdfjs, Document, Page } from "react-pdf";
 // ).toString(); 
 
 
-export default function FileViewer({ file, onSelect, onUpdate }) {
+export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
 
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
-  // const [width, setWidth] = useState(100);
-  const [height, setHeight] = useState(100);
   const onLoadSuccess = (pdf) => {
     setPage(1);
     setPages(pdf.numPages);
@@ -44,17 +42,23 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
       return Math.min(p + 1, pages);
     });
   };
-	const parent = useRef(null);
-	useEffect(() => {
-		const resizeObserver = new ResizeObserver((event) => {
-			// Depending on the layout, you may need to swap inlineSize with blockSize
-			// https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserverEntry/contentBoxSize
-			// setWidth(event[0].contentBoxSize[0].inlineSize);
-			setHeight(event[0].contentBoxSize[0].blockSize);
-		});
 
-		resizeObserver.observe(parent.current);
-	});
+  // The page fits the room the layout gives it, whole: as wide as the box allows, and no
+  // taller than the box. One watcher on the box while the viewer is open (#121).
+  const box = useRef(null);
+  const [room, setRoom] = useState(null); // { width, height } of the box
+  const [ratio, setRatio] = useState(null); // page width / height
+  useEffect(() => {
+    const watcher = new ResizeObserver(([entry]) => {
+      const { inlineSize: width, blockSize: height } = entry.contentBoxSize[0];
+      setRoom({ width, height });
+    });
+    watcher.observe(box.current);
+    return () => watcher.disconnect();
+  }, []);
+  const onPageLoad = (p) => setRatio(p.originalWidth / p.originalHeight);
+  const pageWidth = room && ratio ? Math.floor(Math.min(room.width, room.height * ratio)) : undefined;
+  const pageHeight = room && !ratio ? Math.floor(room.height) : undefined;
 
   const onDownloadPdf = () => {
     apiservice.download(data.id)
@@ -76,7 +80,7 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
   backRef.current = back;
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return; // handled already (the drawer)
       if (e.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
       backRef.current();
     };
@@ -90,55 +94,57 @@ export default function FileViewer({ file, onSelect, onUpdate }) {
     }
   },[pdfjs])
 
+  // The viewer: the top line, the toolbar strip, then the page. The toolbar is one row;
+  // when it holds more than fits it scrolls sideways and the page does not move.
   return (
-    <>
-      <Navbar style={{ marginLeft: '-12px' }}>
+    <div className={viewer.viewer}>
+      <div className={styles.topline}>
+        {lead}
         <div className={styles.backslot}>
           <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
             onClick={back}><FaArrowLeft /></Button>
         </div>
-        { file && (<div><NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} /></div>) }
-      </Navbar>
+        <NameTag key={file.id} node={file} onSelect={onSelect} onRenamed={onUpdate} />
+      </div>
 
-      <Navbar>
+      <div className={viewer.toolbar} data-testid="viewer-toolbar">
         {pages > 1 && (
-          <div>
-            <ButtonGroup aria-label="Basic example">
-              <Button size="sm" variant="outline-secondary" onClick={onPrev}><FaChevronLeft /></Button>
-              <Button size="sm" variant="outline-secondary" onClick={onNext}><FaChevronRight /></Button>
+          <>
+            <ButtonGroup aria-label="Page">
+              <Button size="sm" variant="outline-secondary" aria-label="Previous page" onClick={onPrev}><FaChevronLeft /></Button>
+              <Button size="sm" variant="outline-secondary" aria-label="Next page" onClick={onNext}><FaChevronRight /></Button>
             </ButtonGroup>
-            <span style={{ margin: '0 10px' }}>
+            <span className={viewer.pagenumber}>
               Page: {page} of {pages}
             </span>
-          </div>
+          </>
         )}
-        <div style={{ flex: 1 }}></div>
 
-        <Dropdown align="end">
-          <Dropdown.Toggle size="sm" variant="secondary">
+        {/* the menu is placed against the window, so the strip never cuts it */}
+        <Dropdown align="end" className={viewer.end}>
+          <Dropdown.Toggle size="sm" variant="secondary" aria-label="Download">
             <AiOutlineDownload />
           </Dropdown.Toggle>
-          <Dropdown.Menu>
+          <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
             <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
             <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown>
+      </div>
 
-      </Navbar>
-
-
-      {file && (
-        <div ref={parent} style={{height: "95%"}}>
-		  <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}>
-            <Page pageNumber={page} 
-							// width={ width } 
-							height={ height} 
-							renderAnnotationLayer={false} 
-							renderTextLayer={false}
-						/>
-          </Document>
-        </div>
-      )}
-    </>
+      <div ref={box} className={viewer.pagebox} data-testid="viewer-page">
+        <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}>
+          {room && (
+            <Page pageNumber={page}
+              width={pageWidth}
+              height={pageHeight}
+              onLoadSuccess={onPageLoad}
+              renderAnnotationLayer={false}
+              renderTextLayer={false}
+            />
+          )}
+        </Document>
+      </div>
+    </div>
   );
 }

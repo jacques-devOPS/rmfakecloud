@@ -1,31 +1,30 @@
-@import "../../theme.scss";
-
-.treeContainer {
-    height: 100%;
-
-    // the sidebar scrolls on its own (needed by the 25vh cap below 768 px, #79)
-    :global(.documents-tree) {
-        max-height: 100%;
-        overflow-y: auto;
-    }
-}
+@import "../../styles/settings";
 
 .selected {
     color: $action;
 }
 
-.stretch {
+// The parts of a folder and of the viewer: the top line (sidebar button, back arrow,
+// breadcrumb) and the folder's buttons. Each fits the width it is given: one line, names
+// cut with "…", no sideways scroll.
+.topline {
     display: flex;
-
-    flex: 1 1 0;
-
-    &.userid {
-        font-weight: bold;
-    }
+    align-items: center;
+    min-width: 0;
+    padding: .5rem 0;
 }
 
-.filedivider {
+// the folder's buttons: Create Folder, Upload (or Empty Trash), then the view switch
+.folderbar {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .5rem 0;
     border-bottom: 2px solid $foreground1;
+}
+
+.viewswitch {
+    margin-left: auto;
 }
 
 // the open folder fills its column, so a drop anywhere below the list lands in it
@@ -79,13 +78,31 @@
     min-width: 16em;
 }
 
-// a breadcrumb name: one line, cut with "…"
+// the breadcrumb: one line; the folders above give up their room first
+.crumbs {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+}
+
+// a breadcrumb name: cut with "…"
 .crumb {
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 20em;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    vertical-align: middle;
+
+    &.above {
+        flex-shrink: 100;
+        min-width: 2.5em;
+    }
+}
+
+.crumbsep {
+    flex: none;
 }
 
 // the document just viewed, back in its folder: an accent bar on the left, no change
@@ -100,3 +117,4 @@
     flex: 0 0 2.75rem;
     width: 2.75rem;
 }
+
