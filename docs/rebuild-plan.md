@@ -155,9 +155,9 @@ opens the drawer on a phone); the viewer's resize watcher is rewritten with the 
 sizing (#121). Decided by the maintainer after testing #125 on the phone: the action bar
 and column headers stay pinned at every width (option A); tables of records (Users,
 Integrations) become cards below 800 px (option A). Open after
-the review of #125, for the maintainer: (a) Screen Share's canvas lost the global height
-cap and now follows its own inline sizes (up to 600 px wide, no height cap); keep, or give
-it its own rule; (b) where scroll bars take room (classic scroll bars on a desktop), a
+the review of #125: (a) Screen Share's canvas lost the global height cap and now follows
+its own inline sizes (up to 600 px wide, no height cap); the maintainer asked for fit
+options in both the viewer and Screen Share instead: #126, with V1; (b) where scroll bars take room (classic scroll bars on a desktop), a
 full viewer toolbar gets a scroll bar about 15 px tall and the page moves down by that
 much; the browser tests cannot see it (their scroll bars take no room). Inputs: `docs/ui-styles-findings.md`
 (every `!important`, inline style, unstyled button and colour, with file:line), #76, #78,
