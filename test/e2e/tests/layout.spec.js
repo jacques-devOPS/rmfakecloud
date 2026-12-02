@@ -362,7 +362,8 @@ test("wide: the document just viewed is never hidden under the pinned bars", asy
 
 test("wide: the sidebar fits the longest folder name, once per page open", async ({ page }, info) => {
   test.skip(isPhone(info), "wide layout only");
-  await page.setViewportSize(WIDE[0]);
+  // the widest window: names left by other tests of this user stay below the 60 % limit
+  await page.setViewportSize(WIDE[1]);
   await login(page);
   const parent = n("S1 Fit");
   const long = n("S1 Fit a folder name that is longer than most");
@@ -377,7 +378,7 @@ test("wide: the sidebar fits the longest folder name, once per page open", async
   await expect(name).toBeVisible();
   expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const fit = (await sidebar(page).boundingBox()).width;
-  expect(fit).toBeLessThan(WIDE[0].width * 0.6);
+  expect(fit).toBeLessThan(WIDE[1].width * 0.6);
   const width = async () => (await sidebar(page).boundingBox()).width;
 
   // browsing does not change it: closing and opening folders, opening another folder, a
@@ -387,6 +388,7 @@ test("wide: the sidebar fits the longest folder name, once per page open", async
   expect(await width()).toBe(fit);
   await treeItem(page, "My Files").click();
   expect(await width()).toBe(fit);
+  await row(page, parent).getByText(parent).click();
   await createFolder(page, n("S1 Fit an even longer folder name, created while the page is open"));
   expect(await width()).toBe(fit);
 
