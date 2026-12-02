@@ -305,3 +305,36 @@ test("phone: Esc in the folder drawer closes the drawer, the document stays", as
   await expect(pageArea(page)).toBeVisible();
   await expect(page.getByTestId("folder-page")).toHaveCount(0);
 });
+
+test("loading: the text names the file's kind; every control is in place, off, the same height", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await login(page);
+  await inFolder(page, n("V1 Loading"));
+  const name = n("v1-loading");
+  await uploadPdf(page, name, pdfPages(3));
+  // hold the document back until the loading state is checked
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route("**/ui/api/documents/*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await row(page, name).getByText(name).click();
+  // "Loading PDF…" once a fresh upload reports its kind (#140); until then "document"
+  await expect(page.getByText(/^Loading (PDF|document)…$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await expect(pageBox(page)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "View", exact: true })).toBeDisabled();
+  const before = await page.getByTestId("viewer-toolbar").boundingBox();
+  release();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  // loaded: nothing moved, and every control is one height on one line
+  expect(await page.getByTestId("viewer-toolbar").boundingBox()).toEqual(before);
+  const boxes = await page.getByTestId("viewer-toolbar").evaluate((el) =>
+    [...el.querySelectorAll(".btn, .form-control, .input-group-text")].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { top: Math.round(r.top), height: Math.round(r.height) };
+    }));
+  expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
+  expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+});

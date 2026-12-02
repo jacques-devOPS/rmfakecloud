@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, ButtonGroup, Dropdown, Form } from "react-bootstrap";
+import { Button, ButtonGroup, Dropdown, Form, InputGroup } from "react-bootstrap";
 import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye } from "react-icons/bs";
@@ -25,7 +25,7 @@ function Choice({ checked, onClick, children }) {
 }
 
 // the page box: type a page number, Enter jumps; leaving it shows the page again
-function PageBox({ page, pages, onPage }) {
+function PageBox({ page, pages, onPage, disabled }) {
   const [draft, setDraft] = useState(String(page));
   useEffect(() => setDraft(String(page)), [page]);
   const go = () => {
@@ -39,7 +39,8 @@ function PageBox({ page, pages, onPage }) {
       className={viewer.pagebox_input}
       aria-label="Page"
       inputMode="numeric"
-      value={draft}
+      disabled={disabled}
+      value={disabled ? "–" : draft}
       onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
       onKeyDown={(e) => {
         if (e.key === "Enter") go();
@@ -55,7 +56,7 @@ function PageBox({ page, pages, onPage }) {
 }
 
 export default function ViewerToolbar({
-  page, pages, onPage, onPrev, onNext, canPrev, canNext,
+  loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
   fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
   onDownloadPdf, onDownloadRmdoc,
@@ -63,28 +64,25 @@ export default function ViewerToolbar({
   return (
     <div className={viewer.toolbar} data-testid="viewer-toolbar">
       <div className={viewer.strip} data-testid="viewer-strip">
-        {pages > 1 && (
-          <div className={viewer.group}>
-            <ButtonGroup aria-label="Pages">
-              <Button size="sm" variant="outline-secondary" aria-label="Previous page" title="Previous page (←)" onClick={onPrev} disabled={!canPrev}><FaChevronLeft /></Button>
-              <Button size="sm" variant="outline-secondary" aria-label="Next page" title="Next page (→)" onClick={onNext} disabled={!canNext}><FaChevronRight /></Button>
-            </ButtonGroup>
-            <PageBox page={page} pages={pages} onPage={onPage} />
-            <span className={viewer.pages}>/ {pages}</span>
-          </div>
-        )}
+        {/* one group: previous, next, the page box and "/ n", joined, one height */}
+        <InputGroup size="sm" className={viewer.pagesgroup} aria-label="Pages" role="group">
+          <Button variant="outline-secondary" aria-label="Previous page" title="Previous page (←)" onClick={onPrev} disabled={!loaded || !canPrev}><FaChevronLeft /></Button>
+          <Button variant="outline-secondary" aria-label="Next page" title="Next page (→)" onClick={onNext} disabled={!loaded || !canNext}><FaChevronRight /></Button>
+          <PageBox page={page} pages={pages} onPage={onPage} disabled={!loaded} />
+          <InputGroup.Text className={viewer.pages}>/ {loaded ? pages : "–"}</InputGroup.Text>
+        </InputGroup>
 
         <ButtonGroup aria-label="Zoom">
-          <Button size="sm" variant="outline-secondary" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={onZoomOut} disabled={!canZoomOut}><FaMinus /></Button>
-          <Button size="sm" variant="outline-secondary" className={viewer.percent} title="Back to the fit (Ctrl 0)" aria-label={`Zoom ${zoom ? percent(zoom) : ""}, back to the fit`} onClick={onRefit}>
-            {zoom ? percent(zoom) : "…"}
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={onZoomOut} disabled={!loaded || !canZoomOut}><FaMinus /></Button>
+          <Button size="sm" variant="outline-secondary" className={viewer.percent} title="Back to the fit (Ctrl 0)" aria-label={`Zoom ${zoom ? percent(zoom) : ""}, back to the fit`} onClick={onRefit} disabled={!loaded}>
+            {loaded && zoom ? percent(zoom) : "–"}
           </Button>
-          <Button size="sm" variant="outline-secondary" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={onZoomIn} disabled={!canZoomIn}><FaPlus /></Button>
+          <Button size="sm" variant="outline-secondary" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={onZoomIn} disabled={!loaded || !canZoomIn}><FaPlus /></Button>
         </ButtonGroup>
       </div>
 
       <Dropdown align="end">
-        <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="View" title="View">
+        <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="View" title="View" disabled={!loaded}>
           <BsEye /> <span className={viewer.label}>View</span>
         </Dropdown.Toggle>
         <Dropdown.Menu role="menu" aria-label="View">
@@ -111,7 +109,7 @@ export default function ViewerToolbar({
       </Dropdown>
 
       <Dropdown align="end" className={viewer.end}>
-        <Dropdown.Toggle size="sm" variant="secondary" aria-label="Download" title="Download">
+        <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="Download" title="Download">
           <AiOutlineDownload />
         </Dropdown.Toggle>
         <Dropdown.Menu>

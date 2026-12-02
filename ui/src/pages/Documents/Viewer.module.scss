@@ -53,21 +53,39 @@
   }
 }
 
-.group {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-  margin-right: .125rem;
+// One control size for the whole toolbar: every button, the page box and "/ n" are the
+// same height, set here only. Groups join their controls edge to edge.
+.toolbar {
+  --control-height: 2rem;
+
+  :global(.btn),
+  :global(.form-control),
+  :global(.input-group-text) {
+    height: var(--control-height);
+    min-height: var(--control-height);
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
 
-// the page number box: as wide as three digits; 16 px text, or iPhones zoom the whole
-// page when it gets the focus
-.pagebox_input {
-  width: 2.75em;
-  text-align: center;
-  font-size: 1rem;
-  padding-left: .25rem;
-  padding-right: .25rem;
+.pagesgroup {
+  flex-wrap: nowrap;
+  width: auto;
+
+  // the page number box: as wide as three digits (Bootstrap would stretch a field in a
+  // group); 16 px text, or iPhones zoom the whole page when it gets the focus
+  .pagebox_input {
+    flex: none;
+    width: 2.75em;
+    text-align: center;
+    font-size: 1rem;
+    padding-left: .25rem;
+    padding-right: .25rem;
+  }
 }
 
 .pages {
@@ -94,6 +112,12 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+}
+
+// the loading and error text, in the page area
+.status {
+  margin: 1rem;
+  color: $foreground2;
 }
 
 // export at the end of the toolbar

@@ -141,8 +141,13 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   `Viewer.module.scss`): `.viewer` column: top line, the toolbar
   (`data-testid="viewer-toolbar"`), then the body (react-pdf's `<Document>`): the
   thumbnails column when shown, beside the pages (`data-testid="viewer-page"`).
-  - Toolbar: the pages and zoom part (`data-testid="viewer-strip"`: previous, next, page
-    box, "/ n", −, %, +) scrolls sideways if it ever holds more than fits, with no visible
+  - Toolbar: one control height for every button, field and text cell, set once
+    (`--control-height` in `.toolbar`, `Viewer.module.scss`); the page controls are one
+    joined group (previous, next, page box, "/ n" as an `InputGroup.Text`). While the file
+    loads every control is in place and off, and the page area says "Loading notebook…",
+    "Loading PDF…" or "Loading EPUB…" from the item's `type` ("document" when unknown: a
+    fresh upload reports its name as its type, #140). The pages and zoom part
+    (`data-testid="viewer-strip"`: the page group, −, %, +) scrolls sideways if it ever holds more than fits, with no visible
     scroll bar, so the page never moves; the View menu (`role="menu"`: Fit and Layout
     groups, Rotate, Thumbnails) and the download menu sit outside it, so their menus open
     under their buttons (S1's `strategy: "fixed"` placed them at the window's edge;

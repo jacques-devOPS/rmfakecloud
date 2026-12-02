@@ -14,6 +14,8 @@ import viewer from "./Viewer.module.scss"
 import { saveBlob } from "../../common/download";
 import { pdfjs, Document } from "react-pdf";
 
+const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
+
 // fit and layout are kept in the browser; zoom, rotation and thumbnails are per document
 const KEY = "rmfakecloud.viewer";
 function loadView() {
@@ -60,6 +62,9 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
+
+  // what the file is, for the loading and error text (the server sends every kind as a PDF)
+  const kind = KINDS[file.data.type] || "document";
 
   // the document, and where we are in it
   const [pdf, setPdf] = useState(null);
@@ -162,7 +167,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       </div>
 
       <ViewerToolbar
-        page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
+        loaded={!!pdf} page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
         canPrev={hasPrev(view.layout, page)} canNext={hasNext(view.layout, page, pages)}
         zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
         canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
@@ -173,7 +178,9 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         onDownloadPdf={onDownloadPdf} onDownloadRmdoc={onDownloadRmdoc}
       />
 
-      <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}>
+      <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
+        loading={<p className={viewer.status}>Loading {kind}…</p>}
+        error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
         {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
         {pdf && (
           <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} manual={manual}

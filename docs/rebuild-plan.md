@@ -216,11 +216,17 @@ capped at 60 % of the page, where names are cut with "…".
 **Design approved by the maintainer on 2026-12-02** (toolbar option B of the mockups;
 Focus mode considered and declined). Built on branch `v1/viewer-toolbar`.
 
-**Revision after testing #135 (2026-12-02), awaiting approval:** the View menu goes;
-its choices become visible buttons in two bars, and a hide button is added. Where each
-piece sits is recorded below, because themes (#101) will move these pieces.
+**After testing #135 (2026-12-02):** a revision with visible grouped buttons in two bars
+and a hide button was drawn in several mockups; the maintainer kept the approved design
+(the short toolbar with the View menu). Two findings from that test are fixed in V1:
+every toolbar control has one height, set in one place, and "/ n" is a cell of the page
+group (not loose text); the loading text names the file's kind ("Loading notebook…"),
+with every control already in place and off, so nothing moves when the file arrives.
 
-#### Viewer pieces and their places
+The revision is kept below as a layout for future themes and layouts (#101): the pieces,
+their places, and the rules a layout must keep.
+
+#### Alternative layout for themes (not built): viewer pieces and their places
 
 | Piece | What it holds |
 |---|---|
@@ -254,6 +260,10 @@ Rules:
 - **For themes:** each group has a named place (grid area) and the places are set in one
   stylesheet. A theme moves a group to another bar or column, or leaves it out, by
   changing the places only; the groups themselves do not change.
+- **Other layouts drawn and declined in V1** (for themes to offer): one long strip
+  (option A); controls in a bottom bar on a phone, within thumb reach (option C);
+  floating controls over the page (option D); Focus mode, a button that hides the
+  toolbar and leaves a floating page counter (declined: "phone focus looks odd").
 
 - **User sees:** the top line (sidebar button, back arrow, breadcrumb) unchanged; one
   toolbar: previous / next, page box ("3 / 12", type a number), zoom − % + (% goes back
