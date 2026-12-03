@@ -90,6 +90,30 @@ test("no page scrolls sideways", async ({ page }, info) => {
   }
 });
 
+// pages whose content is short at these sizes: a page area that scrolls here means a
+// few pixels too many somewhere (Screen Share, found after S1)
+test("wide: a page that fits the window does not scroll", async ({ page }, info) => {
+  test.skip(isPhone(info), "wide layout only");
+  await login(page);
+  for (const size of WIDE) {
+    await resize(page, size);
+    for (const [path, ready] of [
+      ["/", page.getByRole("heading", { name: "Welcome to your own reMarkable Cloud!" })],
+      ["/documents", page.getByTestId("action-bar")],
+      ["/connect", page.locator("h1").filter({ hasText: /\S/ })],
+      ["/integrations", page.getByRole("heading", { name: "Integrations" })],
+      ["/profile", page.getByRole("heading", { name: "Reset password" })],
+      ["/screenshare", page.locator(".alert")],
+      // not /admin: the test server's user list (one user per browser and spec) is taller
+    ]) {
+      await page.goto(path);
+      await expect(ready.first()).toBeVisible();
+      const area = page.getByTestId("page");
+      expect(await area.evaluate((el) => el.scrollHeight <= el.clientHeight), `${path} at ${size.width}x${size.height}`).toBe(true);
+    }
+  }
+});
+
 test("a phone shows at least 8 items where the height allows, the selection bar pinned", async ({ page }, info) => {
   test.setTimeout(120000);
   await login(page);

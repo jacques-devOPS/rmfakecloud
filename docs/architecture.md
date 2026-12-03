@@ -269,7 +269,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 ## Web interface: layout, theme, icons
 
 - Navigation bar: `ui/src/components/Navigation.jsx`, react-bootstrap `Navbar`, build version next to the brand; layout in "Web UI styles and layout (S1)".
-- Screen Share's canvas assumes the bar's height (`topPad` in `ui/src/pages/ScreenShare/index.jsx`); a taller bar breaks it (#101, #102, #104). Its code is not changed by S1, but since the global canvas rule is gone its own inline sizes apply: up to 600 px wide, no height cap (the page scrolls).
+- Screen Share (`ui/src/pages/ScreenShare/index.jsx`, `ScreenShare.module.scss`): not in fullscreen, the page fills the page area as a column and the tablet's screen fits the box that is left, whole (`container-type: size`; the canvas's `max-width` / `max-height` in `cqw` / `cqh`, swapped when turned a quarter), so the page never scrolls for it. Fullscreen keeps its own sizes and still assumes the bar's height (`topPad`; #101, #102, #104). Fit options: #126. Test: `screenshare.spec.js` replaces WebRTC with a stand-in tablet that sends its opening message (screen size).
 - Documents page: folder sidebar and content; see "Web UI styles and layout (S1)".
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.

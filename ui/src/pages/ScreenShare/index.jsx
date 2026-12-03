@@ -4,6 +4,7 @@ import { Container, Alert, Spinner, Button } from "react-bootstrap";
 import { BsGearFill, BsFullscreenExit, BsArrowCounterclockwise, BsArrowClockwise } from "react-icons/bs";
 import pako from "pako";
 import constants from "../../common/constants";
+import styles from "./ScreenShare.module.scss";
 
 const MSG = {
   FRAMEBUFFER: 0,
@@ -510,7 +511,8 @@ export default function ScreenShare() {
 
 
   return (
-    <Container className="mt-4">
+    // the page fills the page area; the picture fits what is left, whole (ScreenShare.module.scss)
+    <Container className={styles.page}>
       {status === STATUS.ERROR && (
         <Alert variant="info">
           {errorMsg}
@@ -550,10 +552,10 @@ export default function ScreenShare() {
           paddingRight: controlsPosition === "right" ? 50 : 0,
         } : {
           display: status === STATUS.STREAMING ? "flex" : "none",
-          flexDirection: "column",
-          alignItems: "center",
         }}
+        className={poppedOut ? undefined : styles.stage}
       >
+        <div className={poppedOut ? styles.screenfull : styles.screen}>
         {(() => {
           const isRotated = ((manualRotation % 360) + 360) % 360 % 180 !== 0;
           const canvasStyle = {
@@ -573,15 +575,17 @@ export default function ScreenShare() {
               canvasStyle.maxHeight = `calc(100vh - ${topPad}px)`;
             }
             canvasStyle.width = "auto";
-          } else if (isRotated) {
-            canvasStyle.height = "70vh";
-            canvasStyle.width = "auto";
           } else {
-            canvasStyle.width = "100%";
-            canvasStyle.maxWidth = "min(600px, 100%)";
+            // fit the screen's box whole (cq units: the box's size); turned a quarter, the
+            // picture's width meets the box's height and the other way round
+            canvasStyle.width = "auto";
+            canvasStyle.height = "auto";
+            canvasStyle.maxWidth = isRotated ? "100cqh" : "100cqw";
+            canvasStyle.maxHeight = isRotated ? "100cqw" : "100cqh";
           }
           return <canvas ref={videoRef} style={canvasStyle} />;
         })()}
+        </div>
         <div
           id="pen-cursor"
           style={{

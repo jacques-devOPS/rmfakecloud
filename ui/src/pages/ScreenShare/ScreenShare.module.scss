@@ -1,0 +1,38 @@
+// Screen Share (index.jsx), not in fullscreen: the page fills the page area (Frame), the
+// messages and buttons take their room, and the tablet's screen fits what is left, whole,
+// so the page never scrolls for it. Fullscreen keeps its own sizes (index.jsx).
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 1.5rem;
+  padding-bottom: .5rem;
+
+  > * {
+    flex: none;
+  }
+}
+
+.page > .stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+}
+
+// the box the screen fits in: its size is what the picture's cq units measure
+.screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden; // turned a quarter, the picture's unturned box may be wider; it shows whole
+}
+
+// fullscreen: the box takes no part in the layout
+.screenfull {
+  display: contents;
+}

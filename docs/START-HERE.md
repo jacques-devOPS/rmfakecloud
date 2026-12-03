@@ -73,7 +73,8 @@ Rules gathered while working; they apply to every agent.
 | S1 Layout and stylesheet | Merged (#125), tested on a phone |
 | S1 follow-up: sidebar fits the folder names | Merged (#127), tested |
 | V1 Viewer toolbar | Merged (#135), tested |
-| Hover and focus, one look (#141) | **Open**: branch `ui/focus-accent` |
+| Hover and focus, one look (#141) | Merged (#142), tested |
+| Screen Share fits the page | **Open**: branch `ss/fit-page` |
 | V2–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
 Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
