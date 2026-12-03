@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden; // turned a quarter, the picture's unturned box may be wider; it shows whole
+  overflow: hidden; // turned a quarter, the picture's unturned box may not fit; it shows whole
 }
 
 // fullscreen: the box takes no part in the layout

@@ -556,35 +556,35 @@ export default function ScreenShare() {
         className={poppedOut ? undefined : styles.stage}
       >
         <div className={poppedOut ? styles.screenfull : styles.screen}>
-        {(() => {
-          const isRotated = ((manualRotation % 360) + 360) % 360 % 180 !== 0;
-          const canvasStyle = {
-            background: "#000",
-            borderRadius: poppedOut ? 0 : "4px",
-            transform: `rotate(${manualRotation}deg)`,
-            transition: "transform 0.3s ease",
-          };
-          if (poppedOut) {
-            const pad = controlsPosition === "right" ? 56 : 0;
-            const topPad = controlsPosition === "top" ? 48 : 0;
-            if (isRotated) {
-              canvasStyle.maxWidth = `calc(100vh - ${topPad}px)`;
-              canvasStyle.maxHeight = `calc(100vw - ${pad}px)`;
+          {(() => {
+            const isRotated = ((manualRotation % 360) + 360) % 360 % 180 !== 0;
+            const canvasStyle = {
+              background: "#000",
+              borderRadius: poppedOut ? 0 : "4px",
+              transform: `rotate(${manualRotation}deg)`,
+              transition: "transform 0.3s ease",
+            };
+            if (poppedOut) {
+              const pad = controlsPosition === "right" ? 56 : 0;
+              const topPad = controlsPosition === "top" ? 48 : 0;
+              if (isRotated) {
+                canvasStyle.maxWidth = `calc(100vh - ${topPad}px)`;
+                canvasStyle.maxHeight = `calc(100vw - ${pad}px)`;
+              } else {
+                canvasStyle.maxWidth = `calc(100vw - ${pad}px)`;
+                canvasStyle.maxHeight = `calc(100vh - ${topPad}px)`;
+              }
+              canvasStyle.width = "auto";
             } else {
-              canvasStyle.maxWidth = `calc(100vw - ${pad}px)`;
-              canvasStyle.maxHeight = `calc(100vh - ${topPad}px)`;
+              // fit the screen's box whole (cq units: the box's size); turned a quarter, the
+              // picture's width meets the box's height and the other way round
+              canvasStyle.width = "auto";
+              canvasStyle.height = "auto";
+              canvasStyle.maxWidth = isRotated ? "100cqh" : "100cqw";
+              canvasStyle.maxHeight = isRotated ? "100cqw" : "100cqh";
             }
-            canvasStyle.width = "auto";
-          } else {
-            // fit the screen's box whole (cq units: the box's size); turned a quarter, the
-            // picture's width meets the box's height and the other way round
-            canvasStyle.width = "auto";
-            canvasStyle.height = "auto";
-            canvasStyle.maxWidth = isRotated ? "100cqh" : "100cqw";
-            canvasStyle.maxHeight = isRotated ? "100cqw" : "100cqh";
-          }
-          return <canvas ref={videoRef} style={canvasStyle} />;
-        })()}
+            return <canvas ref={videoRef} style={canvasStyle} />;
+          })()}
         </div>
         <div
           id="pen-cursor"

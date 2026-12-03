@@ -103,8 +103,13 @@ test("the tablet's screen fits the page whole, upright and turned, at every size
       // the tablet's shape is kept (turned: width and height swap)
       const ratio = turn ? TABLET.height / TABLET.width : TABLET.width / TABLET.height;
       expect(Math.abs(b.width / b.height - ratio), at).toBeLessThan(0.02);
-      // it uses the room: it touches the box on one side at least
+      // whole, inside its box on all four sides (the box clips what sticks out), and using
+      // the room: it touches the box on one side at least
       const box = await page.locator("canvas").evaluate((el) => el.parentElement.getBoundingClientRect().toJSON());
+      expect(b.x, at).toBeGreaterThanOrEqual(box.x - 1);
+      expect(b.y, at).toBeGreaterThanOrEqual(box.y - 1);
+      expect(b.x + b.width, at).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(b.y + b.height, at).toBeLessThanOrEqual(box.y + box.height + 1);
       expect(Math.min(box.width - b.width, box.height - b.height), at).toBeLessThan(2);
 
       await page.getByTitle(turn ? "Rotate left" : "Rotate right").click();

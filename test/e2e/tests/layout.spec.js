@@ -91,7 +91,7 @@ test("no page scrolls sideways", async ({ page }, info) => {
 });
 
 // pages whose content is short at these sizes: a page area that scrolls here means a
-// few pixels too many somewhere (Screen Share, found after S1)
+// few pixels too many somewhere. Screen Share while streaming: screenshare.spec.js
 test("wide: a page that fits the window does not scroll", async ({ page }, info) => {
   test.skip(isPhone(info), "wide layout only");
   await login(page);
@@ -103,7 +103,7 @@ test("wide: a page that fits the window does not scroll", async ({ page }, info)
       ["/connect", page.locator("h1").filter({ hasText: /\S/ })],
       ["/integrations", page.getByRole("heading", { name: "Integrations" })],
       ["/profile", page.getByRole("heading", { name: "Reset password" })],
-      ["/screenshare", page.locator(".alert")],
+      // not /screenshare (only its waiting message without a tablet: screenshare.spec.js)
       // not /admin: the test server's user list (one user per browser and spec) is taller
     ]) {
       await page.goto(path);
