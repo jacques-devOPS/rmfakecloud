@@ -51,11 +51,21 @@ async function expectHover(page, control, { border = true, fill = true } = {}) {
   await page.mouse.move(0, 0);
 }
 
-// Keyboard focus: the accent ring
+// Keyboard focus: the accent ring. The control is reached with Tab from the control
+// before it (every browser shows keyboard focus then; focus set by a script may not show)
 async function expectKeyboardRing(page, control) {
   const accent = await themeColour(page, "--app-accent");
-  await page.keyboard.press("Shift"); // the last input is the keyboard: focus shows
-  await control.focus();
+  await control.evaluate((el) => {
+    const scope = el.closest(".modal") || document;
+    const tabbable = [...scope.querySelectorAll("button, input, select, textarea, a[href], [tabindex]")]
+      .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length);
+    const before = tabbable[tabbable.indexOf(el) - 1];
+    if (before) before.focus();
+    else if (scope !== document) scope.focus(); // a dialog: Tab from the dialog itself
+    else el.blur();
+  });
+  await page.keyboard.press("Tab");
+  await expect(control).toBeFocused();
   await expect.poll(() => style(control, "boxShadow")).toContain(accent);
 }
 
