@@ -146,7 +146,7 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
     onSelect(id);
   };
 
-  // Esc closes the drawer, and only the drawer (the viewer's Esc ignores a handled key)
+  // Esc closes the drawer, and only the drawer (the viewer leaves keys in the sidebar alone)
   const onKeyDown = (e) => {
     if (e.key !== "Escape" || !sidebar.drawer) return;
     e.preventDefault();

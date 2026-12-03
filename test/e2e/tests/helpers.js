@@ -8,6 +8,32 @@ const PDF = Buffer.from(
     "trailer<</Root 1 0 R>>\n%%EOF\n"
 );
 
+// a PDF of `count` pages, each `width` x `height` units, with a dark band whose width
+// grows with the page number (so pages can be told apart in the canvas)
+function pdfPages(count, width = 300, height = 400) {
+  const objs = ["<</Type/Catalog/Pages 2 0 R>>", ""];
+  const kids = [];
+  for (let i = 1; i <= count; i++) {
+    const draw = `0.2 g 20 20 ${Math.min(width - 40, 20 * i)} 40 re f`;
+    objs.push(`<</Length ${draw.length}>>stream\n${draw}\nendstream`);
+    const content = objs.length;
+    objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]/Contents ${content} 0 R>>`);
+    kids.push(`${objs.length} 0 R`);
+  }
+  objs[1] = `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${count}>>`;
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offsets) out += `${String(o).padStart(10, "0")} 00000 n \n`;
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out);
+}
+
 // one user per browser and spec file (see serve.sh): tests running at the same time
 // never share a library
 async function login(page) {
@@ -45,6 +71,12 @@ async function upload(page, ...names) {
   for (const n of names) await expect(row(page, n)).toBeVisible();
 }
 
+// one document from a PDF buffer (pdfPages)
+async function uploadPdf(page, name, buffer) {
+  await page.locator('input[type="file"]').setInputFiles([{ name: `${name}.pdf`, mimeType: "application/pdf", buffer }]);
+  await expect(row(page, name)).toBeVisible();
+}
+
 // a fresh folder for one test, opened: few items, so every row is on screen
 async function inFolder(page, name) {
   await createFolder(page, name);
@@ -76,4 +108,4 @@ function perTest() {
   });
 }
 
-module.exports = { PDF, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+module.exports = { PDF, pdfPages, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

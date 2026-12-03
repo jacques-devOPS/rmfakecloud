@@ -195,7 +195,7 @@ export default function DocumentList() {
     <div className={styles.documents} style={sidebar.width ? { "--sidebar-width": `${sidebar.width}px` } : undefined}>
       <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />
       <div className={styles.content} data-testid="content">
-        {selected && selected.isLeaf && <File file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
+        {selected && selected.isLeaf && <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
         {selected && !selected.isLeaf && <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
       </div>
     </div>

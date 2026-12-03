@@ -141,7 +141,7 @@ test("an .rmdoc already in the library is replaced when Overwrite is accepted", 
 
   // an .rmdoc keeps the document's id, so uploading it back is a conflict
   await row(page, n("l2-again")).getByText(n("l2-again")).click();
-  await page.locator(".dropdown-toggle.btn-sm").click();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByText("Download .rmdoc").click();
   const rmdoc = await (await download).path();

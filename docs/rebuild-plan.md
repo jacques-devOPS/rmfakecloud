@@ -213,17 +213,78 @@ capped at 60 % of the page, where names are cut with "…".
 
 ## V1 — Viewer toolbar
 
-- From S1 (#125): when the strip holds more controls than fit, no visible horizontal
-  scroll bar (maintainer's lean, 2026-12-02), so the page never moves; confirm in the V1
-  design. Fit options: #126.
+**Design approved by the maintainer on 2026-12-02** (toolbar option B of the mockups;
+Focus mode considered and declined). Built on branch `v1/viewer-toolbar`.
 
-- **User sees:** one toolbar: thumbnails, page box, zoom − % +, fit page / width, rotate,
-  layout (one page, continuous, two pages), properties, export. Ctrl/Cmd + − 0, arrows.
-- **Approach:** split into `ViewerToolbar`, `PageView` (single, spread, continuous with
-  only nearby pages drawn), `zoom.js` (pure functions, unit-tested). Fit computed once per
-  document in continuous and two-page layouts. Keyboard handled in one place that knows
-  which element has focus (no "dialog open" checks).
-- **Tests:** unit: zoom; browser: each control, layouts, keyboard.
+**After testing #135 (2026-12-02):** a revision with visible grouped buttons in two bars
+and a hide button was drawn in several mockups; the maintainer kept the approved design
+(the short toolbar with the View menu). Two findings from that test are fixed in V1:
+every toolbar control has one height, set in one place, and "/ n" is a cell of the page
+group (not loose text); the loading text names the file's kind ("Loading notebook…"),
+with every control already in place and off, so nothing moves when the file arrives.
+
+The revision is kept below as a layout for future themes and layouts (#101): the pieces,
+their places, and the rules a layout must keep.
+
+#### Alternative layout for themes (not built): viewer pieces and their places
+
+| Piece | What it holds |
+|---|---|
+| Top line | Sidebar button, hide button, back arrow, breadcrumb (always shown) |
+| Pages | ‹ › page box "/ n" (always shown, also when hidden) |
+| Zoom | − % + (% goes back to the fit) |
+| Fit | Whole page, width, height, 1:1 (tablet size, 100 % = real size) |
+| Export | Download menu (PDF, .rmdoc) |
+| Layout | One page, continuous, two pages |
+| Thumbnails | Side column of small pages, on / off |
+| Rotate | 90° left, 90° right |
+| Page area | The pages; takes all the room left |
+
+| Place | Desktop (800 px and wider) | Phone |
+|---|---|---|
+| Top bar | Pages, Zoom, Fit, then Export at the right end; group names above the buttons | Pages, Zoom, Export; no names |
+| Bottom bar (under the page) | Layout, Thumbnails, Rotate; group names under the buttons (mirror of the top) | Fit, Layout, Thumbnails, Rotate; no names |
+| Hidden (hide button on) | Pages only; no bottom bar | Pages only; no bottom bar |
+| Loading | Every control in place, off; text names the kind ("Loading notebook…") | Same |
+
+Rules:
+- **Shared columns (desktop):** the two bars share one set of columns. Layout starts at
+  the same x as Pages, Thumbnails as Zoom, Rotate as Fit. Each column is as wide as
+  the wider of its two groups; Export keeps the right end.
+- **One control:** every control (button, page box, "/ n", %) has the same height and
+  style. A group is controls joined edge to edge; text inside a group ("/ 28") is a cell
+  of the group, never loose text.
+- **The choice in use** (fit, layout, thumbnails on) is highlighted.
+- **Hide button:** at every width, kept after a reload and between documents, like the
+  sidebar button.
+- **For themes:** each group has a named place (grid area) and the places are set in one
+  stylesheet. A theme moves a group to another bar or column, or leaves it out, by
+  changing the places only; the groups themselves do not change.
+- **Other layouts drawn and declined in V1** (for themes to offer): one long strip
+  (option A); controls in a bottom bar on a phone, within thumb reach (option C);
+  floating controls over the page (option D); Focus mode, a button that hides the
+  toolbar and leaves a floating page counter (declined: "phone focus looks odd").
+
+- **User sees:** the top line (sidebar button, back arrow, breadcrumb) unchanged; one
+  toolbar: previous / next, page box ("3 / 12", type a number), zoom − % + (% goes back
+  to the fit), a View menu, then export at the end. View menu: Fit (whole page, width,
+  height, tablet size 100 %), Layout (one page, continuous, two pages), Rotate,
+  Thumbnails (a side column of small pages; a click jumps). 100 % is the page's real size
+  (as in PDF readers), so a notebook page shows about as big as on the tablet (settled in
+  the review of #135: the first build drew one PDF point as one pixel, about three
+  quarters of the real size). Fit and layout are kept in the
+  browser. Keys: Ctrl/Cmd + − zoom, Ctrl/Cmd 0 fits, arrows turn pages, Esc back to the
+  folder; a key typed in a field belongs to the field. Same toolbar at every width; it
+  fits a phone, and if it ever overflows it scrolls with no visible scroll bar (decided
+  in S1), so the page never moves.
+- **Not in V1:** properties (V2); Screen Share fit options (#126, a small step after
+  V1, reusing `zoom.js`); Focus mode (declined).
+- **Approach:** `File.jsx` split into `ViewerToolbar`, `PageView` (one page, two pages,
+  continuous with only nearby pages drawn) and `zoom.js` (pure functions, unit-tested).
+  Fit computed once per document in continuous and two-page layouts. Keyboard in one
+  place that decides by where the focus is (no "dialog open" checks).
+- **Tests:** unit: zoom and fit; browser: each control, the layouts, the keys, the
+  thumbnails, at a phone size and a desktop size.
 
 ## V2 — Properties panel
 
