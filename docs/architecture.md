@@ -85,14 +85,22 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   the font and a `canvas { max-width: 100% }`, last):
   | File | Holds |
   |---|---|
-  | `ui/src/styles/settings.scss` | Colours (`theme.scss`) and Bootstrap's settings: breakpoint, dark colours, focused and disabled fields. Emits no CSS; any stylesheet imports it |
-  | `ui/src/App.scss` | Base: Bootstrap, the colours of Bootstrap's buttons and menus, plain elements. Imported first, in `index.jsx`, so every component stylesheet comes after it and wins at equal specificity (before S1 it came after them, which is why 14 rules needed `!important`) |
+  | `ui/src/styles/settings.scss` | Colours (`theme.scss`) and Bootstrap's settings: breakpoint, dark colours, disabled fields. Emits no CSS; any stylesheet imports it |
+  | `ui/src/App.scss` | Base: Bootstrap, the theme's variables, hover and focus of every button and field, the colours of Bootstrap's buttons and menus, plain elements. Imported first, in `index.jsx`, so every component stylesheet comes after it and wins at equal specificity (before S1 it came after them, which is why 14 rules needed `!important`) |
   | `ui/src/Frame.module.scss` | App frame (`App.jsx`): top bar, then the page area, which scrolls when a page is taller than the window (#78) |
   | `ui/src/components/Navigation.module.scss` | Top bar |
   | `ui/src/pages/Documents/Layout.module.scss` | Documents page: sidebar (column or drawer), its edge, the content area |
   | `ui/src/pages/Documents/Documents.module.scss` | Parts of a folder and of the viewer: top line, breadcrumb, folder buttons, action bar, marks |
   | `ui/src/pages/Documents/FileList.scss`, `Tree.scss`, `Viewer.module.scss` | The list and grid, the sidebar's rows, the viewer |
   | `ui/src/pages/Connect/Connect.module.scss` | Connect page |
+- Hover and focus (#141): one look for every button and field, from the theme. `theme.scss`
+  has `$accent`, `$hover-fill` and `$focus-ring-width`; `App.scss` writes them out as
+  `--app-accent`, `--app-hover-fill`, `--app-focus-ring` and sets, for `.btn`, the
+  hover fill and accent border and the focus ring (Bootstrap's own button variables), and
+  for `.form-control`, `.form-select`, `.form-check-input` the same on `:hover` and
+  `:focus`. Buttons show the ring for the keyboard (`:focus-visible`), fields while they
+  take typing. A theme changes the three variables only. Bootstrap fades border colours
+  over 0.15 s; tests poll for the final colour.
 - No `!important` in the app's stylesheets. Bootstrap is changed through its settings
   (Sass variables) or, for buttons, its CSS variables (`App.scss`), not overridden.
 - Frame (`App.jsx`): `.app` column of the full height; `.page` (`data-testid="page"`)

@@ -9,6 +9,11 @@
     // the layout's breakpoint, for scripts (common/layout.js)
     --layout-wide: #{map-get($grid-breakpoints, md)};
 
+    // hover and focus, from the theme (theme.scss): a theme changes these only
+    --app-accent: #{$accent};
+    --app-hover-fill: #{$hover-fill};
+    --app-focus-ring: 0 0 0 #{$focus-ring-width} var(--app-accent);
+
     .dropdown-item {
         --bs-dropdown-link-hover-bg: #{$background2};
         --bs-dropdown-link-active-bg: #{$action};
@@ -64,6 +69,36 @@
     &:disabled, &.disabled, fieldset:disabled & {
         --bs-btn-disabled-color: #{$foreground2};
         --bs-btn-disabled-bg: #{$background2};
+    }
+}
+
+// Hover and focus: one look for every button and field, from the variables above (#141).
+// Hover: a grey fill and an accent border. Focus: an accent border and ring, drawn above
+// the neighbours in a group (Bootstrap raises a focused control). Buttons show the ring
+// for the keyboard (:focus-visible), fields whenever they take typing (:focus).
+.btn {
+    --bs-btn-hover-bg: var(--app-hover-fill);
+    --bs-btn-hover-border-color: var(--app-accent);
+    --bs-btn-focus-box-shadow: var(--app-focus-ring);
+}
+
+.form-control,
+.form-select,
+.form-check-input {
+    &:hover:not(:disabled) {
+        border-color: var(--app-accent);
+    }
+
+    &:focus {
+        border-color: var(--app-accent);
+        box-shadow: var(--app-focus-ring);
+    }
+}
+
+.form-control,
+.form-select {
+    &:hover:not(:disabled):not(:focus) {
+        background-color: var(--app-hover-fill);
     }
 }
 
