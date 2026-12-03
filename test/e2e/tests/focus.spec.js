@@ -109,6 +109,17 @@ test("viewer: the page box and the controls around it", async ({ page }) => {
   await expect.poll(() => borders(box)).toEqual([accent, accent, accent, accent]);
   await expect.poll(() => style(box, "boxShadow")).toContain(accent);
   expect(await onEdges(page, box)).toEqual([true, true]);
+  // the whole ring fits inside the toolbar's scrolling part (which clips what sticks out)
+  const ring = await box.evaluate((el) => {
+    const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-focus-ring-width"));
+    const r = el.getBoundingClientRect();
+    const strip = el.closest("[data-testid=viewer-strip]");
+    const s = strip.getBoundingClientRect();
+    const st = getComputedStyle(strip);
+    const clip = { top: s.top + parseFloat(st.borderTopWidth), bottom: s.bottom - parseFloat(st.borderBottomWidth) };
+    return { above: r.top - w >= clip.top - 0.5, below: r.bottom + w <= clip.bottom + 0.5 };
+  });
+  expect(ring).toEqual({ above: true, below: true });
 
   await expectKeyboardRing(page, page.getByRole("button", { name: "Zoom out" }));
   await expectNoRingOnClick(page, page.getByRole("button", { name: "Zoom out" }));
