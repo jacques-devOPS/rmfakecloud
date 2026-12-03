@@ -1,7 +1,7 @@
 @import "../../styles/settings";
 
 .selected {
-    color: $action;
+    color: var(--app-accent);
 }
 
 // The parts of a folder and of the viewer: the top line (sidebar button, back arrow,
@@ -41,9 +41,9 @@
 
 // a folder (row, grid item, sidebar folder or the folder page) a drag is over
 :global(.drop-over) {
-    outline: 2px dashed $action;
+    outline: 2px dashed var(--app-accent);
     outline-offset: -2px;
-    background-color: rgba($action, .12);
+    background-color: color-mix(in srgb, var(--app-accent) 12%, transparent);
 }
 
 // selection bar above the list: select all, then the actions for the selection
@@ -72,9 +72,10 @@
     cursor: pointer;
 }
 
+// the list's and grid's checkboxes: Bootstrap's checkbox, as Select all (one look, #141),
+// centred in their cell
 :global(.filelist-checkbox) {
-    width: 1.1em;
-    height: 1.1em;
+    margin-top: 0;
     cursor: pointer;
 }
 
@@ -115,7 +116,7 @@
 // the document just viewed, back in its folder: an accent bar on the left, no change
 // of size (list row or grid item)
 :global([data-last-viewed]) {
-    box-shadow: inset 3px 0 0 $action;
+    box-shadow: inset 3px 0 0 var(--app-accent);
 }
 
 // the place of the viewer's back arrow, kept empty in a folder so the breadcrumb starts

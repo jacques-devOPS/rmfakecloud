@@ -98,7 +98,7 @@ export default function FileListViewer({ top, head, listStyle, files, onSelect, 
                 aria-label={`Select ${row.original.data.name}`}
                 checked={selectedIds.includes(row.original.id)}
                 readOnly
-                className="filelist-checkbox"
+                className="form-check-input filelist-checkbox"
               />
             </div>
           );
@@ -176,7 +176,7 @@ export default function FileListViewer({ top, head, listStyle, files, onSelect, 
         checked={selectedIds.includes(file.id)}
         onClick={e => e.stopPropagation()}
         onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
+        className="form-check-input filelist-checkbox"
       />
       <div className={`filegrid-checkbox-spacer ${file.isLeaf ? "fileicon" : ""}`} onClick={() => onClickItem(file)}>
         <FileIcon file={file.data} />

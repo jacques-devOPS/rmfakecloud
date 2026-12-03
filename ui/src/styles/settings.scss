@@ -20,9 +20,7 @@ $body-tertiary-bg-dark: $background1;
 $border-color-dark: $foreground2;
 $code-color-dark: $action;
 
-// focused text fields: accent border, no glow
-$input-focus-border-color: $action;
-$input-focus-box-shadow: none;
+// hover and focus of buttons and fields: App.scss, from the theme's variables (#141)
 
 // disabled buttons and fields (button colours: App.scss, Bootstrap sets them per variant)
 $btn-disabled-opacity: .7;

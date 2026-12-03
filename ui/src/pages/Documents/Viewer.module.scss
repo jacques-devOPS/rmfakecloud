@@ -35,6 +35,10 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  // a box that scrolls also clips what sticks out of it: room on every side for the focus
+  // ring (App.scss), taken back by the margin, so nothing moves
+  padding: var(--app-focus-ring-width);
+  margin: calc(-1 * var(--app-focus-ring-width));
 
   &::-webkit-scrollbar {
     display: none;
@@ -168,7 +172,17 @@
   font-size: .8em;
 
   &[aria-current] {
-    border-color: $action;
+    border-color: var(--app-accent);
+  }
+
+  // hover and focus like every button (App.scss, #141)
+  &:hover {
+    background-color: var(--app-hover-fill);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
   }
 
   span {
