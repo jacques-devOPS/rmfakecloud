@@ -10,13 +10,13 @@
     --layout-wide: #{map-get($grid-breakpoints, md)};
 
     // hover and focus, from the theme (theme.scss): a theme changes these only
-    --app-accent: #{$accent};
-    --app-hover-fill: #{$hover-fill};
-    --app-focus-ring: 0 0 0 #{$focus-ring-width} var(--app-accent);
+    --app-accent: #{$app-accent};
+    --app-hover-fill: #{$app-hover-fill};
+    --app-focus-ring-width: #{$app-focus-ring-width};
 
     .dropdown-item {
         --bs-dropdown-link-hover-bg: #{$background2};
-        --bs-dropdown-link-active-bg: #{$action};
+        --bs-dropdown-link-active-bg: var(--app-accent);
     }
 
     .btn-outline-secondary {
@@ -29,16 +29,11 @@
         --bs-btn-color: #{$background1};
         --bs-btn-border-color: #{$foreground2};
 
-        --bs-btn-hover-bg: #{$action};
-        --bs-btn-hover-color: #{$foreground2};
-        --bs-btn-hover-border-color: #{$action};
-
-        --bs-btn-active-bg: #{$action};
+        --bs-btn-active-bg: var(--app-accent);
         --bs-btn-active-color: #{$background2};
-        --bs-btn-active-border-color: #{$action};
+        --bs-btn-active-border-color: var(--app-accent);
 
         --bs-btn-active-shadow: none;
-        --bs-btn-focus-shadow-rgb: none; // #{$action-rgb};
     }
 
     .btn-danger {
@@ -46,20 +41,11 @@
         --bs-btn-color: #{$foreground2};
         --bs-btn-border-color: #{$reject};
 
-        --bs-btn-hover-bg: #{$reject};
-        --bs-btn-hover-color: #{$foreground2};
-        --bs-btn-hover-border-color: #{$reject};
-
         --bs-btn-active-bg: #{$reject};
         --bs-btn-active-color: #{$background2};
         --bs-btn-active-border-color: #{$reject};
 
         --bs-btn-active-shadow: none;
-        --bs-btn-focus-shadow-rgb: none; // #{$action-rgb};
-
-        &:hover, &:focus {
-            opacity: 0.7;
-        }
     }
 }
 
@@ -73,13 +59,54 @@
 }
 
 // Hover and focus: one look for every button and field, from the variables above (#141).
-// Hover: a grey fill and an accent border. Focus: an accent border and ring, drawn above
-// the neighbours in a group (Bootstrap raises a focused control). Buttons show the ring
-// for the keyboard (:focus-visible), fields whenever they take typing (:focus).
+// Hover: the control keeps its own colours, lightened by the hover fill laid over them,
+// with an accent border. Focus: an accent ring (and border on fields), drawn above the
+// neighbours in a group. Buttons and checkboxes show the ring for the keyboard
+// (:focus-visible); text fields whenever they take typing (:focus).
+$app-ring: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
+$app-fill: linear-gradient(var(--app-hover-fill), var(--app-hover-fill));
+
 .btn {
-    --bs-btn-hover-bg: var(--app-hover-fill);
+    --bs-btn-hover-bg: var(--bs-btn-bg);
+    --bs-btn-hover-color: var(--bs-btn-color);
     --bs-btn-hover-border-color: var(--app-accent);
-    --bs-btn-focus-box-shadow: var(--app-focus-ring);
+    --bs-btn-focus-box-shadow: #{$app-ring};
+
+    &:hover {
+        background-image: $app-fill;
+    }
+}
+
+// toggle buttons (grid / list): Bootstrap puts their resting colours back on hover
+.btn-check + .btn:hover {
+    border-color: var(--app-accent);
+    background-image: $app-fill;
+}
+
+// buttons outside .btn: close buttons, the top bar's menu button, the viewer's
+// thumbnails; menu items
+.btn-close,
+.navbar-toggler {
+    &:hover {
+        background-color: var(--app-hover-fill);
+    }
+
+    &:focus {
+        box-shadow: none;
+    }
+
+    &:focus-visible {
+        box-shadow: $app-ring;
+    }
+}
+
+.navbar-toggler:hover {
+    border-color: var(--app-accent);
+}
+
+.dropdown-item:focus-visible {
+    outline: none;
+    box-shadow: inset $app-ring;
 }
 
 .form-control,
@@ -88,11 +115,6 @@
     &:hover:not(:disabled) {
         border-color: var(--app-accent);
     }
-
-    &:focus {
-        border-color: var(--app-accent);
-        box-shadow: var(--app-focus-ring);
-    }
 }
 
 .form-control,
@@ -100,6 +122,35 @@
     &:hover:not(:disabled):not(:focus) {
         background-color: var(--app-hover-fill);
     }
+
+    &:focus {
+        border-color: var(--app-accent);
+        box-shadow: $app-ring;
+    }
+}
+
+.form-check-input {
+    &:focus {
+        border-color: var(--app-accent);
+        box-shadow: none;
+    }
+
+    &:focus-visible {
+        box-shadow: $app-ring;
+    }
+
+    &:checked,
+    &:indeterminate {
+        background-color: var(--app-accent);
+        border-color: var(--app-accent);
+    }
+}
+
+// In a group, the hovered control is drawn above its neighbours, so its whole accent
+// border shows (a focused one stays above it: Bootstrap gives it 5)
+.input-group > :hover,
+.btn-group > .btn:hover {
+    z-index: 4;
 }
 
 .card input {

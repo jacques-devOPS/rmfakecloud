@@ -168,7 +168,17 @@
   font-size: .8em;
 
   &[aria-current] {
-    border-color: $action;
+    border-color: var(--app-accent);
+  }
+
+  // hover and focus like every button (App.scss, #141)
+  &:hover {
+    background-color: var(--app-hover-fill);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
   }
 
   span {

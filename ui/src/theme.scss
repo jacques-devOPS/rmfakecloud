@@ -12,8 +12,8 @@ $accept: #00e676;
 $reject: #ff1744;
 
 // Hover and focus: one look for every button and field (#141). App.scss writes these
-// out as CSS variables (--app-accent, --app-hover-fill, --app-focus-ring); a theme
-// changes the look by changing them.
-$accent: $action;
-$hover-fill: rgba(255, 255, 255, .12);
-$focus-ring-width: 2px;
+// out as CSS variables (--app-accent, --app-hover-fill, --app-focus-ring-width); a theme
+// changes the look by changing them. Named app-*: Bootstrap has settings of its own.
+$app-accent: $action;
+$app-hover-fill: rgba(255, 255, 255, .12);
+$app-focus-ring-width: 2px;

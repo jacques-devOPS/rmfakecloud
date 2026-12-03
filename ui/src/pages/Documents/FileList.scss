@@ -81,7 +81,7 @@
       cursor: pointer;
 
       &:hover {
-        color: $action;
+        color: var(--app-accent);
       }
     }
 

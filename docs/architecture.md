@@ -93,14 +93,28 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   | `ui/src/pages/Documents/Documents.module.scss` | Parts of a folder and of the viewer: top line, breadcrumb, folder buttons, action bar, marks |
   | `ui/src/pages/Documents/FileList.scss`, `Tree.scss`, `Viewer.module.scss` | The list and grid, the sidebar's rows, the viewer |
   | `ui/src/pages/Connect/Connect.module.scss` | Connect page |
-- Hover and focus (#141): one look for every button and field, from the theme. `theme.scss`
-  has `$accent`, `$hover-fill` and `$focus-ring-width`; `App.scss` writes them out as
-  `--app-accent`, `--app-hover-fill`, `--app-focus-ring` and sets, for `.btn`, the
-  hover fill and accent border and the focus ring (Bootstrap's own button variables), and
-  for `.form-control`, `.form-select`, `.form-check-input` the same on `:hover` and
-  `:focus`. Buttons show the ring for the keyboard (`:focus-visible`), fields while they
-  take typing. A theme changes the three variables only. Bootstrap fades border colours
-  over 0.15 s; tests poll for the final colour.
+- Hover and focus (#141): one look for every button and field, from the theme.
+  `theme.scss` has `$app-accent`, `$app-hover-fill`, `$app-focus-ring-width` (named `app-*`:
+  Bootstrap has settings of its own); `App.scss` writes them as `--app-accent`,
+  `--app-hover-fill`, `--app-focus-ring-width`, and the ring is built where it is used, so
+  a theme may set the accent on part of the page. A theme changes these three only.
+  - Hover: a control keeps its own colours and text colour, with the hover fill laid
+    over it (`background-image`), and an accent border; in a group (`.input-group`,
+    `.btn-group`) the hovered control is drawn above its neighbours (`z-index` 4; a
+    focused one stays above at 5). Covers every `.btn` variant (Bootstrap's hover
+    variables), toggle buttons (`.btn-check + .btn`), `.btn-close`, the top bar's
+    `.navbar-toggler`, the viewer's thumbnails, and fields (`.form-control`,
+    `.form-select`: fill and border; `.form-check-input`: border).
+  - Focus: an accent ring. Buttons, close buttons, the menu button, menu items (inset),
+    thumbnails and checkboxes show it for the keyboard (`:focus-visible`); text fields
+    while they take typing (`:focus`), with an accent border.
+  - Checked and partly checked checkboxes are the accent. The list's and grid's
+    checkboxes are Bootstrap checkboxes (`form-check-input`), like Select all.
+  - Other accent uses read `--app-accent` too: the selected menu item, the sorted column
+    header on hover, the drop target, the last-viewed mark, the sidebar's edge. Bootstrap's
+    code colour stays a Sass setting (`settings.scss`).
+  - Bootstrap fades borders and rings over 0.15 s: tests poll for the final colour, or
+    wait for the control's animations to finish before checking that a ring is absent.
 - No `!important` in the app's stylesheets. Bootstrap is changed through its settings
   (Sass variables) or, for buttons, its CSS variables (`App.scss`), not overridden.
 - Frame (`App.jsx`): `.app` column of the full height; `.page` (`data-testid="page"`)

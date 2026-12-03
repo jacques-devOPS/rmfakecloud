@@ -21,8 +21,9 @@ working whatever the theme does: with no sidebar, folders are still reached thro
 breadcrumb and the list, and drops still work on the list and the folder page.
 
 Hover and focus (#141): one look for every button and field, from three theme variables
-(`--app-accent`, `--app-hover-fill`, `--app-focus-ring`; `docs/architecture.md`). The
-first colours a theme can change in one place; the rest of finding 4 stays for #101.
+(`--app-accent`, `--app-hover-fill`, `--app-focus-ring-width`; `docs/architecture.md`).
+Every use of the accent now reads `--app-accent`. The first colours a theme can change in
+one place; the rest of finding 4 stays for #101.
 
 Viewer (V1 revision): its controls are groups with named places in two bars; the table
 of pieces and places, and the rule that a theme only changes the places, is in

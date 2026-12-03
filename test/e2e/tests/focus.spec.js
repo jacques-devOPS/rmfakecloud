@@ -1,6 +1,8 @@
 // #141: one hover and focus look for every button and field, from the theme's variables
-// (--app-accent, --app-hover-fill, --app-focus-ring): hover = grey fill and accent border,
-// focus = accent border and ring, whole, above the neighbours in a group.
+// (--app-accent, --app-hover-fill, --app-focus-ring-width).
+// Hover: the control keeps its colours and text colour, lightened by the hover fill, with
+// an accent border, drawn above its neighbours in a group. Focus: an accent ring, whole;
+// buttons and checkboxes only for the keyboard, text fields while they take typing.
 const { test, expect } = require("@playwright/test");
 
 const { login, row, inFolder, uploadPdf, pdfPages, n, perTest } = require("./helpers");
@@ -24,6 +26,48 @@ const borders = (locator) => locator.evaluate((el) => {
   const c = getComputedStyle(el);
   return [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor];
 });
+// the element drawn at a point on the control's left and right edge
+const onEdges = (page, locator) => locator.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  const at = (x) => document.elementFromPoint(x, r.top + r.height / 2);
+  return [at(r.left + 0.5) === el || el.contains(at(r.left + 0.5)), at(r.right - 0.5) === el || el.contains(at(r.right - 0.5))];
+});
+
+// Hover: accent border (if the control has one), the fill laid over it (not on a
+// checkbox: its box is its check mark), its text colour unchanged (readable on any
+// background), and drawn above its neighbours
+async function expectHover(page, control, { border = true, fill = true } = {}) {
+  const accent = await themeColour(page, "--app-accent");
+  await page.mouse.move(0, 0);
+  const colour = await style(control, "color");
+  await control.hover();
+  if (border) await expect.poll(() => borders(control)).toEqual([accent, accent, accent, accent]);
+  if (fill) await expect.poll(async () => {
+    const [image, bg] = [await style(control, "backgroundImage"), await style(control, "backgroundColor")];
+    return image.includes("gradient") || bg === (await themeColour(page, "--app-hover-fill"));
+  }, { message: `hover fill on ${control}` }).toBe(true);
+  expect(await style(control, "color")).toBe(colour);
+  expect(await onEdges(page, control), `drawn on top: ${control}`).toEqual([true, true]);
+  await page.mouse.move(0, 0);
+}
+
+// Keyboard focus: the accent ring
+async function expectKeyboardRing(page, control) {
+  const accent = await themeColour(page, "--app-accent");
+  await page.keyboard.press("Shift"); // the last input is the keyboard: focus shows
+  await control.focus();
+  await expect.poll(() => style(control, "boxShadow")).toContain(accent);
+}
+
+// A mouse click on a button or checkbox: no ring
+async function expectNoRingOnClick(page, control) {
+  const accent = await themeColour(page, "--app-accent");
+  await control.evaluate((el) => el.blur()); // not focused yet: a click is what focuses it
+  await control.click();
+  // let any fade finish (Bootstrap fades the ring over 0.15 s), then look
+  await control.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  expect(await style(control, "boxShadow")).not.toContain(accent);
+}
 
 async function openViewer(page) {
   await login(page);
@@ -34,62 +78,102 @@ async function openViewer(page) {
   await expect(page.getByTestId("viewer-page").locator("canvas")).toBeVisible();
 }
 
-test("viewer: the page box's focus is the accent, whole, above its neighbours; hover matches", async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  test.skip(info.project.name.startsWith("phone_"), "desktop pointer");
   await page.setViewportSize({ width: 1300, height: 800 });
+});
+
+test("viewer: the page box and the controls around it", async ({ page }) => {
   await openViewer(page);
   const accent = await themeColour(page, "--app-accent");
-  const fill = await themeColour(page, "--app-hover-fill");
   const box = page.getByRole("textbox", { name: "Page" });
 
-  // hover: grey fill and accent border, like the buttons next to it
-  await box.hover();
-  await expect.poll(() => borders(box)).toEqual([accent, accent, accent, accent]);
-  await expect.poll(() => style(box, "backgroundColor")).toBe(fill);
-  const next = page.getByRole("button", { name: "Next page" });
-  await next.hover();
-  await expect.poll(() => style(next, "borderTopColor")).toBe(accent);
-  await expect.poll(() => style(next, "backgroundColor")).toBe(fill);
+  await expectHover(page, box);
+  await expectHover(page, page.getByRole("button", { name: "Next page" }));
+  await expectHover(page, page.getByRole("button", { name: "Zoom in" }));
+  await expectHover(page, page.getByRole("button", { name: "View", exact: true }));
 
-  // focus: accent on all four sides, with the ring, drawn over the "/ n" cell next to it
+  // focus while typing: accent on all four sides, the ring, drawn over both neighbours
   await box.click();
   await page.mouse.move(0, 0);
   await expect.poll(() => borders(box)).toEqual([accent, accent, accent, accent]);
-  expect(await style(box, "boxShadow")).toContain(accent);
-  const b = await box.boundingBox();
-  const onTop = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label"), [b.x + b.width - 0.5, b.y + b.height / 2]);
-  expect(onTop).toBe("Page");
+  await expect.poll(() => style(box, "boxShadow")).toContain(accent);
+  expect(await onEdges(page, box)).toEqual([true, true]);
+
+  await expectKeyboardRing(page, page.getByRole("button", { name: "Zoom out" }));
+  await expectNoRingOnClick(page, page.getByRole("button", { name: "Zoom out" }));
+
+  // a menu item with the keyboard
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.keyboard.press("ArrowDown");
+  const item = page.locator(".dropdown-item:focus");
+  await expect.poll(() => style(item, "boxShadow")).toContain(accent);
+  await page.keyboard.press("Escape");
+
+  // thumbnails
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Thumbnails" }).click();
+  const thumb = page.getByTestId("viewer-thumbnails").getByRole("button", { name: "Page 2" });
+  await expectHover(page, thumb, { border: false });
+  await expectKeyboardRing(page, thumb);
 });
 
-test("buttons: the keyboard focus ring is the accent; a theme changes it in one place", async ({ page }) => {
-  await page.setViewportSize({ width: 1300, height: 800 });
-  await openViewer(page);
-  const accent = await themeColour(page, "--app-accent");
-  const zoomOut = page.getByRole("button", { name: "Zoom out" });
-  await page.getByRole("textbox", { name: "Page" }).focus();
-  await page.keyboard.press("Tab"); // the keyboard: the next control, Zoom out
-  await expect(zoomOut).toBeFocused();
-  await expect.poll(() => style(zoomOut, "boxShadow")).toContain(accent);
-
-  // a theme sets another accent: the ring follows, nothing else to change
-  await page.evaluate(() => document.documentElement.style.setProperty("--app-accent", "rgb(0, 128, 255)"));
-  await expect.poll(() => style(zoomOut, "boxShadow")).toContain("rgb(0, 128, 255)");
-});
-
-test("other fields: sidebar search and the Create Folder dialog have the same focus", async ({ page }) => {
-  await page.setViewportSize({ width: 1300, height: 800 });
+test("library: buttons, toggles, checkboxes, the sidebar search and a dialog", async ({ page }) => {
   await login(page);
+  await inFolder(page, n("Focus lib"));
+  await uploadPdf(page, n("focus-lib-doc"), pdfPages(1));
   const accent = await themeColour(page, "--app-accent");
 
+  await expectHover(page, page.getByRole("button", { name: "Create Folder" }));
+  await expectHover(page, page.getByRole("button", { name: "Folders", exact: true }));
+  await expectHover(page, page.locator('label[for="grid"]')); // a toggle (btn-check)
+  await expectKeyboardRing(page, page.getByRole("button", { name: "Create Folder" }));
+
+  // checkboxes: the list's and Select all, one look; a click shows no ring; checked = accent
+  const box = row(page, n("focus-lib-doc")).locator('input[type="checkbox"]');
+  await expectHover(page, box, { fill: false });
+  await expectNoRingOnClick(page, box);
+  await expect.poll(() => style(box, "backgroundColor")).toBe(accent);
+  await expectKeyboardRing(page, box);
+  const all = page.getByTestId("action-bar").locator('input[type="checkbox"]');
+  expect(await style(all, "width")).toBe(await style(box, "width"));
+  await expect.poll(() => style(all, "backgroundColor")).toBe(accent); // some selected: the accent too
+
+  // text fields: the sidebar search
   await page.getByRole("button", { name: "Search folders" }).click();
   const search = page.getByRole("textbox", { name: "Folder name" });
   await expect(search).toBeFocused();
   await expect.poll(() => borders(search)).toEqual([accent, accent, accent, accent]);
-  expect(await style(search, "boxShadow")).toContain(accent);
+  await expect.poll(() => style(search, "boxShadow")).toContain(accent);
   await page.getByRole("button", { name: "Search folders" }).click();
 
+  // a dialog: its field, its primary button and its close button
   await page.getByRole("button", { name: "Create Folder" }).click();
-  const name = page.locator(".modal input");
-  await name.focus();
-  await expect.poll(() => borders(name)).toEqual([accent, accent, accent, accent]);
-  expect(await style(name, "boxShadow")).toContain(accent);
+  const field = page.locator(".modal input");
+  await field.focus();
+  await expect.poll(() => style(field, "boxShadow")).toContain(accent);
+  await field.fill("x");
+  await field.evaluate((el) => el.blur()); // a focused field stays above a hovered neighbour
+  await expectHover(page, page.locator(".modal").getByRole("button", { name: "Create", exact: true }));
+  const close = page.locator(".modal .btn-close");
+  await expectHover(page, close, { border: false });
+  await expectKeyboardRing(page, close);
+});
+
+test("a theme changes the accent in one place: rings and hover borders follow", async ({ page }) => {
+  await openViewer(page);
+  await page.evaluate(() => document.documentElement.style.setProperty("--app-accent", "rgb(0, 128, 255)"));
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await expectKeyboardRing(page, zoomOut);
+  await expect.poll(() => style(zoomOut, "boxShadow")).toContain("rgb(0, 128, 255)");
+  await expectHover(page, page.getByRole("button", { name: "Zoom in" }));
+});
+
+test("phone: the top bar's menu button has the same hover and keyboard ring", async ({ page }) => {
+  await page.setViewportSize({ width: 396, height: 532 });
+  await login(page);
+  const menu = page.getByRole("button", { name: "Menu" });
+  await expectHover(page, menu);
+  await expectKeyboardRing(page, menu);
+  await expectNoRingOnClick(page, menu);
 });
