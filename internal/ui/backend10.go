@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/app/hub"
@@ -28,14 +30,17 @@ func (d *backend10) Sync(uid string) {
 // DocumentInfo: sync 1.0 keeps the document as one archive; the panel shows its metadata only
 func (d *backend10) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
 	m, err := d.documentHandler.GetMetadata(uid, docID)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s", storage.ErrNotFound, docID)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &models.DocInfo{
-		Modified:       m.ModifiedClient,
-		LastOpenedPage: m.CurrentPage + 1,
-		Pinned:         m.Bookmarked,
-	}, nil
+	info := &models.DocInfo{Modified: m.ModifiedClient, Pinned: m.Bookmarked}
+	if m.CurrentPage > 0 { // 0 is also "never opened"; same rule as sync 1.5
+		info.LastOpenedPage = m.CurrentPage + 1
+	}
+	return info, nil
 }
 
 func (d *backend10) CreateFolder(uid, filename, parent string) (doc *storage.Document, err error) {

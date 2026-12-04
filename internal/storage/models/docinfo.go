@@ -133,11 +133,7 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		info.Size += f.Size
 		switch path.Ext(f.EntryName) {
 		case storage.ContentFileExt:
-			b, err := readAll(rs, f.Hash)
-			if err != nil {
-				return nil, err
-			}
-			contentBytes = b
+			contentBytes, _ = readAll(rs, f.Hash) // unreadable: its fields stay empty
 		case storage.PdfFileExt, storage.EpubFileExt:
 			payload = f
 			info.PayloadSize = f.Size
@@ -171,8 +167,6 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 	info.Published = c.DocumentMetadata.PublicationDate
 	info.Tags = tagNames(c.Tags)
 	info.PageTags = tagNames(c.PageTags)
-	info.PagesWithInk = len(lines)
-
 	info.Pages = len(refs)
 	if info.Pages == 0 {
 		info.Pages = c.PageCount
@@ -188,6 +182,7 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		info.LastOpenedPage = doc.LastOpenedPage + 1 // .metadata counts from 0
 	}
 	info.Templates = templates(refs, c, pagedata)
+	info.PagesWithInk = pagesWithInk(refs, lines)
 
 	for i, l := range lines {
 		if i >= maxTextScan || (info.TypedText && info.LinesFormat != "") {
@@ -201,10 +196,10 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		if err != nil {
 			continue
 		}
-		if info.LinesFormat == "" || v == 6 {
+		if info.LinesFormat == "" || v >= 6 {
 			info.LinesFormat = linesFormat(v)
 		}
-		if !info.TypedText {
+		if !info.TypedText && v >= 6 { // typed text exists from version 6 on
 			if p, err := rmformat.Decode(b, rmformat.Options{DPI: dev.DPI}); err == nil {
 				info.TypedText = hasText(p)
 			}
@@ -252,6 +247,25 @@ func templates(refs []rmformat.PageRef, c infoContent, pagedata []byte) []string
 	}
 	sort.Strings(out)
 	return out
+}
+
+// pagesWithInk counts the document's pages that have a .rm file; a file left behind by a
+// deleted page is not counted. No page list (not opened on a tablet yet): every file.
+func pagesWithInk(refs []rmformat.PageRef, lines []*HashEntry) int {
+	if len(refs) == 0 {
+		return len(lines)
+	}
+	files := map[string]bool{}
+	for _, l := range lines {
+		files[strings.TrimSuffix(path.Base(l.EntryName), storage.RmFileExt)] = true
+	}
+	n := 0
+	for _, r := range refs {
+		if files[r.ID] {
+			n++
+		}
+	}
+	return n
 }
 
 func hasText(p *rmformat.Page) bool {

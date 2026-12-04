@@ -113,3 +113,26 @@ func TestInfoEpub(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// a deleted page's .rm file left behind is not a page written on; a last page of 0 in
+// .metadata is also "never opened", so no last page is shown
+func TestInfoDeletedPageAndFirstPage(t *testing.T) {
+	got := info(t, map[string][]byte{
+		"doc.content": []byte(`{"cPages":{"pages":[{"id":"p1"},{"id":"gone","deleted":{"value":1}}]}}`),
+		"p1.rm":       testdata(t, "test_v5.rm"),
+		"gone.rm":     testdata(t, "test_v5.rm"),
+	}, MetadataFile{LastOpenedPage: 0})
+	if got.Pages != 1 || got.PagesWithInk != 1 || got.LastOpenedPage != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
+// a .content file that cannot be read: the rest is still returned
+func TestInfoUnreadableContent(t *testing.T) {
+	d, st := doc(map[string][]byte{"doc.pdf": backgroundPdf(t, 2)})
+	d.Files = append(d.Files, &HashEntry{Hash: "missing", EntryName: "doc.content"})
+	got, err := DocumentInfo(d, st)
+	if err != nil || got.FileType != "pdf" || got.Pages != 2 {
+		t.Errorf("%+v %v", got, err)
+	}
+}
