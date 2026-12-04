@@ -74,10 +74,11 @@ Rules gathered while working; they apply to every agent.
 | S1 Layout and stylesheet | Merged (#125), tested on a phone |
 | S1 follow-up: sidebar fits the folder names | Merged (#127), tested |
 | V1 Viewer toolbar | Merged (#135), tested |
-| Hover and focus, one look (#141) | **Open**: branch `ui/focus-accent` |
+| Hover and focus, one look (#141) | Merged (#142), tested |
+| Screen Share fits the page | **Open**: branch `ss/fit-page` |
 | V2–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
-Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
+Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share layout and toolbar like the rest (#145); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
 
 ## Building and testing
 
@@ -92,7 +93,7 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 - The browser tests start their own server with an empty data folder and one user per browser and spec file (`test/e2e/serve.sh`, `e2e_<browser>_<file>`), so files running at the same time never share a library. A new spec file needs its name added to the list in `serve.sh`. Test names are unique per run, so tests can repeat.
 - User names: the server strips hyphens (and other characters) from new user names, so test users use `_` (`e2e_chromium`, not `e2e-chromium`). A spec file name with a hyphen gives a user that does not exist, and login fails.
 - Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`); no test framework is added. CI runs them after the web build.
-- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run only `layout.spec.js`; the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
+- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run `layout.spec.js`, `viewer.spec.js` and `screenshare.spec.js`; the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
 - Each move or drag test works in a fresh folder (`inFolder` in `tests/helpers.js`), so its rows stay on screen whatever the sort order and however many items earlier runs left.
 - CI: a browser job can fail before any test runs, while installing the browser (seen once on WebKit: `Installation process exited with code: 100`). Read the job log: if the failure is in the install step, rerun the job; it is not a test failure.
 - The smoke test expects a build version: build the web interface with `VITE_APP_VERSION` set, as CI does.
