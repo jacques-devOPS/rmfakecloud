@@ -8,7 +8,7 @@ import { percent } from "./zoom";
 import viewer from "./Viewer.module.scss";
 
 // The viewer's toolbar (V1): pages and zoom, then the View menu (fit, layout, rotate,
-// thumbnails) and export. One row at every width. The pages and zoom part scrolls
+// thumbnails, properties) and export. One row at every width. The pages and zoom part scrolls
 // sideways if it ever holds more than fits, with no visible scroll bar, so the page never
 // moves; the two menus stay outside it, so nothing cuts them.
 
@@ -58,7 +58,7 @@ function PageBox({ page, pages, onPage, disabled }) {
 export default function ViewerToolbar({
   loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
-  fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
+  fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails, properties, onProperties,
   onDownloadPdf, onDownloadRmdoc,
 }) {
   return (
@@ -104,6 +104,10 @@ export default function ViewerToolbar({
           <Dropdown.Item as="button" role="menuitemcheckbox" aria-checked={thumbnails} onClick={onThumbnails} className={viewer.choice}>
             <span>Thumbnails</span>
             {thumbnails && <FaCheck aria-hidden="true" />}
+          </Dropdown.Item>
+          <Dropdown.Item as="button" role="menuitemcheckbox" aria-checked={properties} onClick={onProperties} className={viewer.choice}>
+            <span>Properties</span>
+            {properties && <FaCheck aria-hidden="true" />}
           </Dropdown.Item>
         </Dropdown.Menu>
       </Dropdown>

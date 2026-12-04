@@ -147,6 +147,12 @@ class ApiServices {
       headers: this.header(),
     }).then((r) => handleError(r));
   }
+  // the properties of a document (the viewer's properties panel)
+  metadata(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${id}/metadata`, {
+      method: "GET",
+    }).then((r) => (r.ok ? r.json() : handleError(r)));
+  }
   download(id, exportType) {
     let url = `${constants.ROOT_URL}/documents/${id}`;
     if (exportType) url += `?type=${exportType}`;

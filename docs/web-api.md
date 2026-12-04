@@ -71,7 +71,7 @@ Every route below except `login`, `logout` and `register` needs the web token. *
 |---|---|---|
 | `GET /ui/api/documents` | — | `200` with the document tree (3.1); `500` |
 | `GET /ui/api/documents/:docid` | query `type`: `pdf` (default) or `rmdoc` | `200`, the file as `application/octet-stream` (3.2); `500` |
-| `GET /ui/api/documents/:docid/metadata` | — | `200` with the JSON string `"TODO"` (**(this server)** not implemented) |
+| `GET /ui/api/documents/:docid/metadata` | — | `200` with the document's properties (3.6); `404` unknown document; `500` |
 | `POST /ui/api/documents/upload` | multipart form (3.3) | `200` with the created items |
 | `POST /ui/api/folders` | `{"name", "parentId"}` | `200` with the created folder (3.4) |
 | `PUT /ui/api/documents` | `{"documentIds": [...], "name"?, "parentId"?}` | rename and/or move (3.5) |
@@ -133,6 +133,17 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 - `PUT /ui/api/documents`: `name` renames (one item; trimmed, must not be empty); `parentId` moves (`""` or `"root"` = My Files, `"trash"` = trash, else a folder id). A field left out is unchanged. The older form `"documentId": "<id>"` is still accepted alongside `documentIds`.
 - Delete for good applies only to items in the trash, with the contents of trashed folders.
 - Answers: `200`, no body. Sync 1.5 then sends one `SyncComplete` from a random source id; sync 1.0 sends `DocAdded` (updates) or `DocDeleted` (deletes) per item while the change is made. `400 {"error": "<reason>"}` for a refused change: destination not found, destination not a folder, a folder into itself, folder loop, not in the trash, a name given for more than one item, empty name, no item, or `documentIds` missing/null on delete (an empty list answers `200`); `404 {"error": "an item no longer exists, it may have changed on the tablet"}`; `500 {"error": "<action> failed"}`. **[code]** `library_handlers.go` (`libraryResponse`)
+
+### 3.6 Document properties
+
+`GET /ui/api/documents/:docid/metadata`, for the viewer's properties panel (V2). `200` with one JSON object; a field with no value is left out. Read only; nothing is written. **[code]** `handlers.go` (`getDocumentMetadata`), `internal/storage/models/docinfo.go` (`DocInfo`, `DocumentInfo`)
+
+- Document: `fileType` (`pdf`, `epub`, `notebook`), `size` (all files, bytes), `payloadSize` (the PDF or EPUB alone), `pages`, `pagesWithInk` (pages with their own `.rm` file), `created`, `modified`, `lastOpened` (RFC 3339, from `.metadata`), `lastOpenedPage` (1-based), `pinned`, `tags`, `pageTags` (names).
+- Tablet: `device`, `orientation`, `templates` (used by the pages, `Blank` left out), `typedText`, `linesFormat` (the `.rm` version, e.g. `version 6 (firmware 3.x)`).
+- Book: `title`, `authors`, `publisher`, `published`, `language`: from `.content` `documentMetadata`, else from the EPUB's package file.
+- `pdf`: read from the PDF itself: `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `created`, `modified`, `version`, `pages`, `pageSize` (first page, in mm, with A4 / A5 / Letter / Legal when one matches), `encrypted`.
+- A part that is missing or does not parse leaves its fields out; a damaged PDF still answers `200` with the rest.
+- Sync 1.0: `modified`, `lastOpenedPage` and `pinned` only, from the document's metadata. **[code]** `backend10.go` (`DocumentInfo`)
 
 ## 4. Connecting a tablet
 

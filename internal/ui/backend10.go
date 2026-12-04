@@ -9,6 +9,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/messages"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	log "github.com/sirupsen/logrus"
 )
@@ -22,6 +23,19 @@ type backend10 struct {
 
 func (d *backend10) Sync(uid string) {
 	//nop
+}
+
+// DocumentInfo: sync 1.0 keeps the document as one archive; the panel shows its metadata only
+func (d *backend10) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
+	m, err := d.documentHandler.GetMetadata(uid, docID)
+	if err != nil {
+		return nil, err
+	}
+	return &models.DocInfo{
+		Modified:       m.ModifiedClient,
+		LastOpenedPage: m.CurrentPage + 1,
+		Pinned:         m.Bookmarked,
+	}, nil
 }
 
 func (d *backend10) CreateFolder(uid, filename, parent string) (doc *storage.Document, err error) {

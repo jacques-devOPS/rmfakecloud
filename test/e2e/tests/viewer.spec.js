@@ -212,6 +212,49 @@ for (const size of [WIDE, PHONE]) {
   });
 }
 
+// V2: the properties panel. Rows with a value only, grouped; a column beside the pages on
+// a desktop, over the pages on a phone; closed with its button or the View menu.
+for (const size of [WIDE, PHONE]) {
+  const at = `${size.width}x${size.height}`;
+
+  test(`properties: rows with a value, close (${at})`, async ({ page }, info) => {
+    await sizeFor(page, info, size);
+    await openDocument(page, 3, 595, 842); // A4 in PDF points
+    await view(page, "Properties");
+    const panel = page.getByTestId("viewer-properties");
+    const value = (group, name) =>
+      panel.getByRole("region", { name: group }).locator("dt", { hasText: new RegExp(`^${name}$`) }).locator("xpath=following-sibling::dd");
+    await expect(value("Document", "Type")).toHaveText("PDF");
+    await expect(value("Document", "Pages")).toHaveText("3");
+    await expect(value("Document", "Folder")).toHaveText(n("V1"));
+    await expect(value("PDF file", "Page size")).toHaveText("210 × 297 mm (A4)");
+    // nothing to show, no row and no group: no book data, never opened on a tablet
+    await expect(panel.getByRole("region", { name: "Book" })).toHaveCount(0);
+    // the server writes "portrait" in the .content file of an upload; nothing else yet
+    await expect(panel.getByRole("region", { name: "Tablet" }).locator("dt")).toHaveText(["Orientation"]);
+    await expect(value("Tablet", "Orientation")).toHaveText("Portrait");
+    await expect(value("Document", "Last opened")).toHaveCount(0);
+
+    const p = await panel.boundingBox();
+    const pages = await pageArea(page).boundingBox();
+    if (isPhone(info) || size === PHONE) {
+      // over the pages, as wide as they are
+      expect(Math.abs(p.x - pages.x)).toBeLessThan(2);
+      expect(p.width).toBeGreaterThanOrEqual(pages.width - 2);
+    } else {
+      // beside the pages
+      expect(p.x).toBeGreaterThanOrEqual(pages.x + pages.width - 1);
+    }
+
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "View" }).getByRole("menuitemcheckbox", { name: "Properties" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await panel.getByRole("button", { name: "Close properties" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(pageArea(page)).toBeVisible();
+  });
+}
+
 test("a document opens at page 1 with its own zoom and rotation; the fit and layout carry over", async ({ page }, info) => {
   test.skip(isPhone(info), "desktop size");
   await page.setViewportSize(WIDE);

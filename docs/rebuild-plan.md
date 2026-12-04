@@ -288,6 +288,12 @@ Rules:
 
 ## V2 — Properties panel
 
+**Design approved by the maintainer on 2026-12-04, as written.** Built on branch
+`v2/properties-panel`. Placement, not set by the design and chosen to match V1: a
+"Properties" entry in the View menu, like Thumbnails; the panel is a column at the right
+(the mirror of the thumbnails), with a close button; on a phone it covers the pages until
+closed. Not kept between documents, like the thumbnails.
+
 - **User sees:** type, size, pages, dates, folder, tags; book and PDF metadata; tablet
   model, templates, typed text, formats.
 - **Approach:** server fills the existing metadata endpoint; panel shows rows that have a
