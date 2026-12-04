@@ -8,6 +8,7 @@ A copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud), the self-host
 
 - **Now:** rebuild the earlier work (rendering, library, viewer, layout) cleanly on top of upstream. Order and designs: [`docs/rebuild-plan.md`](rebuild-plan.md).
 - **Then:** add features from the backlog in [`ROADMAP.md`](../ROADMAP.md). Many are features found in tablet managers (reManager, RCU, and a separate desktop manager app): library management, previews, export, templates. **Only features that work through the cloud are in scope.** Anything that needs an SSH connection to the tablet is out of scope for now.
+- **Shared findings:** the separate desktop manager app (rM Manager) talks to the tablet directly over SSH or USB and is separate code. Both work on the same tablets and files, so protocol and file-format findings are shared: they go in [`docs/protocol.md`](protocol.md) with their marks, whichever project found them.
 - **Constraint:** everything upstream does keeps working (tablets, firmware 2.x and 3.x, sync 1.0 and 1.5, apps). Upstream changes are merged in regularly, so changes to upstream files are kept small and new code goes in new files.
 
 ## Branches

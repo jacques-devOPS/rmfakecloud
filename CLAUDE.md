@@ -4,14 +4,20 @@ Read `docs/START-HERE.md` first, every session. It is the guide for every agent:
 scope, branches, rules, working with the maintainer, build, tests, deployment.
 If this file and START-HERE disagree, START-HERE wins; fix this file.
 
-Reminders, because they were missed before:
+Reminders, because they were missed before (details in START-HERE):
 
 - Base branch `rebuild`. `main` is reference only.
-- Design approved before code. Never merge unless asked.
-- Independent review posted on every pull request, each finding answered.
-- Keep `docs/protocol.md`, `docs/architecture.md` and `docs/web-api.md` true in the same pull request.
+- Design approved before code. An answer to one question is not an approval of the design.
+  Never merge unless asked.
+- Independent review by an agent that did not write the change, posted on the pull request
+  before the maintainer reviews; each finding answered.
+- Keep the docs true in the same pull request: `docs/protocol.md` for a protocol, endpoint or
+  file-format change, `docs/architecture.md` for a module read or changed, `docs/web-api.md`
+  for a web route; the START-HERE status when a plan step is finished.
+- Record every finding, in the doc it belongs to or as an issue, and say where.
+- Every issue or pull request number gets a few words and a link.
+- Deploy requests: a copyable `bash` block and the expected version.
 - No hostnames, IP addresses, domains, names, emails or document titles anywhere.
-- Features that need an SSH connection to the tablet are out of scope.
-- Sister project rM Manager (a desktop manager that talks to the tablet directly over SSH or USB) is
-  separate code. Protocol and file-format findings are shared: they go in `docs/protocol.md` with
-  their marks, so either project can use them.
+- Only features that work through the cloud; anything that needs an SSH connection to the
+  tablet is out of scope for now.
+- Findings shared with the separate desktop manager app: see START-HERE, "What this is".
