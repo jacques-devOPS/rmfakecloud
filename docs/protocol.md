@@ -227,7 +227,8 @@ Keys in a firmware 3.x notebook: `cPages`, `coverPageNumber`, `customZoomCenterX
 
 ## 8. Handwriting recognition (Convert to text)
 
-- Tablet request: `POST /convert/v1/handwriting` (also `POST /api/v1/page`). The server forwards the body unchanged to `<RMAPI_HWR_HOST or https://cloud.myscript.com>/api/v4.0/iink/batch` with `Accept: application/vnd.myscript.jiix`, the application key and an HMAC-SHA512 signature (key = application key + HMAC key, over the body). `RMAPI_HWR_LANG_OVERRIDE` replaces `configuration.lang`. The reply goes back unchanged with type `application/vnd.myscript.jiix`. **[code]** `internal/hwr/client.go`, `handlers.go:1181-1194`
+- Tablet request: `POST /convert/v1/handwriting` (also `POST /api/v1/page`). The server forwards the body to `<RMAPI_HWR_HOST or https://cloud.myscript.com>/api/v4.0/iink/batch` with `Accept: application/vnd.myscript.jiix`, `Content-Type: application/json`, the application key and an HMAC-SHA512 signature (key = application key + HMAC key, over the body as sent). The body is byte-for-byte the tablet's unless `RMAPI_HWR_LANG_OVERRIDE` is set: then it is decoded, `configuration.lang` replaced and re-encoded (key order not kept) before signing. With either key empty no request is made. The HTTP client has no timeout. **[code]** `internal/hwr/client.go:51-83`
+- Reply: a 200 from the HWR host goes back unchanged with type `application/vnd.myscript.jiix`. A non-200 or a connection error is answered to the tablet with **400** `{"error":"cannot send"}` (`internalError` uses `StatusBadRequest`). **[code]** `handlers.go:1181-1194`, `internal/app/app.go:196-197`
 - Request body **[captured]** firmware 3.27.1, 2026-11-18:
 
 ```json

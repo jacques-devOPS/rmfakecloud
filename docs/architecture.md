@@ -45,7 +45,7 @@ Repository layout (Go server, React web interface):
 
 ## Handwriting recognition, Convert to text (read at 9597f83)
 
-- Tablet requests: `POST /api/v1/page` and `POST /convert/v1/handwriting` (`internal/app/routes.go:121-122`) → `handleHwr` (`internal/app/handlers.go:1181`) → `hwr.HWRClient.SendRequest` (`internal/hwr/client.go`). The body is passed through as-is; the reply is JIIX (`application/vnd.myscript.jiix`).
+- Tablet requests: `POST /api/v1/page` and `POST /convert/v1/handwriting` (`internal/app/routes.go:121-122`) → `handleHwr` (`internal/app/handlers.go:1181`) → `hwr.HWRClient.SendRequest` (`internal/hwr/client.go`). The body is passed through as-is unless `RMAPI_HWR_LANG_OVERRIDE` is set (then re-encoded, `client.go:51-58`); a 200 reply is returned as JIIX (`application/vnd.myscript.jiix`), any failure as 400 `cannot send` (`internalError`, `internal/app/app.go:196-197`).
 - The client signs the body with HMAC-SHA512 (application key + HMAC key) and posts to `<host>/api/v4.0/iink/batch`. Host defaults to `https://cloud.myscript.com`; `RMAPI_HWR_HOST` points it elsewhere (the local hwr-shim, see #27). `RMAPI_HWR_LANG_OVERRIDE` rewrites `configuration.lang` in the request.
 - The tablet is offered the feature only when both keys are set: the token scopes get `hwcmail:-1` and `hwc` (`internal/app/handlers.go:152`).
 - There is no web-interface route to it.
