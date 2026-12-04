@@ -326,8 +326,11 @@ Keys in a firmware 3.x notebook: `cPages`, `coverPageNumber`, `customZoomCenterX
 - **`fileType`:** `notebook` (sample above), `pdf`, `epub` (written by this server for uploads). **[code]** `internal/storage/fs/documentcreator.go` (`createContent`)
 - **Page list, old format:** `pages` (page ids in order) and `redirectionPageMap` (for each page, the 0-based page of the PDF/EPUB behind it; `-1` = page added on the tablet). The map is used only when it has as many entries as `pages`; otherwise page *i* is PDF page *i*.
 - **Page list, firmware 3.x:** `cPages.pages[]`, each `{"id", "idx", "redir", "deleted", "modifed", ...}`. Values are last-writer-wins registers `{"timestamp": "<a>:<b>", "value": ...}`. `idx.value` is a string sort key (e.g. `"ba"`); `redir.value` is the 0-based PDF page (absent: a page with no PDF behind it); a non-zero `deleted.value` means the page is deleted. `cPages` also has `lastOpened`, `original`, `uuids`. The `modifed` spelling is in the format. **[code]** `internal/rmformat/content.go` (`ParseContent`); sample above
-- **Page order:** this server takes `pages` when it is non-empty, else `cPages.pages` in array order; it does not sort by `idx`. Whether the tablet writes the array already in `idx` order: **[open]**.
-- **Tags:** `tags` (document) and `pageTags` (pages), each tag with `name` and `timestamp`. Not read by this server yet (#97). **[docs]** [rmapi-js DocumentContent](https://erikbrinkman.github.io/rmapi-js/interfaces/DocumentContent.html)
+- **Page order:** this server takes `pages` when it is non-empty, else `cPages.pages` in array order; it does not sort by `idx`. Whether the tablet writes the array already in `idx` order: **[open]**. Other readers sort `cPages.pages` by `idx.value` compared byte by byte and drop deleted pages **[docs]** [jswent/rmfakecloud #2](https://github.com/jswent/rmfakecloud/pull/2); a two-sided merge design states that the array order carries no meaning and `idx` alone orders the pages **[docs]** [remarkable-utils #26](https://github.com/CarlSchader/remarkable-utils/pull/26).
+- **More page fields:** `scrollTime`, `template` (the page's template, an LWW value) and `verticalScroll` are also seen in `cPages.pages[]`. **[docs]** [go-remarkable-cloud #4](https://github.com/alexgorbatchev/go-remarkable-cloud/issues/4)
+- **Writing `.content` back:** a reader that keeps only the keys it knows and writes the file again loses the others (`idx`, `template`, `cPages.uuids`, …), which damages the document. A writer keeps every key it read. **[docs]** same issue
+- **`cPages.uuids`:** the author UUIDs of the document. Programs that add `.rm` content reuse one of them as the author (section 7.3.7). **[docs]** [remarkable-mcp #2](https://github.com/wallforfry/remarkable-mcp/pull/2)
+- **Tags:** `tags` (document) and `pageTags` (pages), each tag with `name` and `timestamp`. Not read by this server yet (#97). `pageTags` entries can be objects rather than strings; a reader that expects only strings fails on firmware 3.x files. **[docs]** [jswent/rmfakecloud #2](https://github.com/jswent/rmfakecloud/pull/2) **[docs]** [rmapi-js DocumentContent](https://erikbrinkman.github.io/rmapi-js/interfaces/DocumentContent.html)
 - **Device:** `customZoomPageWidth`/`Height`. reMarkable 1/2 pages are 1404 × 1872 at 226 DPI; Paper Pro 1620 × 2160 at 229 DPI. A width of 1620 is read as a Paper Pro whatever the height; any other positive width and height are taken as given (at 226 DPI); missing: reMarkable 1/2. **[code]** `internal/rmformat/content.go`
 - **What this server writes for an upload** (the tablet fills in the rest when it opens the document) **[code]** `createContent`. This template is written as text; the Go type `models.ContentFile` (which has `sizeInBytes`) is used only for reading:
 
@@ -395,6 +398,8 @@ After the header, the file is a list of blocks until the end of the file. Block 
 | `0x09` | author ids | skipped |
 | `0x0A` | page info | skipped |
 | `0x0D` | scene info | skipped |
+| `0x0E` | image info (images placed on the page, firmware 3.28 Capture tool) | skipped (unknown type) **[docs]** [rmscene #54](https://github.com/ricklupton/rmscene/pull/54) |
+| `0x0F` | image placement | skipped (unknown type) **[docs]** same |
 
 Layout of the skipped blocks: **[open]**; see [ricklupton/rmscene](https://github.com/ricklupton/rmscene) **[docs]**.
 
@@ -458,6 +463,7 @@ subblock 6  varuint count, then count × (float64 x, y, w, h) rectangles
 optional tag 10 (0x4) colour override, packed A<<24 | R<<16 | G<<8 | B
 ```
   **[code]** `readSceneGlyphItemBlock`
+  The highlighted text is stored without the whitespace at line breaks ("yethistoriography" for "yet historiography"), so searching the PDF for the exact string can fail. **[docs]** [remarkable2zotero](https://github.com/jamessmithies/remarkable2zotero)
 
 **`0x07` root text** (typed text; **(this server)** keeps the last such block):
 ```
@@ -498,6 +504,8 @@ For text, deleted characters stay in the sequence (others may link to them) but 
 #### 7.3.6 Version 6: coordinates and values
 
 - Screen units of the device (section 7.2): y grows downwards from the top of the page; x = 0 is the horizontal centre of the page. **[code]** `internal/rmformat/format.go` (`Page`)
+- On a PDF page the scale is fixed by the PDF page, not by the screen: 227 units per inch of the page, so one unit = 72/227 ≈ 0.3172 PDF points, the same for A4, Letter and EPUB pages; a page with `/Rotate` is turned first. **[docs]** [remarkling #23](https://github.com/derfred/remarkling/pull/23); the 0.3172 value fitted on more than 40 highlights against the text located in the PDFs: [ccpvault00/rmfakecloud #2](https://github.com/ccpvault00/rmfakecloud/pull/2). One other program uses 226 and lists rotated, landscape and other page sizes as untested **[docs]** [zotero-reMarkable-plugin](https://github.com/onirob/zotero-reMarkable-plugin). Check on a tablet: **[open]**.
+  From a PDF point (origin bottom left; crop box origin `cx, cy`, width `W`, height `H`): `x = (pdf_x − cx − W/2) × 227/72`, `y = (cy + H − pdf_y) × 227/72`.
 - Anchored groups **[code]** `v6text.go` (`groupAnchor`), `internal/rmformat/v6.go` (`group`):
   - The anchor applies only when the anchor id and anchor origin x are both present.
   - x offset = anchor origin x; when the anchor type is 1 and origin x is 0, the x of the anchor character in the laid-out text (or the text box x).
@@ -509,13 +517,29 @@ Pen ids **[code]** `internal/rmscene/types.go`: 0 paintbrush, 1 pencil, 2 ballpo
 
 Colour ids **[code]** `types.go`: 0 black, 1 grey, 2 white, 3 yellow, 4 green, 5 pink, 6 blue, 7 red, 8 grey overlap, 9 highlight, 10 green 2, 11 cyan, 12 magenta, 13 yellow 2, 14–19 highlight yellow, blue, pink, orange, green, grey, 20–27 shader grey, orange, magenta, blue, red, green, yellow, cyan. When present, the override (lines and glyphs) is used instead of the colour id.
 
+Conflict, to settle by a capture **[open]**: another reader finds that the Paper Pro's text-selection highlight writes ids 14, 15, 16 for blue, orange and grey (values (190, 234, 254), (255, 195, 140), (199, 199, 198)), next to an opaque black colour override that is only a placeholder, and that taking the placeholder as the colour draws black bars. **[docs]** [obsidian-remarkable-tagged-sync #268](https://github.com/thomas-hochbichler/obsidian-remarkable-tagged-sync/pull/268). The table above reads 14–16 as yellow, blue, pink.
+
 Paragraph styles **[code]** `types.go`: 0 basic, 1 plain, 2 heading, 3 bold, 4 bullet, 5 bullet 2, 6 checkbox, 7 checkbox checked, 8 checkbox 2, 9 checkbox 2 checked, 10 numbered, 11 numbered 2. Ids 8–11 are named from observed files, not from published documentation **[open]**.
 
 How this server draws strokes (widths per pen, opacity) is a rendering choice, not part of the format: `internal/rmformat/v6.go`.
 
+#### 7.3.7 Pages written by other programs
+
+What is known about `.rm` version 6 pages that the tablet did not write. This server writes none yet. **[docs]**
+
+| Case | Result | Source |
+|---|---|---|
+| A page of typed text made with rmc, put in place of a page in the tablet's storage, the tablet's interface then restarted (Paper Pro) | Shown and kept. It replaces the whole page; merging into a page that has strokes is untested. Restarting the interface while someone writes loses their unsaved strokes | [papier-abgleich #7](https://github.com/smlfg/papier-abgleich/issues/7) |
+| Strokes added through the cloud: the page's existing bytes kept unchanged, new blocks appended after them, the author UUID taken from `cPages.uuids`; a page with no `.rm` yet gets a blank layer first (Paper Pro) | Accepted. A retry is matched on item id and line so strokes are not added twice | [remarkable-mcp #2](https://github.com/wallforfry/remarkable-mcp/pull/2) |
+| Strokes written with CRDT author `0` | When the tablet next edits the page it deletes them and draws them again under its own author | same |
+| New pages written from scratch | Accepted by the tablet | [rmlines-swift](https://github.com/altessa-s/rmlines-swift) |
+| Notebooks with real strokes, uploaded as `.rmdoc` | Strokes can be erased, moved and recoloured on the tablet | [rmink](https://pypi.org/project/rmink/), [drawj2d](https://sourceforge.net/p/drawj2d/wiki/reMarkable) |
+
+What follows for a writer **[docs]** from the table: keep the existing page bytes and append; use an author from `cPages.uuids`, never `0`; give new items counters above the highest the page already uses for that author. How the tablet merges such a page when it also changed it since the last sync: **[open]** (section 4.5).
+
 ### 7.4 Other files
 
-- `.pagedata`: template name per page, one per line **[docs]**. Not read by this server. Firmware 3.x keeps templates in `cPages`: **[open]**.
+- `.pagedata`: template name per page, one per line **[docs]**. Not read by this server. Firmware 3.x keeps the template of each page in `cPages.pages[].template` **[docs]** [go-remarkable-cloud #4](https://github.com/alexgorbatchev/go-remarkable-cloud/issues/4); whether `.pagedata` is still written: **[open]**.
 - `.highlights/`, `.thumbnails/` and any other files the tablet writes: not read by this server. Layout: **[open]**.
 
 ### 7.5 `.rmdoc` archive
@@ -687,6 +711,8 @@ Handwriting (section 8), screen share and MQTT (section 10) are covered in pass 
 | 3.24 | `eu.tectonic.remarkable.com` must be covered by the proxy certificate | **[docs]** #408 |
 | 3.27.1 | sync tested by upstream; this tablet syncs, converts handwriting | **[docs]** [pkg.go.dev](https://pkg.go.dev/github.com/ddvk/rmfakecloud); **[captured]** |
 | 3.27.3 | upstream report: "Unable to sync" on a Paper Pro Move, proxy logged unknown-CA handshakes; recovered with no known cause | **[docs]** [#482](https://github.com/ddvk/rmfakecloud/issues/482) |
+| 3.28 | Capture tool: an area circled on a page becomes an image placed in a notebook, stored in `.rm` blocks `0x0E`/`0x0F`; new pen colours green, yellow, cyan, magenta | **[docs]** [release notes](https://support.remarkable.com/articles/Knowledge/Release-notes-overview), [rmscene #54](https://github.com/ricklupton/rmscene/pull/54) |
+| 3.29 | Items in the trash are deleted automatically after 30 days; text can be copied from PDF and EPUB in the apps | **[docs]** release summary, October 2026 ([templacity](https://templacity.com/?p=14786)); how the deletion shows on the wire: **[open]** |
 
 ## 12. Minimal compatible server (checklist)
 
@@ -747,3 +773,7 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] What the tablet expects in a document entry's size field (section 4.2).
 - [ ] Which token claims the tablet reads (section 3.3).
 - [ ] Desktop and mobile apps: differences from the tablet.
+- [ ] Colour ids 14–16 on the Paper Pro: highlight yellow/blue/pink or blue/orange/grey (section 7.3.6).
+- [ ] Scale on PDF pages: 227 or 226 units per inch; notebook pages on the Paper Pro (section 7.3.6).
+- [ ] Layout of the image blocks `0x0E`/`0x0F` (firmware 3.28).
+- [ ] How firmware 3.29's automatic trash deletion appears in the sync data.
