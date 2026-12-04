@@ -217,6 +217,11 @@ Keys in a firmware 3.x notebook: `cPages`, `coverPageNumber`, `customZoomCenterX
 - Header: `reMarkable .lines file, version=6` padded with spaces to 43 bytes. **[code]** fork `internal/rmscene/datastream.go:10`
 - Then blocks. Block header: length (uint32), one unknown byte, min version (uint8), current version (uint8), type (uint8). **[code]** `internal/rmscene/block_reader.go:42-80`
 - Block types: `0x00` migration info, `0x01` scene tree, `0x02` tree node, `0x03` glyph item (highlight on PDF/EPUB text), `0x04` group item, `0x05` line item (stroke), `0x06` text item, `0x07` root text (typed text), `0x08` tombstone, `0x09` author ids. **[code]** `internal/rmscene/scene_stream.go:12-21`
+- Further block types: `0x0D` scene info (read and skipped **[code]** `internal/rmscene/scene_stream.go:99-100`); `0x0E` image info and `0x0F` image placement, written since firmware 3.28 by the Capture tool. **[docs]** [rmscene](https://github.com/ricklupton/rmscene), [rmscene #54](https://github.com/ricklupton/rmscene/pull/54)
+- Glyph item (`0x03`, highlight on PDF/EPUB text): `start` (optional), `length`, `color`, `text`, `rects[]`, optional `color_rgba`. The stored text has no whitespace at line breaks. **[docs]** [remarkable-cli rm](https://pkg.go.dev/github.com/itsfabioroma/remarkable-cli/pkg/encoding/rm), [remarkable2zotero](https://github.com/jamessmithies/remarkable2zotero)
+- Paper Pro colours: highlighter and shader colour as little-endian BGRA after tag `0x84 0x01` **[docs]** [go-rmscene](https://pkg.go.dev/github.com/alexgorbatchev/go-rmscene); selection highlights use palette ids 14, 15, 16 (blue, orange, grey) with a black `color_rgba` placeholder **[docs]** [tagged-sync #268](https://github.com/thomas-hochbichler/obsidian-remarkable-tagged-sync/pull/268)
+- Coordinates on PDF pages: 227 units per inch of the page, x = 0 at the page centre, y = 0 at the top. **[docs]** [remarkling #23](https://github.com/derfred/remarkling/pull/23), [ccpvault00/rmfakecloud #2](https://github.com/ccpvault00/rmfakecloud/pull/2) (fit 0.3172 pt per unit). One project uses 226. Check on this tablet: **[open]** (#148)
+- Writing: strokes appended after the existing page bytes, with the author UUID from `cPages.uuids`, are accepted; strokes with author 0 are deleted and redrawn by the tablet. **[docs]** [remarkable-mcp (wallforfry) #2](https://github.com/wallforfry/remarkable-mcp/pull/2). Details in `docs/research/web-annotation.md`
 - Inside blocks, values are tagged (tag types `0x1`, `0x4`, `0x8`, `0xC` length-prefixed, `0xF` id). **[code]** `internal/rmscene/types.go:9-13`
 - Parser source: rmc-go (MIT), itself a port of rmscene (MIT). Full field layout: **[docs]** [ricklupton/rmscene](https://github.com/ricklupton/rmscene). To be written out here. **[open]**
 - Versions 3 and 5 (firmware 2.x) are read by `github.com/juruen/rmapi` `encoding/rm`, which rejects version 6. **[code]** from the 2026-11 rendering work
@@ -288,6 +293,7 @@ Keys in a firmware 3.x notebook: `cPages`, `coverPageNumber`, `customZoomCenterX
 | 3.24 | `eu.tectonic.remarkable.com` must be covered by the proxy certificate | **[docs]** #408 |
 | 3.27.1 | sync tested by upstream; this tablet syncs, converts handwriting | **[docs]** [pkg.go.dev](https://pkg.go.dev/github.com/ddvk/rmfakecloud); **[captured]** |
 | 3.27.3 | upstream report: "Unable to sync" on a Paper Pro Move, proxy logged unknown-CA handshakes; recovered with no known cause | **[docs]** [#482](https://github.com/ddvk/rmfakecloud/issues/482) |
+| 3.28 | Capture tool writes image blocks `0x0E`/`0x0F`; new pen colours | **[docs]** [rmscene #54](https://github.com/ricklupton/rmscene/pull/54), [release notes](https://support.remarkable.com/articles/Knowledge/Release-notes-overview) |
 
 ## Gaps
 
@@ -298,6 +304,8 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.
 - [ ] `.rm` v6 field layout per block, written out here.
 - [ ] `.pagedata`, `.highlights`, `.thumbnails`, `.rmdoc` layout.
+- [ ] Coordinate scale on PDF pages (227 or 226) and notebook page scale on the Paper Pro (#148).
+- [ ] What xochitl does with a page written by the server that it also changed since the last sync (#15, #148).
 - [ ] `parent: "trash"` and deletion as seen on the wire.
 - [ ] Passcode reset, integrations and calendar request and response bodies.
 - [ ] Screen share: full message sequence between tablet, server and viewer; pixel format.

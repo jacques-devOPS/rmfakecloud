@@ -69,6 +69,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Properties panel: type, pages, author, notebook data | done (#12) |
 | E-ink preview filter | #13 |
 | EPUB | #14 |
+| Research: edit documents from the viewer (strokes, text highlights); `docs/research/web-annotation.md` | #148 |
 
 ## D. Page operations
 
