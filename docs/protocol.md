@@ -552,7 +552,7 @@ How the tablet merges such a page when it also changed it since the last sync: *
 A ZIP holding one document's files under the same names as in its index (`<docid>.metadata`, `<docid>.content`, `<docid>/<pageid>.rm`, …). **[code]** `internal/storage/fs/blobstore.go` (`ExportRmDoc`, `createFromRmDoc`)
 
 - **Export (this server):** every file of the document, as stored.
-- **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The parent chosen on upload is applied to the server's cache but not to the stored `.metadata`, so the tablet places the document where the archive says (#130).
+- **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The archive's `.metadata` is stored with `parent` set to the folder chosen on upload (`""` for My Files, whatever the archive named) and `synced`, `metadatamodified` set to `true`; every other key is kept as in the archive (#130). Before #130 only the server's cache got the chosen folder and the stored `.metadata` kept the archive's `parent`, so the tablet placed the document elsewhere.
 - Whether the tablet's own `.rmdoc` export (desktop app) holds more than these files: **[open]**.
 
 ## 8. Handwriting recognition (Convert to text)
