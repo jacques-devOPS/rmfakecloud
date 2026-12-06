@@ -117,6 +117,19 @@ func (fs *FileSystemStorage) ExportRmDoc(uid, docid string) (io.ReadCloser, erro
 	return reader, nil
 }
 
+// DocumentInfo reads a document's properties (the viewer's properties panel)
+func (fs *FileSystemStorage) DocumentInfo(uid, docid string) (*models.DocInfo, error) {
+	tree, err := fs.GetCachedTree(uid)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := tree.FindDoc(docid)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", storage.ErrNotFound, docid)
+	}
+	return models.DocumentInfo(doc, fs.BlobStorage(uid))
+}
+
 // Export exports a document
 func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err error) {
 	tree, err := fs.GetCachedTree(uid)

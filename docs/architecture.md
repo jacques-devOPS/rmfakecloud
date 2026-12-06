@@ -247,6 +247,14 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - Server-made files: `.metadata` from `createMetadataFile`, `.content` from `createContent` (`internal/storage/fs/documentcreator.go`); `.rmdoc` in `ExportRmDoc` / `createFromRmDoc` (`blobstore.go`, #130).
 - In the browser, PDFs are drawn with react-pdf (`ui/src/pages/Documents/File.jsx`); worker `ui/public/pdf.worker.js`.
 
+## Document properties (V2)
+
+- Web entry: `GET /ui/api/documents/:docid/metadata`, handler `getDocumentMetadata` (`internal/ui/handlers.go`); answer in `docs/web-api.md` section 3.6.
+- Sync 1.5: `backend15.DocumentInfo` → `FileSystemStorage.DocumentInfo` (`blobstore.go`, finds the document in the cached tree; unknown id: `storage.ErrNotFound`, answered `404`) → `models.DocumentInfo` (`internal/storage/models/docinfo.go`).
+- `models.DocumentInfo` reads the document's files once: `.content` (page list and device through `rmformat.ParseContent`, as for export; the other keys in its own `infoContent`), `.pagedata` (firmware 2.x templates), the header of every `.rm` file (`rmformat.Detect` for the versions), up to 300 whole version 6+ files of live pages (`rmformat.Decode` for typed text), the PDF (unipdf, opened lazily; a panic is recovered) or the EPUB (`META-INF/container.xml`, then the package file). "Pages with a page file" counts live pages that have a `.rm` file. Nothing is guessed: no device, no paper name, no type without `.content` `fileType` or a PDF/EPUB. Nothing is written.
+- Sync 1.0: `backend10.DocumentInfo` answers from the metadata only; an unknown id is `storage.ErrNotFound`.
+- Page: `ui/src/pages/Documents/Properties.jsx`, opened from the View menu (`ViewerToolbar.jsx`), placed in `File.jsx` after the pages; styles `.props` in `Viewer.module.scss` (a column at the right; on a phone, over the pages). Sizes: `ui/src/common/size.js` (`formatBytes`, shared with the file list).
+
 ## Handwriting recognition (Convert to text)
 
 - Tablet: `POST /convert/v1/handwriting` (and `/api/v1/page`) → `handleHwr` (`internal/app/handlers.go`) → `hwr.HWRClient.SendRequest` (`internal/hwr/client.go`). The body is forwarded unchanged; the reply is JIIX.
