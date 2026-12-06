@@ -231,8 +231,8 @@ for (const size of [WIDE, PHONE]) {
     // nothing to show, no row and no group: no book data
     await expect(panel.getByRole("region", { name: "Book" })).toHaveCount(0);
     // the server writes "portrait" in the .content file of an upload; nothing else yet
-    await expect(panel.getByRole("region", { name: "Pages" }).locator("dt")).toHaveText(["Orientation"]);
-    await expect(value("Pages", "Orientation")).toHaveText("Portrait");
+    await expect(panel.getByRole("region", { name: "Content" }).locator("dt")).toHaveText(["Orientation"]);
+    await expect(value("Content", "Orientation")).toHaveText("Portrait");
     await expect(value("Document", "Last opened")).toHaveCount(0);
 
     const p = await panel.boundingBox();

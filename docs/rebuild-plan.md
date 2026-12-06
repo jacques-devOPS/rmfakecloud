@@ -295,10 +295,10 @@ Rules:
 closed. Not kept between documents, like the thumbnails.
 Maintainer decision 2026-12-06: only what the files say, nothing guessed. So no "Written on"
 (tablet named from the zoom size), no paper name after the page size, no type when the
-files do not give one; the "Tablet" group became "Pages".
+files do not give one; the "Tablet" group became "Content".
 
-- **User sees:** type, size, pages, dates, folder, tags; book and PDF metadata; tablet
-  model, templates, typed text, formats.
+- **User sees:** type, size, pages, dates, folder, tags; book and PDF metadata;
+  orientation, templates, typed text, page file versions.
 - **Approach:** server fills the existing metadata endpoint; panel shows rows that have a
   value.
 - **Tests:** Go on a notebook, PDF, EPUB; browser: panel rows.

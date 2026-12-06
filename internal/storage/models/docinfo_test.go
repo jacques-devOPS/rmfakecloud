@@ -3,7 +3,9 @@ package models
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -135,5 +137,23 @@ func TestInfoUnreadableContent(t *testing.T) {
 	got, err := DocumentInfo(d, st)
 	if err != nil || got.FileType != "pdf" || got.Pages != 2 {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// a type the files do not give is left out of the answer, not sent empty; versions sort as
+// numbers, 10 after 6
+func TestInfoNoTypeAndVersions(t *testing.T) {
+	v10 := append([]byte("reMarkable .lines file, version=10         "), make([]byte, 20)...)
+	got := info(t, map[string][]byte{
+		"doc.content": []byte(`{}`),
+		"a.rm":        testdata(t, "Bold_Heading_Bullet_Normal.rm"),
+		"b.rm":        v10,
+	}, MetadataFile{})
+	if got.LinesFormat != "6, 10" {
+		t.Errorf("versions %q", got.LinesFormat)
+	}
+	b, _ := json.Marshal(got)
+	if strings.Contains(string(b), `"fileType"`) {
+		t.Errorf("empty type sent: %s", b)
 	}
 }

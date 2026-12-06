@@ -26,13 +26,16 @@ import (
 // maxTextScan bounds how many page files are decoded to find typed text
 const maxTextScan = 300
 
+// rmHeaderRead: bytes read from a page file to find its version (the header is 43)
+const rmHeaderRead = 64
+
 // DocInfo is what the properties panel shows. Empty fields are left out of the JSON.
 type DocInfo struct {
-	FileType       string   `json:"fileType"` // pdf, epub, notebook
-	Size           int64    `json:"size"`     // all files of the document
+	FileType       string   `json:"fileType,omitempty"` // pdf, epub, notebook: from .content, else the PDF or EPUB file
+	Size           int64    `json:"size"`               // all files of the document
 	PayloadSize    int64    `json:"payloadSize,omitempty"`
 	Pages          int      `json:"pages,omitempty"`
-	PagesWithInk   int      `json:"pagesWithInk,omitempty"` // pages with their own .rm file
+	PagesWithInk   int      `json:"pagesWithInk,omitempty"` // live pages with a .rm file; strokes not read
 	Created        string   `json:"created,omitempty"`      // RFC 3339
 	Modified       string   `json:"modified,omitempty"`
 	LastOpened     string   `json:"lastOpened,omitempty"`
@@ -182,21 +185,24 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		live[r.ID] = true
 	}
 	versions := map[int]bool{}
-	for i, l := range lines {
-		if i >= maxTextScan {
-			break
-		}
-		b, err := readAll(rs, l.Hash)
+	decoded := 0
+	for _, l := range lines {
+		head, err := readN(rs, l.Hash, rmHeaderRead) // the version is in the header
 		if err != nil {
 			continue
 		}
-		v, err := rmformat.Detect(b)
+		v, err := rmformat.Detect(head)
 		if err != nil {
 			continue
 		}
 		versions[v] = true
 		onPage := len(refs) == 0 || live[strings.TrimSuffix(path.Base(l.EntryName), storage.RmFileExt)]
-		if !info.TypedText && v >= 6 && onPage { // typed text exists from version 6 on; deleted pages left out
+		// typed text exists from version 6 on; deleted pages left out; at most maxTextScan decoded
+		if info.TypedText || v < 6 || !onPage || decoded >= maxTextScan {
+			continue
+		}
+		decoded++
+		if b, err := readAll(rs, l.Hash); err == nil {
 			if p, err := rmformat.Decode(b, rmformat.Options{DPI: dev.DPI}); err == nil {
 				info.TypedText = hasText(p)
 			}
@@ -278,13 +284,16 @@ func hasText(p *rmformat.Page) bool {
 
 // versionList: the .rm versions found, lowest first, e.g. "5, 6"
 func versionList(found map[int]bool) string {
-	var vs []string
-	for v := 0; v <= 9; v++ {
-		if found[v] {
-			vs = append(vs, fmt.Sprint(v))
-		}
+	var vs []int
+	for v := range found {
+		vs = append(vs, v)
 	}
-	return strings.Join(vs, ", ")
+	sort.Ints(vs)
+	s := make([]string, len(vs))
+	for i, v := range vs {
+		s[i] = fmt.Sprint(v)
+	}
+	return strings.Join(s, ", ")
 }
 
 func tagNames(tags []namedTag) []string {
@@ -309,12 +318,16 @@ func msTime(ms string) string {
 }
 
 func readAll(rs RemoteStorage, hash string) ([]byte, error) {
+	return readN(rs, hash, rmformat.MaxPageSize+1)
+}
+
+func readN(rs RemoteStorage, hash string, n int64) ([]byte, error) {
 	r, err := rs.GetReader(hash)
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
-	return io.ReadAll(io.LimitReader(r, rmformat.MaxPageSize+1))
+	return io.ReadAll(io.LimitReader(r, n))
 }
 
 // seekable opens a blob for random access; files on disk are not read into memory

@@ -24,7 +24,7 @@ function groups(info, file) {
       ["Type", TYPES[info.fileType] || info.fileType],
       ["Size", info.size ? formatBytes(info.size) : null],
       ["Pages", info.pages],
-      ["Pages written on", info.pagesWithInk],
+      ["Pages with a page file", info.pagesWithInk],
       ["Folder", file.parent?.data?.name],
       ["Created", when(info.created)],
       ["Modified", when(info.modified)],
@@ -55,7 +55,7 @@ function groups(info, file) {
       ["Protected", yes(pdf.encrypted)],
       ["File size", info.payloadSize ? formatBytes(info.payloadSize) : null],
     ]],
-    ["Pages", [
+    ["Content", [
       ["Orientation", ORIENTATIONS[info.orientation] || info.orientation],
       ["Templates", list(info.templates)],
       ["Typed text", yes(info.typedText)],
