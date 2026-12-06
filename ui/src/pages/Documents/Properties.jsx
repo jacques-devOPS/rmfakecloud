@@ -9,7 +9,7 @@ import viewer from "./Viewer.module.scss";
 
 // The properties panel (V2): what the server reads from the document's files
 // (GET /documents/:id/metadata), in groups. Only rows that have a value are shown, and a
-// group with no row is left out.
+// group with no row is left out. Only what the files say: nothing is guessed.
 
 const TYPES = { pdf: "PDF", epub: "EPUB", notebook: "Notebook" };
 const ORIENTATIONS = { portrait: "Portrait", landscape: "Landscape" };
@@ -55,12 +55,11 @@ function groups(info, file) {
       ["Protected", yes(pdf.encrypted)],
       ["File size", info.payloadSize ? formatBytes(info.payloadSize) : null],
     ]],
-    ["Tablet", [
-      ["Written on", info.device],
+    ["Pages", [
       ["Orientation", ORIENTATIONS[info.orientation] || info.orientation],
       ["Templates", list(info.templates)],
       ["Typed text", yes(info.typedText)],
-      ["Page files", info.linesFormat],
+      ["Page file version", info.linesFormat],
     ]],
   ]
     .map(([name, rows]) => [name, rows.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== 0)])

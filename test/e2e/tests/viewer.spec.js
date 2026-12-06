@@ -227,12 +227,12 @@ for (const size of [WIDE, PHONE]) {
     await expect(value("Document", "Type")).toHaveText("PDF");
     await expect(value("Document", "Pages")).toHaveText("3");
     await expect(value("Document", "Folder")).toHaveText(n("V1"));
-    await expect(value("PDF file", "Page size")).toHaveText("210 × 297 mm (A4)");
-    // nothing to show, no row and no group: no book data, never opened on a tablet
+    await expect(value("PDF file", "Page size")).toHaveText("210 × 297 mm");
+    // nothing to show, no row and no group: no book data
     await expect(panel.getByRole("region", { name: "Book" })).toHaveCount(0);
     // the server writes "portrait" in the .content file of an upload; nothing else yet
-    await expect(panel.getByRole("region", { name: "Tablet" }).locator("dt")).toHaveText(["Orientation"]);
-    await expect(value("Tablet", "Orientation")).toHaveText("Portrait");
+    await expect(panel.getByRole("region", { name: "Pages" }).locator("dt")).toHaveText(["Orientation"]);
+    await expect(value("Pages", "Orientation")).toHaveText("Portrait");
     await expect(value("Document", "Last opened")).toHaveCount(0);
 
     const p = await panel.boundingBox();

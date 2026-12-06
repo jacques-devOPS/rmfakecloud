@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -44,8 +43,8 @@ func TestInfoNotebook(t *testing.T) {
 		FileType: "notebook", Size: int64(len(content) + len(text)),
 		Pages: 3, PagesWithInk: 1, Created: "2023-11-14T22:13:20Z",
 		LastOpenedPage: 3, Pinned: true, Tags: []string{"work"}, PageTags: []string{"todo"},
-		Device: "reMarkable Paper Pro", Orientation: "portrait",
-		Templates: []string{"Grid", "Lined"}, TypedText: true, LinesFormat: "version 6 (firmware 3.x)",
+		Orientation: "portrait",
+		Templates:   []string{"Grid", "Lined"}, TypedText: true, LinesFormat: "6",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -53,32 +52,32 @@ func TestInfoNotebook(t *testing.T) {
 }
 
 // firmware 2.x notebook: pages listed in "pages", templates in .pagedata, version 5 lines,
-// no typed text; the last page from .metadata (0-based); plain-string tags
+// no typed text; the last page from .metadata (0-based); plain-string tags. No fileType in
+// the .content file and no PDF or EPUB: the type is left empty, not guessed.
 func TestInfoOldNotebook(t *testing.T) {
 	got := info(t, map[string][]byte{
 		"doc.content":  []byte(`{"pages":["a","b"],"tags":["old"],"customZoomPageWidth":1404,"customZoomPageHeight":1872}`),
 		"doc.pagedata": []byte("Blank\nLS Checklist\n"),
 		"a.rm":         testdata(t, "test_v5.rm"),
 	}, MetadataFile{LastOpenedPage: 1})
-	if got.FileType != "notebook" || got.Pages != 2 || got.LastOpenedPage != 2 || got.TypedText ||
-		got.LinesFormat != "version 5 (firmware 2.x or earlier)" || got.Device != "reMarkable 1 or 2" ||
+	if got.FileType != "" || got.Pages != 2 || got.LastOpenedPage != 2 || got.TypedText ||
+		got.LinesFormat != "5" ||
 		!reflect.DeepEqual(got.Templates, []string{"LS Checklist"}) || !reflect.DeepEqual(got.Tags, []string{"old"}) {
 		t.Errorf("%+v", got)
 	}
 }
 
-// a PDF uploaded from the web: no page list yet, so pages come from the PDF itself;
-// no tablet size in the .content, so no device
+// a PDF uploaded from the web: no page list yet, so pages come from the PDF itself
 func TestInfoPdf(t *testing.T) {
 	pdf := backgroundPdf(t, 4)
 	got := info(t, map[string][]byte{
 		"doc.content": []byte(`{"fileType":"pdf","pages":[]}`),
 		"doc.pdf":     pdf,
 	}, MetadataFile{})
-	if got.FileType != "pdf" || got.Pages != 4 || got.PayloadSize != int64(len(pdf)) || got.Device != "" {
+	if got.FileType != "pdf" || got.Pages != 4 || got.PayloadSize != int64(len(pdf)) {
 		t.Errorf("%+v", got)
 	}
-	if got.PDF == nil || got.PDF.Pages != 4 || got.PDF.Version == "" || !strings.HasSuffix(got.PDF.PageSize, "mm (Letter)") {
+	if got.PDF == nil || got.PDF.Pages != 4 || got.PDF.Version == "" || got.PDF.PageSize != "216 × 279 mm" {
 		t.Errorf("pdf %+v", got.PDF)
 	}
 }
@@ -120,9 +119,11 @@ func TestInfoDeletedPageAndFirstPage(t *testing.T) {
 	got := info(t, map[string][]byte{
 		"doc.content": []byte(`{"cPages":{"pages":[{"id":"p1"},{"id":"gone","deleted":{"value":1}}]}}`),
 		"p1.rm":       testdata(t, "test_v5.rm"),
-		"gone.rm":     testdata(t, "test_v5.rm"),
+		"gone.rm":     testdata(t, "Bold_Heading_Bullet_Normal.rm"),
 	}, MetadataFile{LastOpenedPage: 0})
-	if got.Pages != 1 || got.PagesWithInk != 1 || got.LastOpenedPage != 0 {
+	// every .rm version found is listed, the deleted page's file included: it is in the
+	// document; its typed text is not the document's
+	if got.Pages != 1 || got.PagesWithInk != 1 || got.LastOpenedPage != 0 || got.LinesFormat != "5, 6" || got.TypedText {
 		t.Errorf("%+v", got)
 	}
 }

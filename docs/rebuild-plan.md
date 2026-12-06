@@ -293,6 +293,9 @@ Rules:
 "Properties" entry in the View menu, like Thumbnails; the panel is a column at the right
 (the mirror of the thumbnails), with a close button; on a phone it covers the pages until
 closed. Not kept between documents, like the thumbnails.
+Maintainer decision 2026-12-06: only what the files say, nothing guessed. So no "Written on"
+(tablet named from the zoom size), no paper name after the page size, no type when the
+files do not give one; the "Tablet" group became "Pages".
 
 - **User sees:** type, size, pages, dates, folder, tags; book and PDF metadata; tablet
   model, templates, typed text, formats.

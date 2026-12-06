@@ -139,10 +139,10 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 `GET /ui/api/documents/:docid/metadata`, for the viewer's properties panel (V2). `200` with one JSON object; a field with no value is left out. Read only; nothing is written. **[code]** `handlers.go` (`getDocumentMetadata`), `internal/storage/models/docinfo.go` (`DocInfo`, `DocumentInfo`)
 
 - Document: `fileType` (`pdf`, `epub`, `notebook`), `size` (all files, bytes), `payloadSize` (the PDF or EPUB alone), `pages`, `pagesWithInk` (live pages with their own `.rm` file), `created`, `modified`, `lastOpened` (RFC 3339, from `.metadata`), `lastOpenedPage` (1-based), `pinned`, `tags`, `pageTags` (names).
-- Tablet: `device`, `orientation`, `templates` (used by the pages, `Blank` left out), `typedText`, `linesFormat` (the `.rm` version, e.g. `version 6 (firmware 3.x)`).
+- Pages: `orientation` (as written in `.content`; this server writes `portrait` on upload), `templates` (used by the live pages, `Blank` left out), `typedText` (on a live page), `linesFormat` (the `.rm` versions found, e.g. `6` or `5, 6`).
 - Book: `title`, `authors`, `publisher`, `published`, `language`: from `.content` `documentMetadata`, else from the EPUB's package file.
-- `pdf`: read from the PDF itself: `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `created`, `modified`, `version`, `pages`, `pageSize` (first page, in mm, with A4 / A5 / Letter / Legal when one matches), `encrypted`.
-- A part that is missing or does not parse leaves its fields out; a damaged PDF still answers `200` with the rest.
+- `pdf`: read from the PDF itself: `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `created`, `modified`, `version`, `pages`, `pageSize` (first page's media box, in mm), `encrypted`.
+- Only what the files say: nothing is guessed or named from another value (no tablet model from a page size, no paper name, no type when `.content` has none and there is no PDF or EPUB). A part that is missing or does not parse leaves its fields out; a damaged PDF still answers `200` with the rest.
 - Sync 1.0: `modified`, `lastOpenedPage` and `pinned` only, from the document's metadata. **[code]** `backend10.go` (`DocumentInfo`)
 
 ## 4. Connecting a tablet
