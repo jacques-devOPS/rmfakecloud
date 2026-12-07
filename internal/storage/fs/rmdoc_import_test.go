@@ -132,6 +132,22 @@ func TestRmdocMoveOutAndBackStoresFolder(t *testing.T) {
 	if stored["parent"] != folder || cache != folder {
 		t.Errorf("after move out and back: stored parent = %q, cache parent = %q, want %q", stored["parent"], cache, folder)
 	}
+	// a move rewrites .metadata from the known keys only (docs/protocol.md 7.1)
+	if _, ok := stored["extraKey"]; ok {
+		t.Errorf("after a move the unknown key is still stored; update docs/protocol.md 7.1 and 7.5: %v", stored)
+	}
+}
+
+func TestRmdocImportRefusesNonObjectMetadata(t *testing.T) {
+	fs, uid := newLibrary(t)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, _ := zw.Create(importDoc + ".metadata")
+	w.Write([]byte(`null`))
+	zw.Close()
+	if _, err := fs.CreateBlobDocument(uid, "Note.rmdoc", "", &buf); err == nil {
+		t.Error("an .rmdoc whose .metadata is null was accepted, want an error")
+	}
 }
 
 func TestPdfUploadStoresChosenFolder(t *testing.T) {

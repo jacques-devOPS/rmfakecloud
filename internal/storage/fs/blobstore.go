@@ -547,6 +547,9 @@ func setMetadataKeys(metaBytes []byte, keys map[string]interface{}) ([]byte, err
 	if err := json.Unmarshal(metaBytes, &raw); err != nil {
 		return nil, err
 	}
+	if raw == nil {
+		return nil, errors.New("rmdoc: .metadata is not a JSON object")
+	}
 	for k, v := range keys {
 		b, err := json.Marshal(v)
 		if err != nil {
