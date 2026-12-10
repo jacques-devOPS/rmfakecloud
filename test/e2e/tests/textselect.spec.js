@@ -8,6 +8,22 @@ perTest();
 
 const pageArea = (page) => page.getByTestId("viewer-page");
 const textLayer = (page) => pageArea(page).locator('[data-page="1"] .textLayer');
+const canvas = (page) => pageArea(page).locator('[data-page="1"] canvas');
+
+// the text layer lies on the drawn page: same box as the canvas, to the pixel
+async function aligned(page) {
+  await expect(async () => {
+    const [t, c] = [await textLayer(page).boundingBox(), await canvas(page).boundingBox()];
+    for (const k of ["x", "y", "width", "height"]) expect(Math.abs(t[k] - c[k]), k).toBeLessThanOrEqual(1);
+  }).toPass();
+}
+
+async function view(page, name) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "View" });
+  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
+}
+
 const selected = (page) => page.evaluate(() => window.getSelection().toString().replace(/\s+/g, " ").trim());
 
 async function open(page, name) {
@@ -38,9 +54,28 @@ test("a PDF's text can be selected with the mouse; zoom and pages still work", a
   await page.mouse.up();
   expect(await selected(page)).toContain("selectable");
 
-  // the toolbar still answers after a selection
+  // the text is not drawn twice: the layer's own text is transparent
+  expect(await word.evaluate((el) => getComputedStyle(el).color)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+
+  // the layer follows the page at the fit, after a zoom and after a rotation
+  await aligned(page);
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(page.getByRole("button", { name: /^Zoom \d+ %, back to the fit$/ })).toBeVisible();
+  await aligned(page);
+  await view(page, "Rotate");
+  await aligned(page);
+});
+
+test("thumbnails have no text layer", async ({ page }) => {
+  await login(page);
+  await inFolder(page, n("T4"));
+  const name = n("t4-thumbs");
+  await uploadPdf(page, name, textPdf(["Only in the page"]));
+  await open(page, name);
+  await view(page, "Thumbnails");
+  const thumbs = page.getByTestId("viewer-thumbnails");
+  await expect(thumbs.locator("canvas").first()).toBeVisible();
+  await expect(thumbs.locator(".textLayer")).toHaveCount(0);
 });
 
 test("a notebook's typed text can be selected, with bold, italic and headings", async ({ page }) => {

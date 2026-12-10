@@ -66,7 +66,10 @@ func toUnicodeMaps(t *testing.T, rm string) string {
 	})
 	b := export(t, d, st)
 	r := pages(t, b)
-	p, _ := r.GetPage(1)
+	p, err := r.GetPage(1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var out bytes.Buffer
 	fonts := core.ResolveReference(p.Resources.Font)
 	dict, ok := core.GetDict(fonts)
@@ -89,7 +92,8 @@ func toUnicodeMaps(t *testing.T, rm string) string {
 	return out.String()
 }
 
-// toUnicodeTargets lists the code points a ToUnicode map gives (bfchar and bfrange)
+// toUnicodeTargets lists the code points a ToUnicode map gives (bfchar and bfrange with
+// one-character destinations; array ranges are skipped, which can only fail the test)
 func toUnicodeTargets(cmap string) map[rune]bool {
 	out := map[rune]bool{}
 	hex := func(h string) int {

@@ -108,7 +108,7 @@ function perTest() {
   });
 }
 
-// a one-page PDF (300 x 400 units) with each of `lines` as real text, Helvetica
+// a one-page PDF (300 x 400 units) with each of `lines` as real text, Helvetica; Latin-1 text only
 function textPdf(lines) {
   const draw = "BT /F1 14 Tf 20 360 Td 18 TL " + lines.map((l) => `(${l.replace(/[()\\]/g, "\\$&")}) Tj T*`).join(" ") + " ET";
   const objs = [
