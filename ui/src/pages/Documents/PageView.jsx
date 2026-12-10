@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Page } from "react-pdf";
+import "react-pdf/dist/Page/TextLayer.css";
 
 import { fitScale, pageSize, shown, spreadSize, viewStart, UNIT } from "./zoom";
 import viewer from "./Viewer.module.scss";
@@ -56,7 +57,7 @@ export function PdfPage({ pdf, n, zoom, rotation = 0, near = true, estimate, cla
   return (
     <div className={`${viewer.pageslot} ${className || ""}`} style={box} data-page={n} {...props}>
       {near && info && (
-        <Page pageNumber={n} scale={zoom * UNIT} rotate={turn} renderAnnotationLayer={false} renderTextLayer={false} loading="" />
+        <Page pageNumber={n} scale={zoom * UNIT} rotate={turn} renderAnnotationLayer={false} loading="" />
       )}
     </div>
   );

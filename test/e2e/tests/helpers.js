@@ -108,4 +108,77 @@ function perTest() {
   });
 }
 
-module.exports = { PDF, pdfPages, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+// a one-page PDF (300 x 400 units) with each of `lines` as real text, Helvetica
+function textPdf(lines) {
+  const draw = "BT /F1 14 Tf 20 360 Td 18 TL " + lines.map((l) => `(${l.replace(/[()\\]/g, "\\$&")}) Tj T*`).join(" ") + " ET";
+  const objs = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offsets) out += `${String(o).padStart(10, "0")} 00000 n \n`;
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+// a zip archive, files stored without compression: [[name, Buffer]]
+function zipStored(files) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (b) => {
+    let c = 0xffffffff;
+    for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, data] of files) {
+    const nb = Buffer.from(name, "utf8");
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6);
+    h.writeUInt32LE(crc32(data), 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22);
+    h.writeUInt16LE(nb.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8);
+    c.writeUInt32LE(crc32(data), 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24);
+    c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(offset, 42);
+    local.push(h, nb, data);
+    central.push(c, nb);
+    offset += h.length + nb.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, cd, end]);
+}
+
+// an .rmdoc: a one-page notebook whose page is a .rm v6 file from internal/rmformat/testdata
+function rmdocWithPage(name, rmFile) {
+  const doc = require("crypto").randomUUID();
+  const pageId = require("crypto").randomUUID();
+  const rm = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rmFile));
+  const metadata = { visibleName: name, type: "DocumentType", parent: "", lastModified: String(Date.now()) };
+  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: [{ id: pageId, idx: { timestamp: "1:2", value: "ba" } }] } };
+  return zipStored([
+    [`${doc}.metadata`, Buffer.from(JSON.stringify(metadata))],
+    [`${doc}.content`, Buffer.from(JSON.stringify(content))],
+    [`${doc}/${pageId}.rm`, rm],
+  ]);
+}
+
+module.exports = { PDF, pdfPages, textPdf, rmdocWithPage, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
