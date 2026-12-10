@@ -50,7 +50,8 @@ func TestExportedTypedTextReadsBack(t *testing.T) {
 }
 
 func TestExportedTypedTextKeepsAccents(t *testing.T) {
-	want := "Été à Noël, ça va: où, être, cœur"
+	// unipdf's extractor writes the ligature œ as "oe"; the font's own map is checked below
+	want := "Été à Noël, ça va: où, être, coeur"
 	if text := exportedText(t, "Accents_plain.rm"); !strings.Contains(text, want) {
 		t.Errorf("exported text %q does not contain %q", text, want)
 	}
@@ -88,13 +89,41 @@ func toUnicodeMaps(t *testing.T, rm string) string {
 	return out.String()
 }
 
-// diagnostic for #159: each accented character must have its own code point in a ToUnicode map
+// toUnicodeTargets lists the code points a ToUnicode map gives (bfchar and bfrange)
+func toUnicodeTargets(cmap string) map[rune]bool {
+	out := map[rune]bool{}
+	hex := func(h string) int {
+		var v int
+		fmt.Sscanf(strings.Trim(h, "<>"), "%x", &v)
+		return v
+	}
+	section := ""
+	for _, line := range strings.Split(cmap, "\n") {
+		f := strings.Fields(strings.ReplaceAll(line, "><", "> <"))
+		switch {
+		case len(f) == 2 && strings.HasSuffix(f[1], "beginbfchar"), len(f) == 2 && strings.HasSuffix(f[1], "beginbfrange"):
+			section = f[1]
+		case len(f) == 1 && strings.HasPrefix(f[0], "endbf"):
+			section = ""
+		case section == "beginbfchar" && len(f) == 2:
+			out[rune(hex(f[1]))] = true
+		case section == "beginbfrange" && len(f) == 3:
+			lo, hi, dst := hex(f[0]), hex(f[1]), hex(f[2])
+			for i := 0; i <= hi-lo; i++ {
+				out[rune(dst+i)] = true
+			}
+		}
+	}
+	return out
+}
+
+// every accented character, œ included, maps back to its own code point
 func TestExportedFontsMapAccents(t *testing.T) {
-	maps := strings.ToUpper(toUnicodeMaps(t, "Accents_plain.rm"))
+	maps := toUnicodeMaps(t, "Accents_plain.rm")
+	got := toUnicodeTargets(maps)
 	for _, r := range "Éàëçùêœ" {
-		cp := fmt.Sprintf("<%04X>", r)
-		if !strings.Contains(maps, cp) {
-			t.Errorf("no ToUnicode entry maps to %c (%s); maps:\n%s", r, cp, maps)
+		if !got[r] {
+			t.Errorf("no ToUnicode entry maps to %c (U+%04X); maps:\n%s", r, r, maps)
 		}
 	}
 }
