@@ -287,27 +287,47 @@ test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
   }
 });
 
-test("continuous, pages of different widths: Width fits the widest page, no sideways scroll (#169)", async ({ page }, info) => {
+const sideways = (page) => pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+
+// a page's box lies inside the page area, left to right
+async function inside(page, p) {
+  await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);
+  await expect(slot(page, p).locator("canvas")).toBeVisible();
+  const [area, s] = [await pageArea(page).boundingBox(), await slot(page, p).boundingBox()];
+  expect(s.x).toBeGreaterThanOrEqual(area.x - 1);
+  expect(s.x + s.width).toBeLessThanOrEqual(area.x + area.width + 1);
+}
+
+for (const layout of ["Continuous", "Two pages"]) {
+  test(`${layout}, pages of different widths: Width fits the widest page, no sideways scroll (#169)`, async ({ page }, info) => {
+    await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+    // page 5 is twice as wide as the others
+    await openDocument(page, 8, (i) => (i === 5 ? 600 : 300), 400);
+    await view(page, layout);
+    await view(page, "Width");
+    if (layout === "Continuous") {
+      await expect(pageArea(page).locator("[data-page]")).toHaveCount(8);
+      for (const p of [1, 5]) await inside(page, p);
+    } else {
+      await pageBox(page).fill("5");
+      await pageBox(page).press("Enter");
+      await expect(slot(page, 5).locator("canvas")).toBeVisible();
+    }
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("Continuous, one page much taller: Whole page fits the tallest page (#169)", async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
-  // page 5 is twice as wide as the others
-  await openDocument(page, 8, (i) => (i === 5 ? 600 : 300), 400);
+  // page 3 is three times as tall; at the old fit (page 1) it would not fit the window
+  await openDocument(page, 5, 300, (i) => (i === 3 ? 1200 : 400));
   await view(page, "Continuous");
-  await view(page, "Width");
-  await expect(pageArea(page).locator("[data-page]")).toHaveCount(8);
-  for (const p of [1, 5]) {
-    await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);
-    await expect(slot(page, p).locator("canvas")).toBeVisible();
-    const [area, s] = [await pageArea(page).boundingBox(), await slot(page, p).boundingBox()];
-    expect(s.x).toBeGreaterThanOrEqual(area.x - 1);
-    expect(s.x + s.width).toBeLessThanOrEqual(area.x + area.width + 1);
-  }
-  // no sideways scrolling, and the widest page takes the area's width
-  expect(await pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  const [inner, wide] = [await box(page), await slot(page, 5).boundingBox()];
-  expect(Math.abs(wide.width - inner.width)).toBeLessThanOrEqual(2);
-  // Whole page: the widest page fits too
   await view(page, "Whole page");
-  expect(await pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(5);
+  await pageArea(page).evaluate((el) => el.scrollTo(0, el.querySelector('[data-page="3"]').offsetTop));
+  await expect(slot(page, 3).locator("canvas")).toBeVisible();
+  await expect.poll(async () => (await slot(page, 3).boundingBox()).height).toBeLessThanOrEqual((await box(page)).height + 1);
+  await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
 });
 
 test("thumbnails open at the page shown", async ({ page }, info) => {

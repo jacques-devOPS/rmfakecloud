@@ -10,9 +10,10 @@ const PDF = Buffer.from(
 
 // a PDF of `count` pages, each `width` x `height` units, with a dark band whose width
 // grows with the page number (so pages can be told apart in the canvas)
-// `width` may be a function of the page number (pages of different widths)
+// `width` and `height` may be functions of the page number (pages of different sizes)
 function pdfPages(count, width = 300, height = 400) {
   const widthOf = typeof width === "function" ? width : () => width;
+  const heightOf = typeof height === "function" ? height : () => height;
   const objs = ["<</Type/Catalog/Pages 2 0 R>>", ""];
   const kids = [];
   for (let i = 1; i <= count; i++) {
@@ -20,7 +21,7 @@ function pdfPages(count, width = 300, height = 400) {
     const draw = `0.2 g 20 20 ${Math.min(w - 40, 20 * i)} 40 re f`;
     objs.push(`<</Length ${draw.length}>>stream\n${draw}\nendstream`);
     const content = objs.length;
-    objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${height}]/Contents ${content} 0 R>>`);
+    objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${heightOf(i)}]/Contents ${content} 0 R>>`);
     kids.push(`${objs.length} 0 R`);
   }
   objs[1] = `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${count}>>`;
