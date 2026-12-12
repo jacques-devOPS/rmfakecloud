@@ -317,10 +317,11 @@ for (const layout of ["Continuous", "Two pages"]) {
   });
 }
 
-test("Continuous, one page much taller: Whole page fits the tallest page (#169)", async ({ page }, info) => {
+test("Continuous, one page twice as tall: Whole page fits the tallest page (#169)", async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
-  // page 3 is three times as tall; at the old fit (page 1) it would not fit the window
-  await openDocument(page, 5, 300, (i) => (i === 3 ? 1200 : 400));
+  // page 3 is twice as tall; at the old fit (page 1) it would not fit the window (not
+  // taller: on a phone the fit would reach the smallest zoom, 25 %)
+  await openDocument(page, 5, 300, (i) => (i === 3 ? 800 : 400));
   await view(page, "Continuous");
   await view(page, "Whole page");
   await expect(pageArea(page).locator("[data-page]")).toHaveCount(5);
