@@ -273,6 +273,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - Documents page: folder sidebar and content; see "Web UI styles and layout (S1)".
 - Colours: SCSS variables in `ui/src/theme.scss`, compiled in; one dark theme; accent `$action`. Font: system stack (`ui/src/index.css`). Icons: `react-icons`; file and folder icons in `ui/src/pages/Documents/FileIcon.jsx`.
 - Pages: `ui/src/pages/` Documents, Integrations, Connect, ScreenShare, Admin, Profile, Login, Home.
+- UI lab (#165): `ui/public/ui-lab.html`, one stand-alone page (own HTML, CSS and script; no React, no app code), copied into the build and served at `/ui-lab.html` (`internal/ui/routes.go`), opened from the account menu ("Appearance lab", new tab). It previews layout, menus, toolbar order and theme on a mock of the app, keeps its settings in the browser (`rmf-ui-lab-2`), and saves and loads presets as JSON files (`format: rmfakecloud-ui-lab/1`; unknown keys and values are dropped on load). It loads nothing from outside the server and changes nothing in the app: themes in the app itself are later steps (#165, #101). Browser tests `ui-lab.spec.js`.
 
 ## Device API and notifications
 

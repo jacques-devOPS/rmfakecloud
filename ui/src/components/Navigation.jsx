@@ -66,6 +66,7 @@ const NavigationBar = () => {
               <Nav className="ms-auto">
                 <NavDropdown id="userMenu" title={user.UserID} align="end">
                   <NavDropdown.Item as={NavLink} to="/profile" eventKey="/profile">Profile</NavDropdown.Item>
+                  <NavDropdown.Item href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</NavDropdown.Item>
                   <NavDropdown.Divider />
                   <NavDropdown.Item as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>
                 </NavDropdown>

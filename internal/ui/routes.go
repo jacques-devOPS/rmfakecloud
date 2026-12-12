@@ -18,6 +18,10 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	router.GET("/robots.txt", func(c *gin.Context) {
 		c.FileFromFS("/robots.txt", app.fs)
 	})
+	// the UI lab (#165): a stand-alone page, no sign-in, nothing from the library
+	router.GET("/ui-lab.html", func(c *gin.Context) {
+		c.FileFromFS("/ui-lab.html", app.fs)
+	})
 
 	//hack for index.html
 	router.NoRoute(func(c *gin.Context) {
