@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Page } from "react-pdf";
+import "react-pdf/dist/Page/TextLayer.css";
 
 import { fitScale, pageSize, shown, spreadSize, viewStart, UNIT } from "./zoom";
 import viewer from "./Viewer.module.scss";
@@ -46,8 +47,9 @@ export function usePageInfo(pdf, n, want = true) {
 }
 
 // one page at a zoom and rotation; `near` false draws only its box (continuous,
-// thumbnails: pages far from the window), sized from `estimate` until its own size is known
-export function PdfPage({ pdf, n, zoom, rotation = 0, near = true, estimate, className, ...props }) {
+// thumbnails: pages far from the window), sized from `estimate` until its own size is known;
+// `text` false leaves out the selectable text layer (thumbnails)
+export function PdfPage({ pdf, n, zoom, rotation = 0, near = true, estimate, text = true, className, ...props }) {
   const info = usePageInfo(pdf, n, near);
   const turn = info ? (info.rotate + rotation) % 360 : rotation;
   const size = info ? pageSize(info.view, turn) : estimate;
@@ -56,7 +58,7 @@ export function PdfPage({ pdf, n, zoom, rotation = 0, near = true, estimate, cla
   return (
     <div className={`${viewer.pageslot} ${className || ""}`} style={box} data-page={n} {...props}>
       {near && info && (
-        <Page pageNumber={n} scale={zoom * UNIT} rotate={turn} renderAnnotationLayer={false} renderTextLayer={false} loading="" />
+        <Page pageNumber={n} scale={zoom * UNIT} rotate={turn} renderAnnotationLayer={false} renderTextLayer={text} loading="" />
       )}
     </div>
   );

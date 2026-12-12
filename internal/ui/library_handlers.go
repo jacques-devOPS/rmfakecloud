@@ -47,7 +47,11 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
 	uid := userID(c)
 	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, []string{c.Param(docIDParam)}))
+	err := backend.DeleteDocuments(uid, []string{c.Param(docIDParam)})
+	libraryResponse(c, backend, uid, "delete", err)
+	if err == nil {
+		app.forgetDeletedPositions(backend, uid)
+	}
 }
 
 // deleteDocuments removes items in the trash for good
@@ -59,14 +63,22 @@ func (app *ReactAppWrapper) deleteDocuments(c *gin.Context) {
 	}
 	uid := userID(c)
 	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, req.DocumentIDs))
+	err := backend.DeleteDocuments(uid, req.DocumentIDs)
+	libraryResponse(c, backend, uid, "delete", err)
+	if err == nil {
+		app.forgetDeletedPositions(backend, uid)
+	}
 }
 
 // emptyTrash removes everything in the trash for good
 func (app *ReactAppWrapper) emptyTrash(c *gin.Context) {
 	uid := userID(c)
 	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "empty trash", backend.EmptyTrash(uid))
+	err := backend.EmptyTrash(uid)
+	libraryResponse(c, backend, uid, "empty trash", err)
+	if err == nil {
+		app.forgetDeletedPositions(backend, uid)
+	}
 }
 
 // libraryResponse answers a library action and tells the tablet to sync after a

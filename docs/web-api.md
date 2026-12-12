@@ -72,6 +72,8 @@ Every route below except `login`, `logout` and `register` needs the web token. *
 | `GET /ui/api/documents` | — | `200` with the document tree (3.1); `500` |
 | `GET /ui/api/documents/:docid` | query `type`: `pdf` (default) or `rmdoc` | `200`, the file as `application/octet-stream` (3.2); `500` |
 | `GET /ui/api/documents/:docid/metadata` | — | `200` with the JSON string `"TODO"` (**(this server)** not implemented) |
+| `GET /ui/api/documents/:docid/position` | — | `200 {"page": n}`: the web viewer's last page in the document, `0` when none is kept (3.6); `500` |
+| `PUT /ui/api/documents/:docid/position` | `{"page": n}`, n ≥ 1 | `200`, no body; `400 {"error"}` for a page under 1 or a body that does not parse; `500` (3.6) |
 | `POST /ui/api/documents/upload` | multipart form (3.3) | `200` with the created items |
 | `POST /ui/api/folders` | `{"name", "parentId"}` | `200` with the created folder (3.4) |
 | `PUT /ui/api/documents` | `{"documentIds": [...], "name"?, "parentId"?}` | rename and/or move (3.5) |
@@ -133,6 +135,10 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 - `PUT /ui/api/documents`: `name` renames (one item; trimmed, must not be empty); `parentId` moves (`""` or `"root"` = My Files, `"trash"` = trash, else a folder id). A field left out is unchanged. The older form `"documentId": "<id>"` is still accepted alongside `documentIds`.
 - Delete for good applies only to items in the trash, with the contents of trashed folders.
 - Answers: `200`, no body. Sync 1.5 then sends one `SyncComplete` from a random source id; sync 1.0 sends `DocAdded` (updates) or `DocDeleted` (deletes) per item while the change is made. `400 {"error": "<reason>"}` for a refused change: destination not found, destination not a folder, a folder into itself, folder loop, not in the trash, a name given for more than one item, empty name, no item, or `documentIds` missing/null on delete (an empty list answers `200`); `404 {"error": "an item no longer exists, it may have changed on the tablet"}`; `500 {"error": "<action> failed"}`. **[code]** `library_handlers.go` (`libraryResponse`)
+
+### 3.6 Viewer position
+
+**(this server)** The web viewer's last page per document and per user (#162), kept in `.viewer.json` in the user's data folder (`docs/protocol.md` section 13), outside the library: reading or saving a position changes no document, makes no new root and does not tell the tablet to sync. The document id is not checked against the library. At most 500 documents are kept; past that, the ones changed longest ago are dropped. After a delete for good or an empty trash from the web (3.5), positions of documents no longer in the library or its trash are dropped. The tablet's own position (`lastOpenedPage`, `cPages.lastOpened`) is separate and not read. **[code]** `position_handlers.go`, `internal/storage/fs/viewerpositions.go`
 
 ## 4. Connecting a tablet
 

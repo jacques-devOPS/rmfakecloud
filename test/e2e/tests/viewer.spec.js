@@ -163,16 +163,17 @@ for (const size of [WIDE, PHONE]) {
     await expect(slot(page, 5)).toBeInViewport();
     await expect(pageBox(page)).toHaveValue("5");
 
-    // the layout is kept after a reload
+    // the layout is kept after a reload, and the page too (#162)
     await page.reload();
     await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
+    await expect(pageBox(page)).toHaveValue("5");
     await view(page, "One page");
     await expect(pageArea(page).locator("[data-page]")).toHaveCount(1);
 
     // rotate: the portrait page turns landscape
     await view(page, "Rotate");
     await expect.poll(async () => {
-      const r = await slot(page, 1).boundingBox();
+      const r = await slot(page, 5).boundingBox();
       return r.width > r.height;
     }).toBe(true);
 

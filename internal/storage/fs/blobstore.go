@@ -431,11 +431,20 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 		return nil, err
 	}
 
-	if parent != "" {
-		metadata.Parent = parent
-	}
+	// The tablet reads the stored .metadata, so the upload's folder goes into the
+	// stored bytes too, not only into the cache. My Files ("") is the root, not the
+	// archive's folder. Every other key of the archive is kept as it was.
+	metadata.Parent = parent
 	metadata.Synced = true
 	metadata.MetadataModified = true
+	metaBytes, err = setMetadataKeys(metaBytes, map[string]interface{}{
+		"parent":           parent,
+		"synced":           true,
+		"metadatamodified": true,
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	blobStorage := fs.BlobStorage(uid)
 
@@ -530,6 +539,25 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 		Parent: metadata.Parent,
 		Name:   metadata.DocumentName,
 	}, nil
+}
+
+// setMetadataKeys sets keys in a .metadata JSON object and keeps every other key.
+func setMetadataKeys(metaBytes []byte, keys map[string]interface{}) ([]byte, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(metaBytes, &raw); err != nil {
+		return nil, err
+	}
+	if raw == nil {
+		return nil, errors.New("rmdoc: .metadata is not a JSON object")
+	}
+	for k, v := range keys {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		raw[k] = b
+	}
+	return json.Marshal(raw)
 }
 
 func createMetadataFile(metadata models.MetadataFile) (r io.Reader, filehash string, size int64, err error) {
