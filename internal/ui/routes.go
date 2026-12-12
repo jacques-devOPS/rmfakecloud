@@ -75,6 +75,8 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.DELETE("trash", app.emptyTrash)
 	auth.POST("folders", app.createFolder)
 	auth.GET("documents/:docid/metadata", app.getDocumentMetadata)
+	auth.GET("documents/:docid/position", app.getViewerPosition)
+	auth.PUT("documents/:docid/position", app.setViewerPosition)
 
 	// integrations
 	auth.GET("integrations", app.listIntegrations)

@@ -71,16 +71,53 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(1);
   const [jump, setJump] = useState(null); // { page, seq }: show this page (PageView)
-  const onLoadSuccess = (doc) => {
+  // where to start (#162): the page in the address (a reload), else the page the
+  // server kept for this document, else 1; positions are saved only once it is known
+  const started = useRef(false);
+  const onLoadSuccess = async (doc) => {
     setPdf(doc);
     setPages(doc.numPages);
     setPage(1);
+    started.current = false;
+    let start = parseInt(new URLSearchParams(window.location.search).get("page"), 10);
+    if (!(start >= 1)) start = await apiservice.getViewerPosition(file.id);
+    start = Math.min(doc.numPages, Math.max(1, start || 1));
+    saved.current.page = start; // already kept: not saved again until the page changes
+    if (start > 1) {
+      setPage(start);
+      setJump((j) => ({ page: start, seq: (j?.seq || 0) + 1 }));
+    }
+    started.current = true;
   };
   const goto = (n) => {
     const to = Math.min(pages, Math.max(1, n));
     setPage(to);
     setJump((j) => ({ page: to, seq: (j?.seq || 0) + 1 }));
   };
+
+  // the page shown goes in the address at once, and to the server 2 s after the last
+  // change (and when the viewer closes), so a flick through pages is one save
+  const saved = useRef({ page: 0, timer: null, pending: 0 });
+  useEffect(() => {
+    if (!pdf || !started.current) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("page", String(page));
+    window.history.replaceState(window.history.state, "", url);
+    const s = saved.current;
+    clearTimeout(s.timer);
+    if (page === s.page) return;
+    s.pending = page;
+    s.timer = setTimeout(() => {
+      s.page = s.pending;
+      s.pending = 0;
+      apiservice.setViewerPosition(file.id, s.page);
+    }, 2000);
+  }, [page, pdf, file.id]);
+  useEffect(() => () => {
+    const s = saved.current;
+    clearTimeout(s.timer);
+    if (s.pending && s.pending !== s.page) apiservice.setViewerPosition(file.id, s.pending);
+  }, [file.id]);
 
   // how it is shown
   const [view, setView] = useState(loadView);
