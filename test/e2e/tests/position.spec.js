@@ -56,13 +56,21 @@ test("opening a document again goes back to its page, in another browser too", a
   await open(page, name);
   await expect(pageBox(page)).toHaveValue("5");
 
-  // a second browser of the same user starts on page 5 as well
+  // a page left within the 2 s is sent when the viewer closes
+  const flushed = saveOf(page, 7);
+  await goPage(page, 7);
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await flushed;
+  await open(page, name);
+  await expect(pageBox(page)).toHaveValue("7");
+
+  // a second browser of the same user starts on page 7 as well
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await login(page2);
   await row(page2, n("P2")).getByText(n("P2")).click(); // the folder made above
   await open(page2, name);
-  await expect(pageBox(page2)).toHaveValue("5");
+  await expect(pageBox(page2)).toHaveValue("7");
   await other.close();
 });
 

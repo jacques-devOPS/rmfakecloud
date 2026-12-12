@@ -12,6 +12,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	log "github.com/sirupsen/logrus"
 )
 
 const (
@@ -48,7 +50,9 @@ func (fs *FileSystemStorage) readViewerPositions(uid string) (*viewerPositionsDa
 		return nil, err
 	}
 	if err := json.Unmarshal(b, d); err != nil {
-		return nil, err
+		// a broken file (e.g. cut short) is read as empty; the next save replaces it
+		log.Warn("viewer positions: ", err, ", starting again")
+		return &viewerPositionsData{Positions: map[string]viewerPosition{}}, nil
 	}
 	if d.Positions == nil {
 		d.Positions = map[string]viewerPosition{}

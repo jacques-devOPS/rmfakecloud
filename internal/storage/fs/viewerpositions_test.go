@@ -95,3 +95,19 @@ func TestKeepViewerPositions(t *testing.T) {
 		}
 	}
 }
+
+func TestViewerPositionsBrokenFileIsReplaced(t *testing.T) {
+	fs, uid := newLibrary(t)
+	if err := os.WriteFile(filepath.Join(fs.getUserPath(uid), ".viewer.json"), []byte(`{"positions":{"a":`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := fs.GetViewerPosition(uid, "a"); err != nil || ok {
+		t.Fatalf("broken file: ok=%v err=%v, want none and no error", ok, err)
+	}
+	if err := fs.SetViewerPosition(uid, "b", 7); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok, err := fs.GetViewerPosition(uid, "b"); err != nil || !ok || p != 7 {
+		t.Fatalf("after a save: %d %v %v, want 7", p, ok, err)
+	}
+}

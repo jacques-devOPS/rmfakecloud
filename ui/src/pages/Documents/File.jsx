@@ -71,23 +71,23 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(1);
   const [jump, setJump] = useState(null); // { page, seq }: show this page (PageView)
-  // where to start (#162): the page in the address (a reload), else the page the
-  // server kept for this document, else 1; positions are saved only once it is known
+  // where to start (#162): the page in the address (a reload, Back/Forward, a copied
+  // link), else the page the server kept for this document, else 1. The kept page is
+  // asked for while the PDF loads; the document is shown only once the start is known,
+  // so page 1 is never drawn first and no page change can come before it.
   const started = useRef(false);
+  const kept = useMemo(() => {
+    const fromAddress = parseInt(new URLSearchParams(window.location.search).get("page"), 10);
+    return fromAddress >= 1 ? Promise.resolve(fromAddress) : apiservice.getViewerPosition(file.id);
+  }, [file.id]);
   const onLoadSuccess = async (doc) => {
+    const start = Math.min(doc.numPages, Math.max(1, (await kept) || 1));
+    saved.current.page = start; // already kept: not saved again until the page changes
+    started.current = true;
     setPdf(doc);
     setPages(doc.numPages);
-    setPage(1);
-    started.current = false;
-    let start = parseInt(new URLSearchParams(window.location.search).get("page"), 10);
-    if (!(start >= 1)) start = await apiservice.getViewerPosition(file.id);
-    start = Math.min(doc.numPages, Math.max(1, start || 1));
-    saved.current.page = start; // already kept: not saved again until the page changes
-    if (start > 1) {
-      setPage(start);
-      setJump((j) => ({ page: start, seq: (j?.seq || 0) + 1 }));
-    }
-    started.current = true;
+    setPage(start);
+    if (start > 1) setJump((j) => ({ page: start, seq: (j?.seq || 0) + 1 }));
   };
   const goto = (n) => {
     const to = Math.min(pages, Math.max(1, n));
@@ -113,10 +113,26 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       apiservice.setViewerPosition(file.id, s.page);
     }, 2000);
   }, [page, pdf, file.id]);
-  useEffect(() => () => {
-    const s = saved.current;
-    clearTimeout(s.timer);
-    if (s.pending && s.pending !== s.page) apiservice.setViewerPosition(file.id, s.pending);
+  // a page not yet saved is sent at once when the viewer closes, the tab is hidden or
+  // closed, or the browser leaves the site (keepalive lets it finish)
+  useEffect(() => {
+    const flush = () => {
+      const s = saved.current;
+      clearTimeout(s.timer);
+      if (s.pending && s.pending !== s.page) {
+        s.page = s.pending;
+        apiservice.setViewerPosition(file.id, s.page);
+      }
+      s.pending = 0;
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
   }, [file.id]);
 
   // how it is shown
