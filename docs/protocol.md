@@ -736,12 +736,13 @@ Not needed for sync: the signed-URL endpoints (section 4.4; which firmware still
 
 ## 13. Server data folder (this server)
 
-Not part of the protocol; listed so data can be carried between implementations. **[code]** `internal/storage/fs/documents.go`, `userstorage.go`, `blobstore.go`
+Not part of the protocol; listed so data can be carried between implementations. **[code]** `internal/storage/fs/documents.go`, `userstorage.go`, `blobstore.go`, `viewerpositions.go`
 
 ```
 <DATADIR>/users/<user id>/
   .userprofile        the user profile (YAML, keys below)
   .tree               cache of the library tree (JSON); can be deleted, it is rebuilt from the blobs
+  .viewer.json        the web viewer's last page per document (JSON, {"positions": {"<docid>": {"page", "at"}}}, at in Unix ms); never synced; can be deleted (#162)
   .cache/             rendered PDFs of sync 1.0 documents (<id>-annotated.pdf)
   sync/               sync 1.5 blobs, one file per SHA-256 hex name
   sync/root           the current root hash (text)

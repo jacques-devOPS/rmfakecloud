@@ -178,6 +178,17 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     removed). Clicking % goes back to the fit. Previous / Next are off on the first / last
     view (two pages: 1-2 and the last pair), − / + at 25 % / 400 %. The page box has 16 px
     text (iPhones zoom the page on a smaller field).
+  - Position (#162, `File.jsx`): the viewer starts on the page in the address (`?page=`: a
+    reload, Back/Forward to an earlier visit, a copied link; it wins over the server's),
+    else on the page the server kept (`GET /ui/api/documents/:docid/position`, asked for
+    while the PDF loads; the document is shown once the start is known), else 1. The page
+    shown is written to the address at once (`history.replaceState`) and sent to the
+    server 2 s after the last change; a page not yet sent goes at once when the viewer
+    closes, the tab is hidden (`visibilitychange`) or the browser leaves the page
+    (`pagehide`), with `keepalive`. A broken `.viewer.json` is read as empty and replaced
+    by the next save. The server keeps it in `users/<id>/.viewer.json`, outside the library
+    (`internal/storage/fs/viewerpositions.go`; routes in `internal/ui/position_handlers.go`;
+    `docs/web-api.md` 3.6). Browser tests `position.spec.js` (desktop and phones).
   - State (`File.jsx`): page and `jump` (a page to show; continuous scrolls to it), fit and
     layout (kept in the browser, `localStorage` key `rmfakecloud.viewer`), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
