@@ -31,9 +31,9 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   await page.goto("/ui-lab.html");
   await theme(page);
   await page.locator("#presets").getByRole("button", { name: "E-ink" }).click();
-  await page.locator("#pname").fill("e-ink test");
+  await page.locator("#pname").fill("eink-test");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save preset" }).click()]);
-  expect(dl.suggestedFilename()).toBe("e-ink test.json");
+  expect(dl.suggestedFilename()).toBe("eink-test.json");
   const file = info.outputPath("preset.json");
   await dl.saveAs(file);
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
