@@ -11,7 +11,7 @@ Rule: a pull request that adds, removes or changes a route in `internal/ui/route
 - All routes are under `/ui/api`. Request and response bodies are JSON unless stated (`Content-Type: application/json`). Routes: `internal/ui/routes.go`; JSON types: `internal/ui/viewmodel/models.go`.
 - **Error answers.** Most refusals carry `{"error": "<reason>"}`; some carry no body. (`getUser` and `updateUser` also contain bare-string error answers, which cannot be reached.) A client should rely on the status code. `badReq` is `400 {"error": ...}`.
 - **Unknown paths.** An unknown path under `/ui/api` or `/api`, and any unknown non-GET request, gets `404` with no body. Any other unknown GET returns the page's `index.html`, so the page's own addresses work when opened directly. **[code]** `routes.go` (`NoRoute`)
-- **Static files.** `/assets/...` serves the page's built files, embedded in the binary (`ui/assets.go`, `//go:embed dist/*`); also `/favicon.ico`, `/robots.txt`, and `/ui-lab.html` (the UI lab, #165: a stand-alone layout and theme page, served without sign-in; it reads no API and changes nothing in the app).
+- **Static files.** `/assets/...` serves the page's built files, embedded in the binary (`ui/assets.go`, `//go:embed dist/*`); also `/favicon.ico`, `/robots.txt`, and `/ui-lab.html` (the UI lab, #165: a stand-alone layout and theme page, served without sign-in with a Content-Security-Policy that allows no requests; it reads no API and changes nothing in the app).
 - **Sync version.** The signed-in user's sync version (section 2.3) decides which storage answers the library routes: sync 1.5 (blobs, `docs/protocol.md` section 4) or sync 1.0. Answers have the same shape for both, except where noted.
 
 ## 2. Sign-in

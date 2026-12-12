@@ -248,7 +248,37 @@ const KEY='rmf-ui-lab-2';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const merge=(d,s)=>{const o=clone(d);for(const k in s){if(!(k in d))continue;o[k]=(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))?{...d[k],...s[k]}:s[k]}return o};
 let S=clone(DEF),hist=[],picked=null;
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.reg)S=merge(DEF,s)}catch(e){}
+// clean(): every value from outside (this browser's storage, a preset file) is checked
+// against what it may be; anything else keeps its default. Values reach HTML and CSS, so
+// nothing unchecked may pass.
+const THEME_NUM={hov:[0,40],ring:[1,5],rad:[0,18],h:[24,48],fs:[12,18]};
+const THEME_SET={style:['outline','filled','ghost'],font:Object.keys(FONTS),lines:[0,1],shadow:[0,1]};
+const HEX=/^#[0-9a-fA-F]{6}$/;
+const intIn=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
+function clean(src){
+  const o=clone(DEF);if(!src||typeof src!=='object')return o;
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+  if(['viewer','library'].includes(src.screen))o.screen=src.screen;
+  if(['desktop','tablet','phone'].includes(src.vp))o.vp=src.vp;
+  if(typeof src.edit==='boolean')o.edit=src.edit;
+  for(const [r,v] of Object.entries(obj(src.reg)))if(Object.hasOwn(REG,r)&&Object.hasOwn(REG[r].pos,v))o.reg[r]=v;
+  for(const [r,v] of Object.entries(obj(src.size)))if(Object.hasOwn(REG,r)&&REG[r].size&&intIn(v,REG[r].size[1],REG[r].size[2]))o.size[r]=v;
+  if(Array.isArray(src.order)&&src.order.length===DEF.order.length&&DEF.order.every(i=>src.order.includes(i)))o.order=[...src.order];
+  for(const [i,v] of Object.entries(obj(src.zone)))if(Object.hasOwn(ITEMS,i)&&['left','center','right'].includes(v))o.zone[i]=v;
+  for(const [g,v] of Object.entries(obj(src.groups)))if(Object.hasOwn(GROUPS,g)&&Object.hasOwn(WHERE,v))o.groups[g]=v;
+  const l=obj(src.lib);
+  if(['list','grid'].includes(l.view))o.lib.view=l.view;
+  if(['top','bottom','float'].includes(l.bar))o.lib.bar=l.bar;
+  if(['bar','none'].includes(l.sel))o.lib.sel=l.sel;
+  if(intIn(l.card,90,220))o.lib.card=l.card;
+  for(const [k,v] of Object.entries(obj(src.theme))){
+    if(['b1','b2','f1','f2','ac','cv','nav'].includes(k)){if(typeof v==='string'&&HEX.test(v))o.theme[k]=v.toLowerCase()}
+    else if(THEME_NUM[k]){if(intIn(v,...THEME_NUM[k]))o.theme[k]=v}
+    else if(THEME_SET[k]){if(THEME_SET[k].includes(v))o.theme[k]=v}
+  }
+  return o;
+}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const change=f=>{hist.push(clone(S));if(hist.length>60)hist.shift();f();save();render()};
 const $=id=>document.getElementById(id);
@@ -539,7 +569,7 @@ ctl.addEventListener('change',e=>{
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}
 });
-ctl.addEventListener('input',e=>{const el=e.target;if(el.type==='color'){S.theme[el.dataset.t]=el.value;save();app.style.setProperty('--'+el.dataset.t,el.value);$('out').textContent=output()}});
+ctl.addEventListener('input',e=>{const el=e.target;if(el.type==='color'&&HEX.test(el.value)){S.theme[el.dataset.t]=el.value;save();app.style.setProperty('--'+el.dataset.t,el.value);$('out').textContent=output()}});
 ctl.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
@@ -566,10 +596,8 @@ $('presetfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let p;try{p=JSON.parse(await f.text())}catch(err){return pmsg('Not a preset: the file is not JSON.')}
   if(!p||p.format!==PRESET_FORMAT||!p.reg||!p.theme)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
-  // only known keys and values are taken; anything else keeps its default
-  const okReg=Object.fromEntries(Object.entries(p.reg||{}).filter(([r,v])=>REG[r]&&REG[r].pos[v]));
-  const okOrder=Array.isArray(p.order)&&p.order.length===DEF.order.length&&DEF.order.every(i=>p.order.includes(i))?p.order:DEF.order;
-  change(()=>{const vp=S.vp,sc=S.screen,ed=S.edit;S=merge(DEF,{reg:okReg,size:p.size,zone:p.zone,groups:p.groups,lib:p.lib,theme:p.theme});S.order=okOrder;S.vp=vp;S.screen=sc;S.edit=ed});
+  // only known keys with allowed values are taken (clean); anything else keeps its default
+  change(()=>{const vp=S.vp,sc=S.screen,ed=S.edit;S=clean(p);S.vp=vp;S.screen=sc;S.edit=ed});
   pmsg('Loaded '+f.name);
 });
 

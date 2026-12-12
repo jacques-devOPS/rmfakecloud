@@ -8,6 +8,10 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// uiLabCSP limits the UI lab page (#165) to its own inline code: no requests, no outside
+// fonts, styles, images or frames; downloads of preset files (blob:) stay possible
+const uiLabCSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+
 // RegisterRoutes the apps routes
 func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	router.StaticFS(app.prefix, app)
@@ -20,6 +24,8 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	})
 	// the UI lab (#165): a stand-alone page, no sign-in, nothing from the library
 	router.GET("/ui-lab.html", func(c *gin.Context) {
+		// the lab shares the app's origin: it may fetch, load or send nothing anywhere
+		c.Header("Content-Security-Policy", uiLabCSP)
 		c.FileFromFS("/ui-lab.html", app.fs)
 	})
 
