@@ -287,6 +287,29 @@ test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
   }
 });
 
+test("continuous, pages of different widths: Width fits the widest page, no sideways scroll (#169)", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  // page 5 is twice as wide as the others
+  await openDocument(page, 8, (i) => (i === 5 ? 600 : 300), 400);
+  await view(page, "Continuous");
+  await view(page, "Width");
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(8);
+  for (const p of [1, 5]) {
+    await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);
+    await expect(slot(page, p).locator("canvas")).toBeVisible();
+    const [area, s] = [await pageArea(page).boundingBox(), await slot(page, p).boundingBox()];
+    expect(s.x).toBeGreaterThanOrEqual(area.x - 1);
+    expect(s.x + s.width).toBeLessThanOrEqual(area.x + area.width + 1);
+  }
+  // no sideways scrolling, and the widest page takes the area's width
+  expect(await pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const [inner, wide] = [await box(page), await slot(page, 5).boundingBox()];
+  expect(Math.abs(wide.width - inner.width)).toBeLessThanOrEqual(2);
+  // Whole page: the widest page fits too
+  await view(page, "Whole page");
+  expect(await pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
 test("thumbnails open at the page shown", async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
   await openDocument(page, 30);

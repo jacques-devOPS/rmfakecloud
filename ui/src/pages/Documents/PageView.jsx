@@ -31,6 +31,29 @@ function askInfo(pdf, n) {
   return s.asked.get(n);
 }
 
+// the largest page box of the document, each page turned by its own rotation and
+// `rotation` (continuous: one zoom for every page, so a fit must make the widest and the
+// tallest page fit, #169); null until every page's box is known, or when `want` is false
+export function useLargestPage(pdf, pages, rotation, want) {
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    setFound(null);
+    if (!pdf || !want || !pages) return;
+    let live = true;
+    Promise.all(Array.from({ length: pages }, (_, i) => askInfo(pdf, i + 1))).then((all) => {
+      if (!live) return;
+      setFound(all.reduce((m, info) => {
+        const s = pageSize(info.view, info.rotate + rotation);
+        return { width: Math.max(m.width, s.width), height: Math.max(m.height, s.height) };
+      }, { width: 0, height: 0 }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [pdf, pages, rotation, want]);
+  return found;
+}
+
 // the info of page n once known; `want` false only reads what is already known
 export function usePageInfo(pdf, n, want = true) {
   const known = pdf && n ? store(pdf).known.get(n) : null;
@@ -100,14 +123,16 @@ export default function PageView({ pdf, pages, layout, page, fit, manual, rotati
     return () => watcher.disconnect();
   }, []);
 
-  // what the fit is worked out from: the page shown (one page); the first page or the
-  // first two (continuous, spread: once per document, so every page has the same zoom)
+  // what the fit is worked out from: the page shown (one page); the first two (spread,
+  // once per document); the largest page of the document (continuous: every page has the
+  // same zoom, so the widest and the tallest must fit, #169)
   const first = viewStart(layout, page);
   const a = usePageInfo(pdf, layout === "single" ? first : 1);
   const b = usePageInfo(pdf, layout === "spread" && pages > 1 ? 2 : null);
+  const largest = useLargestPage(pdf, pages, rotation, layout === "continuous");
   const sizeA = a && pageSize(a.view, a.rotate + rotation);
   const sizeB = b && pageSize(b.view, b.rotate + rotation);
-  const content = layout === "spread" ? sizeA && spreadSize(sizeA, sizeB, GAP / UNIT) : sizeA;
+  const content = layout === "spread" ? sizeA && spreadSize(sizeA, sizeB, GAP / UNIT) : layout === "continuous" ? largest : sizeA;
   const worked = manual ?? (content && room ? fitScale(fit, content, room) : null);
 
   // until the next page's size is known, the page shown keeps its zoom and size, so the
