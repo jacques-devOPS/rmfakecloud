@@ -50,7 +50,7 @@ function Thumbnails({ pdf, pages, shownPages, rotation, onPage }) {
       {zoom && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
           aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
-          <PdfPage pdf={pdf} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} />
+          <PdfPage pdf={pdf} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} text={false} />
           <span>{i + 1}</span>
         </button>
       ))}
