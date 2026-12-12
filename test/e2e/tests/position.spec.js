@@ -60,7 +60,7 @@ test("opening a document again goes back to its page, in another browser too", a
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await login(page2);
-  await inFolder(page2, n("P2"));
+  await row(page2, n("P2")).getByText(n("P2")).click(); // the folder made above
   await open(page2, name);
   await expect(pageBox(page2)).toHaveValue("5");
   await other.close();
