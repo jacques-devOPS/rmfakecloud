@@ -62,6 +62,9 @@ test("a PDF's text can be selected with the mouse; zoom and pages still work", a
   });
   expect(sel.color).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
   expect(sel.background).toMatch(/rgba\(0, 110, 255, 0\.3\)/);
+  // line breaks stay untinted
+  const br = textLayer(page).locator("br").first();
+  if (await br.count()) expect(await br.evaluate((el) => getComputedStyle(el, "::selection").backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
 
   // the layer follows the page at the fit, after a zoom and after a rotation
   await aligned(page);

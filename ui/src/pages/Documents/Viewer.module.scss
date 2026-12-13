@@ -234,3 +234,8 @@
   color: transparent;
   background: rgba(0, 110, 255, 0.3);
 }
+// a line break is never tinted (pdf.js's fix for stray blocks in Chrome, which the rule
+// above would otherwise override)
+.pageslot :global(.textLayer) br::selection {
+  background: transparent;
+}
