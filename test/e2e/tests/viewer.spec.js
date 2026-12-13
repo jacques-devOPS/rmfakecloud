@@ -331,7 +331,7 @@ test("Continuous, one page twice as tall: Whole page fits the tallest page (#169
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
 });
 
-test("the page box matches "/ n" next to it; 16 px on touch screens (#177)", async ({ page }, info) => {
+test(`the page box matches "/ n" next to it; 16 px on touch screens (#177)`, async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
   await openDocument(page, 8);
   const count = page.getByText(/^\/ 8$/);
