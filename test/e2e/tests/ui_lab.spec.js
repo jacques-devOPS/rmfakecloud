@@ -37,7 +37,7 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   const file = info.outputPath("preset.json");
   await dl.saveAs(file);
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
-  expect(saved.format).toBe("rmfakecloud-ui-lab/1");
+  expect(saved.format).toBe("rmfakecloud-ui-lab/2");
   expect(saved.theme.b1).toBe("#ecebe6");
 
   await page.getByRole("button", { name: "Reset all" }).click();
@@ -58,11 +58,9 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
   page.on("dialog", (d) => { ran.push(d.message()); d.dismiss(); });
   const evil = '"><img src=x onerror=alert(1)>';
   const preset = {
-    format: "rmfakecloud-ui-lab/1",
-    reg: { side: "right", nav: evil },
+    format: "rmfakecloud-ui-lab/2",
+    tree: { d: "col", c: [{ p: "pages" }, { p: evil }, { bar: ["next", evil, "next"] }, { d: evil, c: [{ p: "side" }] }] },
     size: { side: evil, props: 300 },
-    order: ["x"],
-    zone: { prev: evil, next: "right" },
     groups: { fit: evil },
     lib: { view: evil, card: "1px;background:url(http://x)" },
     theme: { b1: "url(http://x)", f1: "#112233", font: evil, rad: 999, h: 40, extra: evil },
@@ -73,11 +71,13 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
   await expect(page.locator("#t-f1")).toHaveValue("#112233"); // allowed
   await expect(page.locator("#t-rad")).toHaveValue("4");
   await expect(page.locator("#t-h")).toHaveValue("40");
-  await expect(page.locator("#r-side")).toHaveValue("right");
+  // the layout keeps only known parts and buttons, once each
+  const kept0 = JSON.parse(await page.evaluate(() => localStorage.getItem("rmf-ui-lab-3")));
+  expect(kept0.tree).toEqual({ d: "col", c: [{ p: "pages" }, { bar: ["next"] }] });
   await expect(page.locator("#s-props")).toHaveValue("300");
   await expect(page.locator("img[src=x]")).toHaveCount(0);
   // the cleaned state is what the browser keeps
-  const kept = await page.evaluate(() => localStorage.getItem("rmf-ui-lab-2"));
+  const kept = await page.evaluate(() => localStorage.getItem("rmf-ui-lab-3"));
   expect(kept).not.toContain("onerror");
   expect(kept).not.toContain("url(");
   expect(ran).toEqual([]);
@@ -85,7 +85,7 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
 
 test("the lab writes nothing of the app's own in the browser", async ({ page }) => {
   await login(page);
-  const keys = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k !== "rmf-ui-lab-2").map((k) => [k, localStorage.getItem(k)])));
+  const keys = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => !k.startsWith("rmf-ui-lab-")).map((k) => [k, localStorage.getItem(k)])));
   const before = await keys();
   await page.goto("/ui-lab.html");
   await theme(page);
@@ -94,4 +94,28 @@ test("the lab writes nothing of the app's own in the browser", async ({ page }) 
   expect(await keys()).toEqual(before);
   await page.goto("/documents");
   await expect(page.locator(".navbar")).toBeVisible();
+});
+
+test("any block docks on any edge of another: Properties under the folder tree", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const side = page.locator('#app [data-part="side"]');
+  const props = page.locator('#app [data-part="props"]');
+  await expect(props).toBeVisible();
+  await props.locator(".hd").click();
+  await page.locator('#zones .zn[title="Below Folder tree"]').click();
+  const [s, p] = [await side.boundingBox(), await props.boundingBox()];
+  expect(p.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
+  expect(Math.abs(p.x - s.x)).toBeLessThanOrEqual(1);
+  await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
+
+  // a toolbar button becomes a block of its own, left of the pages
+  await page.locator('#app .it[data-id="export"]').click();
+  await page.locator('#zones .zn[title="Left of Pages"]').click();
+  await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
+
+  // undo brings the button back; the layout is kept after a reload
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
+  await page.reload();
+  await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 });
