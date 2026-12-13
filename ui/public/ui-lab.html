@@ -189,7 +189,9 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .grow{flex:1 1 0;min-width:0;min-height:0}.fill{flex:1 1 0;min-width:0;min-height:0}.fix{flex:none}
 .leaf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
 .leaf.pagesleaf{padding:8px 12px 10px}
-.leaf.nav,.leaf.crumbs{flex-direction:row}.leaf.crumbs{padding:6px 12px}
+.leaf.nav,.leaf.crumbs{flex-direction:row}
+/* a block fills the place its box gives it; what does not fit scrolls inside it */
+.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
 .bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
 .bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
@@ -282,7 +284,7 @@ function cleanTree(t){
   const walk=(n,depth)=>{
     n=obj(n);
     if(typeof n.p==='string'){if(!Object.hasOwn(NAMES,n.p)||seenP.has(n.p))return null;seenP.add(n.p);return {p:n.p}}
-    if(Array.isArray(n.bar)){const ids=n.bar.filter(i=>typeof i==='string'&&ALLBTN.includes(i)&&!seenB.has(i));ids.forEach(i=>seenB.add(i));return ids.length?{bar:ids}:null}
+    if(Array.isArray(n.bar)){const ids=n.bar.filter(i=>{if(typeof i!=='string'||!ALLBTN.includes(i)||seenB.has(i))return false;seenB.add(i);return true});return ids.length?{bar:ids}:null}
     if((n.d==='row'||n.d==='col')&&Array.isArray(n.c)&&depth<8){const c=n.c.slice(0,16).map(k=>walk(k,depth+1)).filter(Boolean);return c.length?{d:n.d,c}:null}
     return null;
   };
