@@ -37,6 +37,8 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   await page.goto("/ui-lab.html");
   await theme(page);
   await page.locator("#presets").getByRole("button", { name: "E-ink" }).click();
+  await page.locator("summary", { hasText: "Toolbar buttons" }).click();
+  await page.locator('#items select[data-b="rotate"]').selectOption("center");
   await page.locator("#pname").fill("eink-test");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save preset" }).click()]);
   expect(dl.suggestedFilename()).toBe("eink-test.json");
@@ -45,12 +47,14 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
   expect(saved.format).toBe("rmfakecloud-ui-lab/2");
   expect(saved.theme.b1).toBe("#ecebe6");
+  expect(saved.align.rotate).toBe("center");
 
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(page.locator("#t-b1")).toHaveValue("#212529");
   await page.locator("#presetfile").setInputFiles(file);
   await expect(page.locator("#t-b1")).toHaveValue("#ecebe6");
   await expect(page.locator("#pmsg")).toHaveText("Loaded preset.json");
+  await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
 
   await page.locator("#presetfile").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"theme":{}}') });
   await expect(page.locator("#pmsg")).toContainText("Not a preset");
@@ -288,7 +292,7 @@ test("a toolbar floats over the pages, stays after a reload, and docks again on 
   await page.goto("/ui-lab.html");
   const bar = page.locator("#app .bar").first();
   await bar.locator(".hd").click();
-  await page.locator("#zones .ovb", { hasText: "Float over the pages" }).click();
+  await page.locator("#ovpick .ovb", { hasText: "Float over the pages" }).click();
   const float = page.locator('#app [data-part="pages"] .bar.ov-float');
   await expect(float).toHaveCount(1);
   const [f, p] = [await float.boundingBox(), await page.locator('#app [data-part="pages"]').boundingBox()];
@@ -338,4 +342,57 @@ test("a button goes to the left, centre or right group of its toolbar", async ({
   await expect(page.locator('#app .bz-right [data-id="export"]')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
+});
+
+test("over-the-pages and group values from outside are checked", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.evaluate(() => {
+    localStorage.setItem("rmf-ui-lab-3", JSON.stringify({ tree: { d: "col", c: [{ bar: ["rotate", "export"], o: "<b>x" }, { d: "row", c: [{ p: "pages" }, { p: "props", o: "evil" }, { p: "side", o: "card" }] }] }, align: { rotate: "<i>", export: "right", nope: "center" } }));
+  });
+  await page.reload();
+  await expect(page.locator("#app .ov")).toHaveCount(0);
+  await expect(page.locator('#app .bz-left [data-id="rotate"]')).toHaveCount(1);
+  await expect(page.locator('#app .bz-right [data-id="export"]')).toHaveCount(1);
+});
+
+test("the drawer closes with the path hidden; choices do not cover the arrows; a button goes into an empty group", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#pt-crumbs").selectOption("off");
+  await page.locator("#pt-side").selectOption("drawer");
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  const tog = page.locator("#app .ov-tog");
+  const t = await tog.boundingBox();
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest(".ov-tog"), [t.x + t.width / 2, t.y + t.height / 2])).toBe(true);
+  await tog.click();
+  await expect(page.locator("#app .side")).toHaveCount(0);
+  await tog.click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#app .side")).toHaveCount(0);
+
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  await page.locator("#app .bar .hd").first().click();
+  await expect(page.locator("#ovpick .ovb")).toHaveText("Float over the pages");
+  await (await arrow(page, "Below Top menu")).click();
+  await expect(page.locator("#ovpick .ovb")).toHaveCount(0);
+
+  await page.locator('#app .it[data-id="rotate"]').click();
+  await page.locator('#zones .slot[title="Centre group (empty) of the toolbar"]').click();
+  await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
+});
+
+test("on the Phone view a Properties card is a cover", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#pt-props").selectOption("card");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(page.locator("#app .props.ov-cover")).toHaveCount(1);
+});
+
+test("a block over the pages takes no room in the layout", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.evaluate(() => {
+    localStorage.setItem("rmf-ui-lab-3", JSON.stringify({ tree: { d: "col", c: [{ d: "row", c: [{ bar: ["prev", "next"] }, { p: "props", o: "card" }] }, { d: "row", c: [{ d: "col", c: [{ p: "crumbs" }, { p: "side", o: "drawer" }] }, { p: "pages" }] }] } }));
+  });
+  await page.reload();
+  await expect(page.locator("#app .bar").first()).not.toHaveClass(/(^|\s)v(\s|$)/);
+  await expect(page.locator("#app .split")).toHaveCount(0);
 });
