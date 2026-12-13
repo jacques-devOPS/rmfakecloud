@@ -198,7 +198,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     reader scrolls the page area down (24 px in one direction), and shows them again on
     scrolling up, at the top, on a tap on the pages (no drag, no text selected) or on Tab.
     Only the reader's scrolling counts: a wheel or touch in the page area, a scrolling key
-    with the focus there, or a press on its scroll bar, opens 1.5 s in which scrolls count; scrolls the viewer makes itself
+    with the focus there, or a press on its scroll bar, opens 1.5 s in which scrolls count, ended by a press outside the page area or another key; scrolls the viewer makes itself
     (next page, zoom, a typed page, thumbnails) move no bar. Hidden: `data-bars="hidden"` on
     the viewer (`Viewer.module.scss`, `.bar`) and `data-viewer-bars="hidden"` on `<html>`
     for the top menu (`Frame.module.scss`). Hiding makes the area taller and can refit the

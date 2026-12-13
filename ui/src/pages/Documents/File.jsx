@@ -70,6 +70,9 @@ function useHidingBars(root) {
       // a press on the page area's own scroll bar (beside its content) is the reader's
       const t = e.target;
       if (t?.dataset?.testid === "viewer-page" && e.offsetX >= t.clientWidth) hands(e);
+      // a press anywhere else (a toolbar button, a thumbnail) ends the reader's scrolling:
+      // what scrolls next is the viewer's doing
+      else if (!inArea(t)) handsUntil = 0;
       down = inArea(e.target) ? { x: e.clientX, y: e.clientY } : null;
     };
     const onUp = (e) => {
@@ -77,7 +80,11 @@ function useHidingBars(root) {
       down = null;
     };
     const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " ", "Home", "End"];
-    const onKey = (e) => { if (e.key === "Tab") set(false); else if (SCROLL_KEYS.includes(e.key)) hands(e); };
+    const onKey = (e) => {
+      if (e.key === "Tab") set(false);
+      if (SCROLL_KEYS.includes(e.key)) hands(e);
+      else handsUntil = 0; // another key (next page, zoom) scrolls on the viewer's behalf
+    };
     const onResize = () => { phone = phoneSize(); if (!phone) set(false); };
     const opts = { passive: true, capture: true };
     viewerEl.addEventListener("scroll", onScroll, true);
