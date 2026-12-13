@@ -17,8 +17,9 @@ import { pdfjs, Document } from "react-pdf";
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
 
 // fit, layout and the Width margin are kept in the browser; zoom, rotation and
-// thumbnails are per document. The margin (#181) starts at 7 % a side with a mouse, none
-// on a touch screen, where the page needs every pixel.
+// thumbnails are per document. The margin (#181) is kept only once chosen (null: not
+// chosen); until then it is 7 % a side with a mouse, none on a touch screen, where the
+// page needs every pixel.
 const KEY = "rmfakecloud.viewer";
 const defaultMargin = () => (window.matchMedia?.("(pointer: fine)").matches ? 7 : 0);
 function loadView() {
@@ -27,10 +28,10 @@ function loadView() {
     return {
       fit: FITS.includes(fit) ? fit : "page",
       layout: LAYOUTS.includes(layout) ? layout : "single",
-      margin: MARGINS.includes(margin) ? margin : defaultMargin(),
+      margin: MARGINS.includes(margin) ? margin : null,
     };
   } catch {
-    return { fit: "page", layout: "single", margin: defaultMargin() };
+    return { fit: "page", layout: "single", margin: null };
   }
 }
 function saveView(view) {
@@ -232,7 +233,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
         canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
         fit={view.fit} onFit={(fit) => { changeView({ fit }); setManual(null); }}
-        margin={view.margin} onMargin={(margin) => { changeView({ margin }); setManual(null); }}
+        margin={view.margin ?? defaultMargin()} onMargin={(margin) => { changeView({ margin }); if (view.fit === "width") setManual(null); }}
         layout={view.layout} onLayout={(layout) => { changeView({ layout }); setManual(null); goto(page); }}
         onRotate={() => setRotation((r) => (r + 90) % 360)}
         thumbnails={thumbnails} onThumbnails={() => setThumbnails((t) => !t)}
@@ -244,7 +245,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
         {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
         {pdf && (
-          <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin} manual={manual}
+          <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
             rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
         )}
       </Document>

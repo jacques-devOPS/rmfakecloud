@@ -191,8 +191,8 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     `docs/web-api.md` 3.6). Browser tests `position.spec.js` (desktop and phones).
   - State (`File.jsx`): page and `jump` (a page to show; continuous scrolls to it), fit,
     layout and the Width margin (kept in the browser, `localStorage` key `rmfakecloud.viewer`;
-    the margin, View menu "Margin at Width", one of `MARGINS` % a side, starts at 7 with a
-    fine pointer and 0 on a touch screen, #181), manual zoom,
+    the margin, View menu "Margin at Width", one of `MARGINS` % a side, is stored only once chosen; until
+    then 7 with a fine pointer and 0 on a touch screen, #181), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
