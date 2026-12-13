@@ -185,8 +185,8 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .dmid .drop{position:static;pointer-events:auto;padding:14px 18px}
 
 /* ---------- blocks: the layout is a tree of rows and columns ---------- */
-.box{display:flex;min-width:0;min-height:0}.box.row{flex-direction:row}.box.col{flex-direction:column}
-.grow{flex:1 1 0;min-width:0;min-height:0}.fill{flex:1 1 0;min-width:0;min-height:0}.fix{flex:none}
+.box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
+.b-grow{flex:1 1 0;min-width:0;min-height:0}.b-fix{flex:none}
 .leaf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
 .leaf.pagesleaf{padding:8px 12px 10px}
 .leaf.nav,.leaf.crumbs{flex-direction:row}
@@ -198,11 +198,11 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
 .bar.v .pin{margin-left:0;margin-top:-1px;width:var(--h)}
 .edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
-.side.strip{width:auto!important;max-height:30%;border-bottom-width:var(--ln)}
-.side.col{border-right-width:var(--ln)}
-.thumbs.col{flex-direction:column}.thumbs.strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
-.props.col{border-left-width:var(--ln)}.props.strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:38%}
-.props.strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
+.side.l-strip{width:auto!important;max-height:30%;border-bottom-width:var(--ln)}
+.side.l-col{border-right-width:var(--ln)}
+.thumbs.l-col{flex-direction:column}.thumbs.l-strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
+.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:38%}
+.props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
 .edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
 .leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
 .hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
@@ -431,7 +431,7 @@ function leafHTML(n,dir,withPages){
   if(p==='props'&&!strip)style=`width:${S.size.props}px`;
   if(p==='thumbs'&&!strip)style=`width:${S.size.thumbs+18}px`;
   const navCls=p==='nav'&&dir==='row'?'rail':cls;
-  return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'strip':'col'):'pagesleaf'} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
+  return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
 }
 function nodeHTML(n,dir,withPages){
   if(n.p)return leafHTML(n,dir,withPages);
@@ -439,7 +439,7 @@ function nodeHTML(n,dir,withPages){
   const kids=n.c.map(k=>{
     const inner=nodeHTML(k,n.d,has(n,'pages'));if(!inner)return '';
     const grow=has(k,'pages')||(!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
-    return `<div class="${grow?'grow':'fix'} box ${k.d||n.d}">${inner}</div>`;
+    return `<div class="${grow?'b-grow':'b-fix'} box b-${k.d||n.d}">${inner}</div>`;
   }).join('');
   return kids;
 }
@@ -471,7 +471,7 @@ function render(){
   $('frame').className='frame '+S.vp;
   app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'');
   LEAF=[];
-  app.innerHTML=`<div class="box ${S.tree.d} grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
+  app.innerHTML=`<div class="box b-${S.tree.d} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
   controls();
 }
