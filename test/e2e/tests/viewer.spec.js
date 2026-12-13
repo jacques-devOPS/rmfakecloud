@@ -331,6 +331,21 @@ test("Continuous, one page twice as tall: Whole page fits the tallest page (#169
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
 });
 
+test("the page box matches "/ n" next to it; 16 px on touch screens (#177)", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page, 8);
+  const count = page.getByText(/^\/ 8$/);
+  const [boxFont, countFont] = [
+    await pageBox(page).evaluate((el) => getComputedStyle(el).fontSize),
+    await count.evaluate((el) => getComputedStyle(el).fontSize),
+  ];
+  if (isPhone(info)) expect(boxFont).toBe("16px");
+  else expect(boxFont).toBe(countFont);
+  const [b, c] = [await pageBox(page).boundingBox(), await count.boundingBox()];
+  expect(Math.abs(b.height - c.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.y - c.y)).toBeLessThanOrEqual(1);
+});
+
 test("thumbnails open at the page shown", async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
   await openDocument(page, 30);
