@@ -439,11 +439,11 @@ function live(p){
 }
 function leafHTML(n,dir,withPages,sized){
   const p=n.p;if(!live(p))return '';
-  const k=LEAF.push(n)-1,strip=dir==='col'&&(withPages||narrow()),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
   // share the column's width (the widest block's size, set on the column)
   let style='';
-  if(dir==='row'&&!strip&&!sized)style=`width:${partWidth(p)}px`;
+  if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
   const navCls=p==='nav'&&dir==='row'?'rail':cls;
   return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
 }
@@ -459,11 +459,14 @@ function nodeHTML(n,dir,withPages,sized){
   if(n.p)return leafHTML(n,dir,withPages,sized);
   if(n.bar)return S.screen==='library'?'':barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
+  // a row of only toolbars, the top menu and the path sets no height of its own: it stays
+  // one strip (nothing turns vertical), the top menu and the path fill what is left
+  const stripRow=d==='row'&&!sizable(n),cd=stripRow?'strip':d;
   const out=[];
   n.c.forEach((k,i)=>{
     const mine=useSz&&sizable(k);
-    const inner=nodeHTML(k,d,has(n,'pages'),mine);if(!inner)return;
-    const grow=mine||has(k,'pages')||(!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
+    const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
+    const grow=mine||has(k,'pages')||(stripRow?['nav','crumbs'].includes(k.p):!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
     const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
     const st=mine?`flex:${Math.max(1,n.sz[i])} 1 0`:w?`width:${w}px`:'';
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});

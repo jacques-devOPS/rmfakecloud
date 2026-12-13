@@ -255,3 +255,20 @@ test("resizing keeps closed parts, fractional drags and typed widths working", a
   await page.locator("#s-thumbs").dispatchEvent("change");
   await expect.poll(async () => (await thumbs.boundingBox()).width).toBeLessThan(100);
 });
+
+test("a row of only toolbars and the top menu stays one strip; the top menu stays visible", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3") || "{}");
+    s.tree = { d: "col", c: [{ d: "row", c: [{ bar: ["prev", "next", "page", "count"] }, { p: "nav" }, { bar: ["zplus"] }] }, { p: "pages" }] };
+    localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s));
+  });
+  await page.reload();
+  const nav = await page.locator('#app [data-part="nav"]').boundingBox();
+  expect(nav.width).toBeGreaterThan(300);
+  expect(nav.height).toBeLessThan(80);
+  for (const bar of await page.locator("#app .bar").all()) {
+    expect((await bar.boundingBox()).height).toBeLessThan(80);
+    await expect(bar).not.toHaveClass(/(^|\s)v(\s|$)/);
+  }
+});
