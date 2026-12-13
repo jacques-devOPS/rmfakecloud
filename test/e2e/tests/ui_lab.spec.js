@@ -229,3 +229,29 @@ test("the line between two blocks resizes them; the sizes are kept", async ({ pa
   await page.reload();
   await expect.poll(async () => Math.abs((await side.boundingBox()).height - kept)).toBeLessThanOrEqual(2);
 });
+
+test("resizing keeps closed parts, fractional drags and typed widths working", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const thumbs = page.locator('#app [data-part="thumbs"]');
+  const line = page.locator('#app .split[aria-label="Resize Thumbnails and Pages"]');
+  // a drag by a fraction of a pixel is still kept after a reload
+  const b = await line.boundingBox();
+  await page.mouse.move(b.x + 4.3, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 60.7, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const dragged = (await thumbs.boundingBox()).width;
+  await page.reload();
+  await expect.poll(async () => Math.abs((await thumbs.boundingBox()).width - dragged)).toBeLessThanOrEqual(2);
+  // a part closed while its row is resized comes back at a usable size
+  await page.locator('#app [data-part="props"] [aria-label="Close properties"]').click();
+  await expect(page.locator('#app [data-part="props"]')).toHaveCount(0);
+  await line.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.reload();
+  await expect.poll(async () => (await page.locator('#app [data-part="props"]').boundingBox()).width).toBeGreaterThan(150);
+  // a typed width wins over dragged sizes
+  await page.locator("#s-thumbs").fill("60");
+  await page.locator("#s-thumbs").dispatchEvent("change");
+  await expect.poll(async () => (await thumbs.boundingBox()).width).toBeLessThan(100);
+});

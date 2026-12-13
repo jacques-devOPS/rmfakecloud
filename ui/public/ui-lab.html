@@ -706,25 +706,28 @@ function measure(split){
   const box=BOX[+split.dataset.box],axis=split.classList.contains('s-row')?'width':'height';
   const sz=box.c.map(()=>0);
   [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sizable(box.c[+el.dataset.ci]))sz[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
+  // a block not drawn now (closed, or not on this screen) keeps its weight, or gets its usual
+  // width, so it does not come back squeezed to nothing
+  box.c.forEach((k,i)=>{if(!sz[i]&&sizable(k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
   return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
 }
 function moveSplit(m,delta){
-  const sz=[...m.sz],tot=sz[m.a]+sz[m.b],min=60;
-  sz[m.a]=Math.max(min,Math.min(tot-min,sz[m.a]+delta));sz[m.b]=tot-sz[m.a];
+  const sz=[...m.sz],tot=sz[m.a]+sz[m.b],min=Math.min(60,Math.floor(tot/2));
+  sz[m.a]=Math.round(Math.max(min,Math.min(tot-min,sz[m.a]+delta)));sz[m.b]=tot-sz[m.a];
   return sz;
 }
 function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
 app.addEventListener('pointerdown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
   e.preventDefault();split.setPointerCapture(e.pointerId);split.classList.add('drag');
-  const m=measure(split),start=m.axis==='width'?e.clientX:e.clientY;let sz=m.sz;
+  const m=measure(split),start=m.axis==='width'?e.clientX:e.clientY;let sz=m.sz,moved=false;
   applyLive(split,m,sz);
-  const mv=ev=>{sz=moveSplit(m,(m.axis==='width'?ev.clientX:ev.clientY)-start);applyLive(split,m,sz)};
-  const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);change(()=>{m.box.sz=sz})};
+  const mv=ev=>{moved=true;sz=moveSplit(m,(m.axis==='width'?ev.clientX:ev.clientY)-start);applyLive(split,m,sz)};
+  const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);if(moved)change(()=>{m.box.sz=sz});else render()};
   split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up);split.addEventListener('pointercancel',up);
 });
 app.addEventListener('keydown',e=>{
-  const split=e.target.closest('.split');if(!split)return;
+  const split=e.target.closest('.split');if(!split||zonesOn())return;
   const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k)return;
   e.preventDefault();const m=measure(split),bi=split.dataset.box,ci=split.nextElementSibling.dataset.ci;
   change(()=>{m.box.sz=moveSplit(m,k)});
@@ -738,7 +741,8 @@ ctl.addEventListener('change',e=>{
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{const n=findPart(S.tree,d.pt);if(el.value==='off'&&n)takeOut(n);if(el.value==='on'&&!n)showPart(d.pt)});
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'&&b)b.bar=b.bar.filter(i=>i!==d.b);if(el.value==='on'&&!b)showButton(d.b)});
-  if(d.sz)return change(()=>S.size[d.sz]=clampNum(el));
+  // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
+  if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
   if(d.g)return change(()=>S.groups[d.g]=el.value);
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}
