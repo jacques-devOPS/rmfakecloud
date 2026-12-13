@@ -200,7 +200,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     the tablet ("Tablet size"). Also: rotation, two pages with the gap, the zoom for each
     fit (whole page, width, height, 100 %) kept between 25 % and 400 %, zoom steps, page
     steps (by two in two-page layout), first and last view.
-  - `PageView.jsx`: each page is react-pdf's `<Page>` with its text layer on (`TextLayer.css` imported there; the annotation layer stays off), so a PDF's own text and a notebook's typed text can be selected and copied; thumbnails have no text layer (`PdfPage` prop `text`) (#159; browser tests `textselect.spec.js`). Handwriting that was not converted has no text to select. One `ResizeObserver` on the page area (#121). The fit is worked out
+  - `PageView.jsx`: each page is react-pdf's `<Page>` with its text layer on (`TextLayer.css` imported there; the annotation layer stays off; `Viewer.module.scss` keeps the text layer's text transparent when selected, so only the selection's colour shows; line breaks stay untinted, #168), so a PDF's own text and a notebook's typed text can be selected and copied; thumbnails have no text layer (`PdfPage` prop `text`) (#159; browser tests `textselect.spec.js`). Handwriting that was not converted has no text to select. One `ResizeObserver` on the page area (#121). The fit is worked out
     from the page shown (one page), or from the largest page box of the document
     (continuous, and two pages side by side: one zoom for every page, so the widest and
     the tallest page must fit; `useLargestPage` asks every page's box once per document,
