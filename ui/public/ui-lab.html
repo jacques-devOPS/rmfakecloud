@@ -57,7 +57,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
-  <p class="sub">Every part and every toolbar button is a block. In edit mode, drag a block by its orange handle (a button: by itself) onto any edge of any other block, or into a toolbar. Without a mouse: click the handle or the button, then click a place.</p>
+  <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
@@ -169,6 +169,10 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* edit handles and drop targets */
 
+/* ---------- above the preview: Edit or Try, full screen ---------- */
+.stagebar{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 8px;width:100%}
+.stagebar .seg{margin:0;min-width:180px}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)}body.full .stage{padding:8px}body.full .frame:not(.phone):not(.tablet){height:calc(100vh - 70px)}
 /* ---------- blocks: the layout is a tree of rows and columns ---------- */
 .box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
 .b-grow{flex:1 1 0;min-width:0;min-height:0}.b-fix{flex:none}
@@ -194,14 +198,22 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .app:not(.edit) .hd{display:none}
 .edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
 @media (hover:none){.edit .hd{opacity:1}}
-.zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.18)}
-.zn{position:absolute;padding:0;cursor:pointer;display:grid;place-items:center;font:600 11px system-ui,sans-serif;color:#111;background:color-mix(in srgb,#EE7B30 40%,transparent);border:2px dashed #EE7B30;border-radius:6px;overflow:hidden;white-space:nowrap}
-.zn:focus-visible{outline:3px solid #fff;outline-offset:1px}
-.zn span{opacity:.9;padding:0 4px;font-size:10px}.zn.thin span{opacity:0}.zn.over,.zn:hover{background:color-mix(in srgb,#EE7B30 85%,transparent)}.zn.over span,.zn:hover span{opacity:1}
+.zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.12)}
+/* one dock compass per block: arrows at its centre; the shade shows where the block lands */
+.cmp{position:absolute;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:2px;transform:translate(-50%,-50%);z-index:2}
+.cmp.flat{grid-template-columns:repeat(5,30px);grid-template-rows:30px}
+.zn{width:30px;height:30px;padding:0;cursor:pointer;display:grid;place-items:center;font:700 15px/1 system-ui,sans-serif;color:#111;background:#EE7B30;border:1px solid #111;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.zn.into{font-size:12px}
+.zn:hover,.zn:focus-visible,.zn.over{background:#fff;outline:2px solid #EE7B30;outline-offset:1px}
+.cmp:not(.flat) .zn[data-e=top]{grid-area:1/2}.cmp:not(.flat) .zn[data-e=left]{grid-area:2/1}.cmp:not(.flat) .zn[data-e=into]{grid-area:2/2}.cmp:not(.flat) .zn[data-e=right]{grid-area:2/3}.cmp:not(.flat) .zn[data-e=bottom]{grid-area:3/2}
+.shade{position:absolute;z-index:1;background:color-mix(in srgb,#EE7B30 35%,transparent);border:2px solid #EE7B30;border-radius:6px;pointer-events:none;display:none;place-items:center;color:#fff;font:600 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
+.shade.on{display:grid}
+.ring{position:absolute;pointer-events:none;border:1px dashed rgba(255,255,255,.35);border-radius:4px}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
   <div>
+    <div class="stagebar"><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button></div>
     <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div></div>
     <p class="samp">Sample library and document, for layout only.</p>
   </div>
@@ -525,19 +537,31 @@ const zonesOn=()=>zones.classList.contains('on');
 function pick(what){
   picked=what;render();
   const fr=$('frame').getBoundingClientRect(),moving=what.node||null;
+  const movingName=moving?(moving.p?NAMES[moving.p]:'Toolbar'):ITEMS[what.btn];
   let h='';
   app.querySelectorAll('[data-leaf]').forEach(el=>{
     const n=LEAF[+el.dataset.leaf];if(n===moving)return;
-    const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name;
-    const tw=Math.max(18,Math.min(32,w/3)),th=Math.max(18,Math.min(32,hh/3));
-    const z=(edge,l,t,ww,hh2,label)=>`<button type="button" class="zn${ww<70&&hh2<70?' thin':''}" data-to="${+el.dataset.leaf}:${edge}" style="left:${l}px;top:${t}px;width:${ww}px;height:${hh2}px" title="${label}" aria-label="${label}"><span>${label}</span></button>`;
-    h+=z('top',x+tw,y,w-2*tw,th,'Above '+name)+z('bottom',x+tw,y+hh-th,w-2*tw,th,'Below '+name)+z('left',x,y+th,tw,hh-2*th,'Left of '+name)+z('right',x+w-tw,y+th,tw,hh-2*th,'Right of '+name);
-    if(what.btn&&n.bar&&!n.bar.includes(what.btn))h+=z('into',x+w/2-60,y+hh/2-12,120,24,'Into this toolbar');
+    const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name,k=+el.dataset.leaf;
+    const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
+    const into=what.btn&&n.bar&&!n.bar.includes(what.btn)?b('into','＋','Into this toolbar'):'';
+    const flat=hh<100||w<100;
+    h+=`<div class="ring" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div><div class="cmp${flat?' flat':''}" style="left:${x+w/2}px;top:${y+hh/2}px">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${into}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div>`;
   });
-  zones.innerHTML=h+'<div class="hint">Drop on a place, or click one. Click elsewhere or press Esc to cancel.</div>';
+  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: pick an arrow on the block it goes next to. Esc or a click elsewhere cancels.</div>`;
   zones.classList.add('on');
   const first=zones.querySelector('.zn');if(first)first.focus({preventScroll:true});
 }
+// shade the half of the target block where the moved block will land
+function shadeFor(btn){
+  const sh=$('shade');if(!sh)return;
+  if(!btn){sh.classList.remove('on');return}
+  const [x,y,w,h]=btn.dataset.box.split(',').map(Number),e=btn.dataset.e;
+  const r={left:[x,y,w/2,h],right:[x+w/2,y,w/2,h],top:[x,y,w,h/2],bottom:[x,y+h/2,w,h/2],into:[x,y,w,h]}[e];
+  Object.assign(sh.style,{left:r[0]+'px',top:r[1]+'px',width:r[2]+'px',height:r[3]+'px'});
+  sh.textContent=btn.title;sh.classList.add('on');
+}
+zones.addEventListener('pointerover',e=>shadeFor(e.target.closest('.zn')));
+zones.addEventListener('focusin',e=>shadeFor(e.target.closest('.zn')));
 function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';render()}
 function dropOn(to){
   const [k,edge]=to.split(':'),target=LEAF[+k],what=picked;if(!target||!what)return endPick();
@@ -551,7 +575,7 @@ function dropOn(to){
   picked=null;zones.classList.remove('on');zones.innerHTML='';render();
 }
 zones.addEventListener('click',e=>{const d=e.target.closest('.zn');if(d)dropOn(d.dataset.to);else endPick()});
-zones.addEventListener('dragover',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over')});
+zones.addEventListener('dragover',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');shadeFor(d)});
 zones.addEventListener('drop',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
 app.addEventListener('dragstart',e=>{
   const hd=e.target.closest('.hd'),it=e.target.closest('.it');
@@ -562,7 +586,7 @@ app.addEventListener('dragstart',e=>{
 });
 document.addEventListener('dragend',()=>{if(zonesOn()&&!zones.querySelector('.over'))return});
 app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(hd&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hd.click()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(zonesOn())endPick()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
 
 /* ---------- the controls column ---------- */
 const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)===k?' selected':''}>${l}</option>`).join('');
@@ -570,6 +594,8 @@ function controls(){
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
   $('editmode').checked=S.edit;
+  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='edit')===S.edit));
+  $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
   $('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${opt({on:'Shown',off:'Hidden'},findPart(S.tree,p)?'on':'off')}</select>`}</div>`+
     (SIZES[p]?`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`:'')).join('');
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
@@ -613,6 +639,11 @@ ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,theme:S.them
 // where a part or button comes back when shown again
 function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,{side:'left',thumbs:'left',props:'right',nav:'top',crumbs:'top'}[p],{p})}
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
+document.querySelector('.stagebar').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.m)return change(()=>{S.edit=b.dataset.m==='edit'});
+  if(b.id==='full'){document.body.classList.toggle('full');render()}
+});
 const ctl=document.querySelector('.ctl');
 const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
 ctl.addEventListener('change',e=>{

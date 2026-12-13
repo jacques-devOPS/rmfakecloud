@@ -170,3 +170,23 @@ test("an older preset (/1) loads its theme; the layout stays the default", async
   await expect(page.locator("#t-b1")).toHaveValue("#ecebe6");
   await expect(page.locator("#out")).toContainText("row[ Thumbnails, Pages, Properties ]");
 });
+
+test("Try uses the preview as the app; Full screen hides the controls; an arrow shades where the block lands", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  // arrow hover: the shade covers the lower half of the folder tree
+  await page.locator('#app [data-part="props"] .hd').click();
+  const arrow = page.locator('#zones .zn[title="Below Folder tree"]');
+  await arrow.hover();
+  const [shade, side] = [await page.locator("#shade").boundingBox(), await page.locator('#app [data-part="side"]').boundingBox()];
+  expect(Math.abs(shade.y - (side.y + side.height / 2))).toBeLessThanOrEqual(2);
+  await page.keyboard.press("Escape");
+
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await expect(page.locator("#app .hd").first()).toBeHidden();
+  await page.locator('#app [data-a="next"]').click();
+  await expect(page.locator("#app .pin")).toHaveValue("3");
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.locator(".ctl")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ctl")).toBeVisible();
+});
