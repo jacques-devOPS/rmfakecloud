@@ -189,8 +189,10 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     by the next save. The server keeps it in `users/<id>/.viewer.json`, outside the library
     (`internal/storage/fs/viewerpositions.go`; routes in `internal/ui/position_handlers.go`;
     `docs/web-api.md` 3.6). Browser tests `position.spec.js` (desktop and phones).
-  - State (`File.jsx`): page and `jump` (a page to show; continuous scrolls to it), fit and
-    layout (kept in the browser, `localStorage` key `rmfakecloud.viewer`), manual zoom,
+  - State (`File.jsx`): page and `jump` (a page to show; continuous scrolls to it), fit,
+    layout and the Width margin (kept in the browser, `localStorage` key `rmfakecloud.viewer`;
+    the margin, View menu "Margin at Width", one of `MARGINS` % a side, starts at 7 with a
+    fine pointer and 0 on a touch screen, #181), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
@@ -198,7 +200,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     96/72 CSS px, and react-pdf gets `zoom × UNIT`. The server writes notebook pages at the
     tablet screen's real size (`exporter/pdf.go`), so at 100 % they show about as big as on
     the tablet ("Tablet size"). Also: rotation, two pages with the gap, the zoom for each
-    fit (whole page, width, height, 100 %) kept between 25 % and 400 %, zoom steps, page
+    fit (whole page, width less its margin on each side, height, 100 %) kept between 25 % and 400 %, zoom steps, page
     steps (by two in two-page layout), first and last view.
   - `PageView.jsx`: each page is react-pdf's `<Page>` with its text layer on (`TextLayer.css` imported there; the annotation layer stays off; `Viewer.module.scss` keeps the text layer's text transparent when selected, so only the selection's colour shows; line breaks stay untinted, #168), so a PDF's own text and a notebook's typed text can be selected and copied; thumbnails have no text layer (`PdfPage` prop `text`) (#159; browser tests `textselect.spec.js`). Handwriting that was not converted has no text to select. One `ResizeObserver` on the page area (#121). The fit is worked out
     from the page shown (one page), or from the largest page box of the document

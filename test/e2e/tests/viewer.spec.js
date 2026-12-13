@@ -33,6 +33,9 @@ async function openDocument(page, pages = 12, width = 300, height = 400) {
 }
 
 const isPhone = (info) => info.project.name.startsWith("phone_");
+// the page width at "Width": the area less the margin on each side (#181), 7 % by default
+// with a mouse, none on a touch screen (the phone projects)
+const widthAt = (info, b, margin = isPhone(info) ? 0 : 7) => b.width * (1 - (2 * margin) / 100);
 // a test for `size`: desktop projects take that size; phone projects run the phone tests
 // only, at their own size
 async function sizeFor(page, info, size) {
@@ -116,7 +119,7 @@ for (const size of [WIDE, PHONE]) {
     expect(Math.min(b.width - p.width, b.height - p.height)).toBeLessThan(2);
 
     await view(page, "Width");
-    await expect.poll(async () => Math.abs((await s()).width - b.width)).toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await s()).width - widthAt(info, b))).toBeLessThan(2);
     await view(page, "Height");
     b = await box(page);
     await expect.poll(async () => Math.abs((await s()).height - b.height)).toBeLessThan(2);
@@ -231,7 +234,7 @@ test("a document opens at page 1 with its own zoom and rotation; the fit and lay
   const s = await slot(page, 1).boundingBox();
   expect(s.height).toBeGreaterThan(s.width); // not rotated
   const b = await box(page);
-  expect(Math.abs(s.width - b.width)).toBeLessThan(2); // fit: width, carried over; the zoom is not
+  expect(Math.abs(s.width - widthAt(info, b))).toBeLessThan(2); // fit: width, carried over; the zoom is not
 });
 
 test("one page and two pages: the page area never empties on a page turn", async ({ page }, info) => {
@@ -382,4 +385,29 @@ test("loading: the text names the file's kind; every control is in place, off, t
     }));
   expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+});
+
+test("Width leaves the chosen margin on each side; the choice is kept (#181)", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page);
+  await view(page, "Width");
+  const s = async () => slot(page, 1).boundingBox();
+  const b = await box(page);
+  await expect.poll(async () => Math.abs((await s()).width - widthAt(info, b))).toBeLessThan(2); // the default
+  const margin = async (name) => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.getByRole("menu", { name: "View" }).getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await margin("15 % a side");
+  await expect.poll(async () => Math.abs((await s()).width - widthAt(info, b, 15))).toBeLessThan(2);
+  const [area, p] = [await pageArea(page).boundingBox(), await s()];
+  expect(Math.abs((p.x - area.x) - (area.x + area.width - p.x - p.width))).toBeLessThan(b.width * 0.02 + 20); // centred, a scroll bar at most
+  await page.reload();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect.poll(async () => Math.abs((await s()).width - widthAt(info, b, 15))).toBeLessThan(2);
+  await margin("None");
+  await expect.poll(async () => Math.abs((await s()).width - b.width)).toBeLessThan(2);
+  await view(page, "Whole page"); // the margin is for Width only
+  const w = await s();
+  expect(Math.min(b.width - w.width, b.height - w.height)).toBeLessThan(2);
 });
