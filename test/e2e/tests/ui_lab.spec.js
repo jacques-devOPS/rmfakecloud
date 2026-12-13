@@ -337,8 +337,11 @@ test("a button goes to the left, centre or right group of its toolbar", async ({
   await page.locator("summary", { hasText: "Toolbar buttons" }).click();
   await page.locator('#items select[data-b="rotate"]').selectOption("center");
   await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
-  const [c, bar] = [await page.locator('#app [data-id="rotate"]').boundingBox(), await page.locator('#app .bar:has([data-id="rotate"])').boundingBox()];
-  expect(Math.abs(c.x + c.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(bar.width * 0.2);
+  // the centre group sits midway between the end of the left group and the start of the right one
+  const [l, c, r] = [await page.locator("#app .bz-left").boundingBox(), await page.locator("#app .bz-center").boundingBox(), await page.locator("#app .bz-right").boundingBox()];
+  const gapL = c.x - (l.x + l.width), gapR = r.x - (c.x + c.width);
+  expect(gapL).toBeGreaterThan(10);
+  expect(Math.abs(gapL - gapR)).toBeLessThan(4);
   await expect(page.locator('#app .bz-right [data-id="export"]')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
