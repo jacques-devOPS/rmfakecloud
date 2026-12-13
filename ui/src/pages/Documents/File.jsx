@@ -18,12 +18,15 @@ import { pdfjs, Document } from "react-pdf";
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
 
 // Phone sizes (#180): while reading, the bars above the pages (top menu, path, toolbar)
-// slide away when the pages scroll down, and come back when they scroll up, when the top
-// is reached, or on a tap on the pages. Phone sizes: the narrow layout, or a touch screen.
-// Hiding them makes the page area taller, which can refit the page and move the scroll:
-// a move within QUIET ms of a change is not taken as the reader's.
+// slide away when the reader scrolls the pages down, and come back when they scroll up,
+// reach the top, tap the pages or press Tab. Phone sizes: the narrow layout, or a touch
+// screen (a wide touch tablet too). Only the reader's own scrolling counts (wheel, touch,
+// keys in the page area, the scroll bar): a scroll the viewer makes itself (next page,
+// zoom, a page typed in, a thumbnail) moves no bar. Hiding them makes the page area taller,
+// which can refit the page and move the scroll: no move within QUIET ms of a change counts.
 const SLACK = 24; // px of scrolling in one direction before the bars move
 const QUIET = 400;
+const HANDS = 1500; // ms a gesture's scrolling may go on after it (a fling)
 const phoneSize = () => !isWide() || !!window.matchMedia?.("(pointer: coarse)").matches;
 function useHidingBars(root) {
   const [hidden, setHidden] = useState(false);
@@ -36,42 +39,59 @@ function useHidingBars(root) {
   useEffect(() => {
     const viewerEl = root.current;
     if (!viewerEl) return;
-    let last = null, run = 0, quietUntil = 0, isHidden = false;
+    let phone = phoneSize();
+    let last = null, run = 0, quietUntil = 0, handsUntil = 0, isHidden = false;
+    const inArea = (t) => !!t?.closest?.('[data-testid="viewer-page"]');
     const set = (h) => {
       if (h === isHidden) return;
       isHidden = h;
+      run = 0;
       quietUntil = performance.now() + QUIET;
       setHidden(h);
     };
+    const hands = (e) => { if (inArea(e.target)) handsUntil = performance.now() + HANDS; };
     const onScroll = (e) => {
       const area = e.target;
       if (!(area instanceof Element) || area.dataset.testid !== "viewer-page") return;
       const top = area.scrollTop;
       const delta = last === null ? 0 : top - last;
       last = top;
-      if (!phoneSize()) return set(false);
+      const now = performance.now();
+      if (!phone) return set(false);
+      if (now < quietUntil || now > handsUntil) { run = 0; return; }
       if (top <= 0) return set(false);
-      if (performance.now() < quietUntil) { run = 0; return; }
       run = Math.sign(delta) === Math.sign(run) ? run + delta : delta;
       if (run > SLACK) set(true);
       else if (run < -SLACK) set(false);
     };
-    // a tap on the pages (not a drag, not on a link or a selection) brings them back
+    // a tap on the pages (not a drag, no text selected) brings them back
     let down = null;
-    const onDown = (e) => { down = e.target.closest?.('[data-testid="viewer-page"]') ? { x: e.clientX, y: e.clientY } : null; };
+    const onDown = (e) => {
+      // a press on the page area's own scroll bar (beside its content) is the reader's
+      const t = e.target;
+      if (t?.dataset?.testid === "viewer-page" && e.offsetX >= t.clientWidth) hands(e);
+      down = inArea(e.target) ? { x: e.clientX, y: e.clientY } : null;
+    };
     const onUp = (e) => {
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && !String(window.getSelection?.() || "")) set(false);
       down = null;
     };
-    const onResize = () => { if (!phoneSize()) set(false); };
+    const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " ", "Home", "End"];
+    const onKey = (e) => { if (e.key === "Tab") set(false); else if (SCROLL_KEYS.includes(e.key)) hands(e); };
+    const onResize = () => { phone = phoneSize(); if (!phone) set(false); };
+    const opts = { passive: true, capture: true };
     viewerEl.addEventListener("scroll", onScroll, true);
+    for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.addEventListener(t, hands, opts);
     viewerEl.addEventListener("pointerdown", onDown);
     viewerEl.addEventListener("pointerup", onUp);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
     return () => {
       viewerEl.removeEventListener("scroll", onScroll, true);
+      for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.removeEventListener(t, hands, opts);
       viewerEl.removeEventListener("pointerdown", onDown);
       viewerEl.removeEventListener("pointerup", onUp);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
     };
   }, [root]);

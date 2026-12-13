@@ -391,8 +391,12 @@ test("phone sizes: the bars above the pages hide on scrolling down, come back on
   await view(page, "Width");
   await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
   const toolbar = page.getByTestId("viewer-toolbar");
-  // one scroll at a time, each in its own frame (scroll events of one frame come as one)
-  const scrollTo = async (y) => { await pageArea(page).evaluate((el, y) => el.scrollTo(0, y), y); await page.waitForTimeout(80); };
+  // the reader's scrolling: a wheel turn in the page area, then the scroll; one at a time,
+  // each in its own frame (scroll events of one frame come as one)
+  const scrollTo = async (y) => {
+    await pageArea(page).evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
+    await page.waitForTimeout(80);
+  };
   await scrollTo(40);
   await scrollTo(400);
   await expect(toolbar).toBeHidden();
@@ -407,6 +411,13 @@ test("phone sizes: the bars above the pages hide on scrolling down, come back on
   const a = await pageArea(page).boundingBox();
   await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2); // a tap
   await expect(toolbar).toBeVisible();
+  // a scroll the viewer makes itself (next page, zoom) moves no bar
+  await page.waitForTimeout(450);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(200);
+  await expect(toolbar).toBeVisible();
 });
 
 test("desktop: the bars stay while scrolling (#180)", async ({ page }, info) => {
@@ -415,9 +426,10 @@ test("desktop: the bars stay while scrolling (#180)", async ({ page }, info) => 
   await openDocument(page, 12);
   await view(page, "Continuous");
   await view(page, "Width");
-  await pageArea(page).evaluate((el) => el.scrollTo(0, 40));
-  await page.waitForTimeout(80);
-  await pageArea(page).evaluate((el) => el.scrollTo(0, 600));
+  for (const y of [40, 600]) {
+    await pageArea(page).evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
+    await page.waitForTimeout(80);
+  }
   await page.waitForTimeout(200);
   await expect(page.getByTestId("viewer-toolbar")).toBeVisible();
 });
