@@ -44,6 +44,9 @@ jobs:
         with:
           name: rmfakecloud
           path: rmfakecloud
+          # only the browser jobs of the same run need it; the account's artifact
+          # storage is limited (it ran full on 2026-12-13)
+          retention-days: 1
       - name: Lines added (excluding tests and docs)
         if: github.event_name == 'pull_request'
         run: |
@@ -86,3 +89,4 @@ jobs:
         with:
           name: report-${{ matrix.project }}
           path: test/e2e/test-results
+          retention-days: 7
