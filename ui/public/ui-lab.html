@@ -168,21 +168,6 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .card .pg{width:100%!important}.card .fold{aspect-ratio:178/254;display:grid;place-items:center;background:color-mix(in srgb,var(--f2) 10%,transparent);border-radius:var(--rad)}.card .fold svg{width:40%;height:40%;color:var(--f2)}
 .card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* edit handles and drop targets */
-.hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
-.app:not(.edit) .hd{display:none}
-.edit [data-reg]>.hd{opacity:0;transition:opacity .15s}.edit [data-reg]:hover>.hd,.edit [data-reg].picked>.hd,.edit .hd:focus-visible{opacity:1}
-.edit [data-reg]{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
-[data-reg].picked{outline:2px solid var(--ac)!important}
-.drops{position:absolute;inset:0;z-index:50;pointer-events:none;display:none}
-.drops.on{pointer-events:auto;background:rgba(0,0,0,.25)}
-.drops::after{content:"Drop on a place, or click one. Click elsewhere to cancel.";position:absolute;left:50%;top:calc(50% + 50px);transform:translateX(-50%);color:#fff;font:500 12px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;white-space:nowrap}
-.drops.on{display:block}
-.drop{position:absolute;pointer-events:auto;display:grid;place-items:center;font:600 13px Inter,system-ui,sans-serif;color:#111;background:color-mix(in srgb,#EE7B30 45%,transparent);border:2px dashed #EE7B30;border-radius:8px}
-.drop.over{background:color-mix(in srgb,#EE7B30 80%,transparent)}
-.drop.top{left:20%;right:20%;top:8px;height:56px}.drop.bottom{left:20%;right:20%;bottom:8px;height:56px}
-.drop.left{top:20%;bottom:20%;left:8px;width:80px}.drop.right{top:20%;bottom:20%;right:8px;width:80px}
-.dmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:10px;pointer-events:none}
-.dmid .drop{position:static;pointer-events:auto;padding:14px 18px}
 
 /* ---------- blocks: the layout is a tree of rows and columns ---------- */
 .box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
@@ -198,18 +183,21 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
 .bar.v .pin{margin-left:0;margin-top:-1px;width:var(--h)}
 .edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
-.side.l-strip{width:auto!important;max-height:30%;border-bottom-width:var(--ln)}
+.side.l-strip{width:auto!important;max-height:200px;border-bottom-width:var(--ln)}
 .side.l-col{border-right-width:var(--ln)}
 .thumbs.l-col{flex-direction:column}.thumbs.l-strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
-.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:38%}
+.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
 .props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
 .edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
 .leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
 .hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
 .app:not(.edit) .hd{display:none}
+.edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
+@media (hover:none){.edit .hd{opacity:1}}
 .zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.18)}
-.zn{position:absolute;display:grid;place-items:center;font:600 11px system-ui,sans-serif;color:#111;background:color-mix(in srgb,#EE7B30 40%,transparent);border:2px dashed #EE7B30;border-radius:6px;overflow:hidden;white-space:nowrap}
-.zn span{opacity:0;padding:0 4px}.zn.over,.zn:hover{background:color-mix(in srgb,#EE7B30 85%,transparent)}.zn.over span,.zn:hover span{opacity:1}
+.zn{position:absolute;padding:0;cursor:pointer;display:grid;place-items:center;font:600 11px system-ui,sans-serif;color:#111;background:color-mix(in srgb,#EE7B30 40%,transparent);border:2px dashed #EE7B30;border-radius:6px;overflow:hidden;white-space:nowrap}
+.zn:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.zn span{opacity:.9;padding:0 4px;font-size:10px}.zn.thin span{opacity:0}.zn.over,.zn:hover{background:color-mix(in srgb,#EE7B30 85%,transparent)}.zn.over span,.zn:hover span{opacity:1}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
@@ -321,7 +309,7 @@ function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root
 function tidy(n){
   if(!n.c)return n;
   let c=[];
-  for(let k of n.c){k=tidy(k);if(k.c&&!k.c.length)continue;if(k.c&&k.c.length===1)k=k.c[0];if(k.d&&k.d===n.d)c.push(...k.c);else c.push(k)}
+  for(let k of n.c){k=tidy(k);if(k.c&&!k.c.length)continue;if(k.bar&&!k.bar.length)continue;if(k.c&&k.c.length===1)k=k.c[0];if(k.d&&k.d===n.d)c.push(...k.c);else c.push(k)}
   n.c=c;return n;
 }
 function takeOut(node){const f=parentOf(S.tree,node);if(f)f[0].c.splice(f[1],1)}
@@ -339,7 +327,8 @@ function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 let S=clone(DEF),hist=[],picked=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const change=f=>{hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
+const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML=''}};
+const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
 
 /* ---------- buttons ---------- */
 function shown(id){
@@ -409,7 +398,7 @@ function partInner(p,dir,withPages){
      :`<b>rmfakecloud</b><span class="ver">971bf16</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span>`;
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
-   case 'thumbs':{const strip=dir==='col'&&withPages,w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
+   case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
@@ -425,21 +414,27 @@ function live(p){
 }
 function leafHTML(n,dir,withPages){
   const p=n.p;if(!live(p))return '';
-  const k=LEAF.push(n)-1,strip=dir==='col'&&withPages,cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  const k=LEAF.push(n)-1,strip=dir==='col'&&(withPages||narrow()),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  // a width only side by side with other blocks (in a row); stacked in a column, blocks
+  // share the column's width (the widest block's size, set on the column)
   let style='';
-  if(p==='side'&&!strip)style=`width:${S.size.side}px`;
-  if(p==='props'&&!strip)style=`width:${S.size.props}px`;
-  if(p==='thumbs'&&!strip)style=`width:${S.size.thumbs+18}px`;
+  if(dir==='row'&&!strip)style=`width:${partWidth(p)}px`;
   const navCls=p==='nav'&&dir==='row'?'rail':cls;
   return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
 }
+const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
+function widest(n){if(n.p)return SIZES[n.p]&&live(n.p)?partWidth(n.p):0;return Math.max(0,...(n.c||[]).map(widest))}
+// on the phone screen there is no room side by side: rows are stacked as columns
+const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 function nodeHTML(n,dir,withPages){
   if(n.p)return leafHTML(n,dir,withPages);
   if(n.bar)return S.screen==='library'?'':barHTML(n,dir==='row');
+  const d=dirOf(n);
   const kids=n.c.map(k=>{
-    const inner=nodeHTML(k,n.d,has(n,'pages'));if(!inner)return '';
-    const grow=has(k,'pages')||(!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
-    return `<div class="${grow?'b-grow':'b-fix'} box b-${k.d||n.d}">${inner}</div>`;
+    const inner=nodeHTML(k,d,has(n,'pages'));if(!inner)return '';
+    const grow=has(k,'pages')||(!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
+    const w=d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
+    return `<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}"${w?` style="width:${w}px"`:''}>${inner}</div>`;
   }).join('');
   return kids;
 }
@@ -471,7 +466,7 @@ function render(){
   $('frame').className='frame '+S.vp;
   app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'');
   LEAF=[];
-  app.innerHTML=`<div class="box b-${S.tree.d} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
+  app.innerHTML=`<div class="box b-${dirOf(S.tree)} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
   controls();
 }
@@ -534,17 +529,19 @@ function pick(what){
   app.querySelectorAll('[data-leaf]').forEach(el=>{
     const n=LEAF[+el.dataset.leaf];if(n===moving)return;
     const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name;
-    const tw=Math.max(10,Math.min(28,w/3)),th=Math.max(10,Math.min(28,hh/3));
-    const z=(edge,l,t,ww,hh2,label)=>`<div class="zn" data-to="${+el.dataset.leaf}:${edge}" style="left:${l}px;top:${t}px;width:${ww}px;height:${hh2}px" title="${label}"><span>${label}</span></div>`;
+    const tw=Math.max(18,Math.min(32,w/3)),th=Math.max(18,Math.min(32,hh/3));
+    const z=(edge,l,t,ww,hh2,label)=>`<button type="button" class="zn${ww<70&&hh2<70?' thin':''}" data-to="${+el.dataset.leaf}:${edge}" style="left:${l}px;top:${t}px;width:${ww}px;height:${hh2}px" title="${label}" aria-label="${label}"><span>${label}</span></button>`;
     h+=z('top',x+tw,y,w-2*tw,th,'Above '+name)+z('bottom',x+tw,y+hh-th,w-2*tw,th,'Below '+name)+z('left',x,y+th,tw,hh-2*th,'Left of '+name)+z('right',x+w-tw,y+th,tw,hh-2*th,'Right of '+name);
     if(what.btn&&n.bar&&!n.bar.includes(what.btn))h+=z('into',x+w/2-60,y+hh/2-12,120,24,'Into this toolbar');
   });
   zones.innerHTML=h+'<div class="hint">Drop on a place, or click one. Click elsewhere or press Esc to cancel.</div>';
   zones.classList.add('on');
+  const first=zones.querySelector('.zn');if(first)first.focus({preventScroll:true});
 }
 function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';render()}
 function dropOn(to){
   const [k,edge]=to.split(':'),target=LEAF[+k],what=picked;if(!target||!what)return endPick();
+  picked=null;
   change(()=>{
     let node=what.node;
     if(what.btn){const b=barOf(what.btn);if(b)b.bar=b.bar.filter(i=>i!==what.btn);if(edge==='into'){target.bar.push(what.btn);return}node={bar:[what.btn]}}
@@ -635,7 +632,7 @@ ctl.addEventListener('click',e=>{
   if(b.dataset.v)return change(()=>S.vp=b.dataset.v);
   if(b.dataset.p)return change(()=>S.theme={...PRESET[b.dataset.p]});
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
-  if(b.id==='undo'&&hist.length){S=hist.pop();save();render();return}
+  if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
 });
 

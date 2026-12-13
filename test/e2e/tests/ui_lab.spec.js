@@ -106,6 +106,7 @@ test("any block docks on any edge of another: Properties under the folder tree",
   const [s, p] = [await side.boundingBox(), await props.boundingBox()];
   expect(p.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
   expect(Math.abs(p.x - s.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(p.width - s.width)).toBeLessThanOrEqual(1); // one column, one width
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 
   // a toolbar button becomes a block of its own, left of the pages
@@ -118,4 +119,54 @@ test("any block docks on any edge of another: Properties under the folder tree",
   await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
   await page.reload();
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
+});
+
+test("moving a toolbar's last button out leaves no empty toolbar; a pick ends on undo", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app .it[data-id="export"]').click();
+  await page.locator('#zones .zn[title="Left of Pages"]').click();
+  await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
+  // its only button back into the first toolbar: the one-button toolbar goes away
+  await page.locator('#app .it[data-id="export"]').click();
+  await page.locator('#zones .zn[title="Into this toolbar"]').first().click();
+  await expect(page.locator("#out")).not.toContainText("Toolbar()");
+  await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
+
+  // a block picked, then Undo: the drop places go, nothing is drawn twice
+  await page.locator('#app [data-part="props"] .hd').click();
+  await expect(page.locator("#zones")).toHaveClass(/(^|\s)on(\s|$)/);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#zones")).not.toHaveClass(/(^|\s)on(\s|$)/);
+  await expect(page.locator('#app [data-part="props"]')).toHaveCount(1);
+});
+
+test("the drop places work from the keyboard", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app [data-part="props"] .hd').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#zones .zn").first()).toBeFocused();
+  // Tab to "Below Folder tree", then Enter
+  for (let i = 0; i < 40; i++) {
+    if ((await page.evaluate(() => document.activeElement.title)) === "Below Folder tree") break;
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
+});
+
+test("the Phone view stacks the blocks: the pages keep the full width", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect.poll(async () => (await page.locator("#frame").boundingBox()).width).toBeLessThan(420); // after its width transition
+  const [frame, pages] = [await page.locator("#frame").boundingBox(), await page.locator('#app [data-part="pages"]').boundingBox()];
+  expect(pages.width).toBeGreaterThan(frame.width * 0.9);
+});
+
+test("an older preset (/1) loads its theme; the layout stays the default", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const old = { format: "rmfakecloud-ui-lab/1", reg: { props: "left" }, theme: { b1: "#ecebe6" } };
+  await page.locator("#presetfile").setInputFiles({ name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(old)) });
+  await expect(page.locator("#pmsg")).toContainText("older preset");
+  await expect(page.locator("#t-b1")).toHaveValue("#ecebe6");
+  await expect(page.locator("#out")).toContainText("row[ Thumbnails, Pages, Properties ]");
 });
