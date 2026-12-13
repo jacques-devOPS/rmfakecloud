@@ -62,7 +62,7 @@ export default function ViewerToolbar({
   onDownloadPdf, onDownloadRmdoc,
 }) {
   return (
-    <div className={viewer.toolbar} data-testid="viewer-toolbar">
+    <div className={`${viewer.toolbar} ${viewer.bar}`} data-testid="viewer-toolbar">
       <div className={viewer.strip} data-testid="viewer-strip">
         {/* one group: previous, next, the page box and "/ n", joined, one height */}
         <InputGroup size="sm" className={viewer.pagesgroup} aria-label="Pages" role="group">

@@ -8,6 +8,12 @@
   height: 100%;
 }
 
+// Phone sizes, while reading (#180, File.jsx useHidingBars): the path line and the toolbar
+// go; the top menu goes too (Frame.module.scss, html[data-viewer-bars]).
+.viewer[data-bars="hidden"] > .bar {
+  display: none;
+}
+
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
 // sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
 // visible scroll bar: the page never moves. The View and export menus sit outside it.

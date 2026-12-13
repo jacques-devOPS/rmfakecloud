@@ -12,9 +12,71 @@ import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
 import { saveBlob } from "../../common/download";
+import { isWide } from "../../common/layout";
 import { pdfjs, Document } from "react-pdf";
 
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
+
+// Phone sizes (#180): while reading, the bars above the pages (top menu, path, toolbar)
+// slide away when the pages scroll down, and come back when they scroll up, when the top
+// is reached, or on a tap on the pages. Phone sizes: the narrow layout, or a touch screen.
+// Hiding them makes the page area taller, which can refit the page and move the scroll:
+// a move within QUIET ms of a change is not taken as the reader's.
+const SLACK = 24; // px of scrolling in one direction before the bars move
+const QUIET = 400;
+const phoneSize = () => !isWide() || !!window.matchMedia?.("(pointer: coarse)").matches;
+function useHidingBars(root) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const el = document.documentElement;
+    if (hidden) el.dataset.viewerBars = "hidden";
+    else delete el.dataset.viewerBars;
+    return () => { delete el.dataset.viewerBars; };
+  }, [hidden]);
+  useEffect(() => {
+    const viewerEl = root.current;
+    if (!viewerEl) return;
+    let last = null, run = 0, quietUntil = 0, isHidden = false;
+    const set = (h) => {
+      if (h === isHidden) return;
+      isHidden = h;
+      quietUntil = performance.now() + QUIET;
+      setHidden(h);
+    };
+    const onScroll = (e) => {
+      const area = e.target;
+      if (!(area instanceof Element) || area.dataset.testid !== "viewer-page") return;
+      const top = area.scrollTop;
+      const delta = last === null ? 0 : top - last;
+      last = top;
+      if (!phoneSize()) return set(false);
+      if (top <= 0) return set(false);
+      if (performance.now() < quietUntil) { run = 0; return; }
+      run = Math.sign(delta) === Math.sign(run) ? run + delta : delta;
+      if (run > SLACK) set(true);
+      else if (run < -SLACK) set(false);
+    };
+    // a tap on the pages (not a drag, not on a link or a selection) brings them back
+    let down = null;
+    const onDown = (e) => { down = e.target.closest?.('[data-testid="viewer-page"]') ? { x: e.clientX, y: e.clientY } : null; };
+    const onUp = (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && !String(window.getSelection?.() || "")) set(false);
+      down = null;
+    };
+    const onResize = () => { if (!phoneSize()) set(false); };
+    viewerEl.addEventListener("scroll", onScroll, true);
+    viewerEl.addEventListener("pointerdown", onDown);
+    viewerEl.addEventListener("pointerup", onUp);
+    window.addEventListener("resize", onResize);
+    return () => {
+      viewerEl.removeEventListener("scroll", onScroll, true);
+      viewerEl.removeEventListener("pointerdown", onDown);
+      viewerEl.removeEventListener("pointerup", onUp);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [root]);
+  return hidden;
+}
 
 // fit and layout are kept in the browser; zoom, rotation and thumbnails are per document
 const KEY = "rmfakecloud.viewer";
@@ -207,10 +269,13 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
   useEffect(() => () => options.worker.destroy(), [options]);
 
+  const viewerRef = useRef(null);
+  const barsHidden = useHidingBars(viewerRef);
+
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
   return (
-    <div className={viewer.viewer}>
-      <div className={styles.topline}>
+    <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
+      <div className={`${styles.topline} ${viewer.bar}`}>
         {lead}
         <div className={styles.backslot}>
           <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"

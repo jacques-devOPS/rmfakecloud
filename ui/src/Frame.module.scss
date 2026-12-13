@@ -12,3 +12,8 @@
   min-height: 0;
   overflow: auto;
 }
+
+// the document viewer on a phone size hides the top bar while reading (#180)
+:global(html[data-viewer-bars="hidden"]) .app > nav {
+  display: none;
+}

@@ -383,3 +383,41 @@ test("loading: the text names the file's kind; every control is in place, off, t
   expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
 });
+
+test("phone sizes: the bars above the pages hide on scrolling down, come back on scrolling up and on a tap (#180)", async ({ page }, info) => {
+  await sizeFor(page, info, PHONE);
+  await openDocument(page, 12);
+  await view(page, "Continuous");
+  await view(page, "Width");
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
+  const toolbar = page.getByTestId("viewer-toolbar");
+  // one scroll at a time, each in its own frame (scroll events of one frame come as one)
+  const scrollTo = async (y) => { await pageArea(page).evaluate((el, y) => el.scrollTo(0, y), y); await page.waitForTimeout(80); };
+  await scrollTo(40);
+  await scrollTo(400);
+  await expect(toolbar).toBeHidden();
+  await expect(page.locator("nav").first()).toBeHidden();
+  await page.waitForTimeout(450); // past the quiet time after a change
+  await scrollTo(300);
+  await expect(toolbar).toBeVisible();
+  await expect(page.locator("nav").first()).toBeVisible();
+  await page.waitForTimeout(450);
+  await scrollTo(700);
+  await expect(toolbar).toBeHidden();
+  const a = await pageArea(page).boundingBox();
+  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2); // a tap
+  await expect(toolbar).toBeVisible();
+});
+
+test("desktop: the bars stay while scrolling (#180)", async ({ page }, info) => {
+  test.skip(isPhone(info), "desktop size");
+  await page.setViewportSize(WIDE);
+  await openDocument(page, 12);
+  await view(page, "Continuous");
+  await view(page, "Width");
+  await pageArea(page).evaluate((el) => el.scrollTo(0, 40));
+  await page.waitForTimeout(80);
+  await pageArea(page).evaluate((el) => el.scrollTo(0, 600));
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId("viewer-toolbar")).toBeVisible();
+});

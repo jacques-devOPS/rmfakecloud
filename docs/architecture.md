@@ -193,6 +193,13 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     layout (kept in the browser, `localStorage` key `rmfakecloud.viewer`), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
+  - Phone sizes (the narrow layout, or a touch screen; #180): `useHidingBars` in `File.jsx`
+    hides the top menu, the path line and the toolbar while the page area scrolls down
+    (24 px in one direction), and shows them again on scrolling up, at the top, or on a tap
+    on the pages (no drag, no text selected). Hidden: `data-bars="hidden"` on the viewer
+    (`Viewer.module.scss`, `.bar`) and `data-viewer-bars="hidden"` on `<html>` for the top
+    menu (`Frame.module.scss`). Hiding makes the area taller and can refit the page; scroll
+    moves within 400 ms of a change are not taken as the reader's. Desktop: always shown.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
     (1/72 inch); zoom 1 (100 %) is the real size, as in PDF readers: one unit is `UNIT` =
     96/72 CSS px, and react-pdf gets `zoom × UNIT`. The server writes notebook pages at the
