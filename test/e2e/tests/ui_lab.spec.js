@@ -205,3 +205,27 @@ test("a button goes exactly between two buttons of a toolbar", async ({ page }) 
   await page.locator('#zones .slot[title="Before Zoom in"]').click();
   await expect(page.locator("#out")).toContainText("Zoom %, Export, Zoom in");
 });
+
+test("the line between two blocks resizes them; the sizes are kept", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app [data-part="props"] .hd').click();
+  await (await arrow(page, "Below Folder tree")).click();
+  const side = page.locator('#app [data-part="side"]');
+  const before = (await side.boundingBox()).height;
+  const split = page.locator('#app .split[aria-label="Resize Folder tree and Properties"]');
+  const b = await split.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 100, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await side.boundingBox()).height).toBeGreaterThan(before + 80);
+  const after = (await side.boundingBox()).height;
+  // the keyboard moves it too
+  await page.locator('#app .split[aria-label="Resize Folder tree and Properties"]').focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await side.boundingBox()).height).toBeLessThan(after - 8);
+  // kept after a reload
+  const kept = (await side.boundingBox()).height;
+  await page.reload();
+  await expect.poll(async () => Math.abs((await side.boundingBox()).height - kept)).toBeLessThanOrEqual(2);
+});
