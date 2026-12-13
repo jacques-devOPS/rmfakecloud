@@ -272,3 +272,14 @@ test("a row of only toolbars and the top menu stays one strip; the top menu stay
     await expect(bar).not.toHaveClass(/(^|\s)v(\s|$)/);
   }
 });
+
+test("in Edit the page box drags like a button; in Try it takes a page number", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const box = page.locator('#app .it[data-id="page"] input');
+  const b = await box.boundingBox();
+  const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e.tagName + "." + e.className; }, [b.x + b.width / 2, b.y + b.height / 2]);
+  expect(hit).toMatch(/^SPAN\.it/);
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await page.locator('#app .it[data-id="page"] input').fill("12");
+  await expect(page.locator('#app .it[data-id="page"] input')).toHaveValue("12");
+});

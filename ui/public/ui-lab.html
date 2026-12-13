@@ -128,7 +128,9 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .grp .btn{border-radius:0;margin-left:-1px}.grp>:first-child .btn{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>:last-child .btn{border-radius:0 var(--rad) var(--rad) 0}
 .grp>.btn:first-child{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>.btn:last-child{border-radius:0 var(--rad) var(--rad) 0}
 .pin{width:3.2em;height:var(--h);text-align:center;background:var(--b1);color:var(--f1);border:1px solid var(--f2);margin-left:-1px;font:inherit}
-.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
+.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}
+/* in edit mode a field inside a toolbar item takes no input: a press drags the item, like a button */
+.edit .it input{pointer-events:none}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
 .menu{position:absolute;z-index:30;min-width:200px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 40%,transparent);border-radius:6px;padding:6px 0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .menu h6{margin:6px 14px 2px;font-size:.8em;font-weight:500;color:var(--f2);opacity:.7}
 .menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:var(--f1);padding:7px 14px;font:inherit;cursor:pointer;text-align:left}
@@ -373,7 +375,7 @@ function item(id){
    case 'thumbs':return b('thumbs','','Thumbnails',UI.thumbs)+ICON.thumbs+'</button>';
    case 'prev':return b('prev','','Previous page')+ICON.prev+'</button>';
    case 'next':return b('next','','Next page')+ICON.next+'</button>';
-   case 'page':return `<input class="pin" value="${UI.page}" aria-label="Page" data-a="page">`;
+   case 'page':return `<input class="pin" value="${UI.page}" aria-label="Page" data-a="page"${S.edit?' tabindex="-1" readonly':''}>`;
    case 'count':return S.groups.layout==='count'?b('menu:count','anchor','Layout')+'/ 288</button>':'<span class="btn lbl">/ 288</span>';
    case 'zminus':return b('zminus','','Zoom out')+ICON.minus+'</button>';
    case 'zoom':return S.groups.fit==='zoom'?b('menu:zoom','anchor','Fit')+zoomPct()+' %</button>':'<span class="btn lbl">'+zoomPct()+' %</span>';
