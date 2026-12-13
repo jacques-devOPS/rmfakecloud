@@ -201,10 +201,13 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     fit (whole page, width, height, 100 %) kept between 25 % and 400 %, zoom steps, page
     steps (by two in two-page layout), first and last view.
   - `PageView.jsx`: each page is react-pdf's `<Page>` with its text layer on (`TextLayer.css` imported there; the annotation layer stays off; `Viewer.module.scss` keeps the text layer's text transparent when selected, so only the selection's colour shows; line breaks stay untinted, #168), so a PDF's own text and a notebook's typed text can be selected and copied; thumbnails have no text layer (`PdfPage` prop `text`) (#159; browser tests `textselect.spec.js`). Handwriting that was not converted has no text to select. One `ResizeObserver` on the page area (#121). The fit is worked out
-    from the page shown (one page) or from the first page or two (continuous, two pages:
-    once per document, every page the same zoom). A page's box and rotation are asked from
-    pdf.js only when needed (a page near the window, the page shown, the pages next to it,
-    asked ahead) and kept per document. Until the next page's size is known, the page
+    from the page shown (one page), or from the largest page box of the document
+    (continuous, and two pages side by side: one zoom for every page, so the widest and
+    the tallest page must fit; `useLargestPage` asks every page's box once per document,
+    for the view upright and turned, and leaves out a page whose box cannot be read; page
+    1 if none can; nothing is drawn until the boxes are read, #169). A page's box and rotation are otherwise asked from pdf.js only
+    when needed (a page near the window, the page shown, the pages next to it, asked
+    ahead) and kept per document. Until the next page's size is known, the page
     shown keeps its zoom and size, so the area never empties on a page turn. Page boxes
     (`[data-page]`) get their size before drawing; continuous draws only pages within one
     window's height (`IntersectionObserver`), reports the page at the top while scrolling,

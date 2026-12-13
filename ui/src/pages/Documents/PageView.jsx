@@ -31,6 +31,33 @@ function askInfo(pdf, n) {
   return s.asked.get(n);
 }
 
+// the largest page box of the document, for both turns of the view (upright, and turned
+// by 90°), each page with its own rotation. Continuous and two pages have one zoom for
+// every page, so a fit must make the widest and the tallest page fit (#169). Read once
+// per document; a page whose box cannot be read is left out. Returns null until read,
+// { box: null } when no page could be read, else { box } for `rotation`.
+export function useLargestPage(pdf, pages, rotation, want) {
+  const [found, setFound] = useState(null); // { pdf, upright, turned }
+  useEffect(() => {
+    if (!pdf || !want || !pages || found?.pdf === pdf) return;
+    let live = true;
+    Promise.allSettled(Array.from({ length: pages }, (_, i) => askInfo(pdf, i + 1))).then((all) => {
+      if (!live) return;
+      const infos = all.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      const max = (turn) => infos.reduce((m, info) => {
+        const s = pageSize(info.view, info.rotate + turn);
+        return m ? { width: Math.max(m.width, s.width), height: Math.max(m.height, s.height) } : s;
+      }, null);
+      setFound({ pdf, upright: max(0), turned: max(90) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [pdf, pages, want, found]);
+  if (!found || found.pdf !== pdf) return null;
+  return { box: (((rotation % 360) + 360) % 180 === 90 ? found.turned : found.upright) };
+}
+
 // the info of page n once known; `want` false only reads what is already known
 export function usePageInfo(pdf, n, want = true) {
   const known = pdf && n ? store(pdf).known.get(n) : null;
@@ -100,14 +127,15 @@ export default function PageView({ pdf, pages, layout, page, fit, manual, rotati
     return () => watcher.disconnect();
   }, []);
 
-  // what the fit is worked out from: the page shown (one page); the first page or the
-  // first two (continuous, spread: once per document, so every page has the same zoom)
+  // what the fit is worked out from: the page shown (one page); the largest page of the
+  // document (continuous, and two pages side by side: one zoom for every page, so the
+  // widest and the tallest must fit, #169; page 1 if no page box could be read)
   const first = viewStart(layout, page);
   const a = usePageInfo(pdf, layout === "single" ? first : 1);
-  const b = usePageInfo(pdf, layout === "spread" && pages > 1 ? 2 : null);
+  const largest = useLargestPage(pdf, pages, rotation, layout !== "single");
   const sizeA = a && pageSize(a.view, a.rotate + rotation);
-  const sizeB = b && pageSize(b.view, b.rotate + rotation);
-  const content = layout === "spread" ? sizeA && spreadSize(sizeA, sizeB, GAP / UNIT) : sizeA;
+  const big = largest && (largest.box || sizeA);
+  const content = layout === "single" ? sizeA : layout === "spread" && pages > 1 ? big && spreadSize(big, big, GAP / UNIT) : big;
   const worked = manual ?? (content && room ? fitScale(fit, content, room) : null);
 
   // until the next page's size is known, the page shown keeps its zoom and size, so the
