@@ -7,6 +7,12 @@ const { login, perTest } = require("./helpers");
 
 perTest();
 
+// a block's arrows show when the pointer is over that block
+async function arrow(page, title) {
+  await page.locator(`#zones .tgt:has(.zn[title="${title}"])`).hover({ position: { x: 4, y: 4 } });
+  return page.locator(`#zones .zn[title="${title}"]`);
+}
+
 async function theme(page) {
   const d = page.locator("details", { has: page.locator("#presets") });
   if (!(await d.evaluate((el) => el.open))) await d.locator("summary").click();
@@ -102,7 +108,7 @@ test("any block docks on any edge of another: Properties under the folder tree",
   const props = page.locator('#app [data-part="props"]');
   await expect(props).toBeVisible();
   await props.locator(".hd").click();
-  await page.locator('#zones .zn[title="Below Folder tree"]').click();
+  await (await arrow(page, "Below Folder tree")).click();
   const [s, p] = [await side.boundingBox(), await props.boundingBox()];
   expect(p.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
   expect(Math.abs(p.x - s.x)).toBeLessThanOrEqual(1);
@@ -111,7 +117,7 @@ test("any block docks on any edge of another: Properties under the folder tree",
 
   // a toolbar button becomes a block of its own, left of the pages
   await page.locator('#app .it[data-id="export"]').click();
-  await page.locator('#zones .zn[title="Left of Pages"]').click();
+  await (await arrow(page, "Left of Pages")).click();
   await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
 
   // undo brings the button back; the layout is kept after a reload
@@ -124,11 +130,11 @@ test("any block docks on any edge of another: Properties under the folder tree",
 test("moving a toolbar's last button out leaves no empty toolbar; a pick ends on undo", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.locator('#app .it[data-id="export"]').click();
-  await page.locator('#zones .zn[title="Left of Pages"]').click();
+  await (await arrow(page, "Left of Pages")).click();
   await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
   // its only button back into the first toolbar: the one-button toolbar goes away
   await page.locator('#app .it[data-id="export"]').click();
-  await page.locator('#zones .zn[title="Into this toolbar"]').first().click();
+  await page.locator('#zones .slot[title="After Properties toggle"]').click();
   await expect(page.locator("#out")).not.toContainText("Toolbar()");
   await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
 
@@ -175,8 +181,8 @@ test("Try uses the preview as the app; Full screen hides the controls; an arrow 
   await page.goto("/ui-lab.html");
   // arrow hover: the shade covers the lower half of the folder tree
   await page.locator('#app [data-part="props"] .hd').click();
-  const arrow = page.locator('#zones .zn[title="Below Folder tree"]');
-  await arrow.hover();
+  const below = await arrow(page, "Below Folder tree");
+  await below.hover();
   const [shade, side] = [await page.locator("#shade").boundingBox(), await page.locator('#app [data-part="side"]').boundingBox()];
   expect(Math.abs(shade.y - (side.y + side.height / 2))).toBeLessThanOrEqual(2);
   await page.keyboard.press("Escape");
@@ -189,4 +195,13 @@ test("Try uses the preview as the app; Full screen hides the controls; an arrow 
   await expect(page.locator(".ctl")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.locator(".ctl")).toBeVisible();
+});
+
+test("a button goes exactly between two buttons of a toolbar", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app .it[data-id="export"]').click();
+  // only the marks show; the compasses wait for the pointer
+  await expect(page.locator("#zones .slot").first()).toBeVisible();
+  await page.locator('#zones .slot[title="Before Zoom in"]').click();
+  await expect(page.locator("#out")).toContainText("Zoom %, Export, Zoom in");
 });

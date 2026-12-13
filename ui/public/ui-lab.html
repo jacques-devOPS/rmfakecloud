@@ -208,7 +208,14 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .cmp:not(.flat) .zn[data-e=top]{grid-area:1/2}.cmp:not(.flat) .zn[data-e=left]{grid-area:2/1}.cmp:not(.flat) .zn[data-e=into]{grid-area:2/2}.cmp:not(.flat) .zn[data-e=right]{grid-area:2/3}.cmp:not(.flat) .zn[data-e=bottom]{grid-area:3/2}
 .shade{position:absolute;z-index:1;background:color-mix(in srgb,#EE7B30 35%,transparent);border:2px solid #EE7B30;border-radius:6px;pointer-events:none;display:none;place-items:center;color:#fff;font:600 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
 .shade.on{display:grid}
-.ring{position:absolute;pointer-events:none;border:1px dashed rgba(255,255,255,.35);border-radius:4px}
+.tgt{position:absolute;border:1px dashed rgba(255,255,255,.25);border-radius:4px}
+.tgt .cmp{left:50%;top:50%;opacity:0;pointer-events:none;transition:opacity .1s}
+.tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
+.tgt:hover,.tgt.show{border-color:#EE7B30}
+/* moving a button: a mark between every two buttons of every toolbar */
+.slot{position:absolute;z-index:3;padding:0;border:0;background:transparent;cursor:pointer}
+.slot::after{content:"";position:absolute;inset:2px 3px;border-radius:3px;background:#EE7B30;opacity:.55}
+.slot:hover::after,.slot:focus-visible::after,.slot.over::after{opacity:1;box-shadow:0 0 0 2px #fff}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
@@ -539,17 +546,29 @@ function pick(what){
   const fr=$('frame').getBoundingClientRect(),moving=what.node||null;
   const movingName=moving?(moving.p?NAMES[moving.p]:'Toolbar'):ITEMS[what.btn];
   let h='';
+  // a compass per block, shown on the block under the pointer (or tapped, or focused)
   app.querySelectorAll('[data-leaf]').forEach(el=>{
     const n=LEAF[+el.dataset.leaf];if(n===moving)return;
     const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name,k=+el.dataset.leaf;
     const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
-    const into=what.btn&&n.bar&&!n.bar.includes(what.btn)?b('into','＋','Into this toolbar'):'';
     const flat=hh<100||w<100;
-    h+=`<div class="ring" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div><div class="cmp${flat?' flat':''}" style="left:${x+w/2}px;top:${y+hh/2}px">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${into}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div>`;
+    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div></div>`;
   });
-  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: pick an arrow on the block it goes next to. Esc or a click elsewhere cancels.</div>`;
+  // moving a button: a mark before every button of every toolbar, and after the last
+  if(what.btn)app.querySelectorAll('.bar[data-leaf]').forEach(bar=>{
+    const n=LEAF[+bar.dataset.leaf],k=+bar.dataset.leaf,v=bar.classList.contains('v');
+    const its=[...bar.querySelectorAll('.it')].filter(it=>it.dataset.id!==what.btn);
+    const mark=(id,r,after)=>{
+      const idx=after?n.bar.length:n.bar.indexOf(id),label=after?`After ${ITEMS[id]}`:`Before ${ITEMS[id]}`;
+      const st=v?`left:${r.left-fr.left}px;top:${(after?r.bottom:r.top)-fr.top-7}px;width:${r.width}px;height:14px`:`left:${(after?r.right:r.left)-fr.left-7}px;top:${r.top-fr.top}px;width:14px;height:${r.height}px`;
+      return `<button type="button" class="slot zn-slot" data-to="${k}:at:${idx}" style="${st}" title="${label}" aria-label="${label}"></button>`;
+    };
+    its.forEach(it=>{h+=mark(it.dataset.id,it.getBoundingClientRect(),false)});
+    if(its.length)h+=mark(its[its.length-1].dataset.id,its[its.length-1].getBoundingClientRect(),true);
+  });
+  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow${what.btn?', or a mark inside a toolbar':''}. Esc or a click outside the blocks cancels.</div>`;
   zones.classList.add('on');
-  const first=zones.querySelector('.zn');if(first)first.focus({preventScroll:true});
+  const first=zones.querySelector(what.btn?'.slot':'.zn');if(first)first.focus({preventScroll:true});
 }
 // shade the half of the target block where the moved block will land
 function shadeFor(btn){
@@ -561,6 +580,7 @@ function shadeFor(btn){
   sh.textContent=btn.title;sh.classList.add('on');
 }
 zones.addEventListener('pointerover',e=>shadeFor(e.target.closest('.zn')));
+zones.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('.zn'))shadeFor(null)});
 zones.addEventListener('focusin',e=>shadeFor(e.target.closest('.zn')));
 function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';render()}
 function dropOn(to){
@@ -568,15 +588,32 @@ function dropOn(to){
   picked=null;
   change(()=>{
     let node=what.node;
-    if(what.btn){const b=barOf(what.btn);if(b)b.bar=b.bar.filter(i=>i!==what.btn);if(edge==='into'){target.bar.push(what.btn);return}node={bar:[what.btn]}}
+    if(what.btn){
+      const b=barOf(what.btn);
+      if(edge==='at'){ // into a toolbar, before the button at that place
+        let at=+to.split(':')[2];
+        if(b===target&&b.bar.indexOf(what.btn)<at)at--;
+        if(b)b.bar=b.bar.filter(i=>i!==what.btn);
+        target.bar.splice(Math.min(at,target.bar.length),0,what.btn);return;
+      }
+      if(b)b.bar=b.bar.filter(i=>i!==what.btn);node={bar:[what.btn]};
+    }
     else takeOut(node);
     putAt(target,edge,node);
   });
   picked=null;zones.classList.remove('on');zones.innerHTML='';render();
 }
-zones.addEventListener('click',e=>{const d=e.target.closest('.zn');if(d)dropOn(d.dataset.to);else endPick()});
-zones.addEventListener('dragover',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');shadeFor(d)});
-zones.addEventListener('drop',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
+zones.addEventListener('click',e=>{
+  const d=e.target.closest('.zn,.slot');if(d)return dropOn(d.dataset.to);
+  const t=e.target.closest('.tgt');
+  if(t){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show');return} // a tap shows that block's arrows
+  endPick();
+});
+zones.addEventListener('dragover',e=>{
+  const t=e.target.closest('.tgt');if(t&&!t.classList.contains('show')){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show')}
+  const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');if(d.classList.contains('zn'))shadeFor(d);
+});
+zones.addEventListener('drop',e=>{const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
 app.addEventListener('dragstart',e=>{
   const hd=e.target.closest('.hd'),it=e.target.closest('.it');
   if(!hd&&!(it&&S.edit))return;
