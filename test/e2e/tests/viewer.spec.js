@@ -344,6 +344,9 @@ test(`the page box matches "/ n" next to it; 16 px on touch screens (#177)`, asy
   const [b, c] = [await pageBox(page).boundingBox(), await count.boundingBox()];
   expect(Math.abs(b.height - c.height)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.y - c.y)).toBeLessThanOrEqual(1);
+  // three digits fit in the box
+  await pageBox(page).fill("888");
+  expect(await pageBox(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("thumbnails open at the page shown", async ({ page }, info) => {

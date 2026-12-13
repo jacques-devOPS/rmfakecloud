@@ -89,8 +89,9 @@
   width: auto;
 
   // the page number box: as wide as three digits (Bootstrap would stretch a field in a
-  // group); the toolbar's small text, like "/ n" next to it (#177), but 16 px on touch
-  // screens, or iPhones zoom the whole page when it gets the focus
+  // group); the toolbar's small text, like "/ n" next to it (#177), but 16 px when any
+  // pointer is a finger (phones, tablets, touch laptops), or iPhones and iPads zoom the
+  // whole page when it gets the focus
   .pagebox_input {
     flex: none;
     width: 3.25em;
@@ -99,7 +100,7 @@
     padding-left: .25rem;
     padding-right: .25rem;
 
-    @media (pointer: coarse) {
+    @media (any-pointer: coarse) {
       font-size: 1rem;
       width: 2.75em;
     }
