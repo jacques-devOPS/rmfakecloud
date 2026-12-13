@@ -54,8 +54,14 @@ test("a PDF's text can be selected with the mouse; zoom and pages still work", a
   await page.mouse.up();
   expect(await selected(page)).toContain("selectable");
 
-  // the text is not drawn twice: the layer's own text is transparent
+  // the text is not drawn twice: the layer's own text is transparent, selected too (#168)
   expect(await word.evaluate((el) => getComputedStyle(el).color)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  const sel = await word.evaluate((el) => {
+    const s = getComputedStyle(el, "::selection");
+    return { color: s.color, background: s.backgroundColor };
+  });
+  expect(sel.color).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  expect(sel.background).toMatch(/rgba\(0, 110, 255, 0\.3\)/);
 
   // the layer follows the page at the fit, after a zoom and after a rotation
   await aligned(page);

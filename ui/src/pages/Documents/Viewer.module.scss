@@ -226,3 +226,11 @@
   margin: 0 auto;
   background-color: $background2;
 }
+
+// the text layer's text stays invisible when selected: only the selection's colour
+// shows, over the drawn page (react-pdf's TextLayer.css makes the text transparent but
+// leaves selected text to the browser, which paints it in its own font and colour, #168)
+.pageslot :global(.textLayer) ::selection {
+  color: transparent;
+  background: rgba(0, 110, 255, 0.3);
+}
