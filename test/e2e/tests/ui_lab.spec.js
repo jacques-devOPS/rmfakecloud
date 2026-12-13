@@ -283,3 +283,59 @@ test("in Edit the page box drags like a button; in Try it takes a page number", 
   await page.locator('#app .it[data-id="page"] input').fill("12");
   await expect(page.locator('#app .it[data-id="page"] input')).toHaveValue("12");
 });
+
+test("a toolbar floats over the pages, stays after a reload, and docks again on an arrow", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const bar = page.locator("#app .bar").first();
+  await bar.locator(".hd").click();
+  await page.locator("#zones .ovb", { hasText: "Float over the pages" }).click();
+  const float = page.locator('#app [data-part="pages"] .bar.ov-float');
+  await expect(float).toHaveCount(1);
+  const [f, p] = [await float.boundingBox(), await page.locator('#app [data-part="pages"]').boundingBox()];
+  expect(f.y + f.height).toBeGreaterThan(p.y + p.height - 60); // at the bottom of the pages
+  await page.reload();
+  await expect(float).toHaveCount(1);
+  await float.locator(".hd").click();
+  await (await arrow(page, "Above Pages")).click();
+  await expect(page.locator("#app .bar.ov-float")).toHaveCount(0);
+});
+
+test("Properties as a card or a cover; the folder tree as a drawer with its toggle", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#pt-props").selectOption("card");
+  await expect(page.locator('#app [data-part="pages"] .props.ov-card')).toBeVisible();
+  await page.locator("#pt-props").selectOption("cover");
+  const cover = await page.locator('#app .props.ov-cover').boundingBox(), pages = await page.locator('#app [data-part="pages"]').boundingBox();
+  expect(Math.abs(cover.width - pages.width)).toBeLessThan(2);
+  await page.locator("#pt-side").selectOption("drawer");
+  await expect(page.locator('#app .side.ov-drawer')).toBeVisible();
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await page.locator('#app [data-a="side"]').first().click();
+  await expect(page.locator('#app .side')).toHaveCount(0);
+  await page.locator('#app [data-a="side"]').first().click();
+  await expect(page.locator('#app .side.ov-drawer')).toBeVisible();
+});
+
+test("on the Phone view the folder tree is a drawer, Properties a cover, the thumbnail column hides", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(page.locator('#app [data-part="thumbs"]')).toHaveCount(0);
+  await expect(page.locator('#app .side')).toHaveCount(0);
+  await expect(page.locator('#app .props.ov-cover')).toBeVisible();
+  await page.locator('#app .props [data-a="props"]').click();
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await page.locator('#app [data-a="side"]').first().click();
+  await expect(page.locator('#app .side.ov-drawer')).toBeVisible();
+});
+
+test("a button goes to the left, centre or right group of its toolbar", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Toolbar buttons" }).click();
+  await page.locator('#items select[data-b="rotate"]').selectOption("center");
+  await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
+  const [c, bar] = [await page.locator('#app [data-id="rotate"]').boundingBox(), await page.locator('#app .bar:has([data-id="rotate"])').boundingBox()];
+  expect(Math.abs(c.x + c.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(bar.width * 0.2);
+  await expect(page.locator('#app .bz-right [data-id="export"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
+});
