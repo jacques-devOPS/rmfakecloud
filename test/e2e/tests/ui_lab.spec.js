@@ -31,6 +31,7 @@ test("the account menu opens the lab in a new tab; the lab loads nothing from ou
   // the lab says which step and which build it is: the app's own version (#186)
   const version = (await page.getByTestId("version").textContent()).trim();
   await expect(lab.locator("#labver")).toHaveText(`Step 2 (blocks) · build ${version}`);
+  await expect(lab.locator("#app .ver")).toHaveText(version); // the mock's top menu too, no fake number
   expect(outside).toEqual([]);
   const csp = (await lab.request.get("/ui-lab.html")).headers()["content-security-policy"];
   expect(csp).toContain("connect-src 'none'");
@@ -401,4 +402,25 @@ test("a block over the pages takes no room in the layout", async ({ page }) => {
   await page.reload();
   await expect(page.locator("#app .bar").first()).not.toHaveClass(/(^|\s)v(\s|$)/);
   await expect(page.locator("#app .split")).toHaveCount(0);
+});
+
+test("the over-the-pages choices are named in the help and grouped in the parts list; the mock shows the lab's build", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await expect(page.locator(".ctl")).toContainText("Over the pages");
+  for (const [part, values] of [["props", ["card", "cover"]], ["side", ["drawer"]]]) {
+    const group = page.locator(`#pt-${part} optgroup[label="Over the pages"] option`);
+    await expect(group).toHaveCount(values.length);
+    for (const [i, v] of values.entries()) await expect(group.nth(i)).toHaveAttribute("value", v);
+  }
+  await expect(page.locator("#pt-thumbs optgroup")).toHaveCount(0);
+  // the build is filled in (the real one on the server, "dev" without a build), the same in the mock
+  const build = await page.locator("#labbuild").textContent();
+  expect(build).not.toContain("%");
+  await expect(page.locator("#app .ver")).toHaveText(build);
+  // the page area keeps room for a scroll bar, as the app does: nothing moves when one appears
+  expect(await page.locator("#app .pages").evaluate((el) => getComputedStyle(el).scrollbarGutter)).toBe("stable");
+  // a choice inside the group shows as chosen
+  await page.locator("#pt-props").selectOption("card");
+  await expect(page.locator("#pt-props")).toHaveValue("card");
+  await expect(page.locator('#pt-props optgroup option[value="card"]')).toHaveJSProperty("selected", true);
 });
