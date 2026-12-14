@@ -28,6 +28,7 @@ button,select,input{font:inherit}
 .ctl{background:var(--panel);border-right:1px solid var(--line);padding:16px 18px 40px;overflow-y:auto;max-height:100vh;position:sticky;top:0}
 @media(max-width:900px){.ctl{position:static;max-height:none;border-right:0;border-top:1px solid var(--line)}}
 .ctl h1{font-size:20px;line-height:1.1;margin:0 0 4px}
+.labver{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--ink)}#labbuild{font-family:ui-monospace,monospace}
 .ctl .sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
 .ctl details{border-top:1px solid var(--line);padding:4px 0}
 .ctl summary{font-weight:600;cursor:pointer;padding:10px 0;list-style-position:inside}
@@ -56,6 +57,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <div class="bench">
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
+  <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild">%LAB_BUILD%</span></p>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
   <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
@@ -858,6 +860,7 @@ $('presetfile').addEventListener('change',async e=>{
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
+if($('labbuild').textContent.startsWith('%'))$('labbuild').textContent='dev'; // served without a build (#186)
 ro.observe($('frame'));
 sortBars(S.tree);render();
 }

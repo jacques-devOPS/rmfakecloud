@@ -17,7 +17,7 @@ A copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud), the self-host
 |---|---|
 | `rebuild` | The current line. Every pull request targets it |
 | `main` | The earlier line, kept for reference only. Its features are being rebuilt; do not base work on it |
-| one branch per step or issue | e.g. `l1/selection-actions`; deleted after merge |
+| one branch per step or issue | e.g. `l1/selection-actions`; deleted after merge (the agent cannot delete branches here: the maintainer does) |
 
 ## How work is done
 
@@ -74,10 +74,24 @@ Rules gathered while working; they apply to every agent.
 | S1 Layout and stylesheet | Merged (#125), tested on a phone |
 | S1 follow-up: sidebar fits the folder names | Merged (#127), tested |
 | V1 Viewer toolbar | Merged (#135), tested |
-| Hover and focus, one look (#141) | **Open**: branch `ui/focus-accent` |
-| V2–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
+| Hover and focus, one look (#141) | Merged (#142) |
+| Protocol: other programs' pages, PDF scale, firmware 3.28/3.29 | Merged (#152) |
+| Upload `.rmdoc` into the chosen folder (#130) | Merged (#157), tested |
+| Viewer: select and copy text (#159); selection colour only (#168) | Merged (#161, #175), tested |
+| Viewer: page kept after a reload (#162) | Merged (#163), tested |
+| Viewer, continuous: the fit fits the largest page (#169) | Merged (#170), tested |
+| Viewer: page box text size (#177) | Merged (#178) |
+| Viewer: Width margin, a share of the area (#181) | Merged (#182), tested on desktop and a phone |
+| Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
+| Viewer: Select all takes only the document's text (#184) | Merged (#185) |
+| UI lab step 1 (#165) | Merged (#166) |
+| UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
+| UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |
+| CI: artifact retention | Merged (#176) |
+| V2 Properties panel (#155) | **Open** (draft) |
+| V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
-Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
+Known open points: viewer freeze on a large notebook (#171); typed text looks different at each zoom, notebooks only (#174); upload row sometimes missing in CI (#164); test pass checklist (#167); the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
 
 ## Building and testing
 

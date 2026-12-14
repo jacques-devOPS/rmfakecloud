@@ -28,6 +28,9 @@ test("the account menu opens the lab in a new tab; the lab loads nothing from ou
   await expect(lab).toHaveURL(/\/ui-lab\.html$/);
   await expect(lab.getByRole("heading", { name: "rmfakecloud UI lab" })).toBeVisible();
   await expect(lab.locator("#app .nav, #app .rail").first()).toBeVisible();
+  // the lab says which step and which build it is: the app's own version (#186)
+  const version = (await page.getByTestId("version").textContent()).trim();
+  await expect(lab.locator("#labver")).toHaveText(`Step 2 (blocks) · build ${version}`);
   expect(outside).toEqual([]);
   const csp = (await lab.request.get("/ui-lab.html")).headers()["content-security-policy"];
   expect(csp).toContain("connect-src 'none'");
