@@ -33,6 +33,10 @@ async function openDocument(page, pages = 12, width = 300, height = 400) {
 }
 
 const isPhone = (info) => info.project.name.startsWith("phone_");
+// the page width at "Width": the area less the margin on each side (#181); by default 7 %
+// with a mouse, none on a touch screen, asked of the browser as the app does
+const defaultMargin = (page) => page.evaluate(() => (window.matchMedia("(pointer: fine)").matches ? 7 : 0));
+const widthAt = async (page, b, margin) => b.width * (1 - (2 * (margin ?? (await defaultMargin(page)))) / 100);
 // a test for `size`: desktop projects take that size; phone projects run the phone tests
 // only, at their own size
 async function sizeFor(page, info, size) {
@@ -116,7 +120,7 @@ for (const size of [WIDE, PHONE]) {
     expect(Math.min(b.width - p.width, b.height - p.height)).toBeLessThan(2);
 
     await view(page, "Width");
-    await expect.poll(async () => Math.abs((await s()).width - b.width)).toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await s()).width - (await widthAt(page, b)))).toBeLessThan(2);
     await view(page, "Height");
     b = await box(page);
     await expect.poll(async () => Math.abs((await s()).height - b.height)).toBeLessThan(2);
@@ -231,7 +235,7 @@ test("a document opens at page 1 with its own zoom and rotation; the fit and lay
   const s = await slot(page, 1).boundingBox();
   expect(s.height).toBeGreaterThan(s.width); // not rotated
   const b = await box(page);
-  expect(Math.abs(s.width - b.width)).toBeLessThan(2); // fit: width, carried over; the zoom is not
+  expect(Math.abs(s.width - (await widthAt(page, b)))).toBeLessThan(2); // fit: width, carried over; the zoom is not
 });
 
 test("one page and two pages: the page area never empties on a page turn", async ({ page }, info) => {
@@ -331,6 +335,24 @@ test("Continuous, one page twice as tall: Whole page fits the tallest page (#169
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
 });
 
+test(`the page box matches "/ n" next to it; 16 px on touch screens (#177)`, async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page, 8);
+  const count = page.getByText(/^\/ 8$/);
+  const [boxFont, countFont] = [
+    await pageBox(page).evaluate((el) => getComputedStyle(el).fontSize),
+    await count.evaluate((el) => getComputedStyle(el).fontSize),
+  ];
+  if (isPhone(info)) expect(boxFont).toBe("16px");
+  else expect(boxFont).toBe(countFont);
+  const [b, c] = [await pageBox(page).boundingBox(), await count.boundingBox()];
+  expect(Math.abs(b.height - c.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.y - c.y)).toBeLessThanOrEqual(1);
+  // three digits fit in the box
+  await pageBox(page).fill("888");
+  expect(await pageBox(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test("thumbnails open at the page shown", async ({ page }, info) => {
   await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
   await openDocument(page, 30);
@@ -382,6 +404,86 @@ test("loading: the text names the file's kind; every control is in place, off, t
     }));
   expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+});
+
+test("phone sizes: the bars above the pages hide on scrolling down, come back on scrolling up and on a tap (#180)", async ({ page }, info) => {
+  await sizeFor(page, info, PHONE);
+  await openDocument(page, 12);
+  await view(page, "Continuous");
+  await view(page, "Width");
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
+  const toolbar = page.getByTestId("viewer-toolbar");
+  // the reader's scrolling: a wheel turn in the page area, then the scroll; one at a time,
+  // each in its own frame (scroll events of one frame come as one)
+  const scrollTo = async (y) => {
+    await pageArea(page).evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
+    await page.waitForTimeout(80);
+  };
+  await scrollTo(40);
+  await scrollTo(400);
+  // they fold away over 200 ms (#183), not at once
+  expect(await toolbar.evaluate((el) => getComputedStyle(el).transitionDuration)).toMatch(/0\.2s/);
+  await expect(toolbar).toBeHidden();
+  await expect(page.locator("nav").first()).toBeHidden();
+  await page.waitForTimeout(450); // past the quiet time after a change
+  await scrollTo(300);
+  await expect(toolbar).toBeVisible();
+  await expect(page.locator("nav").first()).toBeVisible();
+  await page.waitForTimeout(450);
+  await scrollTo(700);
+  await expect(toolbar).toBeHidden();
+  const a = await pageArea(page).boundingBox();
+  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2); // a tap
+  await expect(toolbar).toBeVisible();
+  // a scroll the viewer makes itself (next page, zoom) moves no bar
+  await page.waitForTimeout(450);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(200);
+  await expect(toolbar).toBeVisible();
+});
+
+test("desktop: the bars stay while scrolling (#180)", async ({ page }, info) => {
+  test.skip(isPhone(info), "desktop size");
+  await page.setViewportSize(WIDE);
+  await openDocument(page, 12);
+  await view(page, "Continuous");
+  await view(page, "Width");
+  for (const y of [40, 600]) {
+    await pageArea(page).evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId("viewer-toolbar")).toBeVisible();
+});
+
+test("Width leaves the chosen margin on each side; the choice is kept (#181)", async ({ page }, info) => {
+  await sizeFor(page, info, isPhone(info) ? PHONE : WIDE);
+  await openDocument(page);
+  await view(page, "Width");
+  const s = async () => slot(page, 1).boundingBox();
+  const b = await box(page);
+  await expect.poll(async () => Math.abs((await s()).width - (await widthAt(page, b)))).toBeLessThan(2); // the default
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.viewer")).margin ?? null)).toBe(null); // not stored
+  const margin = async (name) => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.getByRole("menu", { name: "View" }).getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await margin("15 % a side");
+  await expect.poll(async () => Math.abs((await s()).width - (await widthAt(page, b, 15)))).toBeLessThan(2);
+  const [area, p] = [await pageArea(page).boundingBox(), await s()];
+  expect(Math.abs((p.x - area.x) - (area.x + area.width - p.x - p.width))).toBeLessThan(b.width * 0.02 + 20); // centred, a scroll bar at most
+  await page.reload();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect.poll(async () => Math.abs((await s()).width - (await widthAt(page, b, 15)))).toBeLessThan(2);
+  await margin("None");
+  await expect.poll(async () => Math.abs((await s()).width - b.width)).toBeLessThan(2);
+  // the default is not stored: only a chosen margin is
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.viewer")).margin)).toBe(0);
+  await view(page, "Whole page"); // the margin is for Width only
+  const w = await s();
+  expect(Math.min(b.width - w.width, b.height - w.height)).toBeLessThan(2);
 });
 
 test("Select all takes only the document's text, not the menus, folders or bars (#184)", async ({ page }) => {

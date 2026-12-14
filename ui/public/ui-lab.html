@@ -57,17 +57,17 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
-  <p class="sub">Rearrange the whole interface. In edit mode, drag a part by its orange handle onto an edge, or drag toolbar buttons. Click a part to find its settings here.</p>
+  <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
 
-  <details open><summary>Layout: where each part sits</summary><div id="regions"></div>
-    <p class="note">On the phone screen, side columns become covers and the thumbnail column hides, as in the app today; a bottom strip stays.</p></details>
+  <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
+    <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
   <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
-    <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" adds a toolbar button.</p></details>
+    <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
   <details><summary>Toolbar buttons</summary><ul class="items" id="items"></ul>
-    <p class="note">A button whose menu is not "Own button" leaves the toolbar on its own.</p></details>
+    <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
   <details><summary>Library</summary><div id="lib"></div></details>
   <details><summary>Theme</summary>
     <div class="seg" id="presets"><button data-p="app">Current app</button><button data-p="light">Light</button><button data-p="eink">E-ink</button><button data-p="paper">Paper</button></div>
@@ -128,7 +128,9 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .grp .btn{border-radius:0;margin-left:-1px}.grp>:first-child .btn{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>:last-child .btn{border-radius:0 var(--rad) var(--rad) 0}
 .grp>.btn:first-child{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>.btn:last-child{border-radius:0 var(--rad) var(--rad) 0}
 .pin{width:3.2em;height:var(--h);text-align:center;background:var(--b1);color:var(--f1);border:1px solid var(--f2);margin-left:-1px;font:inherit}
-.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
+.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}
+/* in edit mode a field inside a toolbar item takes no input: a press drags the item, like a button */
+.edit .it input{pointer-events:none}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
 .menu{position:absolute;z-index:30;min-width:200px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 40%,transparent);border-radius:6px;padding:6px 0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .menu h6{margin:6px 14px 2px;font-size:.8em;font-weight:500;color:var(--f2);opacity:.7}
 .menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:var(--f1);padding:7px 14px;font:inherit;cursor:pointer;text-align:left}
@@ -168,25 +170,80 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .card .pg{width:100%!important}.card .fold{aspect-ratio:178/254;display:grid;place-items:center;background:color-mix(in srgb,var(--f2) 10%,transparent);border-radius:var(--rad)}.card .fold svg{width:40%;height:40%;color:var(--f2)}
 .card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* edit handles and drop targets */
-.hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
+
+/* ---------- above the preview: Edit or Try, full screen ---------- */
+.stagebar{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 8px;width:100%}
+.stagebar .seg{margin:0;min-width:180px}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)}body.full .stage{padding:8px}body.full .frame:not(.phone):not(.tablet){height:calc(100vh - 70px)}
+/* ---------- blocks: the layout is a tree of rows and columns ---------- */
+.split{flex:none;position:relative;z-index:6;background:transparent;touch-action:none}
+.split.s-row{width:8px;margin:0 -4px;cursor:col-resize}.split.s-col{height:8px;margin:-4px 0;cursor:row-resize}
+.split::after{content:"";position:absolute;inset:3px;border-radius:2px;background:transparent;transition:background .1s}
+.split:hover::after,.split:focus-visible::after,.split.drag::after{background:var(--ac)}
+.split:focus-visible{outline:none}
+.box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
+.b-grow{flex:1 1 0;min-width:0;min-height:0}.b-fix{flex:none}
+.leaf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+.leaf.pagesleaf{padding:8px 12px 10px;position:relative}
+/* toolbar groups: left (top), centre, right (bottom) */
+.bz{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bar.v .bz{flex-direction:column}
+.bz-center{margin-inline:auto}.bz-right{margin-left:auto}.bz-center+.bz-right{margin-left:0}
+.bar.v .bz-center{margin:auto 0}.bar.v .bz-right{margin:auto 0 0}.bar.v .bz-center+.bz-right{margin-top:0}
+/* blocks over the pages */
+.ov{position:absolute;z-index:11;background:var(--b1);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ov.ov-float{left:50%;bottom:16px;transform:translateX(-50%);padding:6px 10px;border-radius:calc(var(--rad) + 8px);flex-wrap:nowrap;max-width:calc(100% - 24px);overflow-x:auto}
+.ov.ov-float .bz{flex-wrap:nowrap;margin:0}.ov.ov-float{gap:14px}.narrow .ov.ov-float{left:8px;right:8px;transform:none;max-width:none;flex-wrap:wrap;justify-content:center}
+.ov.ov-card{top:10px;right:10px;max-height:calc(100% - 20px);overflow-y:auto;border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:calc(var(--rad) + 4px);padding:4px 12px 10px}
+.ov.ov-cover{inset:0;overflow-y:auto;padding:0 8px;box-shadow:none}
+.ov.ov-drawer{z-index:15;top:0;bottom:0;left:0;overflow:auto;max-width:85%}
+.ov-tog,.ov-tog:hover,.ov-tog:focus-visible{position:absolute;z-index:16;top:8px;left:8px}.leaf.pagesleaf.has-tog{padding-left:52px}.has-tog>.ov-drawer{padding-top:48px}
+.ovpick{display:flex;gap:8px;align-items:center}.ovpick:empty{display:none}
+.ovpick .ovb{background:#EE7B30;color:#111;border-color:#111;font-weight:600}.ovpick .ovb[aria-pressed=true]{background:#fff}
+.ovpick span{font-size:12px;color:var(--ink)}
+.leaf.nav,.leaf.crumbs{flex-direction:row}
+/* a block fills the place its box gives it; what does not fit scrolls inside it */
+.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
+.bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
+.bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
+.bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
+.bar.v .pin{margin-left:0;margin-top:-1px;width:var(--h)}
+.edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
+.side.l-strip{width:auto!important;max-height:200px;border-bottom-width:var(--ln)}
+.side.l-col{border-right-width:var(--ln)}
+.thumbs.l-col{flex-direction:column}.thumbs.l-strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
+.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
+.props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
+.edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
+.leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
+.hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
 .app:not(.edit) .hd{display:none}
-.edit [data-reg]>.hd{opacity:0;transition:opacity .15s}.edit [data-reg]:hover>.hd,.edit [data-reg].picked>.hd,.edit .hd:focus-visible{opacity:1}
-.edit [data-reg]{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
-[data-reg].picked{outline:2px solid var(--ac)!important}
-.drops{position:absolute;inset:0;z-index:50;pointer-events:none;display:none}
-.drops.on{pointer-events:auto;background:rgba(0,0,0,.25)}
-.drops::after{content:"Drop on a place, or click one. Click elsewhere to cancel.";position:absolute;left:50%;top:calc(50% + 50px);transform:translateX(-50%);color:#fff;font:500 12px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;white-space:nowrap}
-.drops.on{display:block}
-.drop{position:absolute;pointer-events:auto;display:grid;place-items:center;font:600 13px Inter,system-ui,sans-serif;color:#111;background:color-mix(in srgb,#EE7B30 45%,transparent);border:2px dashed #EE7B30;border-radius:8px}
-.drop.over{background:color-mix(in srgb,#EE7B30 80%,transparent)}
-.drop.top{left:20%;right:20%;top:8px;height:56px}.drop.bottom{left:20%;right:20%;bottom:8px;height:56px}
-.drop.left{top:20%;bottom:20%;left:8px;width:80px}.drop.right{top:20%;bottom:20%;right:8px;width:80px}
-.dmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:10px;pointer-events:none}
-.dmid .drop{position:static;pointer-events:auto;padding:14px 18px}
+.edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
+@media (hover:none){.edit .hd{opacity:1}}
+.zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.12)}
+/* one dock compass per block: arrows at its centre; the shade shows where the block lands */
+.cmp{position:absolute;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:2px;transform:translate(-50%,-50%);z-index:2}
+.cmp.flat{grid-template-columns:repeat(5,30px);grid-template-rows:30px}
+.zn{width:30px;height:30px;padding:0;cursor:pointer;display:grid;place-items:center;font:700 15px/1 system-ui,sans-serif;color:#111;background:#EE7B30;border:1px solid #111;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.zn.into{font-size:12px}
+.zn:hover,.zn:focus-visible,.zn.over{background:#fff;outline:2px solid #EE7B30;outline-offset:1px}
+.cmp:not(.flat) .zn[data-e=top]{grid-area:1/2}.cmp:not(.flat) .zn[data-e=left]{grid-area:2/1}.cmp:not(.flat) .zn[data-e=into]{grid-area:2/2}.cmp:not(.flat) .zn[data-e=right]{grid-area:2/3}.cmp:not(.flat) .zn[data-e=bottom]{grid-area:3/2}
+.shade{position:absolute;z-index:1;background:color-mix(in srgb,#EE7B30 35%,transparent);border:2px solid #EE7B30;border-radius:6px;pointer-events:none;display:none;place-items:center;color:#fff;font:600 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
+.shade.on{display:grid}
+.tgt{position:absolute;border:1px dashed rgba(255,255,255,.25);border-radius:4px}
+.tgt .cmp{left:50%;top:50%;opacity:0;pointer-events:none;transition:opacity .1s}
+.tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
+.tgt:hover,.tgt.show{border-color:#EE7B30}
+/* moving a button: a mark between every two buttons of every toolbar */
+.slot{position:absolute;z-index:3;padding:0;border:0;background:transparent;cursor:pointer}
+.slot::after{content:"";position:absolute;inset:2px 3px;border-radius:3px;background:#EE7B30;opacity:.55}
+.slot:hover::after,.slot:focus-visible::after,.slot.over::after{opacity:1;box-shadow:0 0 0 2px #fff}
+.zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
   <div>
-    <div class="frame" id="frame"><div class="app" id="app"></div><div class="drops" id="drops"></div></div>
+    <div class="stagebar"><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button><span id="ovpick" class="ovpick"></span></div>
+    <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div></div>
     <p class="samp">Sample library and document, for layout only.</p>
   </div>
 </main>
@@ -221,56 +278,67 @@ const WHERE={view:'View menu',zoom:'Zoom %',count:'Page count',button:'Own butto
 const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
 const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
 // each part: where it may go, and its size setting
-const REG={
- nav:{n:'Top menu',pos:{top:'Top bar',left:'Side rail',hidden:'Hidden'}},
- side:{n:'Folder tree',pos:{left:'Left',right:'Right',cover:'Drawer',hidden:'Hidden'},size:['Width',160,360]},
- crumbs:{n:'Path (breadcrumbs)',pos:{top:'Own line',inline:'Toolbar line',hidden:'Hidden'}},
- tb:{n:'Toolbar',pos:{top:'Top',bottom:'Bottom',float:'Floating'}},
- thumbs:{n:'Thumbnails',pos:{left:'Left',right:'Right',bottom:'Bottom strip',hidden:'Hidden'},size:['Size',60,180]},
- props:{n:'Properties',pos:{right:'Right',left:'Left',bottom:'Bottom',float:'Floating card',cover:'Cover'},size:['Width',180,400]}};
-const EDGES={top:1,bottom:1,left:1,right:1};
 const PRESET={
  app:{b1:'#212529',b2:'#0f0f0f',f1:'#f8f7f6',f2:'#e8e3d9',ac:'#ee7b30',cv:'#212529',nav:'#212529',hov:12,ring:2,rad:4,h:32,fs:14,style:'outline',font:'system',lines:1,shadow:0},
  light:{b1:'#ffffff',b2:'#f1efea',f1:'#1d1f22',f2:'#4a4e55',ac:'#d9621a',cv:'#eceae5',nav:'#ffffff',hov:8,ring:2,rad:6,h:34,fs:14,style:'outline',font:'inter',lines:1,shadow:1},
  eink:{b1:'#ecebe6',b2:'#d6d4cc',f1:'#111111',f2:'#333333',ac:'#111111',cv:'#d9d7d0',nav:'#ecebe6',hov:10,ring:3,rad:2,h:36,fs:15,style:'filled',font:'system',lines:1,shadow:0},
  paper:{b1:'#faf8f3',b2:'#efe9dc',f1:'#2a2723',f2:'#6b645a',ac:'#2f6f8f',cv:'#e9e4d8',nav:'#f1ece1',hov:8,ring:2,rad:10,h:36,fs:15,style:'ghost',font:'serif',lines:0,shadow:1}};
 const FONTS={system:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',inter:'Inter,system-ui,sans-serif',serif:'"Source Serif 4",Georgia,serif',mono:'ui-monospace,Menlo,monospace'};
-const DEF={screen:'viewer',vp:'desktop',edit:true,
- reg:{nav:'top',side:'left',crumbs:'top',tb:'top',thumbs:'left',props:'right'},
- size:{side:220,thumbs:92,props:240},
- order:['thumbs','prev','next','page','count','zminus','zoom','zplus','rotate','fitbtn','layoutbtn','view','props','export'],
- zone:{thumbs:'left',prev:'left',next:'left',page:'left',count:'left',zminus:'left',zoom:'left',zplus:'left',rotate:'left',fitbtn:'left',layoutbtn:'left',view:'left',props:'right',export:'right'},
+
+const NAMES={nav:'Top menu',side:'Folder tree',crumbs:'Path',pages:'Pages',thumbs:'Thumbnails',props:'Properties'};
+const PARTS=Object.keys(NAMES);
+const SIZES={side:[160,360],thumbs:[60,180],props:[180,400]};
+const ALLBTN=['thumbs','prev','next','page','count','zminus','zoom','zplus','rotate','fitbtn','layoutbtn','view','props','export'];
+const DEFTREE={d:'col',c:[{p:'nav'},{d:'row',c:[{p:'side'},{d:'col',c:[{p:'crumbs'},{bar:[...ALLBTN]},{d:'row',c:[{p:'thumbs'},{p:'pages'},{p:'props'}]}]}]}]};
+const DEF={screen:'viewer',vp:'desktop',edit:true,tree:DEFTREE,size:{side:220,thumbs:92,props:240},
  groups:{fit:'zoom',layout:'count',rotate:'button',thumbs:'button',props:'button'},
- lib:{view:'list',bar:'top',card:130,sel:'bar'},
- theme:{...PRESET.app}};
+ lib:{view:'list',bar:'top',card:130,sel:'bar'},align:{props:'right',export:'right'},theme:{...PRESET.app}};
 const UI={fit:'page',layout:'two',rot:0,thumbs:true,props:true,page:1,side:false,sel:[]};
-const KEY='rmf-ui-lab-2';
+// over the pages instead of in the layout: which block may go how
+const OVER={side:{drawer:'Drawer over the pages'},props:{card:'Card over the pages',cover:'Cover the pages'},bar:{float:'Float over the pages'}};
+const ALIGN={left:'Left',center:'Centre',right:'Right'};
+const KEY='rmf-ui-lab-3';
 const clone=o=>JSON.parse(JSON.stringify(o));
-const merge=(d,s)=>{const o=clone(d);for(const k in s){if(!(k in d))continue;o[k]=(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))?{...d[k],...s[k]}:s[k]}return o};
-let S=clone(DEF),hist=[],picked=null;
-// clean(): every value from outside (this browser's storage, a preset file) is checked
-// against what it may be; anything else keeps its default. Values reach HTML and CSS, so
-// nothing unchecked may pass.
+const $=id=>document.getElementById(id);
+const app=$('app');
+const narrow=()=>S.vp==='phone';
+
+/* ---------- checking what comes from outside (storage, preset files) ----------
+   Values reach HTML and CSS on the app's origin: nothing unchecked may pass. */
 const THEME_NUM={hov:[0,40],ring:[1,5],rad:[0,18],h:[24,48],fs:[12,18]};
 const THEME_SET={style:['outline','filled','ghost'],font:Object.keys(FONTS),lines:[0,1],shadow:[0,1]};
 const HEX=/^#[0-9a-fA-F]{6}$/;
 const intIn=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
+
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+function cleanTree(t){
+  const seenP=new Set(),seenB=new Set();
+  const walk=(n,depth)=>{
+    n=obj(n);
+    if(typeof n.p==='string'){if(!Object.hasOwn(NAMES,n.p)||seenP.has(n.p))return null;seenP.add(n.p);const o={p:n.p};if(OVER[n.p]&&typeof n.o==='string'&&Object.hasOwn(OVER[n.p],n.o))o.o=n.o;return o}
+    if(Array.isArray(n.bar)){const ids=n.bar.filter(i=>{if(typeof i!=='string'||!ALLBTN.includes(i)||seenB.has(i))return false;seenB.add(i);return true});if(!ids.length)return null;const o={bar:ids};if(n.o==='float')o.o='float';return o}
+    if((n.d==='row'||n.d==='col')&&Array.isArray(n.c)&&depth<8){const c=n.c.slice(0,16).map(k=>walk(k,depth+1)).filter(Boolean);if(!c.length)return null;const o={d:n.d,c};if(Array.isArray(n.sz)&&n.sz.length===c.length&&c.length===n.c.length&&n.sz.every(v=>Number.isInteger(v)&&v>=0&&v<=100000))o.sz=[...n.sz];return o}
+    return null;
+  };
+  let r=walk(t,0);
+  if(!r||!seenP.has('pages'))return clone(DEFTREE);
+  if(!r.d)r={d:'col',c:[r]};
+  return tidy(r);
+}
 function clean(src){
   const o=clone(DEF);if(!src||typeof src!=='object')return o;
-  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
   if(['viewer','library'].includes(src.screen))o.screen=src.screen;
   if(['desktop','tablet','phone'].includes(src.vp))o.vp=src.vp;
   if(typeof src.edit==='boolean')o.edit=src.edit;
-  for(const [r,v] of Object.entries(obj(src.reg)))if(Object.hasOwn(REG,r)&&Object.hasOwn(REG[r].pos,v))o.reg[r]=v;
-  for(const [r,v] of Object.entries(obj(src.size)))if(Object.hasOwn(REG,r)&&REG[r].size&&intIn(v,REG[r].size[1],REG[r].size[2]))o.size[r]=v;
-  if(Array.isArray(src.order)&&src.order.length===DEF.order.length&&DEF.order.every(i=>src.order.includes(i)))o.order=[...src.order];
-  for(const [i,v] of Object.entries(obj(src.zone)))if(Object.hasOwn(ITEMS,i)&&['left','center','right'].includes(v))o.zone[i]=v;
+  if(src.tree)o.tree=cleanTree(src.tree);
+  for(const [r,v] of Object.entries(obj(src.size)))if(Object.hasOwn(SIZES,r)&&intIn(v,...SIZES[r]))o.size[r]=v;
   for(const [g,v] of Object.entries(obj(src.groups)))if(Object.hasOwn(GROUPS,g)&&Object.hasOwn(WHERE,v))o.groups[g]=v;
   const l=obj(src.lib);
   if(['list','grid'].includes(l.view))o.lib.view=l.view;
   if(['top','bottom','float'].includes(l.bar))o.lib.bar=l.bar;
   if(['bar','none'].includes(l.sel))o.lib.sel=l.sel;
   if(intIn(l.card,90,220))o.lib.card=l.card;
+  if(src.align){o.align={};for(const [i,v] of Object.entries(obj(src.align)))if(ALLBTN.includes(i)&&(v==='center'||v==='right'))o.align[i]=v}
   for(const [k,v] of Object.entries(obj(src.theme))){
     if(['b1','b2','f1','f2','ac','cv','nav'].includes(k)){if(typeof v==='string'&&HEX.test(v))o.theme[k]=v.toLowerCase()}
     else if(THEME_NUM[k]){if(intIn(v,...THEME_NUM[k]))o.theme[k]=v}
@@ -278,29 +346,45 @@ function clean(src){
   }
   return o;
 }
+
+/* ---------- the tree: find, take out, put in ---------- */
+const has=(n,p)=>n.p===p||(n.c||[]).some(k=>has(k,p));
+function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root.c[i];if(k===node)return [root,i];const f=parentOf(k,node);if(f)return f}return null}
+// no empty boxes, no box of one, no row inside a row (or column in a column)
+function tidy(n){
+  if(!n.c)return n;
+  let c=[],same=true;
+  for(let k of n.c){k=tidy(k);if(k.c&&!k.c.length){same=false;continue}if(k.bar&&!k.bar.length){same=false;continue}if(k.c&&k.c.length===1)k=k.c[0];if(k.d&&k.d===n.d){c.push(...k.c);same=false}else c.push(k)}
+  n.c=c;if(!same||(n.sz&&n.sz.length!==c.length))delete n.sz;return n;
+}
+function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
+function putAt(target,edge,node){
+  const f=parentOf(S.tree,target);if(!f)return;
+  const [P,i]=f,dir=edge==='left'||edge==='right'?'row':'col',before=edge==='left'||edge==='top';
+  if(P.d===dir)P.c.splice(before?i:i+1,0,node);else P.c[i]={d:dir,c:before?[node,target]:[target,node]};
+  delete P.sz;
+}
+const GORD={left:0,center:1,right:2};
+// a toolbar's list follows its drawn order: left group, centre, right
+function sortBars(n){if(n.bar)n.bar.sort((a,b)=>GORD[alignOf(a)]-GORD[alignOf(b)]);(n.c||[]).forEach(sortBars)}
+function finish(){S.tree=tidy(S.tree);if(!S.tree.d)S.tree={d:'col',c:[S.tree]};sortBars(S.tree)}
+function allBars(n,out=[]){if(n.bar)out.push(n);(n.c||[]).forEach(k=>allBars(k,out));return out}
+function findPart(n,p){if(n.p===p)return n;for(const k of n.c||[]){const f=findPart(k,p);if(f)return f}return null}
+function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
+
+/* ---------- state ---------- */
+let S=clone(DEF),hist=[],picked=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const change=f=>{hist.push(clone(S));if(hist.length>60)hist.shift();f();save();render()};
-const $=id=>document.getElementById(id);
-const app=$('app');
-const narrow=()=>S.vp==='phone';
-// where a part really is, after the phone rules
-function at(r){
-  const p=S.reg[r];if(!narrow())return p;
-  if(r==='side'&&(p==='left'||p==='right'))return 'cover';
-  if(r==='thumbs'&&(p==='left'||p==='right'))return 'hidden';
-  if(r==='props'&&(p==='left'||p==='right'||p==='float'))return 'cover';
-  if(r==='nav'&&p==='left')return 'top';
-  if(r==='crumbs'&&p==='inline')return 'top';
-  return p;
-}
-const H=r=>`<span class="hd" draggable="true" data-hd="${r}" role="button" tabindex="0" title="Drag onto an edge, or click and pick a place">⠿ ${REG[r].n}</span>`;
+const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML=''}};
+const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
 
-/* ---------- toolbar ---------- */
+/* ---------- buttons ---------- */
 function shown(id){
   const g=S.groups;
-  if(id==='thumbs')return g.thumbs==='button'&&at('thumbs')!=='hidden';
-  if(id==='props'||id==='rotate')return g[id]==='button';
+  if(id==='thumbs')return g.thumbs==='button'&&!!findPart(S.tree,'thumbs');
+  if(id==='props')return g.props==='button'&&!!findPart(S.tree,'props');
+  if(id==='rotate')return g.rotate==='button';
   if(id==='fitbtn')return g.fit==='button';
   if(id==='layoutbtn')return g.layout==='button';
   if(id==='view')return Object.values(g).includes('view');
@@ -313,7 +397,7 @@ function item(id){
    case 'thumbs':return b('thumbs','','Thumbnails',UI.thumbs)+ICON.thumbs+'</button>';
    case 'prev':return b('prev','','Previous page')+ICON.prev+'</button>';
    case 'next':return b('next','','Next page')+ICON.next+'</button>';
-   case 'page':return `<input class="pin" value="${UI.page}" aria-label="Page" data-a="page">`;
+   case 'page':return `<input class="pin" value="${UI.page}" aria-label="Page" data-a="page"${S.edit?' tabindex="-1" readonly':''}>`;
    case 'count':return S.groups.layout==='count'?b('menu:count','anchor','Layout')+'/ 288</button>':'<span class="btn lbl">/ 288</span>';
    case 'zminus':return b('zminus','','Zoom out')+ICON.minus+'</button>';
    case 'zoom':return S.groups.fit==='zoom'?b('menu:zoom','anchor','Fit')+zoomPct()+' %</button>':'<span class="btn lbl">'+zoomPct()+' %</span>';
@@ -327,39 +411,27 @@ function item(id){
   }
 }
 const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
-function zoneHTML(z){
-  const ids=S.order.filter(i=>S.zone[i]===z&&shown(i));
+
+let LEAF=[]; // DOM index -> tree node, rebuilt on every render
+const alignOf=id=>S.align[id]||'left';
+function runsHTML(ids){
   let h='',i=0;
   while(i<ids.length){
     const set=JOIN.find(j=>j.includes(ids[i]));let run=[ids[i]];
     if(set)while(i+run.length<ids.length&&set.includes(ids[i+run.length]))run.push(ids[i+run.length]);
-    const inner=run.map(r=>`<span class="it" draggable="${S.edit}" data-id="${r}">${item(r)}</span>`).join('');
+    const inner=run.map(r=>`<span class="it${picked&&picked.btn===r?' picked':''}" draggable="${S.edit}" data-id="${r}">${item(r)}</span>`).join('');
     h+=run.length>1?`<span class="grp">${inner}</span>`:inner;i+=run.length;
   }
-  return `<div class="zone ${z}" data-zone="${z}">${h}</div>`;
+  return h;
 }
-function toolbarHTML(){
-  const pos=at('tb'),inl=at('crumbs')==='inline'&&pos==='top';
-  return `<div class="tb ${pos}${inl?' inline':''} r" data-reg="tb" id="tb">${H('tb')}${zoneHTML('left')}${zoneHTML('center')}${zoneHTML('right')}</div>`;
+// a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
+function barHTML(n,vertical,cls){
+  const k=LEAF.push(n)-1,ids=n.bar.filter(shown);
+  const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length?`<span class="bz bz-${a}">${runsHTML(g)}</span>`:''}).join('');
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="Toolbar"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ Toolbar</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
-function navHTML(){
-  const p=at('nav'),lib=S.screen==='library';
-  if(p==='hidden')return '';
-  if(p==='left')return `<nav class="rail bd r" data-reg="nav">${H('nav')}<b>rm</b><span class="on">${ICON.docs}Docs</span><span>${ICON.plug}Integr.</span><span>${ICON.link}Connect</span><span>${ICON.screen}Share</span><span>${ICON.cog}Admin</span></nav>`;
-  return `<nav class="nav bd r" data-reg="nav">${H('nav')}<b>rmfakecloud</b><span class="ver">971bf16</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span></nav>`;
-}
-function sideHTML(){
-  const p=at('side');if(p==='hidden'||(p==='cover'&&!UI.side))return '';
-  const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;
-  return `<aside class="side ${p} bd r" data-reg="side" style="width:${S.size.side}px">${H('side')}<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div></aside>`;
-}
-function crumbsHTML(name){
-  if(at('crumbs')==='hidden')return '';
-  const tog=`<span class="ic" data-a="side" title="Folders">${ICON.side}</span>`;
-  return `<div class="crumbs r" data-reg="crumbs">${H('crumbs')}${tog} <span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${name?` <i>›</i> ${name}`:''}</div>`;
-}
 function pageHTML(n,w,rot){
   const lines=[22,28,34,40,46,52,58,64,70].map((t,k)=>`<i class="ln" style="top:${t}%;right:${12+(k*7)%18}%"></i>`).join('');
   return `<div class="pg" style="width:${w}px${rot&&UI.rot?`;transform:rotate(${UI.rot}deg)`:''}">${n===1?'<i class="tt"></i>':''}${lines}<span class="no">${n}</span></div>`;
@@ -373,27 +445,86 @@ function pagesHTML(){
   if(UI.layout==='cont')return [0,1,2].map(k=>pageHTML(UI.page+k,w,1)).join('');
   return two?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
 }
-function thumbsHTML(){
-  const p=at('thumbs');if(p==='hidden'||!UI.thumbs||S.groups.thumbs==='hidden')return '';
-  const w=S.size.thumbs,tw=p==='bottom'?Math.round(w*.7):w;
-  return `<div class="thumbs ${p} bd r" data-reg="thumbs" style="${p==='bottom'?'':`width:${w+18}px`}">${H('thumbs')}${[1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}</div>`;
+
+function partInner(p,dir,withPages){
+  const lib=S.screen==='library',r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  switch(p){
+   case 'nav':return dir==='row'
+     ?`<b>rm</b><span class="on">${ICON.docs}Docs</span><span>${ICON.plug}Integr.</span><span>${ICON.link}Connect</span><span>${ICON.screen}Share</span><span>${ICON.cog}Admin</span>`
+     :`<b>rmfakecloud</b><span class="ver">971bf16</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span>`;
+   case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
+   case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
+   case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
+   case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
+     <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
+     <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
+   case 'pages':return lib?libraryHTML():`<div class="pages ${UI.layout==='cont'?'cont':''}"></div>`;
+  }
 }
-function propsHTML(){
-  if(!UI.props||S.groups.props==='hidden')return '';
-  const p=at('props'),r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  const style=p==='bottom'?'max-height:38%':p==='cover'?'':`width:${S.size.props}px`;
-  return `<aside class="props ${p} bd r" data-reg="props" style="${style}">${H('props')}<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
-  <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
-  <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl></aside>`;
+// is the part drawn at all on this screen, now
+function live(p){
+  if(S.screen==='library'&&(p==='thumbs'||p==='props'))return false;
+  if(p==='thumbs')return UI.thumbs&&S.groups.thumbs!=='hidden';
+  if(p==='props')return UI.props&&S.groups.props!=='hidden';
+  return true;
 }
-function viewerHTML(){
-  const tb=toolbarHTML(),cr=crumbsHTML('Sample document'),tbp=at('tb');
-  const head=at('crumbs')==='inline'&&tbp==='top'?`<div class="hrow">${cr}${tb}</div>`:cr+(tbp==='top'?tb:'');
-  const t=at('thumbs'),p=at('props');
-  return `${head}<div class="body">
-   <div class="brow">${t==='left'?thumbsHTML():''}${p==='left'?propsHTML():''}<div class="pages ${UI.layout==='cont'?'cont':''}"></div>${p==='right'?propsHTML():''}${t==='right'?thumbsHTML():''}${p==='float'||p==='cover'?propsHTML():''}</div>
-   ${t==='bottom'?thumbsHTML():''}${p==='bottom'?propsHTML():''}${tbp==='float'?tb:''}</div>${tbp==='bottom'?tb:''}`;
+// over the pages: chosen for the block, or, on the phone, as the app does there
+function ovOf(n){if(narrow()&&n.p==='side')return 'drawer';if(narrow()&&n.p==='props')return 'cover';return n.o||null}
+let OVL=[]; // blocks drawn over the pages, collected on every render
+function ovHTML(n){
+  const o=ovOf(n);
+  if(n.bar)return S.screen==='library'?'':barHTML(n,false,'ov ov-float');
+  if(o==='drawer'&&!UI.side)return '';
+  if(!live(n.p))return '';
+  return leafHTML(n,'ov',false,false,'ov ov-'+o);
 }
+const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
+function leafHTML(n,dir,withPages,sized,ovCls){
+  const p=n.p;if(!live(p))return '';
+  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  // a width only side by side with other blocks (in a row); stacked in a column, blocks
+  // share the column's width (the widest block's size, set on the column)
+  let style='';
+  if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
+  if(ovCls&&p!=='props'||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`;
+  const navCls=p==='nav'&&dir==='row'?'rail':cls;
+  return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
+}
+const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
+function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partWidth(n.p):0;return Math.max(0,...(n.c||[]).map(widest))}
+// on the phone screen there is no room side by side: rows are stacked as columns
+const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
+// blocks whose size can be dragged: parts other than the top menu and the path, and
+// rows or columns holding such a part (toolbars keep their own size)
+function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!['nav','crumbs'].includes(k.p))}
+let BOX=[]; // DOM index -> row or column node, rebuilt on every render
+function nodeHTML(n,dir,withPages,sized){
+  if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
+  if(n.p)return leafHTML(n,dir,withPages,sized);
+  if(n.bar)return S.screen==='library'?'':barHTML(n,dir==='row');
+  const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
+  // a row of only toolbars, the top menu and the path sets no height of its own: it stays
+  // one strip (nothing turns vertical), the top menu and the path fill what is left
+  const stripRow=d==='row'&&!sizable(n),cd=stripRow?'strip':d;
+  const out=[];
+  n.c.forEach((k,i)=>{
+    if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
+    const mine=useSz&&sizable(k);
+    const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
+    const grow=mine||has(k,'pages')||(stripRow?['nav','crumbs'].includes(k.p):!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
+    const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
+    const st=mine?`flex:${Math.max(1,n.sz[i])} 1 0`:w?`width:${w}px`:'';
+    out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
+  });
+  const name=k=>k.p?NAMES[k.p]:'blocks';
+  return out.map((o,j)=>{
+    const prev=out[j-1];
+    const split=prev&&!narrow()&&sizable(prev.k)&&sizable(o.k)
+      ?`<div class="split s-${d}" data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}" aria-label="Resize ${name(prev.k)} and ${name(o.k)}" title="Drag to resize"></div>`:'';
+    return split+o.html;
+  }).join('');
+}
+
 /* ---------- library ---------- */
 const FILES=[['f','Folder A','—','2026-11-02'],['f','Folder B','—','2026-10-21'],['d','Sample document','8.85 MB','2026-03-08'],['d','Notes, week 12','1.2 MB','2026-11-30'],['d','Sample book','3.4 MB','2026-09-14'],['d','Meeting notebook','640 KB','2026-12-01'],['d','Reading list','95 KB','2026-08-19'],['d','Sketches','4.1 MB','2026-07-05']];
 function libBar(){
@@ -403,25 +534,32 @@ function libBar(){
   return `<div class="tb ${cls} r"><div class="zone">${b('noop','up','Upload')}${b('noop','newf','New folder')}${selActs}</div><div class="zone right">
    <span class="grp"><button class="btn" data-a="lv:list" aria-pressed="${S.lib.view==='list'}" aria-label="List">${ICON.list}</button><button class="btn" data-a="lv:grid" aria-pressed="${S.lib.view==='grid'}" aria-label="Grid">${ICON.grid}</button></span></div></div>`;
 }
+
 function libraryHTML(){
   const sel=i=>UI.sel.includes(i);
   const items=S.lib.view==='list'
    ?`<div class="lrow lhead bd"><span></span><span>Name</span><span>Size</span><span class="d">Modified</span></div>`+FILES.map(([k,n,s,d],i)=>`<div class="lrow bd ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${ICON[k==='f'?'folder':'file']}<span class="n">${n}</span><span class="m">${s}</span><span class="m d">${d}</span></div>`).join('')
    :`<div class="lgrid" style="--card:${S.lib.card}px">`+FILES.map(([k,n],i)=>`<div class="card ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${k==='f'?`<div class="fold">${ICON.folder}</div>`:pageHTML(i===2?1:i,S.lib.card,0)}<span>${n}</span></div>`).join('')+'</div>';
   const bar=libBar();
-  return `${crumbsHTML('')}${S.lib.bar==='top'?bar:''}<div class="lib r">${items}${S.lib.bar==='float'?bar:''}</div>${S.lib.bar==='bottom'?bar:''}
+  return `${S.lib.bar==='top'?bar:''}<div class="lib r">${items}${S.lib.bar==='float'?bar:''}</div>${S.lib.bar==='bottom'?bar:''}
    <p style="font-size:.8em;color:var(--f2);opacity:.7;margin:6px 0 0">Click to select a document; double-click to open it.</p>`;
 }
+
 /* ---------- render ---------- */
 function render(){
   const t=S.theme,st=app.style;
   [['--b1',t.b1],['--b2',t.b2],['--f1',t.f1],['--f2',t.f2],['--ac',t.ac],['--cv',t.cv],['--nav',t.nav],['--ring',t.ring+'px'],['--rad',t.rad+'px'],['--h',t.h+'px'],['--fs',t.fs+'px'],['--ln',t.lines?'1px':'0'],['--font',FONTS[t.font]],['--sh',t.shadow?'0 2px 10px rgba(0,0,0,.35)':'none'],['--hov',`color-mix(in srgb,${t.f1} ${t.hov}%,transparent)`]].forEach(([k,v])=>st.setProperty(k,v));
   $('frame').className='frame '+S.vp;
   app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'');
-  const s=at('side'),navLeft=at('nav')==='left';
-  app.innerHTML=`${navLeft?'':navHTML()}<div class="mid">${navLeft?navHTML():''}${s==='left'||s==='cover'?sideHTML():''}<div class="work">${S.screen==='viewer'?viewerHTML():libraryHTML()}</div>${s==='right'?sideHTML():''}</div>`;
+  LEAF=[];BOX=[];OVL=[];
+  app.innerHTML=`<div class="box b-${dirOf(S.tree)} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
+  const pl=app.querySelector('.pagesleaf');
+  if(pl){
+    const tog=drawerOn()&&!(findPart(S.tree,'crumbs')&&!ovOf(findPart(S.tree,'crumbs')))?`<button class="btn ov-tog" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</button>`:'';
+    pl.classList.toggle('has-tog',!!tog);
+    pl.insertAdjacentHTML('beforeend',tog+OVL.map(ovHTML).join(''));
+  }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
-  if(picked){const el=app.querySelector(`[data-reg="${picked}"]`);if(el)el.classList.add('picked')}
   controls();
 }
 
@@ -452,13 +590,11 @@ function showMenu(btn,anchor){
   m.style.left=x+'px';m.style.top=y+'px';open=m;
 }
 function closeMenu(){if(open){open.remove();open=null}}
+
 app.addEventListener('click',e=>{
-  const hd=e.target.closest('.hd');if(hd){dragReg=hd.dataset.hd;picked=dragReg;showDrops(dragReg);return}
-  const regEl=e.target.closest('[data-reg]');
-  if(S.edit&&regEl&&!e.target.closest('[data-a]')&&!e.target.closest('.menu')){
-    picked=regEl.dataset.reg;render();
-    const c=document.querySelector(`[data-rc="${picked}"]`);if(c){c.closest('details').open=true;c.scrollIntoView({block:'center',behavior:'smooth'})}
-    return}
+  if(zonesOn())return;
+  const hd=e.target.closest('.hd');if(hd){pick({node:LEAF[+hd.dataset.hd]});return}
+  if(S.edit){const it=e.target.closest('.it');if(it&&!e.target.closest('.menu')){pick({btn:it.dataset.id});return}}
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
@@ -467,45 +603,121 @@ app.addEventListener('click',e=>{
   else if(k==='thumbs')UI.thumbs=!UI.thumbs;else if(k==='props')UI.props=!UI.props;else if(k==='side')UI.side=!UI.side;
   else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='two'?2:1));else if(k==='next')UI.page=Math.min(287,UI.page+(UI.layout==='two'?2:1));
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
-  else if(k==='open-lib'){S.screen='library';save();UI.side=false}
+  else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
   else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
   closeMenu();render();
 });
 app.addEventListener('dblclick',e=>{const el=e.target.closest('[data-open="1"]');if(el){S.screen='viewer';UI.sel=[];save();render()}});
 document.addEventListener('click',e=>{if(open&&!e.target.closest('.menu')&&!e.target.closest('[data-a^="menu:"]'))closeMenu()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(dragReg)endDrag()}});
 
-/* ---------- drag: toolbar buttons, and whole parts onto an edge ---------- */
-let dragId=null,dragReg=null;
-const drops=$('drops');
-function showDrops(r){
-  const pos=REG[r].pos,edge=Object.keys(pos).filter(k=>EDGES[k]),mid=Object.keys(pos).filter(k=>!EDGES[k]);
-  drops.innerHTML=edge.map(k=>`<div class="drop ${k}" data-to="${k}">${pos[k]}</div>`).join('')+`<div class="dmid">${mid.map(k=>`<div class="drop" data-to="${k}">${pos[k]}</div>`).join('')}</div>`;
-  drops.classList.add('on');
+/* ---------- moving blocks: drop places on every edge of every block ---------- */
+const zones=$('zones');
+const zonesOn=()=>zones.classList.contains('on');
+function pick(what){
+  picked=what;render();
+  const fr=$('frame').getBoundingClientRect(),moving=what.node||null;
+  const movingName=moving?(moving.p?NAMES[moving.p]:'Toolbar'):ITEMS[what.btn];
+  let h='';
+  // a compass per block, shown on the block under the pointer (or tapped, or focused)
+  app.querySelectorAll('[data-leaf]').forEach(el=>{
+    const n=LEAF[+el.dataset.leaf];if(n===moving||ovOf(n))return;
+    const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name,k=+el.dataset.leaf;
+    const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
+    const flat=hh<100||w<100;
+    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div></div>`;
+  });
+  // moving a button: a mark before every button of every toolbar, and after the last
+  if(what.btn)app.querySelectorAll('.bar[data-leaf]').forEach(bar=>{
+    const n=LEAF[+bar.dataset.leaf],k=+bar.dataset.leaf,v=bar.classList.contains('v');
+    const its=[...bar.querySelectorAll('.it')].filter(it=>it.dataset.id!==what.btn),br=bar.getBoundingClientRect();
+    // r: where the mark goes; at: the index in the toolbar's list; g: the group it joins
+    const mark=(r,after,at,g,label)=>{
+      const st=v?`left:${r.left-fr.left}px;top:${(after?r.bottom:r.top)-fr.top-7}px;width:${r.width}px;height:14px`:`left:${(after?r.right:r.left)-fr.left-7}px;top:${r.top-fr.top}px;width:14px;height:${r.height}px`;
+      return `<button type="button" class="slot zn-slot" data-to="${k}:at:${at}:${g}" style="${st}" title="${label}" aria-label="${label}"></button>`;
+    };
+    const rest=n.bar.filter(i=>i!==what.btn);
+    Object.keys(ALIGN).forEach(g=>{
+      const mine=its.filter(it=>alignOf(it.dataset.id)===g);
+      mine.forEach(it=>{h+=mark(it.getBoundingClientRect(),false,n.bar.indexOf(it.dataset.id),g,`Before ${ITEMS[it.dataset.id]}`)});
+      const end=rest.filter(i=>GORD[alignOf(i)]<=GORD[g]).length,endAt=end<rest.length?n.bar.indexOf(rest[end]):n.bar.length;
+      if(mine.length){const l=mine[mine.length-1];h+=mark(l.getBoundingClientRect(),true,endAt,g,`After ${ITEMS[l.dataset.id]}`)}
+      else{ // an empty group: a mark where it would be
+        // between the groups around it: after the last button before it, before the first after it
+        const before=its.filter(it=>GORD[alignOf(it.dataset.id)]<GORD[g]).pop(),after=its.find(it=>GORD[alignOf(it.dataset.id)]>GORD[g]);
+        const lo=before?(v?before.getBoundingClientRect().bottom:before.getBoundingClientRect().right)+10:(v?br.top+22:br.left+22);
+        const hi=after?(v?after.getBoundingClientRect().top:after.getBoundingClientRect().left)-10:(v?br.bottom-8:br.right-8);
+        if(hi-lo<14)return; // no room left between the groups
+        const size=v?br.width:br.height,pos=g==='left'?lo:g==='right'?hi:(lo+hi)/2;
+        const r=v?{left:br.left,top:pos,width:size,bottom:pos}:{left:pos,right:pos,top:br.top,height:size};
+        h+=mark(r,false,endAt,g,`${ALIGN[g]} group (empty) of the toolbar`);
+      }
+    });
+  });
+  const ovs=moving?OVER[moving.bar?'bar':moving.p]:null;
+  $('ovpick').innerHTML=ovs?Object.entries(ovs).map(([o,l])=>`<button type="button" class="sb ovb" data-ov="${o}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')+(ovOf(moving)?'<span>or an arrow docks it again</span>':''):'';
+  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow${what.btn?', or a mark inside a toolbar':''}. Esc or a click outside the blocks cancels.</div>`;
+  zones.classList.add('on');
+  const first=zones.querySelector(what.btn?'.slot':'.zn');if(first)first.focus({preventScroll:true});
 }
+// shade the half of the target block where the moved block will land
+function shadeFor(btn){
+  const sh=$('shade');if(!sh)return;
+  if(!btn){sh.classList.remove('on');return}
+  const [x,y,w,h]=btn.dataset.box.split(',').map(Number),e=btn.dataset.e;
+  const r={left:[x,y,w/2,h],right:[x+w/2,y,w/2,h],top:[x,y,w,h/2],bottom:[x,y+h/2,w,h/2],into:[x,y,w,h]}[e];
+  Object.assign(sh.style,{left:r[0]+'px',top:r[1]+'px',width:r[2]+'px',height:r[3]+'px'});
+  sh.textContent=btn.title;sh.classList.add('on');
+}
+zones.addEventListener('pointerover',e=>shadeFor(e.target.closest('.zn')));
+zones.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('.zn'))shadeFor(null)});
+zones.addEventListener('focusin',e=>shadeFor(e.target.closest('.zn')));
+function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML='';render()}
+function dropOn(to){
+  const [k,edge]=to.split(':'),target=LEAF[+k],what=picked;
+  if(k==='ov'&&what&&what.node){picked=null;change(()=>{what.node.o=edge;if(edge==='drawer')UI.side=true;if(what.node.p==='props')UI.props=true});return}
+  if(!target||!what)return endPick();
+  picked=null;
+  change(()=>{
+    let node=what.node;
+    if(what.btn){
+      const b=barOf(what.btn);
+      if(edge==='at'){ // into a toolbar, before the button at that place
+        let [,,at,g]=to.split(':');at=+at;
+        if(b===target&&b.bar.indexOf(what.btn)<at)at--;
+        if(b)b.bar=b.bar.filter(i=>i!==what.btn);
+        // the button joins the group of the mark
+        if(g==='center'||g==='right')S.align[what.btn]=g;else delete S.align[what.btn];
+        target.bar.splice(Math.min(at,target.bar.length),0,what.btn);return;
+      }
+      if(b)b.bar=b.bar.filter(i=>i!==what.btn);node={bar:[what.btn]};
+    }
+    else{takeOut(node);delete node.o}
+    putAt(target,edge,node);
+  });
+  picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML='';render();
+}
+zones.addEventListener('click',e=>{
+  const d=e.target.closest('.zn,.slot');if(d)return dropOn(d.dataset.to);
+  const t=e.target.closest('.tgt');
+  if(t){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show');return} // a tap shows that block's arrows
+  endPick();
+});
+zones.addEventListener('dragover',e=>{
+  const t=e.target.closest('.tgt');if(t&&!t.classList.contains('show')){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show')}
+  const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');if(d.classList.contains('zn'))shadeFor(d);
+});
+zones.addEventListener('drop',e=>{const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
 app.addEventListener('dragstart',e=>{
-  const hd=e.target.closest('.hd');
-  if(hd){dragReg=hd.dataset.hd;e.dataTransfer.setData('text/plain',dragReg);e.dataTransfer.effectAllowed='move';setTimeout(()=>showDrops(dragReg),0);return}
-  const it=e.target.closest('.it');if(!it||!S.edit)return;
-  dragId=it.dataset.id;it.classList.add('drag');e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move';
+  const hd=e.target.closest('.hd'),it=e.target.closest('.it');
+  if(!hd&&!(it&&S.edit))return;
+  e.dataTransfer.setData('text/plain','block');e.dataTransfer.effectAllowed='move';
+  const what=hd?{node:LEAF[+hd.dataset.hd]}:{btn:it.dataset.id};
+  setTimeout(()=>pick(what),0);
 });
-const endDrag=()=>{dragId=null;dragReg=null;drops.classList.remove('on');app.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))};
-document.addEventListener('dragend',endDrag);
-drops.addEventListener('dragover',e=>{const d=e.target.closest('.drop');if(!d||!dragReg)return;e.preventDefault();drops.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over')});
-drops.addEventListener('click',e=>{const d=e.target.closest('.drop');const r=dragReg;endDrag();if(!d||!r)return;picked=r;change(()=>S.reg[r]=d.dataset.to)});
+document.addEventListener('dragend',()=>{if(zonesOn()&&!zones.querySelector('.over'))return});
 app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(hd&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hd.click()}});
-drops.addEventListener('drop',e=>{const d=e.target.closest('.drop');if(!d||!dragReg)return;e.preventDefault();const r=dragReg,to=d.dataset.to;endDrag();picked=r;change(()=>S.reg[r]=to)});
-app.addEventListener('dragover',e=>{if(!dragId)return;const z=e.target.closest('.zone');if(!z||!z.dataset.zone)return;e.preventDefault();app.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));const it=e.target.closest('.it');if(it&&it.dataset.id!==dragId)it.classList.add('over')});
-app.addEventListener('drop',e=>{
-  if(!dragId)return;const z=e.target.closest('.zone');if(!z||!z.dataset.zone)return;e.preventDefault();
-  const it=e.target.closest('.it'),id=dragId;
-  change(()=>{S.order=S.order.filter(x=>x!==id);
-    if(it&&it.dataset.id!==id)S.order.splice(S.order.indexOf(it.dataset.id),0,id);
-    else{const last=[...S.order].reverse().find(x=>S.zone[x]===z.dataset.zone);S.order.splice(last?S.order.indexOf(last)+1:S.order.length,0,id)}
-    S.zone[id]=z.dataset.zone});
-  endDrag();
-});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
 
 /* ---------- the controls column ---------- */
 const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)===k?' selected':''}>${l}</option>`).join('');
@@ -513,14 +725,14 @@ function controls(){
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
   $('editmode').checked=S.edit;
-  $('regions').innerHTML=Object.entries(REG).map(([r,d])=>`<div class="row ${picked===r?'sel':''}" data-rc="${r}"><label for="r-${r}">${d.n}</label><select id="r-${r}" data-r="${r}">${opt(d.pos,S.reg[r])}</select></div>`+
-    (d.size?`<div class="row ${picked===r?'sel':''}"><label for="s-${r}">${d.n}: ${d.size[0].toLowerCase()}, px</label><input type="number" id="s-${r}" data-sz="${r}" min="${d.size[1]}" max="${d.size[2]}" step="10" value="${S.size[r]}"></div>`:'')).join('');
+  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='edit')===S.edit));
+  $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
+  $('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${opt({on:'Shown',...(OVER[p]||{}),off:'Hidden'},findPart(S.tree,p)?ovOf(findPart(S.tree,p))||'on':'off')}</select>${narrow()&&OVER[p]&&p!=='bar'&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
+    (SIZES[p]?`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`:'')).join('');
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
-  $('items').innerHTML=S.order.map((id,i)=>`<li class="${shown(id)?'':'off'}"><span>${ITEMS[id]}</span>
-    <button data-mv="${id}:-1" aria-label="Move ${ITEMS[id]} earlier"${i?'':' disabled'}>↑</button><button data-mv="${id}:1" aria-label="Move ${ITEMS[id]} later"${i<S.order.length-1?'':' disabled'}>↓</button>
-    <select data-z="${id}" aria-label="Group for ${ITEMS[id]}">${opt({left:'Left',center:'Centre',right:'Right'},S.zone[id])}</select></li>`).join('');
+  $('items').innerHTML=ALLBTN.map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',off:'Hidden'},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>
@@ -534,13 +746,12 @@ function controls(){
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
 }
+function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;if(n.bar)return 'Toolbar('+n.bar.map(i=>ITEMS[i]).join(', ')+')'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
-  const t=S.theme,side=z=>S.order.filter(i=>S.zone[i]===z&&shown(i)).map(i=>ITEMS[i]);
-  return `Layout: ${Object.entries(S.reg).map(([r,p])=>REG[r].n+' → '+REG[r].pos[p]).join('; ')}
+  const t=S.theme;
+  return `Layout: ${treeText(S.tree)}
+Toolbar groups: centre ${ALLBTN.filter(i=>alignOf(i)==='center').map(i=>ITEMS[i]).join(', ')||'—'}; right ${ALLBTN.filter(i=>alignOf(i)==='right').map(i=>ITEMS[i]).join(', ')||'—'}
 Sizes: folder tree ${S.size.side}px, thumbnails ${S.size.thumbs}px, properties ${S.size.props}px
-Toolbar, left:   ${side('left').join(' · ')||'—'}
-Toolbar, centre: ${side('center').join(' · ')||'—'}
-Toolbar, right:  ${side('right').join(' · ')||'—'}
 Menus: ${Object.entries(S.groups).map(([g,w])=>GROUPS[g]+' → '+WHERE[w]).join('; ')}
 Library: ${S.lib.view}, action bar ${S.lib.bar}, selection actions ${S.lib.sel}, card ${S.lib.card}px
 
@@ -555,17 +766,61 @@ $app-focus-ring-width: ${t.ring}px;
 // new: top menu ${t.nav}, behind the pages ${t.cv}, radius ${t.rad}px, control ${t.h}px, text ${t.fs}px,
 // font ${t.font}, buttons ${t.style}, lines ${t.lines?'on':'off'}, page shadow ${t.shadow?'on':'off'}
 
-${JSON.stringify({reg:S.reg,size:S.size,order:S.order,zone:S.zone,groups:S.groups,lib:S.lib,theme:S.theme})}`;
+${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme})}`;
 }
+// where a part or button comes back when shown again
+function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,{side:'left',thumbs:'left',props:'right',nav:'top',crumbs:'top'}[p],{p})}
+function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
+document.querySelector('.stagebar').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.m)return change(()=>{S.edit=b.dataset.m==='edit'});
+  if(b.id==='full'){document.body.classList.toggle('full');render()}
+  if(b.dataset.ov&&picked&&picked.node)return dropOn('ov:'+b.dataset.ov);
+});
+/* ---------- resizing: the line between two blocks ---------- */
+// sizes of a row's or column's blocks, in pixels as drawn now (sizable blocks only)
+function measure(split){
+  const box=BOX[+split.dataset.box],axis=split.classList.contains('s-row')?'width':'height';
+  const sz=box.c.map(()=>0);
+  [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sizable(box.c[+el.dataset.ci]))sz[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
+  // a block not drawn now (closed, or not on this screen) keeps its weight, or gets its usual
+  // width, so it does not come back squeezed to nothing
+  box.c.forEach((k,i)=>{if(!sz[i]&&sizable(k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
+  return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
+}
+function moveSplit(m,delta){
+  const sz=[...m.sz],tot=sz[m.a]+sz[m.b],min=Math.min(60,Math.floor(tot/2));
+  sz[m.a]=Math.round(Math.max(min,Math.min(tot-min,sz[m.a]+delta)));sz[m.b]=tot-sz[m.a];
+  return sz;
+}
+function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
+app.addEventListener('pointerdown',e=>{
+  const split=e.target.closest('.split');if(!split||zonesOn())return;
+  e.preventDefault();split.setPointerCapture(e.pointerId);split.classList.add('drag');
+  const m=measure(split),start=m.axis==='width'?e.clientX:e.clientY;let sz=m.sz,moved=false;
+  applyLive(split,m,sz);
+  const mv=ev=>{moved=true;sz=moveSplit(m,(m.axis==='width'?ev.clientX:ev.clientY)-start);applyLive(split,m,sz)};
+  const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);if(moved)change(()=>{m.box.sz=sz});else render()};
+  split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up);split.addEventListener('pointercancel',up);
+});
+app.addEventListener('keydown',e=>{
+  const split=e.target.closest('.split');if(!split||zonesOn())return;
+  const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k)return;
+  e.preventDefault();const m=measure(split),bi=split.dataset.box,ci=split.nextElementSibling.dataset.ci;
+  change(()=>{m.box.sz=moveSplit(m,k)});
+  const again=[...app.querySelectorAll(`.split[data-box="${bi}"]`)].find(x=>x.nextElementSibling&&x.nextElementSibling.dataset.ci===ci);if(again)again.focus();
+});
+
 const ctl=document.querySelector('.ctl');
 const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
 ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
-  if(el.id==='editmode')return change(()=>{S.edit=el.checked;if(!S.edit)picked=null});
-  if(d.r)return change(()=>{S.reg[d.r]=el.value;picked=d.r});
-  if(d.sz)return change(()=>S.size[d.sz]=clampNum(el));
+  if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
+  if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
+  if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){if(b)b.bar=b.bar.filter(i=>i!==d.b);return}if(!b)showButton(d.b);if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
+  // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
+  if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
   if(d.g)return change(()=>S.groups[d.g]=el.value);
-  if(d.z)return change(()=>S.zone[d.z]=el.value);
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}
 });
@@ -575,14 +830,14 @@ ctl.addEventListener('click',e=>{
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
   if(b.dataset.v)return change(()=>S.vp=b.dataset.v);
   if(b.dataset.p)return change(()=>S.theme={...PRESET[b.dataset.p]});
-  if(b.dataset.mv){const [id,dd]=b.dataset.mv.split(':');return change(()=>{const i=S.order.indexOf(id),j=i+ +dd;[S.order[i],S.order[j]]=[S.order[j],S.order[i]]})}
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
-  if(b.id==='undo'&&hist.length){S=hist.pop();save();render();return}
+  if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
 });
+
 /* ---------- presets as files ---------- */
-const PRESET_FORMAT='rmfakecloud-ui-lab/1';
-const presetOf=()=>({format:PRESET_FORMAT,reg:S.reg,size:S.size,order:S.order,zone:S.zone,groups:S.groups,lib:S.lib,theme:S.theme});
+const PRESET_FORMAT='rmfakecloud-ui-lab/2';
+const presetOf=()=>({format:PRESET_FORMAT,tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme});
 const pmsg=t=>{$('pmsg').textContent=t};
 $('savep').addEventListener('click',()=>{
   const name=$('pname').value.trim().replace(/[^A-Za-z0-9 ._-]/g,'')||'preset';
@@ -595,15 +850,16 @@ $('loadp').addEventListener('click',()=>$('presetfile').click());
 $('presetfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let p;try{p=JSON.parse(await f.text())}catch(err){return pmsg('Not a preset: the file is not JSON.')}
-  if(!p||p.format!==PRESET_FORMAT||!p.reg||!p.theme)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
+  const v1=p&&p.format==='rmfakecloud-ui-lab/1';
+  if(!p||!(p.format===PRESET_FORMAT||v1)||!p.theme)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
   // only known keys with allowed values are taken (clean); anything else keeps its default
-  change(()=>{const vp=S.vp,sc=S.screen,ed=S.edit;S=clean(p);S.vp=vp;S.screen=sc;S.edit=ed});
-  pmsg('Loaded '+f.name);
+  change(()=>{const vp=S.vp,sc=S.screen,ed=S.edit;S=clean(v1?{size:p.size,groups:p.groups,lib:p.lib,theme:p.theme,align:p.zone&&typeof p.zone==='object'?p.zone:undefined}:p);S.vp=vp;S.screen=sc;S.edit=ed});
+  pmsg('Loaded '+f.name+(v1?' (an older preset: its theme and menus; the layout is the default)':''));
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
 ro.observe($('frame'));
-render();
+sortBars(S.tree);render();
 }
 </script>
 </body>

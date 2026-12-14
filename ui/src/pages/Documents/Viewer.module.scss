@@ -8,6 +8,31 @@
   height: 100%;
 }
 
+// Phone sizes, while reading (#180, File.jsx useHidingBars): the path line and the toolbar
+// fold up and fade out over 200 ms, and come back the same way; the top menu too
+// (Frame.module.scss, html[data-viewer-bars]). Once folded they are not visible, so a
+// hidden button cannot take the focus. No motion when the system asks for less.
+.bar {
+  max-height: 8rem;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s;
+}
+
+.viewer[data-bars="hidden"] > .bar {
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s .2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .viewer[data-bars="hidden"] > .bar {
+    transition: none;
+  }
+}
+
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
 // sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
 // visible scroll bar: the page never moves. The View and export menus sit outside it.
@@ -89,14 +114,21 @@
   width: auto;
 
   // the page number box: as wide as three digits (Bootstrap would stretch a field in a
-  // group); 16 px text, or iPhones zoom the whole page when it gets the focus
+  // group); the toolbar's small text, like "/ n" next to it (#177), but 16 px when any
+  // pointer is a finger (phones, tablets, touch laptops), or iPhones and iPads zoom the
+  // whole page when it gets the focus
   .pagebox_input {
     flex: none;
-    width: 2.75em;
+    width: 3.25em;
     text-align: center;
-    font-size: 1rem;
+    font-size: .875rem;
     padding-left: .25rem;
     padding-right: .25rem;
+
+    @media (any-pointer: coarse) {
+      font-size: 1rem;
+      width: 2.75em;
+    }
   }
 }
 

@@ -4,7 +4,7 @@ import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-i
 import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye } from "react-icons/bs";
 
-import { percent } from "./zoom";
+import { MARGINS, percent } from "./zoom";
 import viewer from "./Viewer.module.scss";
 
 // The viewer's toolbar (V1): pages and zoom, then the View menu (fit, layout, rotate,
@@ -58,11 +58,11 @@ function PageBox({ page, pages, onPage, disabled }) {
 export default function ViewerToolbar({
   loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
-  fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
+  fit, onFit, margin, onMargin, layout, onLayout, onRotate, thumbnails, onThumbnails,
   onDownloadPdf, onDownloadRmdoc,
 }) {
   return (
-    <div className={viewer.toolbar} data-testid="viewer-toolbar">
+    <div className={`${viewer.toolbar} ${viewer.bar}`} data-testid="viewer-toolbar">
       <div className={viewer.strip} data-testid="viewer-strip">
         {/* one group: previous, next, the page box and "/ n", joined, one height */}
         <InputGroup size="sm" className={viewer.pagesgroup} aria-label="Pages" role="group">
@@ -90,6 +90,13 @@ export default function ViewerToolbar({
             <Dropdown.Header id="view-fit">Fit</Dropdown.Header>
             {Object.entries(FIT_NAMES).map(([key, name]) => (
               <Choice key={key} checked={fit === key} onClick={() => onFit(key)}>{name}</Choice>
+            ))}
+          </div>
+          <Dropdown.Divider />
+          <div role="group" aria-labelledby="view-margin">
+            <Dropdown.Header id="view-margin">Margin at Width</Dropdown.Header>
+            {MARGINS.map((m) => (
+              <Choice key={m} checked={margin === m} onClick={() => onMargin(m)}>{m ? `${m} % a side` : "None"}</Choice>
             ))}
           </div>
           <Dropdown.Divider />

@@ -9,6 +9,8 @@
 
 export const FITS = ["page", "width", "height", "actual"];
 export const LAYOUTS = ["single", "continuous", "spread"];
+// the margin left on each side by "Width", in % of the page area's width (#181)
+export const MARGINS = [0, 5, 7, 10, 15];
 
 // zoom steps for − and +
 export const STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -37,14 +39,16 @@ export function spreadSize(left, right, gap) {
   return { width: left.width + gap + right.width, height: Math.max(left.height, right.height) };
 }
 
-// the zoom that fits `content` (size in units) into `box` (size in CSS px) for a fit mode
-export function fitScale(fit, content, box) {
+// the zoom that fits `content` (size in units) into `box` (size in CSS px) for a fit mode;
+// `margin` (% a side, "width" only) leaves room on both sides of the page
+export function fitScale(fit, content, box, margin = 0) {
   if (!content || !box || content.width <= 0 || content.height <= 0) return 1;
   const byWidth = box.width / (content.width * UNIT);
+  const m = Math.min(40, Math.max(0, margin || 0)) / 100;
   const byHeight = box.height / (content.height * UNIT);
   switch (fit) {
     case "width":
-      return clamp(byWidth);
+      return clamp(byWidth * (1 - 2 * m));
     case "height":
       return clamp(byHeight);
     case "actual":
