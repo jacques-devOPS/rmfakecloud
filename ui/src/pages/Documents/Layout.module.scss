@@ -29,7 +29,7 @@
   flex-direction: column;
   padding: 0 .5rem;
   background-color: var(--bs-body-bg);
-  border-right: 1px solid var(--bs-border-color);
+  border-right: var(--app-line) solid var(--bs-border-color);
   outline: none;
   visibility: hidden;
   transform: translateX(-100%);
@@ -122,7 +122,7 @@
     flex: none;
     width: .5rem;
     margin-left: .25rem;
-    border-left: 1px solid var(--bs-border-color);
+    border-left: var(--app-line) solid var(--bs-border-color);
     cursor: col-resize;
     touch-action: none;
     outline: none;

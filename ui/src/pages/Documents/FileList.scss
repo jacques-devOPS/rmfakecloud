@@ -60,11 +60,11 @@
   grid-template-areas: "select icon name metadata lastModified";
   margin-top: .5rem;
   padding: .5em .5rem;
-  background-color: $background2;
-  border-bottom: 2px solid $foreground1;
+  background-color: var(--app-b2);
+  border-bottom: 2px solid var(--app-f1);
   font-weight: bold;
   font-size: 0.9em;
-  color: $foreground1;
+  color: var(--app-f1);
 
   @include media-breakpoint-up(md) {
     grid-template-columns: 2rem 1.75rem minmax(0, 1fr) 6.5rem 10rem;
@@ -102,7 +102,7 @@
 
   &:hover {
     background-color: rgba(255, 255, 255, .1);
-    border-bottom: 1px solid $background2;
+    border-bottom: 1px solid var(--app-b2);
     cursor: pointer;
   }
 
@@ -111,7 +111,7 @@
   }
 
   .filelist-metadata {
-    color: $foreground2;
+    color: var(--app-f2);
     font-size: 0.8em;
     line-height: 1.2;
     white-space: nowrap;
@@ -152,7 +152,7 @@
 
     .filegrid-metadata {
       font-weight: normal;
-      color: $foreground2;
+      color: var(--app-f2);
       font-size: 0.8em;
     }
   }

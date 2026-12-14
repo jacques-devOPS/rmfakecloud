@@ -88,6 +88,7 @@ Rules gathered while working; they apply to every agent.
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
 | Use in the app, stage 1: the lab hands its layout to the app (#165 step 3) | **Open**: branch `v3/use-in-app` |
+| Use in the app, stage 2: the lab's theme in the app | **Open**: branch `v3/app-theme` (on stage 1) |
 | CI: artifact retention | Merged (#176) |
 | V2 Properties panel | **Open**: pull request #155 |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
@@ -106,7 +107,7 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 
 - The browser tests start their own server with an empty data folder and one user per browser and spec file (`test/e2e/serve.sh`, `e2e_<browser>_<file>`), so files running at the same time never share a library. A new spec file needs its name added to the list in `serve.sh`. Test names are unique per run, so tests can repeat.
 - User names: the server strips hyphens (and other characters) from new user names, so test users use `_` (`e2e_chromium`, not `e2e-chromium`). A spec file name with a hyphen gives a user that does not exist, and login fails.
-- Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`, `ui/src/layout/schema.test.js`); no test framework is added. CI runs them after the web build.
+- Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`, `ui/src/layout/schema.test.js`, `ui/src/layout/theme.test.js`); no test framework is added. CI runs them after the web build.
 - Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run `layout.spec.js`, `viewer.spec.js` and `position.spec.js` (`testMatch` in `playwright.config.js`); the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
 - Each move or drag test works in a fresh folder (`inFolder` in `tests/helpers.js`), so its rows stay on screen whatever the sort order and however many items earlier runs left.
 - CI: the built server is passed to the browser jobs as an artifact kept 1 day, failure reports 7 days; the account's artifact storage is limited, and when it is full the build job fails at the upload with `Artifact storage quota has been hit` (seen 2026-12-13): delete old artifacts on GitHub (Actions → the run → Artifacts), then wait: the freed space counts only after GitHub's recount, every 6–12 h. Because the binary is kept 1 day, rerunning only the failed jobs of a run older than a day fails at the download; use "Re-run all jobs" then.
