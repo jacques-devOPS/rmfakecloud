@@ -76,10 +76,10 @@ Rules gathered while working; they apply to every agent.
 | V1 Viewer toolbar | Merged (#135), tested |
 | Hover and focus, one look (#141) | Merged (#142) |
 | Protocol: other programs' pages, PDF scale, firmware 3.28/3.29 | Merged (#152) |
-| Upload `.rmdoc` into the chosen folder (#130) | Merged (#157), tested |
-| Viewer: select and copy text (#159); selection colour only (#168) | Merged (#161, #175), tested |
-| Viewer: page kept after a reload (#162) | Merged (#163), tested |
-| Viewer, continuous: the fit fits the largest page (#169) | Merged (#170), tested |
+| Upload `.rmdoc` into the chosen folder (#130) | Merged (#157); short look, in-depth test pending (#167) |
+| Viewer: select and copy text (#159); selection colour only (#168) | Merged (#161, #175); short look, in-depth test pending (#167) |
+| Viewer: page kept after a reload (#162) | Merged (#163); short look, in-depth test pending (#167) |
+| Viewer, continuous: the fit fits the largest page (#169) | Merged (#170); short look, in-depth test pending (#167) |
 | Viewer: page box text size (#177) | Merged (#178) |
 | Viewer: Width margin, a share of the area (#181) | Merged (#182), tested on desktop and a phone |
 | Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
@@ -88,7 +88,7 @@ Rules gathered while working; they apply to every agent.
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |
 | CI: artifact retention | Merged (#176) |
-| V2 Properties panel (#155) | **Open** (draft) |
+| V2 Properties panel | **Open**: pull request #155 |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
 Known open points: viewer freeze on a large notebook (#171); typed text looks different at each zoom, notebooks only (#174); upload row sometimes missing in CI (#164); test pass checklist (#167); the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).

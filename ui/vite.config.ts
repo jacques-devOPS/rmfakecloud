@@ -1,20 +1,22 @@
-import { defineConfig} from 'vite'
+import { defineConfig, type Plugin, type ResolvedConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { resolve } from 'node:path'
 
 // The UI lab (public/ui-lab.html) is copied as it is; after the build, its "%LAB_BUILD%"
 // becomes the build's version, the same one the app's top bar shows (#186).
-function labBuild() {
+// The version is written as text (HTML-escaped), so it shows as the app's top bar shows it.
+const escapeHTML = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
+function labBuild(): Plugin {
   let outDir = 'dist'
   return {
     name: 'lab-build',
-    configResolved(c) { outDir = c.build.outDir },
+    configResolved(c: ResolvedConfig) { outDir = resolve(c.root, c.build.outDir) },
     closeBundle() {
-      const f = join(outDir, 'ui-lab.html')
+      const f = resolve(outDir, 'ui-lab.html')
       if (!existsSync(f)) return
-      const v = (process.env.VITE_APP_VERSION || 'dev').replace(/[^\w.\-+]/g, '')
-      writeFileSync(f, readFileSync(f, 'utf8').replace('%LAB_BUILD%', v))
+      const v = escapeHTML(process.env.VITE_APP_VERSION || 'dev')
+      writeFileSync(f, readFileSync(f, 'utf8').replace('%LAB_BUILD%', () => v))
     },
   }
 }
