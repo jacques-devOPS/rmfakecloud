@@ -413,9 +413,12 @@ test("the over-the-pages choices are named in the help and grouped in the parts 
     for (const [i, v] of values.entries()) await expect(group.nth(i)).toHaveAttribute("value", v);
   }
   await expect(page.locator("#pt-thumbs optgroup")).toHaveCount(0);
-  // served here without a build: "dev", in the title line and in the mock alike
-  await expect(page.locator("#labbuild")).toHaveText("dev");
-  await expect(page.locator("#app .ver")).toHaveText("dev");
+  // the build is filled in (the real one on the server, "dev" without a build), the same in the mock
+  const build = await page.locator("#labbuild").textContent();
+  expect(build).not.toContain("%");
+  await expect(page.locator("#app .ver")).toHaveText(build);
+  // the page area keeps room for a scroll bar, as the app does: nothing moves when one appears
+  expect(await page.locator("#app .pages").evaluate((el) => getComputedStyle(el).scrollbarGutter)).toBe("stable");
   // a choice inside the group shows as chosen
   await page.locator("#pt-props").selectOption("card");
   await expect(page.locator("#pt-props")).toHaveValue("card");
