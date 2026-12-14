@@ -195,6 +195,19 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     then 7 with a fine pointer and 0 on a touch screen, #181), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
+  - Phone sizes (the narrow layout, or a touch screen, a wide touch tablet included; #180):
+    `useHidingBars` in `File.jsx` hides the top menu, the path line and the toolbar while the
+    reader scrolls the page area down (24 px in one direction), and shows them again on
+    scrolling up, at the top, on a tap on the pages (no drag, no text selected) or on Tab.
+    Only the reader's scrolling counts: a wheel or touch in the page area, a scrolling key
+    with the focus there, or a press on its scroll bar, opens 1.5 s in which scrolls count, ended by a press outside the page area or another key; scrolls the viewer makes itself
+    (next page, zoom, a typed page, thumbnails) move no bar. Hidden: `data-bars="hidden"` on
+    the viewer (`Viewer.module.scss`, `.bar`) and `data-viewer-bars` on `<html>` (`shown`
+    or `hidden`, only while the viewer is open) for the top menu (`Frame.module.scss`); they fold up and fade over 200 ms (height,
+    padding, opacity; then `visibility: hidden`, so no hidden control takes the focus), with
+    no motion under `prefers-reduced-motion`. Hiding makes the area taller and can refit the
+    page: no scroll within 400 ms of a change counts, the top included. Desktop with a
+    mouse: always shown.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
     (1/72 inch); zoom 1 (100 %) is the real size, as in PDF readers: one unit is `UNIT` =
     96/72 CSS px, and react-pdf gets `zoom × UNIT`. The server writes notebook pages at the

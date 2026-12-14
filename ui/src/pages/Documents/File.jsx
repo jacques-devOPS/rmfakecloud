@@ -12,9 +12,97 @@ import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
 import { saveBlob } from "../../common/download";
+import { isWide } from "../../common/layout";
 import { pdfjs, Document } from "react-pdf";
 
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
+
+// Phone sizes (#180): while reading, the bars above the pages (top menu, path, toolbar)
+// slide away when the reader scrolls the pages down, and come back when they scroll up,
+// reach the top, tap the pages or press Tab. Phone sizes: the narrow layout, or a touch
+// screen (a wide touch tablet too). Only the reader's own scrolling counts (wheel, touch,
+// keys in the page area, the scroll bar): a scroll the viewer makes itself (next page,
+// zoom, a page typed in, a thumbnail) moves no bar. Hiding them makes the page area taller,
+// which can refit the page and move the scroll: no move within QUIET ms of a change counts.
+const SLACK = 24; // px of scrolling in one direction before the bars move
+const QUIET = 400;
+const HANDS = 1500; // ms a gesture's scrolling may go on after it (a fling)
+const phoneSize = () => !isWide() || !!window.matchMedia?.("(pointer: coarse)").matches;
+function useHidingBars(root) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.viewerBars = hidden ? "hidden" : "shown";
+    return () => { delete el.dataset.viewerBars; };
+  }, [hidden]);
+  useEffect(() => {
+    const viewerEl = root.current;
+    if (!viewerEl) return;
+    let phone = phoneSize();
+    let last = null, run = 0, quietUntil = 0, handsUntil = 0, isHidden = false;
+    const inArea = (t) => !!t?.closest?.('[data-testid="viewer-page"]');
+    const set = (h) => {
+      if (h === isHidden) return;
+      isHidden = h;
+      run = 0;
+      quietUntil = performance.now() + QUIET;
+      setHidden(h);
+    };
+    const hands = (e) => { if (inArea(e.target)) handsUntil = performance.now() + HANDS; };
+    const onScroll = (e) => {
+      const area = e.target;
+      if (!(area instanceof Element) || area.dataset.testid !== "viewer-page") return;
+      const top = area.scrollTop;
+      const delta = last === null ? 0 : top - last;
+      last = top;
+      const now = performance.now();
+      if (!phone) return set(false);
+      if (now < quietUntil || now > handsUntil) { run = 0; return; }
+      if (top <= 0) return set(false);
+      run = Math.sign(delta) === Math.sign(run) ? run + delta : delta;
+      if (run > SLACK) set(true);
+      else if (run < -SLACK) set(false);
+    };
+    // a tap on the pages (not a drag, no text selected) brings them back
+    let down = null;
+    const onDown = (e) => {
+      // a press on the page area's own scroll bar (beside its content) is the reader's
+      const t = e.target;
+      if (t?.dataset?.testid === "viewer-page" && e.offsetX >= t.clientWidth) hands(e);
+      // a press anywhere else (a toolbar button, a thumbnail) ends the reader's scrolling:
+      // what scrolls next is the viewer's doing
+      else if (!inArea(t)) handsUntil = 0;
+      down = inArea(e.target) ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onUp = (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && !String(window.getSelection?.() || "")) set(false);
+      down = null;
+    };
+    const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " ", "Home", "End"];
+    const onKey = (e) => {
+      if (e.key === "Tab") set(false);
+      if (SCROLL_KEYS.includes(e.key)) hands(e);
+      else handsUntil = 0; // another key (next page, zoom) scrolls on the viewer's behalf
+    };
+    const onResize = () => { phone = phoneSize(); if (!phone) set(false); };
+    const opts = { passive: true, capture: true };
+    viewerEl.addEventListener("scroll", onScroll, true);
+    for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.addEventListener(t, hands, opts);
+    viewerEl.addEventListener("pointerdown", onDown);
+    viewerEl.addEventListener("pointerup", onUp);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      viewerEl.removeEventListener("scroll", onScroll, true);
+      for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.removeEventListener(t, hands, opts);
+      viewerEl.removeEventListener("pointerdown", onDown);
+      viewerEl.removeEventListener("pointerup", onUp);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [root]);
+  return hidden;
+}
 
 // fit, layout and the Width margin are kept in the browser; zoom, rotation and
 // thumbnails are per document. The margin (#181) is kept only once chosen (null: not
@@ -215,10 +303,13 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
   useEffect(() => () => options.worker.destroy(), [options]);
 
+  const viewerRef = useRef(null);
+  const barsHidden = useHidingBars(viewerRef);
+
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
   return (
-    <div className={viewer.viewer}>
-      <div className={styles.topline}>
+    <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
+      <div className={`${styles.topline} ${viewer.bar}`}>
         {lead}
         <div className={styles.backslot}>
           <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
