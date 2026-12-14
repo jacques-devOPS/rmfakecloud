@@ -250,13 +250,16 @@ main h2 {
 
 // A document open in the viewer (#184, File.jsx): only its pages' text can be selected, so
 // the browser's Select all takes the document and not the top menu, folder tree, path or
-// toolbar. Fields stay editable (WebKit will not type into a field it cannot select).
+// toolbar. Fields stay editable (WebKit will not type into a field it cannot select);
+// dialogs and messages (toasts) stay selectable, to copy an error.
 html[data-viewer-open] body {
   -webkit-user-select: none;
   user-select: none;
 }
 
 html[data-viewer-open] [data-testid="viewer-page"],
+html[data-viewer-open] .modal,
+html[data-viewer-open] .Toastify,
 html[data-viewer-open] input,
 html[data-viewer-open] textarea {
   -webkit-user-select: text;

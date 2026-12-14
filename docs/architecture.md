@@ -194,7 +194,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
   - While a document is open (`data-viewer-open` on `<html>`, set by `File.jsx`), only the
-    page area's text and fields can be selected (`App.scss`, #184): Select all, from the
+    page area's text, fields, dialogs and toasts can be selected (`App.scss`, #184): Select all, from the
     keyboard or a phone's selection menu, takes the document's text, not the top menu,
     folder tree, path or toolbar.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
