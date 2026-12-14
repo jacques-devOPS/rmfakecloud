@@ -115,7 +115,7 @@ export function useNear(root, deps = []) {
 
 // The page area. `jump` ({ page, seq }) asks to show a page (continuous: scroll to it);
 // in continuous, `onSeen` reports the page at the top of the window while scrolling.
-export default function PageView({ pdf, pages, layout, page, fit, manual, rotation, jump, onSeen, onZoom }) {
+export default function PageView({ pdf, pages, layout, page, fit, margin, manual, rotation, jump, onSeen, onZoom }) {
   const box = useRef(null);
   const [room, setRoom] = useState(null);
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function PageView({ pdf, pages, layout, page, fit, manual, rotati
   const sizeA = a && pageSize(a.view, a.rotate + rotation);
   const big = largest && (largest.box || sizeA);
   const content = layout === "single" ? sizeA : layout === "spread" && pages > 1 ? big && spreadSize(big, big, GAP / UNIT) : big;
-  const worked = manual ?? (content && room ? fitScale(fit, content, room) : null);
+  const worked = manual ?? (content && room ? fitScale(fit, content, room, margin) : null);
 
   // until the next page's size is known, the page shown keeps its zoom and size, so the
   // area never empties on a page turn

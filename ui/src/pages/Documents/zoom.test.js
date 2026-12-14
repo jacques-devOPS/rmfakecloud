@@ -36,6 +36,16 @@ test("fitScale: whole page takes the smaller of width and height", () => {
   assert.equal(fitScale("page", a4, { width: 297.5 * UNIT, height: 842 * UNIT }), 0.5);
 });
 
+test("fitScale: Width leaves the margin on each side; other fits ignore it (#181)", () => {
+  const box = { width: 1190 * UNIT, height: 842 * UNIT };
+  assert.equal(fitScale("width", a4, box, 10), 2 * 0.8);
+  assert.equal(fitScale("width", a4, box, 0), 2);
+  assert.equal(fitScale("page", a4, box, 10), 1);
+  assert.equal(fitScale("height", a4, box, 10), 1);
+  assert.equal(fitScale("width", a4, box, -5), 2); // out of range: kept within 0–40 %
+  assert.ok(Math.abs(fitScale("width", a4, box, 90) - 0.4) < 1e-9); // at most 40 % a side
+});
+
 test("fitScale: two pages side by side fit as one", () => {
   const two = spreadSize(a4, a4, 10);
   assert.equal(fitScale("page", two, { width: 1200 * UNIT, height: 2000 }), 1);

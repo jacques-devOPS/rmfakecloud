@@ -7,7 +7,7 @@ import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
-import { FITS, LAYOUTS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
+import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
@@ -104,14 +104,22 @@ function useHidingBars(root) {
   return hidden;
 }
 
-// fit and layout are kept in the browser; zoom, rotation and thumbnails are per document
+// fit, layout and the Width margin are kept in the browser; zoom, rotation and
+// thumbnails are per document. The margin (#181) is kept only once chosen (null: not
+// chosen); until then it is 7 % a side with a mouse, none on a touch screen, where the
+// page needs every pixel.
 const KEY = "rmfakecloud.viewer";
+const defaultMargin = () => (window.matchMedia?.("(pointer: fine)").matches ? 7 : 0);
 function loadView() {
   try {
-    const { fit, layout } = JSON.parse(localStorage.getItem(KEY)) || {};
-    return { fit: FITS.includes(fit) ? fit : "page", layout: LAYOUTS.includes(layout) ? layout : "single" };
+    const { fit, layout, margin } = JSON.parse(localStorage.getItem(KEY)) || {};
+    return {
+      fit: FITS.includes(fit) ? fit : "page",
+      layout: LAYOUTS.includes(layout) ? layout : "single",
+      margin: MARGINS.includes(margin) ? margin : null,
+    };
   } catch {
-    return { fit: "page", layout: "single" };
+    return { fit: "page", layout: "single", margin: null };
   }
 }
 function saveView(view) {
@@ -316,6 +324,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
         canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
         fit={view.fit} onFit={(fit) => { changeView({ fit }); setManual(null); }}
+        margin={view.margin ?? defaultMargin()} onMargin={(margin) => { changeView({ margin }); if (view.fit === "width") setManual(null); }}
         layout={view.layout} onLayout={(layout) => { changeView({ layout }); setManual(null); goto(page); }}
         onRotate={() => setRotation((r) => (r + 90) % 360)}
         thumbnails={thumbnails} onThumbnails={() => setThumbnails((t) => !t)}
@@ -327,7 +336,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
         {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
         {pdf && (
-          <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} manual={manual}
+          <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
             rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
         )}
       </Document>
