@@ -22,6 +22,7 @@ import NoMatch from "./pages/404";
 import "react-toastify/dist/ReactToastify.css";
 
 import frame from "./Frame.module.scss";
+import useAppLayout from "./layout/useAppLayout";
 
 import { pdfjs } from "react-pdf";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -30,6 +31,9 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 ).toString(); 
 
 export default function App() {
+  // which layout the app uses (#165 step 3), on <html> for the styles of later steps
+  const { use } = useAppLayout();
+  useEffect(() => { document.documentElement.dataset.layout = use; }, [use]);
 
   useEffect(() => {
     apiService.checkLogin()

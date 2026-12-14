@@ -424,3 +424,50 @@ test("the over-the-pages choices are named in the help and grouped in the parts 
   await expect(page.locator("#pt-props")).toHaveValue("card");
   await expect(page.locator('#pt-props optgroup option[value="card"]')).toHaveJSProperty("selected", true);
 });
+
+test("Use in the app: the app in this browser takes the lab's layout; the account menu switches back (#165 step 3)", async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => localStorage.removeItem("rmfakecloud.layout"));
+  await page.goto("/documents");
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  await page.locator("#userMenu").click();
+  await expect(page.getByRole("menuitemradio", { name: "From the lab" })).toHaveCount(0); // nothing handed over yet
+  await page.keyboard.press("Escape");
+
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
+  expect(stored.use).toBe("lab");
+  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/2");
+  expect(stored.preset.theme.font).toBe("serif");
+
+  await page.goto("/documents");
+  await expect(page.getByTestId("layout-badge")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("lab");
+  await page.locator("#userMenu").click();
+  await page.getByRole("menuitemradio", { name: "Default" }).click();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("default");
+  await page.reload();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0); // the choice is kept
+  await page.locator("#userMenu").click();
+  await page.getByRole("menuitemradio", { name: "From the lab" }).click();
+  await expect(page.getByTestId("layout-badge")).toBeVisible();
+});
+
+test("the app ignores a stored layout that is not a lab preset", async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: { format: "other", theme: {} } })));
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("default");
+  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", "{not json"));
+  await page.reload();
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem("rmfakecloud.layout"));
+});

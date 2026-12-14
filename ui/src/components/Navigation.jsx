@@ -3,11 +3,16 @@ import { Nav, Navbar, Button, NavDropdown, Container } from "react-bootstrap";
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
 import { NavLink } from "react-router-dom";
+import useAppLayout from "../layout/useAppLayout";
+import { setUse } from "../layout/store";
 
 import styles from "./Navigation.module.scss";
 
 const NavigationBar = () => {
   const { state:{user}, dispatch } = useAuthState();
+  // the layout chosen in the UI lab with "Use in the app" (#165 step 3): shown, and switched
+  // here, once the lab has handed one to this browser
+  const { use, layout } = useAppLayout();
 
   function handleLogout(e) {
     logout(dispatch);
@@ -26,6 +31,7 @@ const NavigationBar = () => {
             <small className="text-muted ms-2" data-testid="version">
               {import.meta.env.VITE_APP_VERSION || "dev"}
             </small>
+            {use === "lab" && <small className="ms-2" data-testid="layout-badge" title="The layout from the appearance lab is on (Account menu → Layout)">lab layout</small>}
           </Nav.Link>
         </Navbar.Brand>
         {user && (
@@ -67,6 +73,13 @@ const NavigationBar = () => {
                 <NavDropdown id="userMenu" title={user.UserID} align="end">
                   <NavDropdown.Item as={NavLink} to="/profile" eventKey="/profile">Profile</NavDropdown.Item>
                   <NavDropdown.Item href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</NavDropdown.Item>
+                  {layout && (
+                    <div role="group" aria-labelledby="layout-choice">
+                      <NavDropdown.Header id="layout-choice">Layout</NavDropdown.Header>
+                      <NavDropdown.Item as="button" role="menuitemradio" aria-checked={use === "lab"} active={use === "lab"} onClick={() => setUse("lab")}>From the lab</NavDropdown.Item>
+                      <NavDropdown.Item as="button" role="menuitemradio" aria-checked={use === "default"} active={use === "default"} onClick={() => setUse("default")}>Default</NavDropdown.Item>
+                    </div>
+                  )}
                   <NavDropdown.Divider />
                   <NavDropdown.Item as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>
                 </NavDropdown>
