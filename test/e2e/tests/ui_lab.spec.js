@@ -491,6 +491,7 @@ test("picking a theme colour updates the preview live, without errors", async ({
 test("Use in the app: the lab's theme colours the app; Default takes it off (#165 step 3, stage 2)", async ({ page }) => {
   await login(page);
   await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
   const look = () => page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,
     nav: getComputedStyle(document.querySelector(".navbar")).backgroundColor,
@@ -505,6 +506,7 @@ test("Use in the app: the lab's theme colours the app; Default takes it off (#16
   await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
   await page.getByRole("button", { name: "Use in the app" }).click();
   await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
   await expect.poll(async () => (await look()).bg).toBe("rgb(250, 248, 243)"); // Paper's background
   const paper = await look();
   expect(paper.nav).toBe("rgb(241, 236, 225)"); // Paper's top menu

@@ -20,6 +20,7 @@
     --app-canvas: transparent;
     --app-line: 1px;
     --app-page-shadow: none;
+    --app-row-hover: rgba(255, 255, 255, .1); // a row of the file list or folder tree
 
     // hover and focus, from the theme (theme.scss)
     --app-accent: #{$app-accent};
@@ -297,11 +298,20 @@ html[data-layout="lab"] {
   --bs-body-font-family: var(--app-font);
   --bs-body-font-size: var(--app-font-size);
   --bs-link-color: var(--app-accent);
+  --bs-link-color-rgb: var(--app-accent-rgb);
   --bs-link-hover-color: var(--app-accent);
+  --bs-link-hover-color-rgb: var(--app-accent-rgb);
 
-  // the button style: outline (the app's), filled, or ghost (no border at rest)
+  // the plain buttons, as the lab draws them: outline (a border in the secondary text
+  // colour), filled (a light fill, no border) or ghost (no border at rest)
+  :is(.btn-outline, .btn-outline-secondary) {
+    --bs-btn-color: var(--app-f2);
+    --bs-btn-border-color: var(--app-f2);
+  }
+
   &[data-btn-style="filled"] :is(.btn-outline, .btn-outline-secondary) {
-    --bs-btn-bg: var(--app-b2);
+    --bs-btn-bg: color-mix(in srgb, var(--app-f2) 14%, transparent);
+    --bs-btn-border-color: transparent;
   }
 
   &[data-btn-style="ghost"] :is(.btn-outline, .btn-outline-secondary) {

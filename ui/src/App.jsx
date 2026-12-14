@@ -1,4 +1,4 @@
-import {useEffect} from "react";
+import {useEffect, useLayoutEffect} from "react";
 import { BrowserRouter as Router, Route, Switch } from "react-router-dom";
 import { ToastContainer } from 'react-toastify';
 
@@ -35,7 +35,8 @@ export default function App() {
   // which layout the app uses (#165 step 3): on <html> for the stylesheets, and the lab's
   // theme put on or taken off (stage 2)
   const { use, layout } = useAppLayout();
-  useEffect(() => {
+  // before the first paint, so a page load never shows the default first
+  useLayoutEffect(() => {
     document.documentElement.dataset.layout = use;
     if (use === "lab" && layout) applyTheme(layout.theme);
     else clearTheme();

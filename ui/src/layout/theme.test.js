@@ -22,6 +22,8 @@ test("schemeOf: light backgrounds give Bootstrap's light scheme", () => {
   assert.equal(schemeOf(PRESET.light), "light");
   assert.equal(schemeOf(PRESET.eink), "light");
   assert.equal(schemeOf(PRESET.paper), "light");
+  assert.equal(schemeOf({ b1: "#999999" }), "light"); // mid-grey: dark text reads better
+  assert.equal(schemeOf({ b1: "#555555" }), "dark");
 });
 
 test("a theme from outside reaches themeVars only checked", () => {

@@ -15,7 +15,8 @@ function luminance(hex) {
 }
 
 // Bootstrap's own colours (menus, fields, the close button) follow a light or dark scheme
-export const schemeOf = (theme) => (luminance(theme.b1) > 0.4 ? "light" : "dark");
+// (0.179: where black and white text have the same contrast on the background)
+export const schemeOf = (theme) => (luminance(theme.b1) > 0.179 ? "light" : "dark");
 
 // the CSS variables the app's stylesheets read (App.scss and the components'); the app's
 // own values stay in the stylesheets as the default
@@ -29,9 +30,11 @@ export function themeVars(t) {
     "--app-f2": t.f2,
     "--app-f2-rgb": rgb(t.f2).join(", "),
     "--app-accent": t.ac,
+    "--app-accent-rgb": rgb(t.ac).join(", "),
     "--app-canvas": t.cv,
     "--app-nav": t.nav,
     "--app-hover-fill": `color-mix(in srgb, ${t.f1} ${t.hov}%, transparent)`,
+    "--app-row-hover": `color-mix(in srgb, ${t.f1} ${t.hov}%, transparent)`,
     "--app-focus-ring-width": `${t.ring}px`,
     "--app-radius": `${t.rad}px`,
     "--app-control-height": `${t.h}px`,
