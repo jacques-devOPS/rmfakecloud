@@ -60,6 +60,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild">%LAB_BUILD%</span></p>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
   <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
+  <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview, or use “Over the pages” in the Parts list below.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
@@ -302,6 +303,11 @@ const ALIGN={left:'Left',center:'Centre',right:'Right'};
 const KEY='rmf-ui-lab-3';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const $=id=>document.getElementById(id);
+// text into HTML strings
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
+// the build this lab came with (#186): the same version the app's top bar shows, also shown
+// in the mock's top menu; "dev" when the page is served without a build
+const BUILD=(t=>t.startsWith('%')?'dev':t)($('labbuild').textContent);
 const app=$('app');
 const narrow=()=>S.vp==='phone';
 
@@ -453,7 +459,7 @@ function partInner(p,dir,withPages){
   switch(p){
    case 'nav':return dir==='row'
      ?`<b>rm</b><span class="on">${ICON.docs}Docs</span><span>${ICON.plug}Integr.</span><span>${ICON.link}Connect</span><span>${ICON.screen}Share</span><span>${ICON.cog}Admin</span>`
-     :`<b>rmfakecloud</b><span class="ver">971bf16</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span>`;
+     :`<b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span>`;
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
    case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
@@ -723,13 +729,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(zone
 
 /* ---------- the controls column ---------- */
 const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)===k?' selected':''}>${l}</option>`).join('');
+// a part's place: in the layout, over the pages (a group of its own, where the part has one), or hidden
+function partChoices(p){
+  const n=findPart(S.tree,p),v=n?ovOf(n)||'on':'off';
+  return opt({on:'Shown'},v)+(OVER[p]?`<optgroup label="Over the pages">${opt(OVER[p],v)}</optgroup>`:'')+opt({off:'Hidden'},v);
+}
 function controls(){
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
   $('editmode').checked=S.edit;
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='edit')===S.edit));
   $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
-  $('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${opt({on:'Shown',...(OVER[p]||{}),off:'Hidden'},findPart(S.tree,p)?ovOf(findPart(S.tree,p))||'on':'off')}</select>${narrow()&&OVER[p]&&p!=='bar'&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
+  $('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${partChoices(p)}</select>${narrow()&&OVER[p]&&p!=='bar'&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
     (SIZES[p]?`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`:'')).join('');
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
@@ -860,7 +871,7 @@ $('presetfile').addEventListener('change',async e=>{
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
-if($('labbuild').textContent.startsWith('%'))$('labbuild').textContent='dev'; // served without a build (#186)
+$('labbuild').textContent=BUILD;
 ro.observe($('frame'));
 sortBars(S.tree);render();
 }
