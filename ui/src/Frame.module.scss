@@ -13,7 +13,25 @@
   overflow: auto;
 }
 
-// the document viewer on a phone size hides the top bar while reading (#180)
+// the document viewer on a phone size folds the top bar away while reading (#180), as it
+// does its own bars (Viewer.module.scss): 200 ms, none with reduced motion
+.app > nav {
+  max-height: 100vh;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s;
+}
+
 :global(html[data-viewer-bars="hidden"]) .app > nav {
-  display: none;
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s .2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app > nav,
+  :global(html[data-viewer-bars="hidden"]) .app > nav {
+    transition: none;
+  }
 }

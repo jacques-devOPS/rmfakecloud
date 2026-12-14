@@ -201,7 +201,9 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     with the focus there, or a press on its scroll bar, opens 1.5 s in which scrolls count, ended by a press outside the page area or another key; scrolls the viewer makes itself
     (next page, zoom, a typed page, thumbnails) move no bar. Hidden: `data-bars="hidden"` on
     the viewer (`Viewer.module.scss`, `.bar`) and `data-viewer-bars="hidden"` on `<html>`
-    for the top menu (`Frame.module.scss`). Hiding makes the area taller and can refit the
+    for the top menu (`Frame.module.scss`); they fold up and fade over 200 ms (height,
+    padding, opacity; then `visibility: hidden`, so no hidden control takes the focus), with
+    no motion under `prefers-reduced-motion`. Hiding makes the area taller and can refit the
     page: no scroll within 400 ms of a change counts, the top included. Desktop with a
     mouse: always shown.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units

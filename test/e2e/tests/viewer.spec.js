@@ -399,6 +399,8 @@ test("phone sizes: the bars above the pages hide on scrolling down, come back on
   };
   await scrollTo(40);
   await scrollTo(400);
+  // they fold away over 200 ms (#183), not at once
+  expect(await toolbar.evaluate((el) => getComputedStyle(el).transitionDuration)).toMatch(/0\.2s/);
   await expect(toolbar).toBeHidden();
   await expect(page.locator("nav").first()).toBeHidden();
   await page.waitForTimeout(450); // past the quiet time after a change

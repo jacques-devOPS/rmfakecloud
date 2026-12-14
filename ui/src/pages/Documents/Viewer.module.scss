@@ -9,9 +9,28 @@
 }
 
 // Phone sizes, while reading (#180, File.jsx useHidingBars): the path line and the toolbar
-// go; the top menu goes too (Frame.module.scss, html[data-viewer-bars]).
+// fold up and fade out over 200 ms, and come back the same way; the top menu too
+// (Frame.module.scss, html[data-viewer-bars]). Once folded they are not visible, so a
+// hidden button cannot take the focus. No motion when the system asks for less.
+.bar {
+  max-height: 8rem;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s;
+}
+
 .viewer[data-bars="hidden"] > .bar {
-  display: none;
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s .2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .viewer[data-bars="hidden"] > .bar {
+    transition: none;
+  }
 }
 
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
