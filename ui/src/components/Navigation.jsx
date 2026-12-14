@@ -31,9 +31,9 @@ const NavigationBar = () => {
             <small className="text-muted ms-2" data-testid="version">
               {import.meta.env.VITE_APP_VERSION || "dev"}
             </small>
-            {use === "lab" && <small className="ms-2" data-testid="layout-badge" title="The layout from the appearance lab is on (Account menu → Layout)">lab layout</small>}
           </Nav.Link>
         </Navbar.Brand>
+        {use === "lab" && <small className="navbar-text me-2" data-testid="layout-badge">lab layout</small>}
         {user && (
           <>
             <Navbar.Toggle aria-controls="topbar-menu" label="Menu" />
@@ -74,11 +74,13 @@ const NavigationBar = () => {
                   <NavDropdown.Item as={NavLink} to="/profile" eventKey="/profile">Profile</NavDropdown.Item>
                   <NavDropdown.Item href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</NavDropdown.Item>
                   {layout && (
-                    <div role="group" aria-labelledby="layout-choice">
-                      <NavDropdown.Header id="layout-choice">Layout</NavDropdown.Header>
-                      <NavDropdown.Item as="button" role="menuitemradio" aria-checked={use === "lab"} active={use === "lab"} onClick={() => setUse("lab")}>From the lab</NavDropdown.Item>
-                      <NavDropdown.Item as="button" role="menuitemradio" aria-checked={use === "default"} active={use === "default"} onClick={() => setUse("default")}>Default</NavDropdown.Item>
-                    </div>
+                    <>
+                      <NavDropdown.Header>Layout</NavDropdown.Header>
+                      {[["lab", "From the lab"], ["default", "Default"]].map(([value, label]) => (
+                        <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined}
+                          onClick={() => setUse(value)}>{label}</NavDropdown.Item>
+                      ))}
+                    </>
                   )}
                   <NavDropdown.Divider />
                   <NavDropdown.Item as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>

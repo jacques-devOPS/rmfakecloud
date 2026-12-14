@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
-  clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
@@ -30,7 +30,6 @@ const ITEMS={thumbs:'Thumbnails toggle',prev:'Previous page',next:'Next page',pa
  zminus:'Zoom out',zoom:'Zoom %',zplus:'Zoom in',rotate:'Rotate',fitbtn:'Fit button',layoutbtn:'Layout button',view:'View menu',props:'Properties toggle',export:'Export'};
 const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
 const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
-// each part: where it may go, and its size setting
 
 // the lab's own view of the mock, around the layout
 const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
@@ -49,7 +48,6 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
 const app=$('app');
 const narrow=()=>S.vp==='phone';
-
 
 /* ---------- the tree: find, take out, put in ---------- */
 const has=(n,p)=>n.p===p||(n.c||[]).some(k=>has(k,p));

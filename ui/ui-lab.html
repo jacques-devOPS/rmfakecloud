@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rmfakecloud UI lab</title>
-<!-- Part of rmfakecloud (#165): a stand-alone layout and theme lab. It loads nothing
-     from outside the server and changes nothing in the app; its settings stay in this
-     browser, or in a preset file the user saves. Fonts are the device's own. -->
+<!-- Part of rmfakecloud (#165): the layout and theme lab, a second page of the web build
+     (script: src/lab/lab.js). It loads nothing from outside the server; it changes the app
+     only through "Use in the app", in this browser. Its settings stay in this browser, or
+     in a preset file the user saves. Fonts are the device's own. -->
 <style>
 /* VOICE: a workbench, quiet; the preview is the loud part.
    IDEA: a test bench beside the device under test: knobs on the left, the app live on the right, every part movable by hand.
@@ -58,7 +59,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
   <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild"></span></p>
-  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
+  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview: the app changes only when you press “Use in the app” (Result), in this browser.</p>
   <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
   <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview; Properties and the folder tree also have them under “Over the pages” in the Parts list below.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
@@ -78,7 +79,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <details open><summary>Result</summary>
     <div class="acts"><button class="main" id="copy">Copy settings</button><button id="undo">Undo</button><button id="reset">Reset all</button></div>
     <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
-    <div class="acts"><button class="main" id="useapp">Use in the app</button></div>
+    <div class="acts"><button id="useapp">Use in the app</button></div>
     <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
     <p class="note" id="pmsg" role="status"></p>
     <pre class="out" id="out"></pre></details>

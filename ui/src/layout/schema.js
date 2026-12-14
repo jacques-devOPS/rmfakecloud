@@ -46,7 +46,7 @@ const PRESET_V1 = "rmfakecloud-ui-lab/1";
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-const HEX = /^#[0-9a-fA-F]{6}$/;
+export const HEX = /^#[0-9a-fA-F]{6}$/; // a colour: #rrggbb
 const THEME_NUM = { hov: [0, 40], ring: [1, 5], rad: [0, 18], h: [24, 48], fs: [12, 18] };
 const THEME_SET = { style: ["outline", "filled", "ghost"], font: Object.keys(FONTS), lines: [0, 1], shadow: [0, 1] };
 
@@ -155,8 +155,8 @@ export function fromPreset(p) {
   if (p.format === PRESET_FORMAT) return { layout: cleanLayout(p), v1: false };
   if (p.format === PRESET_V1) {
     // a step 1 preset: its theme, menus, sizes, library and toolbar groups; the default layout
-    const zone = obj(p.zone);
-    return { layout: cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: Object.keys(zone).length ? zone : undefined }), v1: true };
+    const zone = p.zone && typeof p.zone === "object" && !Array.isArray(p.zone) ? p.zone : undefined;
+    return { layout: cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone }), v1: true };
   }
   return null;
 }
