@@ -32,8 +32,7 @@ function useHidingBars(root) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const el = document.documentElement;
-    if (hidden) el.dataset.viewerBars = "hidden";
-    else delete el.dataset.viewerBars;
+    el.dataset.viewerBars = hidden ? "hidden" : "shown";
     return () => { delete el.dataset.viewerBars; };
   }, [hidden]);
   useEffect(() => {
