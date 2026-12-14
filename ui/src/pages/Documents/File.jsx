@@ -63,6 +63,14 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
 
+  // while a document is open, only its pages' text can be selected (#184): the browser's
+  // Select all then takes the document, not the menus, folder tree and bars (App.scss)
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.viewerOpen = "";
+    return () => { delete el.dataset.viewerOpen; };
+  }, []);
+
   // what the file is, for the loading and error text (the server sends every kind as a PDF)
   const kind = KINDS[file.data.type] || "document";
 

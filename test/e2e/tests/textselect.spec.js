@@ -107,3 +107,28 @@ test("a notebook's typed text keeps its accents when selected", async ({ page })
   await textLayer(page).selectText();
   expect(await selected(page)).toContain("Été à Noël, ça va: où, être, cœur");
 });
+
+test("Select all takes only the document's text, not the menus, folders or bars (#184)", async ({ page }) => {
+  await login(page);
+  const folder = n("T5");
+  await inFolder(page, folder);
+  const name = n("t5-pdf");
+  await uploadPdf(page, name, textPdf(["Only the document", "Second line here"]));
+  await open(page, name);
+  await expect(textLayer(page).getByText("Only the document")).toBeVisible();
+  for (const how of ["keys", "command"]) {
+    await pageArea(page).click();
+    if (how === "keys") await page.keyboard.press("ControlOrMeta+A");
+    else await page.evaluate(() => document.execCommand("selectAll")); // as a phone's selection menu does
+    const all = await selected(page);
+    expect(all, how).toContain("Only the document");
+    for (const outside of ["Documents", "My Files", folder, "View"]) expect(all, `${how}: ${outside}`).not.toContain(outside);
+  }
+  // fields still take typing: the page box
+  await page.getByRole("textbox", { name: "Page", exact: true }).fill("1");
+  await expect(page.getByRole("textbox", { name: "Page", exact: true })).toHaveValue("1");
+  // leaving the viewer gives the selection back to the rest of the app
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await expect(pageArea(page)).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).not.toBe("none");
+});
