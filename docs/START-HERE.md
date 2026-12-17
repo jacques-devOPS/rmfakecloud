@@ -89,6 +89,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Display copy | A PDF of one single page, made by the server only so that a browser can show that page. Made from the page file and the screen; for a page with nothing written, from the screen alone. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
 | Built page | Same as display copy |
 | Build, render | To make a display copy, or the export, from the page files. Both words mean the same |
+| Compile | To put all the pages of a document together into one PDF: how the export is made. "The server compiles the export" |
 | Built on open | A display copy made at the moment someone asks for the page |
 | Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea only; no code exists for it |
 | Page list | For one document: a short list with one line per page, in reading order. Each line holds the page's id, its size (width and height in points) and its version. It is not a table of contents (no titles, no chapters). It also gives the page count: the number of lines |
