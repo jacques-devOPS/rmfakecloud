@@ -41,6 +41,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 5 | V1–V4 Viewer | Depends on S1 |
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
+| 8 | DC1–DC4 Display copies, page by page | Design waiting for approval; found while measuring slow loading (#192) |
 
 
 ---
@@ -316,6 +317,140 @@ Rules:
   page-1 export and sends the JPEG to the server, which keeps one per document (keyed on
   its pages) for every device; removed on permanent deletion.
 - **Tests:** Go: store, key, delete; browser: second device draws nothing.
+
+## DC — Display copies, page by page (#192)
+
+Words used here are defined in `docs/START-HERE.md`, "Words" (pull request #196): page
+file, display copy, page list, cache, background pass, built on open, export.
+
+- **Why.** To show one page, the server builds the whole document as one PDF and the
+  browser downloads all of it, on every open. Measured on a real notebook (36 pages,
+  503,700 pen points; build 5052987; server and viewer run locally, headless Chrome):
+
+  | Opened | Server answers after | Sent | Page on screen after |
+  |---|---|---|---|
+  | Whole document (today) | 2.0 to 2.3 s | 8,045 kB | 2.3 to 2.6 s |
+  | One page alone, built on open (typed text) | 0.04 s | 21 kB | 0.13 to 0.22 s |
+  | One page alone, built on open (heavy handwriting) | 0.15 s | 508 kB | 0.39 to 0.42 s |
+  | One page alone, built on open (the tallest page) | 0.23 s | 700 kB | 0.60 s |
+  | One page alone, display copy kept | 0.003 s | same | 0.08 to 0.31 s |
+  | Page list (36 sizes), read from the page files | 0.40 s | 3.6 kB | |
+  | Page list, kept | 0.004 s | 3.6 kB | |
+
+  The one-page figures come from a throwaway experiment (a route per page, results kept
+  under the page file's hash), not from merged code. Once the file is in the browser,
+  pages draw in 0.05 to 0.37 s; the largest-page fit (#169) and the text layer (#159)
+  cost nothing measurable.
+- **Facts the design rests on.**
+  - Each page of a document is its own file on the server, named by its hash
+    (`internal/storage/models/archive.go`): a changed page has a new name, an unchanged
+    page keeps its name.
+  - A notebook page grows with what is written beside or below the screen
+    (`internal/storage/exporter/pdf.go`, `rmformat.Page.Bounds`): in that notebook 31
+    different sizes in 36 pages, heights from 596 to 2,447 pt. The size is known only
+    after reading the page file. A PDF's page sizes come from the document file.
+  - A sync ends with a root update (`syncUpdateRootV3`, `internal/app/handlers.go`); web
+    uploads and library actions end in the same root update (`updateTree`).
+  - A PDF with nothing written on it is sent as the document file, untouched
+    (`PdfGenerator.Generate`).
+- **Decided by the maintainer (2026-12-17).**
+  - The server is a sync tool first. It never changes a page file or a document file, and
+    nothing is ever read back from a display copy into them.
+  - Numbers in display copies are not shortened (pull request #194, closed).
+  - Pages are processed when they land on the server, not when someone opens them; the
+    background pass must not overwhelm the server.
+  - Keeping display copies is an option, and the option says that it takes space.
+
+### What the user sees
+
+- A notebook opens at its page almost at once, on every device, also at a kept page
+  (#162). Turning pages is as fast.
+- Admin gains one setting and one status line:
+  - **Keep display copies of pages** (on / off). Under it: "Pages open faster. The server
+    then needs more space than the tablet's library: up to about as much again for
+    handwritten pages."
+  - Status: `Background pass: 212 / 480 documents (3,140 / 7,900 pages) · 1.2 GB`, or
+    "up to date". The admin sees the whole server; a user sees their own count.
+- Download PDF and Download .rmdoc are unchanged (the export stays one PDF).
+
+### Steps (one pull request each)
+
+**DC1 — One page and the page list (server).**
+- `GET /ui/api/documents/:docid/pages`: the page list (id, width and height in points,
+  in the document's order). `GET /ui/api/documents/:docid/pages/:n`: the display copy of
+  page n. Both built on open, nothing kept yet. Notebooks only: a document with a
+  document file (PDF, EPUB) answers "not available" and keeps today's flow.
+- The display copy of a page is made by the code that makes the export
+  (`exporter.RenderRmapi` on one page), so a page looks the same in both.
+- Files: new files in `internal/storage/fs` and `internal/ui`; `docs/web-api.md`,
+  `docs/architecture.md`.
+- Tests: Go: each page of a notebook equals that page of the export; the list's sizes
+  equal the export's page sizes; a page number out of range; a PDF document.
+
+**DC2 — The viewer shows notebook pages one at a time.**
+- For a notebook the viewer asks for the page list, then for the pages it shows: One
+  page, Two pages and Continuous (boxes sized from the list; the largest-page fit, #169,
+  worked out from the list instead of asking every page), the thumbnails column, the kept
+  page (#162), text selection (#159) within a page.
+- Removed: for notebooks, loading the whole export in the viewer. Other documents keep it.
+- Files: `ui/src/pages/Documents/File.jsx`, `PageView.jsx`; `docs/architecture.md`.
+- Tests: browser: a notebook of mixed page sizes in each layout and fit, a page typed in
+  the page box, the kept page, thumbnails, on desktop and phone sizes; only the pages
+  shown are asked for.
+
+**DC3 — Display copies are kept.**
+- A display copy and a page's size are stored in the user's folder under the page
+  file's hash, written through a temporary file. Two requests for the same page build it
+  once.
+- The setting "Keep display copies of pages". Off: nothing is kept, pages are built on
+  open.
+- Space: copies of page files that no document uses any more are removed. Guard, no
+  setting: nothing more is kept while less than 10 % of the disk is free; pages are then
+  built on open.
+- Tests: Go: store, reuse, a changed page gets a new copy, removal, the guard, the
+  setting off.
+
+**DC4 — Background pass.**
+- After each root update, the page files not yet processed are queued. One worker, one
+  page at a time (memory: one page).
+- Order of work: (1) a page someone is waiting for, at once, then the pages next to it
+  and the rest of that document; (2) page sizes of every document; (3) page 1 of every
+  document; (4) the remaining pages, most recently changed documents first.
+- The worker waits while a tablet's sync request is being served. A page that cannot be
+  processed is logged and skipped; a sync never fails or waits because of the pass.
+- The queue is not saved: at start-up, and on any open, missing copies are found by
+  comparing hashes. The existing library is worked through the same way.
+- The status line; the pass runs only when "Keep display copies of pages" is on.
+- Tests: Go: the order, the wait during a sync, a failing page, restart; browser: the
+  status line.
+
+**Later, each needing its own design.**
+- PDFs with handwriting: a handwriting layer per page over the page from the document
+  file, so that the document file is not copied into the cache. Untested idea.
+- Thumbnails (T1) from the page-1 display copy.
+- Pages at a time (more than one worker), a "rebuild everything" button, a size ceiling.
+
+### Measured cost of the background pass (estimate)
+
+About 55 ms for a median handwritten page, 10 ms for a light one, 205 ms for the
+heaviest, on the test machine: about 1 minute per 1,000 pages on one core. Extrapolated
+from one notebook; **not verified** on the test server or on a large library.
+
+### Open points
+
+- **Where a setting changed in Admin is saved.** The server reads its settings from
+  environment variables (`internal/config`); Admin has only the user list today.
+- **Space.** "About as much again for handwritten pages" comes from one notebook (8 MB of
+  display copies for 8 MB of page files). Other pens and typed text are not measured.
+- **Old synced versions.** No code was found that removes page files no document uses
+  any more (searched `internal/storage`, `internal/app`): absence of evidence, to check.
+- **The tablet may store a page's size itself** in a block the decoder skips (scene info,
+  `docs/protocol.md` section 7.3): a guess, to check on real files.
+- **Selecting text across pages** when each page is its own PDF.
+- **Sync 1.0** keeps its own flow (`fs/documents.go`, an annotated PDF kept in `.cache`).
+- Pull request #195 (export pages finished in parallel): still useful for Download PDF;
+  its worker is not the background pass.
+- Not measured: a phone, a slow link, PDFs with handwriting.
 
 ## Not rebuilt
 
