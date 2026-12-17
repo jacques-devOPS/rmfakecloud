@@ -69,10 +69,10 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		dev = rmformat.DeviceRM2
 	}
 	// each page is prepared here, in order, and finished by the workers (parallel.go)
-	workers := newPageWorkers()
-	p.workers = workers
-	err = p.preparePages(c, zip, dev, workers)
-	if werr := workers.wait(); err == nil {
+	p.workers = newPageWorkers()
+	defer p.workers.stop() // also when preparing a page panics: no worker is left behind
+	err = p.preparePages(c, zip, dev)
+	if werr := p.workers.wait(); err == nil {
 		err = werr
 	}
 	if err != nil {
@@ -83,7 +83,7 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 	return c.Write(output)
 }
 
-func (p *PdfGenerator) preparePages(c *creator.Creator, zip *MyArchive, dev rmformat.Device, workers *pageWorkers) error {
+func (p *PdfGenerator) preparePages(c *creator.Creator, zip *MyArchive, dev rmformat.Device) error {
 	for i := range zip.Pages {
 		rp := zip.page(i)
 		hasContent := !rp.Empty()
@@ -141,7 +141,7 @@ func (p *PdfGenerator) preparePages(c *creator.Creator, zip *MyArchive, dev rmfo
 		if err != nil {
 			return err
 		}
-		workers.add(pageJob{page: page, background: pageContentStreams, drawing: d.cc.Operations()})
+		p.workers.add(pageJob{page: page, background: pageContentStreams, drawing: d.cc.Operations()})
 	}
 	return nil
 }

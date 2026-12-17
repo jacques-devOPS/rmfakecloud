@@ -47,3 +47,34 @@ func TestPageWorkersFinishEveryPage(t *testing.T) {
 		}
 	}
 }
+
+// a page already given to the workers is finished when settle returns, however long
+// finishing it takes: the same page of the original shown twice is read as it was left
+func TestSettleWaitsForAPageAlreadyGiven(t *testing.T) {
+	w := newPageWorkers()
+	defer w.wait()
+	page := pdf.NewPdfPage()
+	cc := contentstream.NewContentCreator()
+	for i := 0; i < 30000; i++ { // slow to write out and compress
+		cc.Add_l(float64(i)*1.0000001, float64(i)*0.3333333)
+	}
+	w.add(pageJob{page: page, drawing: cc.Operations()})
+	w.settle(page)
+	if page.Contents == nil {
+		t.Fatal("settle returned before the page was finished")
+	}
+	other := pdf.NewPdfPage()
+	w.settle(other) // a page not given: no wait, nothing to finish
+	if other.Contents != nil {
+		t.Fatal("a page never given has content")
+	}
+}
+
+// stop may be called again after wait (Generate defers it)
+func TestPageWorkersStopTwice(t *testing.T) {
+	w := newPageWorkers()
+	if err := w.wait(); err != nil {
+		t.Fatal(err)
+	}
+	w.stop()
+}

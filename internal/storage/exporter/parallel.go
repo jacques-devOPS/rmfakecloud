@@ -16,8 +16,9 @@ import (
 	pdf "github.com/unidoc/unipdf/v3/model"
 )
 
-// maxPageWorkers is the most pages finished at the same time, also on a server with more
-// cores: an export shares the server with the tablets' sync.
+// maxPageWorkers is the most pages one export finishes at the same time, also on a server
+// with more cores: an export shares the server with the tablets' sync. It is a limit per
+// export, not for the server: two exports at once use up to twice as many.
 const maxPageWorkers = 5
 
 // pageJob is one prepared page: what the original page draws, and the drawing to add.
@@ -35,7 +36,8 @@ func (j pageJob) finish() error {
 }
 
 // pageWorkers finishes pages on min(cores, maxPageWorkers) goroutines. A page waits in
-// add while every worker is busy, so no more than that many drawings are held in memory.
+// add while every worker is busy, so the drawings held in memory are one more than the
+// workers (the one waiting); a worker also holds its drawing as text and compressed.
 type pageWorkers struct {
 	jobs    chan pageJob
 	wg      sync.WaitGroup // the workers
@@ -43,6 +45,7 @@ type pageWorkers struct {
 	given   map[*pdf.PdfPage]bool
 	mu      sync.Mutex
 	err     error
+	closed  sync.Once
 }
 
 func newPageWorkers() *pageWorkers {
@@ -99,9 +102,13 @@ func (w *pageWorkers) settle(page *pdf.PdfPage) {
 	}
 }
 
+// stop tells the workers that no more pages come; they end once the pages added are
+// finished. Safe to call more than once.
+func (w *pageWorkers) stop() { w.closed.Do(func() { close(w.jobs) }) }
+
 // wait lets the workers finish the pages added and returns the first error.
 func (w *pageWorkers) wait() error {
-	close(w.jobs)
+	w.stop()
 	w.wg.Wait()
 	return w.err
 }

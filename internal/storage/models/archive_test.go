@@ -198,10 +198,21 @@ func TestExportPdfPageShownTwice(t *testing.T) {
 	if n < 2 {
 		t.Fatalf("%d pages, want at least 2", n)
 	}
-	for i := 1; i <= n; i++ {
-		p, _ := r.GetPage(i)
-		if content, _ := p.GetAllContentStreams(); !strings.Contains(content, " l\n") && !strings.Contains(content, " l ") {
-			t.Errorf("page %d: no strokes drawn", i)
-		}
+	// each drawing alone on that page of the original, to count its stroke segments
+	segments := func(name string) int {
+		d, st := doc(map[string][]byte{
+			"doc.content": []byte(`{"cPages":{"pages":[{"id":"a","redir":{"value":0}}]}}`),
+			"doc.pdf":     backgroundPdf(t, 2),
+			"a.rm":        testdata(t, name),
+		})
+		p, _ := pages(t, export(t, d, st)).GetPage(1)
+		content, _ := p.GetAllContentStreams()
+		return strings.Count(content, " l\n") + strings.Count(content, " l ")
+	}
+	want := segments("highlighter_all_colours.rm") + segments("ballpoint_all_colours.rm")
+	p, _ := r.GetPage(1)
+	content, _ := p.GetAllContentStreams()
+	if got := strings.Count(content, " l\n") + strings.Count(content, " l "); got != want {
+		t.Errorf("the page shown twice holds %d stroke segments, want both drawings: %d", got, want)
 	}
 }
