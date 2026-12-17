@@ -83,27 +83,27 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | **Showing pages** | |
 | Point (pt) | The unit page sizes are given in: 1/72 of an inch |
 | View | How the viewer lays pages out: **One page**, **Two pages** (two pages side by side), or **Continuous** (all pages one under the other, scrolled) |
-| Fit | How the viewer picks the zoom: the whole page, its width, its height, or the tablet's size |
+| Fit | How the viewer picks the zoom: so that the whole page, its width or its height fills the page area, or so that the page shows as large as on the tablet |
 | Text layer | The invisible text the viewer puts over a page so that typed text can be selected and copied |
-| Export | The whole document as one PDF. It is what Download PDF gives, and what the viewer loads to show any document until design DC is built. For a PDF with nothing written on it, the export is the document file itself, unchanged |
-| Display copy | A PDF of one single page, made by the server only so that a browser can show that page. Made from the page file and the screen. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
+| Export | The whole document as one PDF. It is what Download PDF gives, and what the viewer loads to show a document (design DC, once built, replaces that for notebooks only). For a PDF with nothing written on it, the export is the document file itself, unchanged |
+| Display copy | A PDF of one single page, made by the server only so that a browser can show that page. Made from the page file and the screen; for a page with nothing written, from the screen alone. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
 | Built page | Same as display copy |
 | Build, render | To make a display copy, or the export, from the page files. Both words mean the same |
 | Built on open | A display copy made at the moment someone asks for the page |
-| Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea, not built |
+| Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea only; no code exists for it |
 | Page list | For one document: a short list with one line per page, in reading order. Each line holds the page's id, its size (width and height in points) and its version. It is not a table of contents (no titles, no chapters). It also gives the page count: the number of lines |
-| Version (of a page) | A short name that changes whenever the page would look different: when its page file changes, or when the server's way of drawing changes. Same version, same picture |
+| Version (of a page) | A short name that changes whenever the page would look different: when its page file changes, when the screen recorded for the notebook changes, or when the server's way of drawing changes. Same version, same picture |
 | Drawing version | A number in the server's code, raised by hand whenever a change makes pages look different. It is one part of a page's version |
 | Last page read | The page the viewer remembers for each document and opens it at (#162, keep the page after a reload). Stored by the server; not a cache, it cannot be made again |
 | Library thumbnail | A small picture of page 1, shown in the library |
 | Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
 | **Keeping and making ahead** | |
 | Cache | Anything stored so that it need not be made again: display copies, page lists, thumbnails. Either on the server (for every device) or in one browser (for that browser only); say which |
-| Kept | In a cache. "A kept display copy" is one stored on the server |
-| Background pass | The server making display copies ahead, without a reader waiting for them: after every root update, at start-up, and once over the library that was already stored when the feature is first turned on |
+| Kept | In a cache. Said without more, it means on the server ("a kept display copy"); for a browser, say "kept by the browser" |
+| Background pass | The server making display copies ahead, without a reader waiting for them. It starts a few seconds after a root update, at start-up, and when the feature is turned on; the last two are how the library already stored is covered |
 | Queue | The pages waiting to be built by the background pass |
 | Worker | The part of the server that takes pages from the queue and builds them, one at a time |
-| Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that a sync never fails for lack of space |
+| Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that display copies are never what fills the disk |
 
 ## Where things are written down
 
