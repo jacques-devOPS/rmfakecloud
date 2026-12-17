@@ -326,6 +326,37 @@ hash, root update, handwriting data, page file, document file, notebook, display
 export, build, the build (a version), text layer, cache and kept, last page read, page
 list, library thumbnail, page thumbnails, background pass, built on open, queue, worker.
 
+### In plain words
+
+- **Today.** Someone opens a notebook in the web viewer. The server makes one big PDF
+  holding every page of the notebook, and sends all of it to the browser. Only when the
+  whole PDF has arrived can the browser show a page. A notebook of 36 handwritten pages
+  takes over two seconds and 8 MB, to show one page.
+- **With this design.** The browser asks two kinds of questions instead:
+  1. "Which pages does this notebook have?" The server answers with the **page list**.
+  2. "Send me this page." The server answers with that page alone, as its own small PDF
+     (a **display copy**). The browser asks this once for each page it is about to show:
+     once in the One page view, twice in the Two pages view, a few times in Continuous.
+- **The page list** is a short list with one line per page, in reading order. Each line
+  holds the page's id and its width and height. It is **not a table of contents** (no
+  titles, no chapters) and it is more than a page count: the number of lines is the
+  number of pages, and the sizes let the browser lay the view out before any page has
+  arrived. Example, a notebook of 3 pages:
+
+  | Line | Page id | Width | Height |
+  |---|---|---|---|
+  | 1 | `fd4c…` | 447 pt | 648 pt |
+  | 2 | `0b7e…` | 447 pt | 956 pt |
+  | 3 | `c21a…` | 482 pt | 688 pt |
+
+  The sizes differ because a notebook page grows when the writer goes past the edge of
+  the screen.
+- **Then two more things, so that even the first open is fast:** the server keeps each
+  display copy once it is made, and it makes them by itself shortly after the tablet has
+  synced, before anyone opens the notebook.
+
+### Measurements, facts and decisions
+
 - **Why.** To show one page, the server builds the export (the whole document as one
   PDF) and the browser downloads all of it, on every open. Measured on one real notebook
   (36 pages, 503,700 pen points; the build 5052987; server and viewer on one machine,
@@ -396,9 +427,10 @@ list, library thumbnail, page thumbnails, background pass, built on open, queue,
 
 ### Steps (one pull request each)
 
-**DC1 — The server gives any page on its own, and the page list.**
-- "On its own" means one page per request, not one page on screen: the viewer asks for
-  as many pages as the view shows (DC2).
+**DC1 — The server can send a single page of a notebook, and the list of its pages.**
+- Two new questions the browser can ask the server (see "In plain words"): the page list
+  of a notebook, and one page of it without the others. Nothing changes on screen yet:
+  the viewer starts using them in DC2.
 - `GET /ui/api/documents/:docid/pages`: says whether the document is shown page by page
   (`byPage`: true for a sync 1.5 notebook, false for a PDF, an EPUB and every sync 1.0
   document), and if so the page list, each page with a version (see DC3).
