@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ddvk/rmfakecloud/internal/common"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -66,21 +67,7 @@ func (fs *FileSystemStorage) writeViewerPositions(uid string, d *viewerPositions
 	if err != nil {
 		return err
 	}
-	p := fs.viewerPositionsPath(uid)
-	tmp, err := os.CreateTemp(filepath.Dir(p), viewerPositionsFile+".*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), p)
+	return common.WriteFileSafely(fs.viewerPositionsPath(uid), b, 0600)
 }
 
 // GetViewerPosition gives the last page the web viewer showed for a document; ok is
