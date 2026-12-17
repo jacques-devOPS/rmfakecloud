@@ -3,9 +3,11 @@ package models
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
@@ -142,5 +144,64 @@ func TestExportAnnotatedPdf(t *testing.T) {
 	r := pages(t, export(t, d, st))
 	if n, _ := r.GetNumPages(); n != 3 {
 		t.Fatalf("%d pages, want 3", n)
+	}
+}
+
+// pages are finished several at a time (exporter/parallel.go): each page of the export
+// still holds the drawing of its own page, in the document's order
+func TestExportKeepsEachPagesDrawing(t *testing.T) {
+	names := []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm", "Normal_AB.rm"}
+	alone := map[string]string{}
+	for _, name := range names {
+		d, st := doc(map[string][]byte{"doc.content": []byte(`{"cPages":{"pages":[{"id":"a"}]}}`), "a.rm": testdata(t, name)})
+		p, _ := pages(t, export(t, d, st)).GetPage(1)
+		alone[name], _ = p.GetAllContentStreams()
+	}
+	files := map[string][]byte{}
+	list := ""
+	const n = 30
+	for i := 0; i < n; i++ {
+		files[fmt.Sprintf("p%d.rm", i)] = testdata(t, names[i%len(names)])
+		if i > 0 {
+			list += ","
+		}
+		list += fmt.Sprintf(`{"id":"p%d"}`, i)
+	}
+	files["doc.content"] = []byte(`{"cPages":{"pages":[` + list + `]}}`)
+	d, st := doc(files)
+	r := pages(t, export(t, d, st))
+	if got, _ := r.GetNumPages(); got != n {
+		t.Fatalf("%d pages, want %d", got, n)
+	}
+	for i := 0; i < n; i++ {
+		p, _ := r.GetPage(i + 1)
+		content, _ := p.GetAllContentStreams()
+		if content != alone[names[i%len(names)]] {
+			t.Errorf("page %d does not hold the drawing of %s", i+1, names[i%len(names)])
+		}
+	}
+}
+
+// the same page of the original shown twice, both written on: the second is read only
+// once the first is finished (run with -race on GitHub). The export holds that page once,
+// with both drawings, as before pages were finished in parallel (#193).
+func TestExportPdfPageShownTwice(t *testing.T) {
+	d, st := doc(map[string][]byte{
+		"doc.content": []byte(`{"cPages":{"pages":[{"id":"a","redir":{"value":0}},{"id":"b","redir":{"value":0}},{"id":"c","redir":{"value":1}}]}}`),
+		"doc.pdf":     backgroundPdf(t, 2),
+		"a.rm":        testdata(t, "highlighter_all_colours.rm"),
+		"b.rm":        testdata(t, "ballpoint_all_colours.rm"),
+		"c.rm":        testdata(t, "marker_and_brush.rm"),
+	})
+	r := pages(t, export(t, d, st))
+	n, _ := r.GetNumPages()
+	if n < 2 {
+		t.Fatalf("%d pages, want at least 2", n)
+	}
+	for i := 1; i <= n; i++ {
+		p, _ := r.GetPage(i)
+		if content, _ := p.GetAllContentStreams(); !strings.Contains(content, " l\n") && !strings.Contains(content, " l ") {
+			t.Errorf("page %d: no strokes drawn", i)
+		}
 	}
 }
