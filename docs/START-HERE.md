@@ -71,7 +71,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Text layer | The invisible text the viewer puts over a page's picture so that typed text can be selected and copied |
 | Cache | Anything the server or the browser stores so that it need not be made again: display copies, page lists, thumbnails. "Kept" means "in the cache" |
 | Last page read | The page the viewer remembers for each document and opens it at (#162). Stored by the server; not a cache, it cannot be made again |
-| Page list | For one document: each page's id and size (width and height in points), in the document's order |
+| Page list | For one document: a short list with one line per page, in reading order; each line holds the page's id and its size (width and height in points). Not a table of contents (no titles, no chapters), and more than a page count: the number of lines is the number of pages |
 | Library thumbnail | A small picture of page 1, shown in the library |
 | Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
 | Background pass | The server making display copies without anyone asking: after a sync or a web upload, at start-up, and over the library already stored |
