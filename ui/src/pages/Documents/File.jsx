@@ -131,12 +131,12 @@ function saveView(view) {
 }
 
 // the thumbnails column: every page small, drawn when near; a click shows that page
-function Thumbnails({ pdf, pages, shownPages, rotation, onPage }) {
+function Thumbnails({ source, pages, shownPages, rotation, onPage }) {
   const column = useRef(null);
-  const first = usePageInfo(pdf, 1);
+  const first = usePageInfo(source, 1);
   const size = first && pageSize(first.view, first.rotate + rotation);
   const zoom = size ? 96 / shown(size, 1).width : null; // 96 px wide
-  const near = useNear(column, [pdf, pages, !!zoom]);
+  const near = useNear(column, [source, pages, !!zoom]);
   const marked = shownPages[0];
   useEffect(() => {
     column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest" });
@@ -146,7 +146,7 @@ function Thumbnails({ pdf, pages, shownPages, rotation, onPage }) {
       {zoom && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
           aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
-          <PdfPage pdf={pdf} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} text={false} />
+          <PdfPage source={source} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} text={false} />
           <span>{i + 1}</span>
         </button>
       ))}
@@ -170,8 +170,17 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // what the file is, for the loading and error text (the server sends every kind as a PDF)
   const kind = KINDS[file.data.type] || "document";
 
-  // the document, and where we are in it
-  const [pdf, setPdf] = useState(null);
+  // one pdf.js worker per open document, ended when the viewer closes
+  const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
+  useEffect(() => () => options.worker.destroy(), [options]);
+
+  // Where the pages come from (design DC, step DC2; PageView.jsx):
+  // - "pages": a notebook the server gives page by page. The viewer asks for its page
+  //   list, then only for the pages it shows, each as its own small PDF.
+  // - "whole": every other document. The viewer loads the export, one PDF of all pages.
+  // A PDF or an EPUB is never given page by page, so the question is not asked for them.
+  const [mode, setMode] = useState(() => (file.data.type === "pdf" || file.data.type === "epub" ? "whole" : null));
+  const [source, setSource] = useState(null); // { pdf } or { list, url, options, changed, ahead }
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(1);
   const [jump, setJump] = useState(null); // { page, seq }: show this page (PageView)
@@ -184,15 +193,60 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     const fromAddress = parseInt(new URLSearchParams(window.location.search).get("page"), 10);
     return fromAddress >= 1 ? Promise.resolve(fromAddress) : apiservice.getViewerPosition(file.id);
   }, [file.id]);
-  const onLoadSuccess = async (doc) => {
-    const start = Math.min(doc.numPages, Math.max(1, (await kept) || 1));
+  const begin = async (src, count) => {
+    const start = Math.min(count, Math.max(1, (await kept) || 1));
     saved.current.page = start; // already kept: not saved again until the page changes
     started.current = true;
-    setPdf(doc);
-    setPages(doc.numPages);
+    setPages(count);
     setPage(start);
     if (start > 1) setJump((j) => ({ page: start, seq: (j?.seq || 0) + 1 }));
+    // last: the source is what turns the toolbar on, so no page typed in the page box
+    // can come before the page count and the starting page are in place
+    setSource(src);
   };
+  // the export has loaded
+  const onLoadSuccess = (doc) => begin({ pdf: doc }, doc.numPages);
+
+  // page by page: the page list, asked for while the last page read is; then a source that
+  // gives each page's address. `changed` (the server says a page is no longer the one in
+  // the list: the tablet wrote on it meanwhile) asks for the list again, once at a time.
+  const listSource = (list) => ({
+    list,
+    options,
+    url: (entry) => apiservice.pageUrl(file.id, entry),
+    // asked ahead: the browser keeps the answer, so the page turn finds it there
+    ahead: (entry) => { if (entry && !entry.unreadable) fetch(apiservice.pageUrl(file.id, entry), { credentials: "same-origin" }).catch(() => {}); },
+    changed: () => {
+      if (reloading.current) return;
+      reloading.current = true;
+      apiservice.getPageList(file.id)
+        .then((answer) => {
+          if (!alive.current || !answer.byPage || !answer.pages.length) return;
+          setSource(listSource(answer.pages));
+          setPages(answer.pages.length);
+          setPage((p) => Math.min(p, answer.pages.length));
+        })
+        .finally(() => { reloading.current = false; });
+    },
+  });
+  const reloading = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+  useEffect(() => {
+    if (mode !== null) return;
+    let live = true;
+    apiservice.getPageList(file.id).then((answer) => {
+      if (!live) return;
+      // not given page by page, or a notebook without a page: the export, as before
+      if (!answer.byPage || !answer.pages?.length) return setMode("whole");
+      setMode("pages");
+      begin(listSource(answer.pages), answer.pages.length);
+    });
+    return () => { live = false; };
+  }, [file.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const goto = (n) => {
     const to = Math.min(pages, Math.max(1, n));
     setPage(to);
@@ -203,7 +257,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // change (and when the viewer closes), so a flick through pages is one save
   const saved = useRef({ page: 0, timer: null, pending: 0 });
   useEffect(() => {
-    if (!pdf || !started.current) return;
+    if (!source || !started.current) return;
     const url = new URL(window.location.href);
     url.searchParams.set("page", String(page));
     window.history.replaceState(window.history.state, "", url);
@@ -216,7 +270,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       s.pending = 0;
       apiservice.setViewerPosition(file.id, s.page);
     }, 2000);
-  }, [page, pdf, file.id]);
+  }, [page, source, file.id]);
   // a page not yet saved is sent at once when the viewer closes, the tab is hidden or
   // closed, or the browser leaves the site (keepalive lets it finish)
   useEffect(() => {
@@ -307,12 +361,13 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // one pdf.js worker per open document, ended when the viewer closes
-  const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
-  useEffect(() => () => options.worker.destroy(), [options]);
-
   const viewerRef = useRef(null);
   const barsHidden = useHidingBars(viewerRef);
+
+  const pageView = (src) => (
+    <PageView source={src} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
+      rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
+  );
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
   return (
@@ -327,7 +382,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       </div>
 
       <ViewerToolbar
-        loaded={!!pdf} page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
+        loaded={!!source} page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
         canPrev={hasPrev(view.layout, page)} canNext={hasNext(view.layout, page, pages)}
         zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
         canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
@@ -339,15 +394,21 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         onDownloadPdf={onDownloadPdf} onDownloadRmdoc={onDownloadRmdoc}
       />
 
-      <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
-        loading={<p className={viewer.status}>Loading {kind}…</p>}
-        error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
-        {pdf && thumbnails && <Thumbnails pdf={pdf} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
-        {pdf && (
-          <PageView pdf={pdf} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
-            rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
-        )}
-      </Document>
+      {mode === "whole" && (
+        <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
+          loading={<p className={viewer.status}>Loading {kind}…</p>}
+          error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
+          {source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
+          {source && pageView(source)}
+        </Document>
+      )}
+      {mode !== "whole" && (
+        <div className={viewer.body} data-pages="own">
+          {!source && <p className={viewer.status}>Loading {kind}…</p>}
+          {source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
+          {source && pageView(source)}
+        </div>
+      )}
     </div>
   );
 }

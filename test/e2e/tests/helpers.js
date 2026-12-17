@@ -171,18 +171,34 @@ function zipStored(files) {
   return Buffer.concat([...local, cd, end]);
 }
 
-// an .rmdoc: a one-page notebook whose page is a .rm v6 file from internal/rmformat/testdata
-function rmdocWithPage(name, rmFile) {
-  const doc = require("crypto").randomUUID();
-  const pageId = require("crypto").randomUUID();
-  const rm = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rmFile));
+// an .rmdoc: a notebook with one page per entry of `rmFiles`, in that order. An entry is
+// the name of a page file in internal/rmformat/testdata, a Buffer (the bytes of a page
+// file), or null: a page with nothing written, which has no page file. Returns the
+// archive; its `pageIds` are the pages' ids in order.
+function rmdocWithPages(name, rmFiles) {
+  const uuid = () => require("crypto").randomUUID();
+  const doc = uuid();
+  const pageIds = rmFiles.map(uuid);
   const metadata = { visibleName: name, type: "DocumentType", parent: "", lastModified: String(Date.now()) };
-  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: [{ id: pageId, idx: { timestamp: "1:2", value: "ba" } }] } };
-  return zipStored([
+  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: pageIds.map((id, i) => ({ id, idx: { timestamp: "1:2", value: "b" + String.fromCharCode(97 + i) } })) } };
+  const files = [
     [`${doc}.metadata`, Buffer.from(JSON.stringify(metadata))],
     [`${doc}.content`, Buffer.from(JSON.stringify(content))],
-    [`${doc}/${pageId}.rm`, rm],
-  ]);
+  ];
+  rmFiles.forEach((rm, i) => {
+    if (rm === null) return;
+    const bytes = Buffer.isBuffer(rm) ? rm : require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rm));
+    files.push([`${doc}/${pageIds[i]}.rm`, bytes]);
+  });
+  const archive = zipStored(files);
+  archive.pageIds = pageIds;
+  archive.docId = doc;
+  return archive;
 }
 
-module.exports = { PDF, pdfPages, textPdf, rmdocWithPage, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+// an .rmdoc: a one-page notebook whose page is a .rm v6 file from internal/rmformat/testdata
+function rmdocWithPage(name, rmFile) {
+  return rmdocWithPages(name, [rmFile]);
+}
+
+module.exports = { PDF, pdfPages, textPdf, rmdocWithPage, rmdocWithPages, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

@@ -174,7 +174,8 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
-| DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Pull request #198, waiting for the maintainer's test; no change on screen |
+| DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
+| DC2 For notebooks, the viewer asks only for the pages it shows | Pull request open |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |
