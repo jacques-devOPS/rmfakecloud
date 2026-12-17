@@ -54,20 +54,30 @@ Not everyone understands a word the same way. These are the meanings used in thi
 
 | Word | Meaning |
 |---|---|
-| Handwriting data | What was written on the tablet: pen strokes, highlights and typed text. It lives in the page files. It is the original; the server never changes it |
-| Page file | The tablet's own file for one page (`.rm`). Holds that page's handwriting data. Synced and stored as is (`docs/protocol.md` section 7.3) |
+| Sync | The tablet and the server exchanging files so both hold the same library. The server's first job |
+| Hash | The name the server stores a synced file under: a fingerprint of its content, sent by the tablet. A changed file has another hash, an unchanged file keeps its hash (`docs/protocol.md` section 4) |
+| Root update | The last step of a sync, and of any change made from the web: the list of everything in the library is replaced by a new one. After it, the server knows which files are new |
+| Handwriting data | What was written on the tablet: pen strokes, highlights and typed text. It lives in the page files. It is the original. Rule: the server never changes it |
+| Page file | The tablet's own file for one page (`.rm`). Holds that page's handwriting data. Synced and stored as is (`docs/protocol.md` section 7.3). A page with nothing written on it has no page file |
 | Document file | The original PDF or EPUB of a document. Stored as is |
-| `.rmdoc` | One document packed for download or upload: its page files, its document file if it has one, and its details. Exact copies (`docs/protocol.md` section 7.5) |
-| Display copy | A PDF made by the server from a page file, only so that a browser can show the page. A copy for viewing: it can be deleted and made again at any time, and nothing is ever read back from it into a page file |
+| Notebook | A document with no document file: every page is the tablet's own page |
+| `.rmdoc` | One document packed for download or upload: its page files, its document file if it has one, and its details (the `.metadata` and `.content` files). A download holds exact copies; on upload the server sets three keys of `.metadata` (`docs/protocol.md` section 7.5) |
+| Display copy | A PDF of one page, made by the server only so that a browser can show the page. Made from the page file and the document's details (the screen the notebook was written on); for a page with nothing written, an empty page. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
 | Built page | Same as display copy |
 | Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea, not built |
-| Build, render | To make a display copy from a page file. Both words mean the same |
+| Export | The whole document as one PDF. It is what Download PDF gives and what the viewer shows today. For a PDF with nothing written on it, the export is the document file itself, unchanged |
+| Build, render | To make a display copy, or the export, from the page files. Both words mean the same. (Not the same as "the build", below) |
+| The build (a version) | The version of the server that is running, shown in the navigation bar, as in "build 5052987" |
+| Text layer | The invisible text the viewer puts over a page's picture so that typed text can be selected and copied |
 | Cache | Anything the server or the browser stores so that it need not be made again: display copies, page lists, thumbnails. "Kept" means "in the cache" |
-| Page list | Each page's id and size, for one document |
-| Thumbnail | A small picture of page 1, for the library |
-| Background pass | The server making display copies after a sync, before anyone opens the document |
+| Last page read | The page the viewer remembers for each document and opens it at (#162). Stored by the server; not a cache, it cannot be made again |
+| Page list | For one document: each page's id and size (width and height in points), in the document's order |
+| Library thumbnail | A small picture of page 1, shown in the library |
+| Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
+| Background pass | The server making display copies without anyone asking: after a sync or a web upload, at start-up, and over the library already stored |
 | Built on open | A display copy made at the moment someone asks for the page |
-| Export | The whole document as one PDF, for Download PDF |
+| Queue | The pages waiting to be built by the background pass |
+| Worker | The part of the server that takes pages from the queue and builds them, one at a time |
 
 ## Where things are written down
 
