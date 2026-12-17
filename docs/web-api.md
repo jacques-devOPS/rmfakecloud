@@ -73,6 +73,8 @@ Every route below except `login`, `logout` and `register` needs the web token. *
 | `GET /ui/api/documents/:docid` | query `type`: `pdf` (default) or `rmdoc` | `200`, the file as `application/octet-stream` (3.2); `500` |
 | `GET /ui/api/documents/:docid/metadata` | — | `200` with the JSON string `"TODO"` (**(this server)** not implemented) |
 | `GET /ui/api/documents/:docid/position` | — | `200 {"page": n}`: the web viewer's last page in the document, `0` when none is kept (3.6); `500` |
+| `GET /ui/api/documents/:docid/pages` | — | `200 {"byPage", "pages"?}`: whether the viewer may ask for the document's pages one at a time, and if so its page list (3.7); `404 {"error"}` unknown document; `500 {"error"}` |
+| `GET /ui/api/documents/:docid/pages/:pageid` | query `v`: the page's version, required | `200`, the display copy of that page as `application/pdf` (3.7); `400` no `v`; `404` unknown document or page, or a document not shown page by page; `409` the page has changed; `422` the page cannot be read; `500`; each error with `{"error"}` |
 | `PUT /ui/api/documents/:docid/position` | `{"page": n}`, n ≥ 1 | `200`, no body; `400 {"error"}` for a page under 1 or a body that does not parse; `500` (3.6) |
 | `POST /ui/api/documents/upload` | multipart form (3.3) | `200` with the created items |
 | `POST /ui/api/folders` | `{"name", "parentId"}` | `200` with the created folder (3.4) |
@@ -139,6 +141,34 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 ### 3.6 Viewer position
 
 **(this server)** The web viewer's last page per document and per user (#162), kept in `.viewer.json` in the user's data folder (`docs/protocol.md` section 13), outside the library: reading or saving a position changes no document, makes no new root and does not tell the tablet to sync. The document id is not checked against the library. At most 500 documents are kept; past that, the ones changed longest ago are dropped. After a delete for good or an empty trash from the web (3.5), positions of documents no longer in the library or its trash are dropped. The tablet's own position (`lastOpenedPage`, `cPages.lastOpened`) is separate and not read. **[code]** `position_handlers.go`, `internal/storage/fs/viewerpositions.go`
+
+### 3.7 Page list and display copies
+
+**(this server)** Design DC, step DC1 (`docs/rebuild-plan.md`); the words are in `docs/START-HERE.md`, "Words". Two routes that let the viewer ask for a notebook's pages one at a time, in place of the export (3.2). In DC1 no viewer uses them yet, and nothing is kept: each request reads the page files and builds its answer. **[code]** `page_handlers.go`, `internal/storage/fs/pages.go`, `internal/storage/models/pages.go`
+
+**Page list**, `GET /ui/api/documents/:docid/pages`:
+
+```json
+{ "byPage": true,
+  "pages": [
+    { "id": "<page id>", "width": 447.29, "height": 648.38, "version": "9a41c0de52b7f310" },
+    { "id": "<page id>", "width": 447.29, "height": 596.39, "version": "e07c11a2948d6b05", "unreadable": true }
+  ] }
+```
+
+- `byPage` is `true` for a notebook (a document with no document file) of a sync 1.5 user. It is `false`, with no `pages`, for a PDF, an EPUB, a folder, and every document of a sync 1.0 user: for those the viewer keeps loading the export.
+- `pages`: one line per page, in reading order (the order of the document's `.content`, `docs/protocol.md` section 7.2). The number of lines is the page count.
+- `id`: the page's id, given by the tablet.
+- `width`, `height`: the page's size in points (1/72 inch), the same as that page of the export (`exporter.NotebookPageSize`). A firmware 3.x page grows with what is written beside or below the screen, so sizes differ from page to page; a page with nothing written, and a page that cannot be read, have the screen's size; a firmware 2.x page has one fixed size.
+- `version`: 16 hexadecimal characters; a fingerprint of the hash of the page file (none for a page with nothing written), the screen recorded in `.content`, and the drawing version (`models.DrawingVersion`, raised by hand in any change that makes pages look different). Two pages with the same version look the same. It is worked out at each request, not stored.
+- `unreadable` (only when `true`): the page file could not be read; asking for the page answers `422`.
+- `Cache-Control: no-store`.
+
+**Display copy**, `GET /ui/api/documents/:docid/pages/:pageid` with the query `v=<version>`: a PDF of that page alone, made by the code that makes the export; for a readable page it has the size and the drawing of that page of the export.
+
+- `200`, `application/pdf`, `Cache-Control: private, max-age=31536000, immutable`: a successful answer at one address is always the same picture, so a browser may keep it.
+- `400`: `v` is missing. `404`: unknown document, unknown page id, or a document with `byPage` false. `409`: `v` is not the page's version now (the tablet wrote on the page since the list was sent): ask for the page list again. `422`: the page file cannot be read (damaged, an unknown format, larger than 50 MB, or reading took longer than 10 s); never answered with an empty page, unlike the export, which draws such a page empty. `500`: anything else.
+- Every error answer is `{"error": "<reason>"}` with `Cache-Control: no-store`.
 
 ## 4. Connecting a tablet
 

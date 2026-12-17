@@ -41,7 +41,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 5 | V1–V4 Viewer | Depends on S1 |
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
-| 8 | DC1–DC4 Display copies, each page on its own | Design waiting for approval; found while measuring slow loading (#192) |
+| 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), step 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
 
 
 ---
@@ -320,7 +320,7 @@ Rules:
 
 ## DC — Display copies, page by page (#192)
 
-**A design waiting for the maintainer's approval. Nothing here is built.** It answers
+**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1.** It answers
 issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
 words (in ***bold italics*** where they first matter) each have a line in
 `docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,

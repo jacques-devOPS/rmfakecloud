@@ -281,6 +281,17 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - Server-made files: `.metadata` from `createMetadataFile`, `.content` from `createContent` (`internal/storage/fs/documentcreator.go`); `.rmdoc` in `ExportRmDoc` / `createFromRmDoc` (`blobstore.go`). On import, `createFromRmDoc` writes the upload's folder into the stored `.metadata` bytes through `setMetadataKeys`, which keeps the archive's other keys (#130; tests `rmdoc_import_test.go`).
 - In the browser, PDFs are drawn with react-pdf (`ui/src/pages/Documents/File.jsx`); worker `ui/public/pdf.worker.js`.
 
+
+### One page at a time (design DC, step DC1)
+
+- Words: `docs/START-HERE.md`, "Words". Design: `docs/rebuild-plan.md`, DC. Answers: `docs/web-api.md` section 3.7.
+- `internal/storage/models/pages.go`: `DocPageList` (the page list of a notebook) and `DocPageCopy` (the display copy of one page). Both read the document's `.content` and page files through `openNotebook`; a document with a document file, or a folder, gives `ErrNotByPage`. A page's version is `notebook.version`: a fingerprint of the page file's hash, the screen and `DrawingVersion`. **Raise `DrawingVersion` in any change that makes a page look different.** A page file that cannot be read gives `PageUnreadableError` for its display copy and a marked line in the list.
+- A display copy is `exporter.RenderRmapi` on an archive holding that one page, so a page looks the same in the export and on its own. The size of a notebook page is `exporter.NotebookPageSize` (`exporter/pagesize.go`), used by the export (`pdf.go`) and by the page list.
+- `internal/storage/fs/pages.go`: `PageList`, `PageCopy` look the document up in the user's library (`storage.ErrNotFound` when it is not there). Sync 1.5 only.
+- `internal/ui/page_handlers.go`: `getPageList`, `getPageCopy`. The page source is the sync 1.5 storage, reached through `backend15.blobHandler` when it has these two methods; a sync 1.0 user gets `byPage: false`. No interface of `ui.go` is changed.
+- Nothing is kept yet (DC3), nothing is made ahead (DC4), and the viewer does not use the routes yet (DC2).
+- Tests: `models/pages_test.go` (each page's display copy against that page of the export; a page with nothing written; a page that cannot be read; unknown page; changed version; what the version depends on; PDFs and folders), `fs/pages_test.go` (through an uploaded notebook), `ui/page_handlers_test.go` (each answer and its `Cache-Control`).
+
 ## Handwriting recognition (Convert to text)
 
 - Tablet: `POST /convert/v1/handwriting` (and `/api/v1/page`) → `handleHwr` (`internal/app/handlers.go`) → `hwr.HWRClient.SendRequest` (`internal/hwr/client.go`). The body is forwarded unchanged; the reply is JIIX.
