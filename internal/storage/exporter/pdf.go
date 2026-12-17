@@ -9,7 +9,6 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/sirupsen/logrus"
 	"github.com/unidoc/unipdf/v3/contentstream"
-	"github.com/unidoc/unipdf/v3/core"
 	"github.com/unidoc/unipdf/v3/creator"
 	pdf "github.com/unidoc/unipdf/v3/model"
 )
@@ -26,6 +25,7 @@ type PdfGenerator struct {
 	pdfReader *pdf.PdfReader
 	template  bool
 	fonts     textFonts
+	workers   *pageWorkers
 }
 
 type PdfGeneratorOptions struct {
@@ -68,6 +68,22 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 	if dev.DPI == 0 {
 		dev = rmformat.DeviceRM2
 	}
+	// each page is prepared here, in order, and finished by the workers (parallel.go)
+	p.workers = newPageWorkers()
+	defer p.workers.stop() // also when preparing a page panics: no worker is left behind
+	err = p.preparePages(c, zip, dev)
+	if werr := p.workers.wait(); err == nil {
+		err = werr
+	}
+	if err != nil {
+		return err
+	}
+
+	p.fonts.subset()
+	return c.Write(output)
+}
+
+func (p *PdfGenerator) preparePages(c *creator.Creator, zip *MyArchive, dev rmformat.Device) error {
 	for i := range zip.Pages {
 		rp := zip.page(i)
 		hasContent := !rp.Empty()
@@ -121,18 +137,13 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		}
 		d.cc.Add_Q()
 
-		drawingOperations := d.cc.Operations().String()
 		pageContentStreams, err := page.GetAllContentStreams()
 		if err != nil {
 			return err
 		}
-		//hack: wrap the page content in a context to prevent transformation matrix misalignment
-		wrapper := []string{"q", pageContentStreams, "Q", drawingOperations}
-		page.SetContentStreams(wrapper, core.NewFlateEncoder())
+		p.workers.add(pageJob{page: page, background: pageContentStreams, drawing: d.cc.Operations()})
 	}
-
-	p.fonts.subset()
-	return c.Write(output)
+	return nil
 }
 
 func (p *PdfGenerator) initBackgroundPages(r io.ReadSeeker) error {
@@ -176,6 +187,7 @@ func (p *PdfGenerator) addBackgroundPage(c *creator.Creator, pageNum int) (*pdf.
 		if err != nil {
 			return nil, err
 		}
+		p.workers.settle(tmpPage) // the same page again: read once the first is finished
 		mbox, err := tmpPage.GetMediaBox()
 		if err != nil {
 			return nil, err

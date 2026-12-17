@@ -36,6 +36,8 @@ jobs:
         run: go build -ldflags "-X main.version=$VERSION" -o rmfakecloud ./cmd/rmfakecloud
       - name: Go test
         run: go test ./...
+      - name: Export finishes pages in parallel without a data race
+        run: go test -race ./internal/storage/exporter ./internal/storage/models
       - name: Page decoders use no unsafe or C code
         run: "! grep -rlE '\"unsafe\"|import \"C\"' internal/rmformat internal/rmscene"
       - name: Fuzz page decoding
