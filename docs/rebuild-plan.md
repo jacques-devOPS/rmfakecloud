@@ -41,6 +41,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 5 | V1–V4 Viewer | Depends on S1 |
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
+| 8 | DC1–DC4 Display copies, each page on its own | Design waiting for approval; found while measuring slow loading (#192) |
 
 
 ---
@@ -316,6 +317,389 @@ Rules:
   page-1 export and sends the JPEG to the server, which keeps one per document (keyed on
   its pages) for every device; removed on permanent deletion.
 - **Tests:** Go: store, key, delete; browser: second device draws nothing.
+
+## DC — Display copies, page by page (#192)
+
+**A design waiting for the maintainer's approval. Nothing here is built.** It answers
+issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
+words (in ***bold italics*** where they first matter) each have a line in
+`docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,
+environment variable) do not. That section is added by pull request #196 (the project's
+words), which is to be merged before this one. Exact answer formats, field names and
+file names are not fixed here: each step's pull request fixes its own and writes them in
+`docs/web-api.md`.
+
+### In plain words
+
+- **Today.** Someone opens a notebook in the web viewer. The server compiles a large
+  PDF holding all the pages of the relevant notebook (the ***export***), and sends all of
+  it to the browser. Only when the whole PDF has arrived can the browser show a page. A notebook of
+  36 handwritten pages takes over two seconds and 8 MB, to show one page.
+- **With this design.** The browser asks two kinds of questions instead:
+  1. "Which pages does this notebook have?" The server answers with the ***page list***.
+  2. "Send me this page." The server answers with that page alone, as its own small PDF
+     (a ***display copy***). The browser asks this for each page it shows, and for the
+     pages just before and after, so that a page turn is ready: in the One page view
+     that is 3 requests (the page, the one before, the one after), in the Two pages view
+     6, in Continuous a few.
+- **The page list** is a short list with one line per page, in reading order. Each line
+  holds the page's id, its width and height, and its version. It is **not a table of
+  contents** (no titles, no chapters). It also gives the page count (the number of
+  lines), and the sizes let the browser lay the view out before any page has arrived.
+  Example, a notebook of 3 pages:
+
+  | Page id | Width | Height | Version |
+  |---|---|---|---|
+  | `fd4c…` | 447 pt | 648 pt | `9a41…` |
+  | `0b7e…` | 447 pt | 956 pt | `e07c…` |
+  | `c21a…` | 482 pt | 688 pt | `51bd…` |
+
+  The sizes differ because a notebook page grows when the writer goes past the edge of
+  the screen. The ***version*** is a short name that changes whenever the page would look
+  different; a browser that already holds a page with that version need not ask again.
+- **Two more things come after.** The server keeps each display copy once it is made, so
+  the second open of a page needs no building, only sending (step DC3). And it makes display copies by
+  itself after the tablet has synced, so that in most cases even the first open finds
+  them ready (step DC4, the ***background pass***). A page asked for before the
+  background pass has reached it is made at that moment (***built on open***).
+
+### Measurements
+
+One real notebook: 36 pages, about 500,000 recorded pen positions. The build 5052987.
+Server and browser on the same machine. The browser was Chrome run by a test script,
+with a page area of 1911 × 900 pixels.
+
+| What was opened | Server starts answering after | Size sent | Page on screen after |
+|---|---|---|---|
+| The whole notebook, as today | 1.8 to 2.3 s | 8,045 kB | 2.3 to 2.6 s |
+| One page alone, built on open: a page of typed text | 0.04 s | 21 kB | 0.13 to 0.22 s |
+| One page alone, built on open: a page of heavy handwriting | 0.15 s | 508 kB | 0.39 to 0.42 s |
+| One page alone, built on open: the tallest page | 0.23 s | 700 kB | 0.60 s |
+| Any of those three pages, its display copy already kept | 0.003 s | 21 to 700 kB | 0.08 to 0.31 s |
+| The page list, worked out by reading all 36 page files | 0.40 s | 3.6 kB | not applicable |
+| The page list, already kept | 0.004 s | 3.6 kB | not applicable |
+
+- The "one page alone" rows come from a throwaway experiment, not from merged code: a
+  test address that built one page, and could keep the result on disk for the "already
+  kept" rows. It showed one page by itself: page turns, the Two pages view, Continuous and page
+  thumbnails were not tested.
+- The page list takes longer than one page the first time (0.40 s), because every page
+  file has to be read to learn its size. Until it is kept (DC3) or made ahead (DC4), the
+  first open of a notebook pays that once.
+- For comparison, when the whole export is already in the browser (today's flow), a page
+  of this notebook draws in 0.05 to 0.37 s. So the browser's drawing is not the slow
+  part; building and sending the whole export is.
+
+### Facts the design rests on
+
+Checked in the code on `rebuild`. The code places are for whoever builds the steps.
+
+1. **Each file of a document is stored on its own, under its hash.** A changed page has
+   another hash; an unchanged page keeps its hash. The tablet works the hash out and the
+   server does not check it. If a tablet ever sent changed content under an old hash, a
+   kept display copy of that page would show the old content; this design does not guard
+   against that. (Code: `StoreBlob` in `internal/storage/fs/blobstore.go`;
+   `internal/storage/models/archive.go`.)
+2. **How large a page is.** A page written by firmware 3.x grows with what is written
+   beside or below the screen: in the measured notebook, 31 different sizes in 36 pages,
+   heights from 596 to 2,447 pt. The size of such a page is known only after reading its
+   page file, and also depends on the screen recorded in the document's details. A page
+   written by firmware 2.x always has the screen's size. A page with nothing written has
+   no page file and has the screen's size. A PDF's page sizes come from the document
+   file. (Code: `internal/storage/exporter/pdf.go`; `Bounds` in
+   `internal/rmformat/format.go`; `internal/rmformat/content.go`.)
+3. **Every change to a library ends in one place in the code.** A tablet's sync and
+   every change from the web (upload, rename, move, delete) end with a root update, and
+   all root updates are stored by the same function. How many root updates one sync makes
+   is not known. (Code: `StoreBlob` with the name `root`; `updateTree`;
+   `docs/protocol.md`, "Gaps".)
+4. **A PDF with nothing written on it is sent as the document file, untouched.** (Code:
+   `PdfGenerator.Generate`.)
+5. **A page file that cannot be read is drawn as an empty page in the export**, with a
+   line in the server's log. There are two kinds: the file is damaged or in a format the
+   server does not know (it will fail every time), or reading it took longer than the
+   server's limit of 10 seconds per page (it may succeed on a quieter server). (Code: `archive.go`; `internal/rmformat/format.go`.)
+6. **The server never deletes a synced file.** Deleting a document for good, or emptying
+   the trash, takes it out of the library list only. The data folder therefore already
+   holds every earlier version of every page. (Code: `internal/storage/fs/library.go`;
+   `docs/protocol.md` section 4.3.)
+7. **Settings are read from environment variables only**, when the server starts. The
+   Admin page holds only the list of users. (Code: `internal/config`.)
+8. **Only sync 1.5 stores each page on its own.** Sync 1.0 keeps one packed file per
+   document and already keeps its export after the first open. (Code:
+   `internal/storage/fs/documents.go`.)
+
+### Decided by the maintainer (2026-12-17)
+
+- The server is a sync tool first. It never changes a page file or a document file, and
+  nothing is ever read back from a display copy into them.
+- Display copies hold the same coordinates, to the same number of decimals, as the export
+  does today. (A change that rounded them to make the PDF smaller, pull request #194,
+  was closed.)
+- Display copies are made soon after pages arrive on the server; waiting until someone
+  opens a page is only the fallback. (This holds once DC4 is built and while the setting
+  is on.) The background pass must not overwhelm the server.
+- Keeping display copies is an option, and the option says that it takes space.
+
+### What the user sees when all four steps are built
+
+- **Opening a notebook** (sync 1.5): the page shows in a fraction of a second where
+  today it takes seconds (up to about one second in the worst case measured: a first
+  open before the background pass has reached a heavy notebook). This holds for the first page and for the last page read
+  (#162, keep the page after a reload). Expected from the measurements above; to be
+  measured in DC2, also on a phone.
+- **PDFs, EPUBs and all sync 1.0 documents** open as today.
+- **Download PDF and Download .rmdoc** are unchanged.
+- **Admin** gains, for the whole server (not per user):
+  - from DC3, a setting, **Keep display copies of pages** (on / off). Text under it:
+    "Pages open faster. The server then needs more disk space: for handwritten pages,
+    about as much as the page files already take (measured on one notebook)."
+  - from DC4, a status line. While the background pass has work:
+    `Background pass: 212 / 480 notebooks (3,140 / 7,900 pages). Display copies: 1.2 GB.`
+    When it has none, the first part reads `Background pass: up to date.` Pages that
+    could not be built are counted in a third part (`3 pages could not be built.`) and
+    do not hold "up to date" back. The numbers are for all users together. A notebook
+    counts as done when each of its written pages has a kept display copy or is counted
+    as "could not be built"; pages with nothing written are not counted. With the
+    setting off the line reads `Background pass: off.`; while the disk guard holds,
+    `Background pass: paused, the disk is nearly full.`
+
+### The steps (one pull request each, in this order)
+
+**DC1 — The server can send the page list of a notebook, and any single page of it.**
+
+- What a person gets: nothing changes on screen. Two new addresses exist for DC2 to use.
+- `GET /ui/api/documents/:docid/pages` answers with `byPage` and, when it is true, the
+  page list. `byPage` is true for a notebook of a sync 1.5 user. It is false for a PDF,
+  an EPUB and every document of a sync 1.0 user: those keep today's flow.
+- `GET /ui/api/documents/:docid/pages/:pageid?v=:version` answers with the display copy
+  of that page. The address carries the page's id (not its number in the notebook) and
+  its version, both taken from the page list.
+  - If a sync has changed the page since the list was sent, the version no longer
+    matches: the server answers "changed", and the viewer asks for the page list again.
+  - A successful answer at one address is always the same picture, so a browser may keep
+    a successful answer for as long as it likes. "Changed", "not found" and errors must
+    not be kept by a browser.
+- The version of a page is worked out, not stored: a short fingerprint of three things,
+  the hash of its page file, the screen, and the ***drawing version*** (a number in the
+  code, raised by hand whenever a change makes pages look different). For a page with
+  nothing written: of the screen and the drawing version. Nothing else changes how a
+  page is drawn today; if that ever changes (for example page templates drawn behind
+  the handwriting), the new thing joins the version. Two pages with the same version
+  look the same.
+- In the page list, a page whose file cannot be read has the screen's size and is marked
+  as unreadable; the list itself still succeeds.
+- A display copy is made by the same code that makes the export, given one page. For a
+  page whose file can be read, it looks the same as that page of the export.
+- A page whose file cannot be read: the address answers with an error and the reason. It
+  never answers with an empty page. (The export keeps drawing such a page empty, fact 5;
+  that difference is intended: a single page can say "failed", a PDF compiled from all the pages cannot.)
+- An unknown page id: "not found".
+- Nothing is kept yet: each request builds its answer.
+- Files: new files in `internal/storage/fs` and `internal/ui`; two lines in
+  `internal/ui/routes.go`; `docs/web-api.md`; `docs/architecture.md`.
+- Tests (Go): for each readable page of a notebook, the display copy has the same page
+  size and the same drawing commands as that page of the export; the page list has the
+  export's page sizes; a page with nothing written; an unknown page id; a version that
+  no longer matches; a page that cannot be read; `byPage` false for a PDF and for a
+  sync 1.0 document.
+
+**DC2 — For notebooks, the viewer asks only for the pages it shows.**
+
+- What a person gets: a notebook opens quickly in every view.
+- The viewer asks for the page list. If `byPage` is false it works as today. If true:
+  - It asks for the last page read as it does today
+    (`GET /ui/api/documents/:docid/position`), at the same time as the page list, and
+    lays the view out from the page list.
+  - It asks for the pages on screen: one in One page, two in Two pages (both at the same
+    time), and in Continuous the pages inside the visible area plus one visible-area
+    height above and below (as today's viewer already draws).
+  - It asks ahead for the pages a page turn would show: in One page, the page before and
+    the page after; in Two pages, the pair before and the pair after (pairs are formed as
+    today: pages 1–2, 3–4, and so on). Pages asked ahead are ordinary page requests.
+  - Page thumbnails use the same display copies, drawn small: each thumbnail in view
+    asks for its page, unless the browser already holds it.
+  - A page that answers with an error shows "This page could not be shown" in its place;
+    the other pages are not affected.
+- The largest-page fit (#169: in Two pages and Continuous the zoom fits the widest and
+  tallest page) is worked out from the page list, instead of asking every page.
+- Selecting and copying text (#159) and Select all (#184) keep working exactly as today,
+  including across the pages on screen in Continuous. The existing browser tests for it
+  (`textselect.spec.js`) must pass without being changed. This is expected to hold
+  because the browser selects text across the whole page area, whichever PDF each page
+  came from; if the tests do not pass, this step is not merged and the design comes back.
+- Removed: for notebooks of sync 1.5 users, loading the whole export in the viewer.
+- Files: `ui/src/pages/Documents/File.jsx`, `PageView.jsx`; `docs/architecture.md`.
+- Tests (browser, desktop and phone sizes): a notebook with pages of different sizes in
+  each view and each fit; going to a page by typing its number; opening at the last page
+  read; page thumbnails; text selection; a page that answers with an error; that only
+  the pages listed above are asked for. The test also writes the time from the click to
+  the first page into its report, so the gain is on record.
+
+**DC3 — The server keeps display copies.**
+
+- What a person gets: a page opened once opens almost at once from then on, on every
+  device; and the setting in Admin.
+- What is kept, in the user's folder: one file per display copy, and one small file per
+  page holding its size (the page list is put together from these; a size file is a few
+  bytes). Each is stored under the page's version alone, so two pages that look the same
+  share one copy. So a page whose page file changed, a notebook moved to another
+  screen, and a server upgrade that draws differently each lead to a new copy; the old
+  one is no longer used.
+- A page with nothing written is not kept: making it takes almost no time.
+- A page that could not be built is never kept. If its file is damaged or in an unknown
+  format, its version is written, with the reason, to a small list in the user's folder.
+  While it is on that list the server answers with the stored error without trying
+  again, so a bad page is not rebuilt at every open. A new version (the page changed, or
+  an upgrade raised the drawing version) is tried afresh. A page that failed only
+  because reading took longer than the time limit is **not** put on the list: it is
+  tried again the next time it is asked for or the background pass runs. This list is
+  the one thing that exists whether the setting is on or off; the removal below also
+  drops its entries that belong to no page any more.
+- A page is never built twice at the same time: a second request for a page that is
+  being built waits for the first and receives its result.
+- Files are written under a temporary name and then renamed, so a half-written file is
+  never read.
+- **The setting "Keep display copies of pages".** On: as described above. Off: no display
+  copy and no size is kept, every page and every page list is built on open, and those
+  already kept are deleted for all users, in the background after the setting is saved,
+  so the disk space comes back. Proposed default: on.
+- **Removing copies that are no longer used.** At start-up, and once every 24 hours, the
+  server deletes the kept display copies and sizes whose version belongs to no page of
+  any document in that user's library. A document in the trash is still in the library,
+  so its copies stay until it is deleted for good. A copy stored less than an hour ago
+  is never removed, so a page that arrived a moment before is safe. This deletes display copies only; it
+  never deletes a synced file. It is the first code in this server that deletes files
+  because nothing uses them, so its tests are listed one by one below.
+- **The disk guard** (always on, no setting of its own): while less than 10 % of the disk
+  that holds the data folder is free, no new display copy is kept (sizes, a few bytes
+  each, still are). The free space is read before each copy is stored. Copies already
+  kept stay and are used; a page without a kept copy is built on open. The disk guard
+  only stops display copies from filling the disk; it cannot promise that a sync never
+  runs out of space. On a system where the
+  server cannot read the free space, the disk guard does nothing, and the server's log
+  says so once.
+- Files: new files in `internal/storage/fs`; in `internal/ui`, two addresses to read and
+  to save the setting, described in `docs/web-api.md`; the setting in
+  `ui/src/pages/Admin`.
+- Tests (Go): a copy is stored and used again; a changed page file, another screen and a
+  raised drawing version each give a new copy; a failed page is not kept and not built
+  again, then is built again under a new version; two requests at once lead to one
+  build; removal deletes a copy no page uses, keeps a copy used by a document in the
+  trash, and never touches a synced file; the disk guard, with the free-space reading
+  replaced by the test; turning the setting off deletes the copies. Test (browser): the
+  setting in Admin.
+
+**DC4 — The background pass: display copies are made ahead.**
+
+- What a person gets: a notebook synced from the tablet opens quickly the first time
+  too; and the status line in Admin.
+- **When it starts:** for each user, 5 seconds after that user's root update, counted
+  again from each further root update of that user, so the several root updates of one
+  sync start it once. A root update that comes during a run is handled the same way
+  when its 5 seconds are over. Also at start-up
+  and when the setting is turned on, which is how the notebooks already stored are
+  covered and how work lost in a restart is picked up. One "run" lasts until the queue is empty.
+- **What a run does:** for every sync 1.5 user, it compares the versions of the pages in
+  the library with the versions kept, and puts in the queue the pages that should have a
+  kept copy and have none. Pages with nothing written (never kept) and pages on the
+  list of failed pages are left out. One worker for the whole server builds them one page at a time.
+- **Order of the queue:**
+  1. The sizes of every page of every notebook. This reads each page file once (about a
+     hundredth of a second per page in the measurements) and makes every page list ready.
+  2. The display copy of page 1 of every notebook.
+  3. All remaining display copies.
+  Within each of the three, notebooks go by the date they were last changed, the most
+  recent first, and the worker takes one notebook from each user in turn, so one user's
+  large library does not hold up the others.
+- **A reader always comes first.** A page that the viewer asks for (shown or asked
+  ahead) is not put in the queue: it is built by the request itself, at once. The worker
+  does not stop for it; both run side by side. The one case where a reader waits is
+  when the worker is building that very page: the request then waits for it (a fraction
+  of a second) instead of building it twice. The rest of that notebook then moves to the
+  very front of the queue, ahead of all three parts of the order above.
+- **A tablet always comes first.** While the server is answering a tablet's sync request,
+  the worker starts no new page (the page in hand, a fraction of a second, is finished).
+  A sync never waits for the background pass and never fails because of it. So that
+  many tablets syncing without a break cannot stop the pass for good, the worker waits
+  at most 2 seconds at a time and then builds one page before waiting again.
+- A page that cannot be built is put on the list of DC3 and skipped.
+- The background pass runs only while "Keep display copies of pages" is on, and stops
+  while the disk guard is holding. While stopped by the disk guard it looks at the free
+  space again every 10 minutes and goes on when there is room.
+- The removal of DC3 also runs at the end of each run.
+- Where it attaches to the existing code: one call in the function that stores the root
+  (fact 3), and one counter where tablet requests enter the server
+  (`internal/app/routes.go`). Apart from the address lines each step adds to
+  `internal/ui/routes.go`, and the viewer's files in DC2, these two are the only changes
+  to upstream files.
+- Files: new files in `internal/storage/fs` and `internal/ui` (an address for the status
+  line, described in `docs/web-api.md`); the status line in `ui/src/pages/Admin`.
+- Tests (Go): the order of the queue; several root updates start one run; no new page
+  starts during a tablet's request; a failing page; a restart; two users in turn; a page
+  opened during a run is answered without waiting for the queue. Test (browser): the
+  status line.
+
+### Later, each needing its own design
+
+- **PDFs with handwriting.** Idea: per page, a handwriting layer drawn over the page
+  taken from the document file, so that the document file is not copied into the cache.
+  Not tested.
+- **Library thumbnails** (plan step T1, where the browser draws page 1 and gives the
+  picture to the server): the display copy of page 1 could be what the browser draws
+  from.
+- More than one worker; a limit, in GB, on the space display copies may use.
+
+### Estimated cost of the background pass
+
+The background pass has never run; these are estimates. Building single pages of the
+measured notebook took 10 ms for the lightest page, 55 ms for a median page and 205 ms
+for the slowest (inside the server, without sending). At the median, that is about one
+minute per 1,000 pages on one processor core. Memory is expected to be that of one page
+at a time; not measured.
+
+### To approve or change
+
+1. The four steps and their order; notebooks of sync 1.5 users first, PDFs with
+   handwriting later.
+2. **Where the setting is saved.** It would be the first setting that can be changed
+   while the server runs. Proposed: a small file in the data folder, written when the
+   setting is changed in Admin. An environment variable gives the value only as long as
+   that file does not exist.
+3. The setting's text; its default (proposed: on); that turning it off deletes the kept
+   display copies.
+4. The disk guard at 10 % free, in place of a limit in GB.
+5. The background pass: one worker for the whole server, the order of the queue, and
+   that it starts 5 seconds after a root update.
+6. **A page that cannot be built** is not tried again until it changes or the server is
+   upgraded, unless it failed only by running out of time, in which case it is tried
+   again. In the viewer it shows "This page could not be shown"; in Download PDF it stays
+   an empty page, as today.
+7. **The worker gives way to tablets, but not for ever:** it waits at most 2 seconds at a
+   time, then builds one page.
+8. Unused display copies are removed at start-up, every 24 hours and after each run of
+   the background pass; never one stored less than an hour ago.
+
+### Open points
+
+- **Disk space.** "About as much as the page files already take" comes from one notebook
+  (about 8 MB of display copies for about 8 MB of page files). Other pens and typed text
+  are not measured. The server also holds every earlier version of every page
+  (fact 6), and display copies exist for the current pages only; so on a server that has
+  been syncing for a long time, the display copies are a small part of the data folder.
+- **Page thumbnails of heavy pages.** A thumbnail uses the full display copy, up to
+  700 kB for the heaviest page measured. Whether that is acceptable for a long notebook
+  with thumbnails open is to be measured in DC2.
+- **The tablet may record a page's size itself**, in a part of the page file that the
+  server skips today ("scene info", `docs/protocol.md` section 7.3). If so, page sizes
+  could be read faster. A guess, to check on real files.
+- **Reading a user's library list from the background pass.** The function that reads it
+  also rewrites a small file each time, and nothing stops two readers from doing so at
+  once. Today only requests do; the background pass would be one more. To settle in DC4.
+- **Pull request #195** (the export's pages are compressed several at a time): still
+  useful for Download PDF. It has nothing to do with the background pass.
+- **Not measured:** a phone, a slow connection, page turns, the Two pages view,
+  Continuous, a large library, PDFs with handwriting.
 
 ## Not rebuilt
 
