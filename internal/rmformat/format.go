@@ -245,6 +245,10 @@ func withVersion(data []byte, v int) []byte {
 	return out
 }
 
+// ErrTimeout: reading a page file took longer than decodeTimeout. Unlike a damaged file,
+// the same file may be read in time on a quieter server.
+var ErrTimeout = errors.New("decode timed out")
+
 // attempt runs one decoder; a panic or a timeout is an error.
 func attempt(d Decoder, data []byte, o Options) (*Page, error) {
 	type result struct {
@@ -265,6 +269,6 @@ func attempt(d Decoder, data []byte, o Options) (*Page, error) {
 	case r := <-ch:
 		return r.p, r.err
 	case <-time.After(decodeTimeout):
-		return nil, errors.New("decode timed out")
+		return nil, ErrTimeout
 	}
 }

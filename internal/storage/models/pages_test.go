@@ -1,5 +1,8 @@
 package models
 
+// Sync 1.5 documents read through the doorway (PageSource) by the display code: each
+// page on its own against the export of the same document.
+
 import (
 	"errors"
 	"fmt"
@@ -8,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/display"
 )
 
 // the bytes of a page file in a format no decoder knows
@@ -49,10 +53,18 @@ func near(a, b float64) bool { return math.Abs(a-b) < 0.01 }
 // each readable page's display copy has the page size and the drawing commands of that
 // page of the export, and the page list has the export's page sizes
 func TestPageCopyIsThatPageOfTheExport(t *testing.T) {
-	names := []string{"ballpoint_all_colours.rm", "", "marker_and_brush.rm", "Bold_Heading_Bullet_Normal.rm", "highlighter_all_colours.rm", "test_v5.rm", "Normal_AB.rm"}
-	d, st, ids := testNotebook(t, "", names...)
+	// on the first tablets' screen, and on the Paper Pro's (typed text is sized from the
+	// screen's sharpness: the page reader must be given the same screen as the export's)
+	for _, content := range []string{"", `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[PAGES]}}`} {
+		pageCopyIsThatPageOfTheExport(t, content)
+	}
+}
+
+func pageCopyIsThatPageOfTheExport(t *testing.T, content string) {
+	names := []string{"ballpoint_all_colours.rm", "", "marker_and_brush.rm", "Bold_Heading_Bullet_Normal.rm", "highlighter_all_colours.rm", "test_v5.rm", "Normal_AB.rm", "Accents_plain.rm"}
+	d, st, ids := testNotebook(t, content, names...)
 	whole := pages(t, export(t, d, st))
-	list, err := DocPageList(d, st)
+	list, err := display.PageList(NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +83,7 @@ func TestPageCopyIsThatPageOfTheExport(t *testing.T) {
 		if !near(e.Width, box.Urx-box.Llx) || !near(e.Height, box.Ury-box.Lly) {
 			t.Errorf("page %d: the list says %.2f x %.2f, the export %.2f x %.2f", i, e.Width, e.Height, box.Urx-box.Llx, box.Ury-box.Lly)
 		}
-		b, err := DocPageCopy(d, st, e.ID, e.Version)
+		b, err := display.PageCopy(NewPageSource(d, st), e.ID, e.Version)
 		if err != nil {
 			t.Fatalf("page %d: %v", i, err)
 		}
@@ -98,7 +110,7 @@ func TestPageCopyIsThatPageOfTheExport(t *testing.T) {
 // a page with nothing written: no page file, the screen's size, an empty page
 func TestPageWithNothingWritten(t *testing.T) {
 	d, st, ids := testNotebook(t, `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[PAGES]}}`, "")
-	list, err := DocPageList(d, st)
+	list, err := display.PageList(NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +118,7 @@ func TestPageWithNothingWritten(t *testing.T) {
 	if e := list[0]; !near(e.Width, 1620*72/229.0) || !near(e.Height, 2160*72/229.0) || e.Unreadable {
 		t.Fatalf("got %+v", e)
 	}
-	b, err := DocPageCopy(d, st, ids[0], list[0].Version)
+	b, err := display.PageCopy(NewPageSource(d, st), ids[0], list[0].Version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +132,7 @@ func TestPageWithNothingWritten(t *testing.T) {
 // display copy is an error, never an empty page
 func TestPageThatCannotBeRead(t *testing.T) {
 	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm", "unreadable")
-	list, err := DocPageList(d, st)
+	list, err := display.PageList(NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,22 +142,22 @@ func TestPageThatCannotBeRead(t *testing.T) {
 	if e := list[1]; !near(e.Width, 1404*72/226.0) || !near(e.Height, 1872*72/226.0) {
 		t.Errorf("unreadable page: %.2f x %.2f, want the screen's size", e.Width, e.Height)
 	}
-	var unreadable *PageUnreadableError
-	if _, err := DocPageCopy(d, st, ids[1], list[1].Version); !errors.As(err, &unreadable) {
+	var unreadable *display.PageUnreadableError
+	if _, err := display.PageCopy(NewPageSource(d, st), ids[1], list[1].Version); !errors.As(err, &unreadable) {
 		t.Fatalf("got %v, want a PageUnreadableError", err)
 	}
-	if _, err := DocPageCopy(d, st, ids[0], list[0].Version); err != nil {
+	if _, err := display.PageCopy(NewPageSource(d, st), ids[0], list[0].Version); err != nil {
 		t.Errorf("the readable page beside it: %v", err)
 	}
 }
 
 func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm")
-	list, _ := DocPageList(d, st)
-	if _, err := DocPageCopy(d, st, "nope", list[0].Version); !errors.Is(err, ErrPageNotFound) {
+	list, _ := display.PageList(NewPageSource(d, st))
+	if _, err := display.PageCopy(NewPageSource(d, st), "nope", list[0].Version); !errors.Is(err, display.ErrPageNotFound) {
 		t.Errorf("unknown page id: %v", err)
 	}
-	if _, err := DocPageCopy(d, st, ids[0], "0000000000000000"); !errors.Is(err, ErrPageChanged) {
+	if _, err := display.PageCopy(NewPageSource(d, st), ids[0], "0000000000000000"); !errors.Is(err, display.ErrPageChanged) {
 		t.Errorf("a version that never was: %v", err)
 	}
 	// the tablet writes on the page again: another hash, another version; the old
@@ -158,14 +170,14 @@ func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 			f.EntryName = "doc/p0.rm"
 		}
 	}
-	list2, err := DocPageList(d2, st2)
+	list2, err := display.PageList(NewPageSource(d2, st2))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if list2[0].Version == old {
 		t.Fatal("a changed page file kept its version")
 	}
-	if _, err := DocPageCopy(d2, st2, ids[0], old); !errors.Is(err, ErrPageChanged) {
+	if _, err := display.PageCopy(NewPageSource(d2, st2), ids[0], old); !errors.Is(err, display.ErrPageChanged) {
 		t.Errorf("the old version of a changed page: %v", err)
 	}
 }
@@ -174,8 +186,8 @@ func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 // nothing else: the same page asked twice has the same version
 func TestPageVersion(t *testing.T) {
 	d, st, _ := testNotebook(t, "", "ballpoint_all_colours.rm", "ballpoint_all_colours.rm", "marker_and_brush.rm", "", "")
-	a, _ := DocPageList(d, st)
-	b, _ := DocPageList(d, st)
+	a, _ := display.PageList(NewPageSource(d, st))
+	b, _ := display.PageList(NewPageSource(d, st))
 	for i := range a {
 		if a[i].Version != b[i].Version {
 			t.Errorf("page %d: the version changed between two calls", i)
@@ -189,7 +201,7 @@ func TestPageVersion(t *testing.T) {
 	}
 	// another screen: every version changes
 	d2, st2, _ := testNotebook(t, `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[PAGES]}}`, "ballpoint_all_colours.rm", "ballpoint_all_colours.rm", "marker_and_brush.rm", "", "")
-	c, _ := DocPageList(d2, st2)
+	c, _ := display.PageList(NewPageSource(d2, st2))
 	for i := range a {
 		if a[i].Version == c[i].Version {
 			t.Errorf("page %d: the same version on another screen", i)
@@ -204,15 +216,41 @@ func TestPagesOnlyForNotebooks(t *testing.T) {
 		"doc.pdf":     backgroundPdf(t, 1),
 	})
 	d.MetadataFile.CollectionType = common.DocumentType
-	if _, err := DocPageList(d, st); !errors.Is(err, ErrNotByPage) {
+	if _, err := display.PageList(NewPageSource(d, st)); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a PDF: %v", err)
 	}
-	if _, err := DocPageCopy(d, st, "a", "x"); !errors.Is(err, ErrNotByPage) {
+	if _, err := display.PageCopy(NewPageSource(d, st), "a", "x"); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page of a PDF: %v", err)
 	}
 	folder, fst := doc(map[string][]byte{})
 	folder.MetadataFile.CollectionType = common.CollectionType
-	if _, err := DocPageList(folder, fst); !errors.Is(err, ErrNotByPage) {
+	if _, err := display.PageList(NewPageSource(folder, fst)); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a folder: %v", err)
+	}
+}
+
+// a page file that the document lists but the storage does not hold: marked in the
+// list, and its display copy is "not loaded" (the server's fault), never an empty page
+func TestPageFileMissingFromStorage(t *testing.T) {
+	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm", "marker_and_brush.rm")
+	delete(st, "p1.rm")
+	list, err := display.PageList(NewPageSource(d, st))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list[0].Unreadable || !list[1].Unreadable {
+		t.Fatalf("got %+v", list)
+	}
+	if _, err := display.PageCopy(NewPageSource(d, st), ids[1], list[1].Version); !errors.Is(err, display.ErrPageNotLoaded) {
+		t.Errorf("got %v, want ErrPageNotLoaded", err)
+	}
+}
+
+// a notebook whose page order is empty: an empty page list, not an error
+func TestNotebookWithoutAPage(t *testing.T) {
+	d, st, _ := testNotebook(t, "")
+	list, err := display.PageList(NewPageSource(d, st))
+	if err != nil || list == nil || len(list) != 0 {
+		t.Fatalf("got %+v, %v; want an empty list", list, err)
 	}
 }

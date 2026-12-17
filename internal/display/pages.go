@@ -1,8 +1,15 @@
-package models
-
-// One page of a notebook on its own (a display copy), and the page list (design DC,
-// step DC1, docs/rebuild-plan.md). Words: docs/START-HERE.md, "Words". Nothing is kept
-// here: each call reads the page files and builds its answer.
+// Package display makes what the web viewer shows from what the server stored: the page
+// list of a notebook and the display copy of one page (design DC, step DC1,
+// docs/rebuild-plan.md). Words: docs/START-HERE.md, "Words".
+//
+// Rule (docs/START-HERE.md, "Storing and display"): this package reads a document only
+// through storage.PageSource. It must not import the sync packages
+// (internal/storage/models, internal/storage/fs, internal/app), it never writes to what
+// was stored, and it does not know which way of syncing a user is on. A test
+// (imports_test.go) fails if it does.
+//
+// Nothing is kept here: each call reads the page files and builds its answer.
+package display
 
 import (
 	"bytes"
@@ -10,10 +17,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"path"
-	"strings"
 
-	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
@@ -32,10 +36,19 @@ var (
 	ErrPageNotFound = errors.New("no such page")
 	// ErrPageChanged: the page's version is not the one asked for.
 	ErrPageChanged = errors.New("the page has changed")
+	// ErrPageNotLoaded: the storing side could not give the page file, or the page could
+	// not be made into a PDF. The server's fault, not the page's.
+	ErrPageNotLoaded = errors.New("the page could not be loaded")
 )
 
-// PageUnreadableError: the page file could not be read.
-type PageUnreadableError struct{ Reason string }
+// PageUnreadableError: the page file itself cannot be shown: it is damaged, in a format
+// the server does not know, too large, or reading it took too long.
+type PageUnreadableError struct {
+	Reason string
+	// Retry: reading only ran out of time; the same file may be read on a quieter
+	// server. False: the file will fail every time.
+	Retry bool
+}
 
 func (e *PageUnreadableError) Error() string { return "the page could not be read: " + e.Reason }
 
@@ -52,77 +65,65 @@ type PageEntry struct {
 	Unreadable bool `json:"unreadable,omitempty"`
 }
 
-// notebook is what a document's pages are read from.
+// notebook is a document opened for display: its page order and screen, read through
+// the doorway.
 type notebook struct {
-	refs  []rmformat.PageRef
-	dev   rmformat.Device
-	files map[string]string // page id -> hash of its page file
-	rs    RemoteStorage
+	refs []rmformat.PageRef
+	dev  rmformat.Device
+	src  storage.PageSource
 }
 
 // openNotebook reads the document's details. A document with a document file (PDF, EPUB)
-// gives ErrNotByPage.
-func openNotebook(doc *HashDoc, rs RemoteStorage) (*notebook, error) {
-	if doc.MetadataFile.CollectionType != common.DocumentType {
-		return nil, ErrNotByPage // a folder
+// and a folder give ErrNotByPage.
+func openNotebook(src storage.PageSource) (*notebook, error) {
+	if !src.IsNotebook() {
+		return nil, ErrNotByPage
 	}
-	n := &notebook{files: map[string]string{}, rs: rs}
-	var content []byte
-	for _, f := range doc.Files {
-		ext := path.Ext(f.EntryName)
-		switch ext {
-		case storage.PdfFileExt, storage.EpubFileExt:
-			return nil, ErrNotByPage
-		case storage.ContentFileExt:
-			b, err := readBlob(rs, f.Hash)
-			if err != nil {
-				return nil, err
-			}
-			content = b
-		case storage.RmFileExt:
-			n.files[strings.TrimSuffix(path.Base(f.EntryName), ext)] = f.Hash
-		}
+	content, err := src.Details()
+	if err != nil {
+		return nil, err
 	}
 	refs, dev, err := rmformat.ParseContent(content)
 	if err != nil {
 		return nil, fmt.Errorf("the document's page order could not be read: %w", err)
 	}
-	n.refs, n.dev = refs, dev
-	return n, nil
+	return &notebook{refs: refs, dev: dev, src: src}, nil
 }
 
-// version is a fingerprint of what decides how the page looks: its page file (by its
-// hash; none for a page with nothing written), the screen, and the drawing version.
+// version is a fingerprint of what decides how the page looks: its page file (by the
+// fingerprint the storing side gives; none for a page with nothing written), the
+// screen, and the drawing version.
 func (n *notebook) version(pageID string) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%d\n%s\n%g %g %g\n", DrawingVersion, n.files[pageID], n.dev.Width, n.dev.Height, n.dev.DPI)
+	fmt.Fprintf(h, "%d\n%s\n%g %g %g\n", DrawingVersion, n.src.PageFingerprint(pageID), n.dev.Width, n.dev.Height, n.dev.DPI)
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // decode reads the page file; nil without error for a page with nothing written.
 func (n *notebook) decode(pageID string) (*rmformat.Page, error) {
-	hash, ok := n.files[pageID]
-	if !ok {
-		return nil, nil
-	}
-	data, err := readBlob(n.rs, hash)
+	data, found, err := n.src.PageFile(pageID)
 	if err != nil {
-		return nil, &PageUnreadableError{Reason: err.Error()}
+		return nil, fmt.Errorf("%w: %v", ErrPageNotLoaded, err)
+	}
+	if !found {
+		return nil, nil
 	}
 	if len(data) > rmformat.MaxPageSize {
 		return nil, &PageUnreadableError{Reason: "the page file is too large"}
 	}
 	p, err := rmformat.Decode(data, rmformat.Options{DPI: n.dev.DPI})
 	if err != nil {
-		return nil, &PageUnreadableError{Reason: err.Error()}
+		return nil, &PageUnreadableError{Reason: err.Error(), Retry: errors.Is(err, rmformat.ErrTimeout)}
 	}
 	return p, nil
 }
 
-// DocPageList gives the page list of a notebook: one line per page, in reading order.
-// A page whose file cannot be read is in the list, marked, with the screen's size.
-func DocPageList(doc *HashDoc, rs RemoteStorage) ([]PageEntry, error) {
-	n, err := openNotebook(doc, rs)
+// PageList gives the page list of a notebook: one line per page, in reading order.
+// A page that cannot be shown (its file cannot be read, or the storing side could not
+// give it) is in the list, marked, with the screen's size, so the other pages still
+// show.
+func PageList(src storage.PageSource) ([]PageEntry, error) {
+	n, err := openNotebook(src)
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +140,16 @@ func DocPageList(doc *HashDoc, rs RemoteStorage) ([]PageEntry, error) {
 	return list, nil
 }
 
-// DocPageCopy builds the display copy of one page: a PDF of that page alone, made by the
+// PageCopy builds the display copy of one page: a PDF of that page alone, made by the
 // code that makes the export. version is the page's version from the page list.
-func DocPageCopy(doc *HashDoc, rs RemoteStorage, pageID, version string) ([]byte, error) {
-	n, err := openNotebook(doc, rs)
+func PageCopy(src storage.PageSource, pageID, version string) (pdf []byte, err error) {
+	// a panic while drawing one page must not end the request without an answer
+	defer func() {
+		if r := recover(); r != nil {
+			pdf, err = nil, fmt.Errorf("%w: panic: %v", ErrPageNotLoaded, r)
+		}
+	}()
+	n, err := openNotebook(src)
 	if err != nil {
 		return nil, err
 	}
@@ -163,12 +170,12 @@ func DocPageCopy(doc *HashDoc, rs RemoteStorage, pageID, version string) ([]byte
 	if err != nil {
 		return nil, err
 	}
-	a := exporter.MyArchive{Zip: archive.Zip{UUID: doc.EntryName}, Device: n.dev}
+	a := exporter.MyArchive{Zip: archive.Zip{UUID: pageID}, Device: n.dev}
 	a.Pages = append(a.Pages, archive.Page{Pagedata: "Blank", DocPage: -1})
 	a.Decoded = append(a.Decoded, p)
 	var out bytes.Buffer
 	if err := exporter.RenderRmapi(&a, &out); err != nil {
-		return nil, &PageUnreadableError{Reason: err.Error()}
+		return nil, fmt.Errorf("%w: %v", ErrPageNotLoaded, err)
 	}
 	return out.Bytes(), nil
 }

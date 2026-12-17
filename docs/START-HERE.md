@@ -48,6 +48,17 @@ Rules gathered while working; they apply to every agent.
 - **Order:** deploy the branch, the maintainer tests, then merges and deletes the branch, then `deploy.sh` with no branch to run `rebuild` (expected version: the merge commit).
 - **Do not rush fixes found while testing:** if a fix belongs to a later step, record it there and leave it.
 
+## Storing and display
+
+Decided by the maintainer (2026-12-17). It holds for every change.
+
+- **Storing is the core.** The server is a sync tool first: it receives the tablet's files and keeps them exactly. The storing code knows nothing about showing documents.
+- **Display is built on top.** The web viewer, display copies, page lists, thumbnails and everything else this project adds for looking at documents read what was stored. They never write to it, and nothing made for display is ever read back into a stored file.
+- **One way only.** Display depends on storing; storing never depends on display. If the way tablets sync changes, the storing code changes, and the viewer and the web interface must not need to.
+- **How the code keeps it.** Display code (`internal/display`) reads a stored document only through one small doorway, `storage.PageSource` (`internal/storage/pagesource.go`): is it a notebook, its details, a page file by page id, a fingerprint of a page file. Each way of syncing gives its own answer to that doorway (sync 1.5: `internal/storage/models/pagesource.go`). A test fails if display code imports the sync code (`internal/display/imports_test.go`).
+- **For a new feature, ask:** does it only read what was stored? Does it reach the stored files through the doorway? Would it still work if tablets synced differently? If one answer is no, the design is not ready.
+- **Not yet in line:** the export (Download PDF, and what the viewer loads for PDFs and EPUBs) is older code with one path per way of syncing (`internal/storage/fs/blobstore.go`, `internal/storage/fs/documents.go`).
+
 ## Words
 
 Not everyone understands a word the same way. These are the meanings used in this project: in the docs, the issues, the pull requests and when talking with the maintainer. Where two words mean the same thing, both are listed. **A new word gets a line here before it is used** in a design, an issue or a pull request.
@@ -63,10 +74,15 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Web viewer, viewer | The part of the web page that shows a document's pages in the browser |
 | Admin | The web page for administrators (today: the list of users). Only users marked as administrators can open it |
 | Data folder | The folder on the server's disk where the server stores everything. It holds one folder per user (the "user's folder") |
+| **Storing and display** | |
+| Storing | The core of the server: receiving the tablet's files in a sync and keeping them exactly. See "Storing and display" above |
+| Display | Everything built on top to look at documents in a browser: the web viewer, display copies, page lists, thumbnails. It only reads what was stored |
+| Doorway (page source) | The one small set of questions display code may ask the storing code about a document (`storage.PageSource`): is it a notebook, its details, a page file, a fingerprint of a page file |
+| Fingerprint (of a page file) | A short text the storing code gives for a page file: different whenever the file is different. For sync 1.5 it is the file's hash |
 | **Sync** | |
 | Sync | The tablet and the server exchanging files so both hold the same library. The server's first job |
 | Sync 1.5, sync 1.0 | Two ways tablets sync. Sync 1.5 is used by tablets with firmware 2.10 and later: every file is stored on its own, under its hash. Sync 1.0 is the older way: one packed file per document. A user is on one or the other (`docs/protocol.md` sections 4 and 5) |
-| Firmware 2.x, firmware 3.x | Versions of the tablet's software. They write page files differently: a page written by firmware 3.x can be larger than the screen, a page written by firmware 2.x always has the screen's size |
+| Firmware 2.x, firmware 3.x | Versions of the tablet's software. They write page files differently: a page written by firmware 3.x can be larger than the screen, a page written by firmware 2.x has one fixed size (445 × 594 pt, close to the first tablets' screen) |
 | Hash | The name the server stores a synced file under: a fingerprint of its content. The tablet works it out and sends it; for a file uploaded from the web, the server works it out. A changed file has another hash, an unchanged file keeps its hash (`docs/protocol.md` section 4) |
 | Root update | The last step of a sync, and of any change made from the web (upload, rename, move, delete): the list of everything in the library is replaced by a new one. By comparing the new list with the old, the server knows which files are new |
 | **Documents and pages** | |
@@ -144,7 +160,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
-| DC1 The server can send the page list of a notebook, and any single page of it | Pull request open; no change on screen |
+| DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Pull request #198, waiting for the maintainer's test; no change on screen |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |

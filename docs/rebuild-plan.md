@@ -41,7 +41,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 5 | V1–V4 Viewer | Depends on S1 |
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
-| 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), step 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
+| 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
 
 
 ---
@@ -320,12 +320,12 @@ Rules:
 
 ## DC — Display copies, page by page (#192)
 
-**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1.** It answers
+**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (pull request #198).** It answers
 issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
 words (in ***bold italics*** where they first matter) each have a line in
 `docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,
-environment variable) do not. That section is added by pull request #196 (the project's
-words), which is to be merged before this one. Exact answer formats, field names and
+environment variable) do not. That section came with pull request #196 (the project's
+words), now merged. Exact answer formats, field names and
 file names are not fixed here: each step's pull request fixes its own and writes them in
 `docs/web-api.md`.
 
@@ -404,7 +404,8 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
    beside or below the screen: in the measured notebook, 31 different sizes in 36 pages,
    heights from 596 to 2,447 pt. The size of such a page is known only after reading its
    page file, and also depends on the screen recorded in the document's details. A page
-   written by firmware 2.x always has the screen's size. A page with nothing written has
+   written by firmware 2.x has one fixed size, 445 × 594 pt, close to the first tablets'
+   screen. A page with nothing written has
    no page file and has the screen's size. A PDF's page sizes come from the document
    file. (Code: `internal/storage/exporter/pdf.go`; `Bounds` in
    `internal/rmformat/format.go`; `internal/rmformat/content.go`.)
@@ -440,6 +441,10 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   opens a page is only the fallback. (This holds once DC4 is built and while the setting
   is on.) The background pass must not overwhelm the server.
 - Keeping display copies is an option, and the option says that it takes space.
+- Storing and display are separate, and the dependency goes one way: display reads what
+  was stored through one doorway and never the other way round, so that a change in how
+  tablets sync does not reach the viewer (`docs/START-HERE.md`, "Storing and display").
+  Every step of this design is held to it.
 
 ### What the user sees when all four steps are built
 
@@ -496,8 +501,14 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   that difference is intended: a single page can say "failed", a PDF compiled from all the pages cannot.)
 - An unknown page id: "not found".
 - Nothing is kept yet: each request builds its answer.
-- Files: new files in `internal/storage/fs` and `internal/ui`; two lines in
-  `internal/ui/routes.go`; `docs/web-api.md`; `docs/architecture.md`.
+- Files, as built: the doorway `internal/storage/pagesource.go`; the display code in a
+  new package `internal/display`; the sync 1.5 side of the doorway in
+  `internal/storage/models/pagesource.go` and `internal/storage/fs/pages.go`; the routes
+  in `internal/ui/page_handlers.go` and two lines in `internal/ui/routes.go`;
+  `internal/storage/exporter/pagesize.go`, which now holds the size of a notebook page
+  for the export and the page list alike (the lines that worked it out moved there from
+  the upstream file `internal/storage/exporter/pdf.go`, unchanged in what they do);
+  `rmformat.ErrTimeout`; `docs/web-api.md`; `docs/architecture.md`.
 - Tests (Go): for each readable page of a notebook, the display copy has the same page
   size and the same drawing commands as that page of the export; the page list has the
   export's page sizes; a page with nothing written; an unknown page id; a version that
@@ -547,6 +558,8 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   screen, and a server upgrade that draws differently each lead to a new copy; the old
   one is no longer used.
 - A page with nothing written is not kept: making it takes almost no time.
+- The size of a page that could not be read (it is in the page list with the screen's
+  size) is not kept either: under the same version, the page may be read next time.
 - A page that could not be built is never kept. If its file is damaged or in an unknown
   format, its version is written, with the reason, to a small list in the user's folder.
   While it is on that list the server answers with the stored error without trying
@@ -631,8 +644,9 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
 - Where it attaches to the existing code: one call in the function that stores the root
   (fact 3), and one counter where tablet requests enter the server
   (`internal/app/routes.go`). Apart from the address lines each step adds to
-  `internal/ui/routes.go`, and the viewer's files in DC2, these two are the only changes
-  to upstream files.
+  `internal/ui/routes.go`, the page-size lines moved out of
+  `internal/storage/exporter/pdf.go` in DC1, and the viewer's files in DC2, these two
+  are the only changes to upstream files.
 - Files: new files in `internal/storage/fs` and `internal/ui` (an address for the status
   line, described in `docs/web-api.md`); the status line in `ui/src/pages/Admin`.
 - Tests (Go): the order of the queue; several root updates start one run; no new page
@@ -693,9 +707,13 @@ at a time; not measured.
 - **The tablet may record a page's size itself**, in a part of the page file that the
   server skips today ("scene info", `docs/protocol.md` section 7.3). If so, page sizes
   could be read faster. A guess, to check on real files.
-- **Reading a user's library list from the background pass.** The function that reads it
-  also rewrites a small file each time, and nothing stops two readers from doing so at
-  once. Today only requests do; the background pass would be one more. To settle in DC4.
+- **Reading a user's library list.** The function that reads it may rewrite a small
+  file, and nothing stops two readers from doing so at once. It matters from DC2 on,
+  when the viewer asks for several pages at the same moment right after a sync, and
+  again in DC4 with the background pass. To settle in DC2.
+- **Raising the drawing version** rests on a person; a test (`internal/display`) fails
+  when fixed test pages are drawn differently while the number stays. It does not see
+  a change in how the embedded fonts are written.
 - **Pull request #195** (the export's pages are compressed several at a time): still
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,

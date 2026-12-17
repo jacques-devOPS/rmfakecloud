@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ddvk/rmfakecloud/internal/display"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/models"
 )
 
 const pagesDoc = "22222222-3333-4444-5555-666666666666"
@@ -38,12 +38,16 @@ func pagesRmdoc(t *testing.T) *bytes.Buffer {
 
 // through the stored library: the page list of an uploaded notebook, one page of it, an
 // unknown document, a PDF
-func TestPageListAndPageCopyFromTheLibrary(t *testing.T) {
+func TestPageSourceFromTheLibrary(t *testing.T) {
 	fs, uid := newLibrary(t)
 	if _, err := fs.CreateBlobDocument(uid, "Note.rmdoc", "", pagesRmdoc(t)); err != nil {
 		t.Fatal(err)
 	}
-	list, err := fs.PageList(uid, pagesDoc)
+	src, err := fs.PageSource(uid, pagesDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := display.PageList(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +55,7 @@ func TestPageListAndPageCopyFromTheLibrary(t *testing.T) {
 		t.Fatalf("page list: %+v", list)
 	}
 	for _, e := range list {
-		b, err := fs.PageCopy(uid, pagesDoc, e.ID, e.Version)
+		b, err := display.PageCopy(src, e.ID, e.Version)
 		if err != nil {
 			t.Fatalf("page %s: %v", e.ID, err)
 		}
@@ -59,17 +63,25 @@ func TestPageListAndPageCopyFromTheLibrary(t *testing.T) {
 			t.Errorf("page %s: not a PDF", e.ID)
 		}
 	}
-	if _, err := fs.PageList(uid, "no-such-document"); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := fs.PageSource(uid, "no-such-document"); !errors.Is(err, storage.ErrNotFound) {
 		t.Errorf("unknown document: %v", err)
-	}
-	if _, err := fs.PageCopy(uid, "no-such-document", "pa", "x"); !errors.Is(err, storage.ErrNotFound) {
-		t.Errorf("page of an unknown document: %v", err)
 	}
 	pdf, err := fs.CreateBlobDocument(uid, "Paper.pdf", "", bytes.NewReader([]byte("%PDF-1.4\n%%EOF\n")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fs.PageList(uid, pdf.ID); !errors.Is(err, models.ErrNotByPage) {
+	src, err = fs.PageSource(uid, pdf.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.IsNotebook() {
+		t.Error("a PDF is taken for a notebook")
+	}
+	if _, err := display.PageList(src); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a PDF: %v", err)
+	}
+	folder := mustFolder(t, fs, uid, "Folder", "")
+	if src, err = fs.PageSource(uid, folder); err != nil || src.IsNotebook() {
+		t.Errorf("a folder: notebook %v, error %v", src != nil && src.IsNotebook(), err)
 	}
 }

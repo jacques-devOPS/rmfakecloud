@@ -1,45 +1,84 @@
 package ui
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
+	"github.com/ddvk/rmfakecloud/internal/display"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/models"
+	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/gin-gonic/gin"
 )
 
 // fakePages is a sync 1.5 storage that knows one notebook, "nb", with a readable page
-// "p1" (version "v1") and a page "bad" that cannot be read; "pdf" has a document file
+// "p1" and a page "bad" whose file cannot be read; "pdf" has a document file
 type fakePages struct{ blobHandler }
 
-func (fakePages) PageList(uid, docid string) ([]models.PageEntry, error) {
+type fakeSource struct {
+	notebook   bool
+	noPages    bool // a notebook whose page order is empty
+	storeFails bool // the storage cannot give a page file
+	files      map[string][]byte
+}
+
+func (s fakeSource) IsNotebook() bool { return s.notebook }
+func (s fakeSource) Details() ([]byte, error) {
+	if s.noPages {
+		return []byte(`{"cPages":{"pages":[]}}`), nil
+	}
+	return []byte(`{"cPages":{"pages":[{"id":"p1"},{"id":"bad"}]}}`), nil
+}
+func (s fakeSource) PageFile(id string) ([]byte, bool, error) {
+	if s.storeFails {
+		return nil, true, errors.New("disk error at /some/path")
+	}
+	b, ok := s.files[id]
+	return b, ok, nil
+}
+func (s fakeSource) PageFingerprint(id string) string { return "print-" + id }
+
+func (fakePages) PageSource(uid, docid string) (storage.PageSource, error) {
 	switch docid {
 	case "nb":
-		return []models.PageEntry{{ID: "p1", Width: 447.29, Height: 596.39, Version: "v1"}, {ID: "bad", Width: 447.29, Height: 596.39, Version: "v2", Unreadable: true}}, nil
+		page, err := os.ReadFile(filepath.Join("..", "rmformat", "testdata", "ballpoint_all_colours.rm"))
+		if err != nil {
+			return nil, err
+		}
+		bad := append([]byte("reMarkable .lines file, version=9          "), make([]byte, 64)...)
+		return fakeSource{notebook: true, files: map[string][]byte{"p1": page, "bad": bad}}, nil
+	case "empty":
+		return fakeSource{notebook: true, noPages: true}, nil
+	case "broken":
+		return fakeSource{notebook: true, storeFails: true}, nil
 	case "pdf":
-		return nil, models.ErrNotByPage
+		return fakeSource{}, nil
 	}
 	return nil, storage.ErrNotFound
 }
 
-func (fakePages) PageCopy(uid, docid, pageID, version string) ([]byte, error) {
-	switch {
-	case docid == "pdf":
-		return nil, models.ErrNotByPage
-	case docid != "nb":
-		return nil, storage.ErrNotFound
-	case pageID == "bad":
-		return nil, &models.PageUnreadableError{Reason: "unknown format"}
-	case pageID != "p1":
-		return nil, models.ErrPageNotFound
-	case version != "v1":
-		return nil, models.ErrPageChanged
+// the real sync 1.5 storage must be what the routes look for: if a method's shape
+// drifts, the routes would answer byPage false for every notebook without any error
+var _ pageStore = (*fs.FileSystemStorage)(nil)
+
+// the page list of "nb", as the route gives it
+func listOf(t *testing.T) []display.PageEntry {
+	t.Helper()
+	w := callPages(common.Sync15, "/documents/nb/pages")
+	var body struct {
+		ByPage bool
+		Pages  []display.PageEntry
 	}
-	return []byte("%PDF-1.7 one page"), nil
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || !body.ByPage || len(body.Pages) != 2 {
+		t.Fatalf("page list: %d %s (%v)", w.Code, w.Body, err)
+	}
+	return body.Pages
 }
 
 func callPages(version common.SyncVersion, url string) *httptest.ResponseRecorder {
@@ -62,12 +101,24 @@ func callPages(version common.SyncVersion, url string) *httptest.ResponseRecorde
 
 func TestPageListRoute(t *testing.T) {
 	w := callPages(common.Sync15, "/documents/nb/pages")
-	want := `{"byPage":true,"pages":[{"id":"p1","width":447.29,"height":596.39,"version":"v1"},{"id":"bad","width":447.29,"height":596.39,"version":"v2","unreadable":true}]}`
-	if w.Code != http.StatusOK || w.Body.String() != want {
-		t.Errorf("notebook: %d %s", w.Code, w.Body)
+	if w.Code != http.StatusOK {
+		t.Fatalf("notebook: %d %s", w.Code, w.Body)
 	}
 	if got := w.Header().Get("Cache-Control"); got != "no-store" {
 		t.Errorf("the page list may be kept by a browser: Cache-Control %q", got)
+	}
+	list := listOf(t)
+	if list[0].ID != "p1" || list[0].Unreadable || list[0].Version == "" || list[0].Width < 400 || list[0].Height < 500 {
+		t.Errorf("first line: %+v", list[0])
+	}
+	if list[1].ID != "bad" || !list[1].Unreadable {
+		t.Errorf("second line: %+v", list[1])
+	}
+	// the names the viewer reads
+	for _, key := range []string{`"byPage":true`, `"pages":[`, `"id":"p1"`, `"width":`, `"height":`, `"version":"`, `"unreadable":true`} {
+		if !strings.Contains(w.Body.String(), key) {
+			t.Errorf("no %s in %s", key, w.Body)
+		}
 	}
 	// a document with a document file, and every document of a sync 1.0 user: today's flow
 	for name, w := range map[string]*httptest.ResponseRecorder{
@@ -81,23 +132,47 @@ func TestPageListRoute(t *testing.T) {
 	if w := callPages(common.Sync15, "/documents/nope/pages"); w.Code != http.StatusNotFound {
 		t.Errorf("unknown document: %d", w.Code)
 	}
+	// a notebook without a page: byPage true and an empty list, never a missing "pages"
+	if w := callPages(common.Sync15, "/documents/empty/pages"); w.Code != http.StatusOK || w.Body.String() != `{"byPage":true,"pages":[]}` {
+		t.Errorf("notebook without a page: %d %s", w.Code, w.Body)
+	}
+}
+
+// the storage cannot give the page file: the server's fault, 500, and the cause (which
+// may name a path) stays in the log
+func TestPageCopyRouteWhenTheStoreFails(t *testing.T) {
+	list := callPages(common.Sync15, "/documents/broken/pages")
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"unreadable":true`) {
+		t.Fatalf("page list: %d %s", list.Code, list.Body)
+	}
+	var body struct{ Pages []display.PageEntry }
+	json.Unmarshal(list.Body.Bytes(), &body)
+	w := callPages(common.Sync15, "/documents/broken/pages/p1?v="+body.Pages[0].Version)
+	if w.Code != http.StatusInternalServerError || w.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("got %d, Cache-Control %q; want 500 and no-store", w.Code, w.Header().Get("Cache-Control"))
+	}
+	if strings.Contains(w.Body.String(), "/some/path") || !strings.Contains(w.Body.String(), `"error"`) {
+		t.Errorf("the answer names the cause or has no reason: %s", w.Body)
+	}
 }
 
 func TestPageCopyRoute(t *testing.T) {
-	w := callPages(common.Sync15, "/documents/nb/pages/p1?v=v1")
-	if w.Code != http.StatusOK || w.Body.String() != "%PDF-1.7 one page" || w.Header().Get("Content-Type") != "application/pdf" {
-		t.Fatalf("page: %d %q %q", w.Code, w.Header().Get("Content-Type"), w.Body)
+	list := listOf(t)
+	good, bad := list[0].Version, list[1].Version
+	w := callPages(common.Sync15, "/documents/nb/pages/p1?v="+good)
+	if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "%PDF-") || w.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("page: %d %q %.20q", w.Code, w.Header().Get("Content-Type"), w.Body)
 	}
 	if got := w.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") || !strings.Contains(got, "private") {
 		t.Errorf("a successful answer: Cache-Control %q, want private and immutable", got)
 	}
 	for url, want := range map[string]int{
-		"/documents/nb/pages/p1":        http.StatusBadRequest,          // no version
-		"/documents/nb/pages/p1?v=old":  http.StatusConflict,            // the page has changed
-		"/documents/nb/pages/nope?v=v1": http.StatusNotFound,            // unknown page
-		"/documents/nope/pages/p1?v=v1": http.StatusNotFound,            // unknown document
-		"/documents/pdf/pages/p1?v=v1":  http.StatusNotFound,            // not shown page by page
-		"/documents/nb/pages/bad?v=v2":  http.StatusUnprocessableEntity, // cannot be read
+		"/documents/nb/pages/p1":             http.StatusBadRequest,          // no version
+		"/documents/nb/pages/p1?v=old":       http.StatusConflict,            // the page has changed
+		"/documents/nb/pages/nope?v=" + good: http.StatusNotFound,            // unknown page
+		"/documents/nope/pages/p1?v=" + good: http.StatusNotFound,            // unknown document
+		"/documents/pdf/pages/p1?v=" + good:  http.StatusNotFound,            // not shown page by page
+		"/documents/nb/pages/bad?v=" + bad:   http.StatusUnprocessableEntity, // cannot be read
 	} {
 		w := callPages(common.Sync15, url)
 		if w.Code != want {
@@ -111,7 +186,7 @@ func TestPageCopyRoute(t *testing.T) {
 			t.Errorf("%s: no reason in %s", url, w.Body)
 		}
 	}
-	if w := callPages(common.Sync10, "/documents/nb/pages/p1?v=v1"); w.Code != http.StatusNotFound {
+	if w := callPages(common.Sync10, "/documents/nb/pages/p1?v="+good); w.Code != http.StatusNotFound {
 		t.Errorf("sync 1.0: %d, want 404", w.Code)
 	}
 }
