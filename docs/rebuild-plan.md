@@ -321,10 +321,10 @@ Rules:
 ## DC — Display copies, page by page (#192)
 
 **A design waiting for the maintainer's approval. Nothing here is built.** It answers
-issue #192 (opening a notebook with a lot of handwriting is slow). Every word in **bold
-italics** below on first use, and every other project word, has a line in
-`docs/START-HERE.md`, "Words"; that section is added by pull request #196 (the project's
-words), which is to be merged before this one.
+issue #192 (opening a notebook with a lot of handwriting is slow). The project's words
+used here (those in ***bold italics*** where they first matter, and the others) each
+have a line in `docs/START-HERE.md`, "Words". That section is added by pull request #196
+(the project's words), which is to be merged before this one.
 
 ### In plain words
 
@@ -565,9 +565,9 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
 - What a person gets: a notebook synced from the tablet opens quickly the first time
   too; and the status line in Admin.
 - **When it starts:** 5 seconds after a root update, counted again from each further
-  root update, so the several root updates of one sync start it once. Also at start-up,
-  which is how the notebooks already stored are covered and how work lost in a restart
-  is picked up. One "run" lasts until the queue is empty.
+  root update, so the several root updates of one sync start it once. Also at start-up
+  and when the setting is turned on, which is how the notebooks already stored are
+  covered and how work lost in a restart is picked up. One "run" lasts until the queue is empty.
 - **What a run does:** for every sync 1.5 user, it compares the versions of the pages in
   the library with the versions kept, and puts the pages that have no kept copy in the
   queue. One worker for the whole server builds them one page at a time.
