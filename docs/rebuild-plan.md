@@ -501,14 +501,17 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   that difference is intended: a single page can say "failed", a PDF compiled from all the pages cannot.)
 - An unknown page id: "not found".
 - Nothing is kept yet: each request builds its answer.
-- Files, as built: the doorway `internal/storage/pagesource.go`; the display code in a
-  new package `internal/display`; the sync 1.5 side of the doorway in
-  `internal/storage/models/pagesource.go` and `internal/storage/fs/pages.go`; the routes
-  in `internal/ui/page_handlers.go` and two lines in `internal/ui/routes.go`;
-  `internal/storage/exporter/pagesize.go`, which now holds the size of a notebook page
-  for the export and the page list alike (the lines that worked it out moved there from
-  the upstream file `internal/storage/exporter/pdf.go`, unchanged in what they do);
-  `rmformat.ErrTimeout`; `docs/web-api.md`; `docs/architecture.md`.
+- Files, as built: the doorway, `internal/doorway` (a package that imports nothing);
+  the display code in a new package `internal/display`; the sync 1.5 side of the doorway
+  in `internal/storage/models/pagesource.go` and `internal/storage/fs/pages.go`; the
+  routes in `internal/ui/page_handlers.go`, which backend can open documents for display
+  in `internal/ui/backend_pages.go`; tests that need both sides in `internal/pagetests`.
+  In upstream files: two lines in `internal/ui/routes.go`; one method added to an
+  interface in `internal/ui/ui.go`; and the lines that work out the size of a notebook
+  page moved out of `internal/storage/exporter/pdf.go` into
+  `internal/storage/exporter/pagesize.go`, unchanged in what they do, so that the export
+  and the page list share them. Also `rmformat.ErrTimeout`; `docs/web-api.md`;
+  `docs/architecture.md`; `docs/START-HERE.md` ("Storing and display").
 - Tests (Go): for each readable page of a notebook, the display copy has the same page
   size and the same drawing commands as that page of the export; the page list has the
   export's page sizes; a page with nothing written; an unknown page id; a version that
@@ -644,9 +647,12 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
 - Where it attaches to the existing code: one call in the function that stores the root
   (fact 3), and one counter where tablet requests enter the server
   (`internal/app/routes.go`). Apart from the address lines each step adds to
-  `internal/ui/routes.go`, the page-size lines moved out of
-  `internal/storage/exporter/pdf.go` in DC1, and the viewer's files in DC2, these two
-  are the only changes to upstream files.
+  `internal/ui/routes.go`, the changes of DC1 listed there (one method in
+  `internal/ui/ui.go`, the page-size lines moved out of
+  `internal/storage/exporter/pdf.go`), and the viewer's files in DC2, these two are the
+  only changes to upstream files. Both are on the storing side: they must only tell the
+  background pass that something happened, through a notice that knows nothing about
+  display ("Storing and display").
 - Files: new files in `internal/storage/fs` and `internal/ui` (an address for the status
   line, described in `docs/web-api.md`); the status line in `ui/src/pages/Admin`.
 - Tests (Go): the order of the queue; several root updates start one run; no new page
@@ -712,8 +718,10 @@ at a time; not measured.
   when the viewer asks for several pages at the same moment right after a sync, and
   again in DC4 with the background pass. To settle in DC2.
 - **Raising the drawing version** rests on a person; a test (`internal/display`) fails
-  when fixed test pages are drawn differently while the number stays. It does not see
-  a change in how the embedded fonts are written.
+  when fixed test pages are drawn differently while the number stays (their drawing
+  commands, size or opacity). It does not see a change in how the embedded fonts are
+  written, and it also fails when the same picture is written with other commands (for
+  example after an upgrade of the PDF library): the cost is one needless raise.
 - **Pull request #195** (the export's pages are compressed several at a time): still
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,

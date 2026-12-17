@@ -1,25 +1,114 @@
-package models
+package pagetests
 
-// Sync 1.5 documents read through the doorway (PageSource) by the display code: each
-// page on its own against the export of the same document.
+// Sync 1.5 documents read through the doorway by the display code: each page on its own
+// against the export of the same document.
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/display"
+	"github.com/ddvk/rmfakecloud/internal/doorway"
+	"github.com/ddvk/rmfakecloud/internal/rmformat"
+	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
+	"github.com/unidoc/unipdf/v3/creator"
+	pdf "github.com/unidoc/unipdf/v3/model"
 )
+
+// memStorage holds stored files in memory, each under its name
+type memStorage map[string][]byte
+
+type memBlob struct{ *bytes.Reader }
+
+func (memBlob) Close() error { return nil }
+
+func (memStorage) GetRootIndex() (string, int64, error) { return "", 0, nil }
+func (m memStorage) GetReader(hash string) (io.ReadCloser, error) {
+	b, ok := m[hash]
+	if !ok {
+		return nil, errors.New("not found: " + hash)
+	}
+	return memBlob{bytes.NewReader(b)}, nil
+}
+
+func testdata(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "rmformat", "testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// doc builds a sync 1.5 document from entry name -> content
+func doc(files map[string][]byte) (*models.HashDoc, memStorage) {
+	st := memStorage{}
+	d := &models.HashDoc{HashEntry: models.HashEntry{EntryName: "doc"}}
+	for name, data := range files {
+		st[name] = data
+		d.Files = append(d.Files, &models.HashEntry{Hash: name, EntryName: "doc/" + name})
+	}
+	return d, st
+}
+
+// export compiles the export of the document, as Download PDF does
+func export(t *testing.T, d *models.HashDoc, st memStorage) []byte {
+	t.Helper()
+	a, err := models.ArchiveFromHashDoc(d, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := exporter.RenderRmapi(a, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func pages(t *testing.T, b []byte) *pdf.PdfReader {
+	t.Helper()
+	r, err := pdf.NewPdfReader(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func backgroundPdf(t *testing.T, n int) []byte {
+	t.Helper()
+	c := creator.New()
+	for i := 0; i < n; i++ {
+		c.NewPage()
+	}
+	var b bytes.Buffer
+	if err := c.Write(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// the two sides agree on the largest page file
+func TestTheTwoSidesAgreeOnTheLargestPageFile(t *testing.T) {
+	if doorway.MaxPageFile != rmformat.MaxPageSize {
+		t.Fatalf("doorway.MaxPageFile is %d, rmformat.MaxPageSize is %d", doorway.MaxPageFile, rmformat.MaxPageSize)
+	}
+}
 
 // the bytes of a page file in a format no decoder knows
 var unreadablePage = append([]byte("reMarkable .lines file, version=9          "), make([]byte, 64)...)
 
 // testNotebook builds a notebook whose pages are the named test files, in order; "" is a
 // page with nothing written (in the page order, without a page file)
-func testNotebook(t *testing.T, content string, pageFiles ...string) (*HashDoc, memStorage, []string) {
+func testNotebook(t *testing.T, content string, pageFiles ...string) (*models.HashDoc, memStorage, []string) {
 	t.Helper()
 	files := map[string][]byte{}
 	var ids []string
@@ -64,7 +153,7 @@ func pageCopyIsThatPageOfTheExport(t *testing.T, content string) {
 	names := []string{"ballpoint_all_colours.rm", "", "marker_and_brush.rm", "Bold_Heading_Bullet_Normal.rm", "highlighter_all_colours.rm", "test_v5.rm", "Normal_AB.rm", "Accents_plain.rm"}
 	d, st, ids := testNotebook(t, content, names...)
 	whole := pages(t, export(t, d, st))
-	list, err := display.PageList(NewPageSource(d, st))
+	list, err := display.PageList(models.NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +172,7 @@ func pageCopyIsThatPageOfTheExport(t *testing.T, content string) {
 		if !near(e.Width, box.Urx-box.Llx) || !near(e.Height, box.Ury-box.Lly) {
 			t.Errorf("page %d: the list says %.2f x %.2f, the export %.2f x %.2f", i, e.Width, e.Height, box.Urx-box.Llx, box.Ury-box.Lly)
 		}
-		b, err := display.PageCopy(NewPageSource(d, st), e.ID, e.Version)
+		b, err := display.PageCopy(models.NewPageSource(d, st), e.ID, e.Version)
 		if err != nil {
 			t.Fatalf("page %d: %v", i, err)
 		}
@@ -110,7 +199,7 @@ func pageCopyIsThatPageOfTheExport(t *testing.T, content string) {
 // a page with nothing written: no page file, the screen's size, an empty page
 func TestPageWithNothingWritten(t *testing.T) {
 	d, st, ids := testNotebook(t, `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[PAGES]}}`, "")
-	list, err := display.PageList(NewPageSource(d, st))
+	list, err := display.PageList(models.NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +207,7 @@ func TestPageWithNothingWritten(t *testing.T) {
 	if e := list[0]; !near(e.Width, 1620*72/229.0) || !near(e.Height, 2160*72/229.0) || e.Unreadable {
 		t.Fatalf("got %+v", e)
 	}
-	b, err := display.PageCopy(NewPageSource(d, st), ids[0], list[0].Version)
+	b, err := display.PageCopy(models.NewPageSource(d, st), ids[0], list[0].Version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +221,7 @@ func TestPageWithNothingWritten(t *testing.T) {
 // display copy is an error, never an empty page
 func TestPageThatCannotBeRead(t *testing.T) {
 	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm", "unreadable")
-	list, err := display.PageList(NewPageSource(d, st))
+	list, err := display.PageList(models.NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,21 +232,21 @@ func TestPageThatCannotBeRead(t *testing.T) {
 		t.Errorf("unreadable page: %.2f x %.2f, want the screen's size", e.Width, e.Height)
 	}
 	var unreadable *display.PageUnreadableError
-	if _, err := display.PageCopy(NewPageSource(d, st), ids[1], list[1].Version); !errors.As(err, &unreadable) {
+	if _, err := display.PageCopy(models.NewPageSource(d, st), ids[1], list[1].Version); !errors.As(err, &unreadable) {
 		t.Fatalf("got %v, want a PageUnreadableError", err)
 	}
-	if _, err := display.PageCopy(NewPageSource(d, st), ids[0], list[0].Version); err != nil {
+	if _, err := display.PageCopy(models.NewPageSource(d, st), ids[0], list[0].Version); err != nil {
 		t.Errorf("the readable page beside it: %v", err)
 	}
 }
 
 func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm")
-	list, _ := display.PageList(NewPageSource(d, st))
-	if _, err := display.PageCopy(NewPageSource(d, st), "nope", list[0].Version); !errors.Is(err, display.ErrPageNotFound) {
+	list, _ := display.PageList(models.NewPageSource(d, st))
+	if _, err := display.PageCopy(models.NewPageSource(d, st), "nope", list[0].Version); !errors.Is(err, display.ErrPageNotFound) {
 		t.Errorf("unknown page id: %v", err)
 	}
-	if _, err := display.PageCopy(NewPageSource(d, st), ids[0], "0000000000000000"); !errors.Is(err, display.ErrPageChanged) {
+	if _, err := display.PageCopy(models.NewPageSource(d, st), ids[0], "0000000000000000"); !errors.Is(err, display.ErrPageChanged) {
 		t.Errorf("a version that never was: %v", err)
 	}
 	// the tablet writes on the page again: another hash, another version; the old
@@ -170,14 +259,14 @@ func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 			f.EntryName = "doc/p0.rm"
 		}
 	}
-	list2, err := display.PageList(NewPageSource(d2, st2))
+	list2, err := display.PageList(models.NewPageSource(d2, st2))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if list2[0].Version == old {
 		t.Fatal("a changed page file kept its version")
 	}
-	if _, err := display.PageCopy(NewPageSource(d2, st2), ids[0], old); !errors.Is(err, display.ErrPageChanged) {
+	if _, err := display.PageCopy(models.NewPageSource(d2, st2), ids[0], old); !errors.Is(err, display.ErrPageChanged) {
 		t.Errorf("the old version of a changed page: %v", err)
 	}
 }
@@ -186,8 +275,8 @@ func TestPageUnknownIDAndChangedVersion(t *testing.T) {
 // nothing else: the same page asked twice has the same version
 func TestPageVersion(t *testing.T) {
 	d, st, _ := testNotebook(t, "", "ballpoint_all_colours.rm", "ballpoint_all_colours.rm", "marker_and_brush.rm", "", "")
-	a, _ := display.PageList(NewPageSource(d, st))
-	b, _ := display.PageList(NewPageSource(d, st))
+	a, _ := display.PageList(models.NewPageSource(d, st))
+	b, _ := display.PageList(models.NewPageSource(d, st))
 	for i := range a {
 		if a[i].Version != b[i].Version {
 			t.Errorf("page %d: the version changed between two calls", i)
@@ -201,7 +290,7 @@ func TestPageVersion(t *testing.T) {
 	}
 	// another screen: every version changes
 	d2, st2, _ := testNotebook(t, `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[PAGES]}}`, "ballpoint_all_colours.rm", "ballpoint_all_colours.rm", "marker_and_brush.rm", "", "")
-	c, _ := display.PageList(NewPageSource(d2, st2))
+	c, _ := display.PageList(models.NewPageSource(d2, st2))
 	for i := range a {
 		if a[i].Version == c[i].Version {
 			t.Errorf("page %d: the same version on another screen", i)
@@ -216,15 +305,15 @@ func TestPagesOnlyForNotebooks(t *testing.T) {
 		"doc.pdf":     backgroundPdf(t, 1),
 	})
 	d.MetadataFile.CollectionType = common.DocumentType
-	if _, err := display.PageList(NewPageSource(d, st)); !errors.Is(err, display.ErrNotByPage) {
+	if _, err := display.PageList(models.NewPageSource(d, st)); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a PDF: %v", err)
 	}
-	if _, err := display.PageCopy(NewPageSource(d, st), "a", "x"); !errors.Is(err, display.ErrNotByPage) {
+	if _, err := display.PageCopy(models.NewPageSource(d, st), "a", "x"); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page of a PDF: %v", err)
 	}
 	folder, fst := doc(map[string][]byte{})
 	folder.MetadataFile.CollectionType = common.CollectionType
-	if _, err := display.PageList(NewPageSource(folder, fst)); !errors.Is(err, display.ErrNotByPage) {
+	if _, err := display.PageList(models.NewPageSource(folder, fst)); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a folder: %v", err)
 	}
 }
@@ -234,14 +323,14 @@ func TestPagesOnlyForNotebooks(t *testing.T) {
 func TestPageFileMissingFromStorage(t *testing.T) {
 	d, st, ids := testNotebook(t, "", "ballpoint_all_colours.rm", "marker_and_brush.rm")
 	delete(st, "p1.rm")
-	list, err := display.PageList(NewPageSource(d, st))
+	list, err := display.PageList(models.NewPageSource(d, st))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if list[0].Unreadable || !list[1].Unreadable {
 		t.Fatalf("got %+v", list)
 	}
-	if _, err := display.PageCopy(NewPageSource(d, st), ids[1], list[1].Version); !errors.Is(err, display.ErrPageNotLoaded) {
+	if _, err := display.PageCopy(models.NewPageSource(d, st), ids[1], list[1].Version); !errors.Is(err, display.ErrPageNotLoaded) {
 		t.Errorf("got %v, want ErrPageNotLoaded", err)
 	}
 }
@@ -249,7 +338,7 @@ func TestPageFileMissingFromStorage(t *testing.T) {
 // a notebook whose page order is empty: an empty page list, not an error
 func TestNotebookWithoutAPage(t *testing.T) {
 	d, st, _ := testNotebook(t, "")
-	list, err := display.PageList(NewPageSource(d, st))
+	list, err := display.PageList(models.NewPageSource(d, st))
 	if err != nil || list == nil || len(list) != 0 {
 		t.Fatalf("got %+v, %v; want an empty list", list, err)
 	}

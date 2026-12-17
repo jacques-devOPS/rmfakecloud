@@ -7,20 +7,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/display"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )
-
-// pageStore opens a stored document for display, as a storage.PageSource: the doorway
-// between storing and display (internal/storage/pagesource.go). This file and
-// internal/display never see how a document is stored or synced. The sync 1.5 storage
-// is a pageStore; sync 1.0 has none yet, so its documents answer byPage false.
-type pageStore interface {
-	PageSource(uid, docid string) (storage.PageSource, error)
-}
 
 const pageIDParam = "pageid"
 
@@ -34,17 +25,11 @@ type pageListBody struct {
 // notByPage is the answer for every other document: the viewer keeps today's flow
 var notByPage = gin.H{"byPage": false}
 
-// pages returns the page store of the signed-in user, or nil (sync 1.0)
+// pages returns the signed-in user's backend if it can open documents for display, or
+// nil: the routes do not know which way of syncing that is (backend_pages.go)
 func (app *ReactAppWrapper) pages(c *gin.Context) pageStore {
-	if v, _ := c.Get(backendVersionKey); v != common.Sync15 {
-		return nil
-	}
-	b, ok := app.backends[common.Sync15].(*backend15)
-	if !ok {
-		return nil
-	}
-	s, _ := b.blobHandler.(pageStore)
-	return s
+	store, _ := app.getBackend(c).(pageStore)
+	return store
 }
 
 func (app *ReactAppWrapper) getPageList(c *gin.Context) {
@@ -65,6 +50,7 @@ func (app *ReactAppWrapper) getPageList(c *gin.Context) {
 	case errors.Is(err, storage.ErrNotFound):
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "document not found"})
 	case err != nil:
+		// the cause (which may name a file) goes to the log, not to the browser
 		log.Error("[ui] page list: ", err)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "the page list could not be made"})
 	default:

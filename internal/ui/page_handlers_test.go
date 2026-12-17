@@ -12,8 +12,8 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/display"
+	"github.com/ddvk/rmfakecloud/internal/doorway"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/fs"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,11 +25,15 @@ type fakeSource struct {
 	notebook   bool
 	noPages    bool // a notebook whose page order is empty
 	storeFails bool // the storage cannot give a page file
+	noContent  bool // the storage cannot give the .content file
 	files      map[string][]byte
 }
 
 func (s fakeSource) IsNotebook() bool { return s.notebook }
-func (s fakeSource) Details() ([]byte, error) {
+func (s fakeSource) ContentFile() ([]byte, error) {
+	if s.noContent {
+		return nil, errors.New("disk error at /some/path")
+	}
 	if s.noPages {
 		return []byte(`{"cPages":{"pages":[]}}`), nil
 	}
@@ -44,7 +48,7 @@ func (s fakeSource) PageFile(id string) ([]byte, bool, error) {
 }
 func (s fakeSource) PageFingerprint(id string) string { return "print-" + id }
 
-func (fakePages) PageSource(uid, docid string) (storage.PageSource, error) {
+func (fakePages) PageSource(uid, docid string) (doorway.PageSource, error) {
 	switch docid {
 	case "nb":
 		page, err := os.ReadFile(filepath.Join("..", "rmformat", "testdata", "ballpoint_all_colours.rm"))
@@ -57,15 +61,13 @@ func (fakePages) PageSource(uid, docid string) (storage.PageSource, error) {
 		return fakeSource{notebook: true, noPages: true}, nil
 	case "broken":
 		return fakeSource{notebook: true, storeFails: true}, nil
+	case "nocontent":
+		return fakeSource{notebook: true, noContent: true}, nil
 	case "pdf":
 		return fakeSource{}, nil
 	}
 	return nil, storage.ErrNotFound
 }
-
-// the real sync 1.5 storage must be what the routes look for: if a method's shape
-// drifts, the routes would answer byPage false for every notebook without any error
-var _ pageStore = (*fs.FileSystemStorage)(nil)
 
 // the page list of "nb", as the route gives it
 func listOf(t *testing.T) []display.PageEntry {
@@ -153,6 +155,40 @@ func TestPageCopyRouteWhenTheStoreFails(t *testing.T) {
 	}
 	if strings.Contains(w.Body.String(), "/some/path") || !strings.Contains(w.Body.String(), `"error"`) {
 		t.Errorf("the answer names the cause or has no reason: %s", w.Body)
+	}
+}
+
+// the same for the page list when the document's .content file cannot be loaded
+func TestPageListRouteWhenTheStoreFails(t *testing.T) {
+	w := callPages(common.Sync15, "/documents/nocontent/pages")
+	if w.Code != http.StatusInternalServerError || w.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("got %d, Cache-Control %q; want 500 and no-store", w.Code, w.Header().Get("Cache-Control"))
+	}
+	if strings.Contains(w.Body.String(), "/some/path") || !strings.Contains(w.Body.String(), `"error"`) {
+		t.Errorf("the answer names the cause or has no reason: %s", w.Body)
+	}
+}
+
+// the page routes take whichever backend can open documents for display; they are not
+// told which way of syncing that is. A sync 1.0 backend that could would be used as is.
+type pagesFor10 struct {
+	backend
+	fakePages
+}
+
+func TestPageRoutesDoNotKnowTheWayOfSyncing(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	app := &ReactAppWrapper{backends: map[common.SyncVersion]backend{common.Sync10: pagesFor10{}}}
+	r := gin.New()
+	g := r.Group("", func(c *gin.Context) {
+		c.Set(userIDContextKey, "u")
+		c.Set(backendVersionKey, common.Sync10)
+	})
+	g.GET("documents/:docid/pages", app.getPageList)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/documents/nb/pages", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"byPage":true`) {
+		t.Errorf("a sync 1.0 backend with a page source: %d %s", w.Code, w.Body)
 	}
 }
 

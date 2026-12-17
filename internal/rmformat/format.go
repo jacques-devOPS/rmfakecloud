@@ -25,8 +25,6 @@ const (
 
 	// MaxPageSize is the largest page file accepted.
 	MaxPageSize = 50 << 20
-	// decodeTimeout bounds one decode attempt.
-	decodeTimeout = 10 * time.Second
 	// coordLimit is the largest coordinate a plausible page has, in screen units.
 	coordLimit = 1e5
 )
@@ -204,6 +202,7 @@ func Decode(data []byte, o Options) (*Page, error) {
 		}
 		return p, nil
 	}
+	timedOut := false
 	for _, nv := range nearest(v) {
 		p, err := attempt(registry[nv], withVersion(data, nv), o)
 		if err == nil && !p.Empty() && p.Valid() {
@@ -211,6 +210,12 @@ func Decode(data []byte, o Options) (*Page, error) {
 			p.Version = v
 			return p, nil
 		}
+		timedOut = timedOut || errors.Is(err, ErrTimeout)
+	}
+	if timedOut {
+		// a reader ran out of time: the file may be read on a quieter server, so this is
+		// not the same as "no reader understands it"
+		return nil, fmt.Errorf("version %d: %w", v, ErrTimeout)
 	}
 	return nil, ErrUnsupported{Version: v}
 }
@@ -244,6 +249,9 @@ func withVersion(data []byte, v int) []byte {
 	copy(out, fmt.Sprintf("%-*s", headerLen, headerPrefix+strconv.Itoa(v)))
 	return out
 }
+
+// decodeTimeout bounds one decode attempt. A variable so that tests need not wait for it.
+var decodeTimeout = 10 * time.Second
 
 // ErrTimeout: reading a page file took longer than decodeTimeout. Unlike a damaged file,
 // the same file may be read in time on a quieter server.

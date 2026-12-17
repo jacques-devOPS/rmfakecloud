@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	pdf "github.com/unidoc/unipdf/v3/model"
 )
 
@@ -22,10 +23,17 @@ type memSource struct {
 	files    map[string][]byte // page id -> page file
 	prints   map[string]string // page id -> fingerprint
 	failRead bool
+	// failContent: the storing side cannot give the .content file
+	failContent bool
 }
 
-func (m *memSource) IsNotebook() bool         { return m.notebook }
-func (m *memSource) Details() ([]byte, error) { return []byte(m.details), nil }
+func (m *memSource) IsNotebook() bool { return m.notebook }
+func (m *memSource) ContentFile() ([]byte, error) {
+	if m.failContent {
+		return nil, errors.New("the store cannot be reached at /some/path")
+	}
+	return []byte(m.details), nil
+}
 func (m *memSource) PageFile(id string) ([]byte, bool, error) {
 	b, ok := m.files[id]
 	if ok && m.failRead {
@@ -131,7 +139,62 @@ func TestPanicIsAnError(t *testing.T) {
 	src := twoPages(t)
 	list, _ := PageList(src)
 	if _, err := PageCopy(panicSource{src}, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
-		t.Fatalf("got %v, want ErrPageNotLoaded", err)
+		t.Fatalf("display copy: got %v, want ErrPageNotLoaded", err)
+	}
+	// the page list reads every page file: the same crash there is an error too
+	if list, err := PageList(panicSource{src}); !errors.Is(err, ErrPageNotLoaded) || list != nil {
+		t.Fatalf("page list: got %v, %v; want ErrPageNotLoaded and no list", list, err)
+	}
+}
+
+// the storing side cannot give the .content file: the server's fault, for the list and
+// for a page alike
+func TestContentFileNotLoaded(t *testing.T) {
+	src := twoPages(t)
+	list, _ := PageList(src)
+	src.failContent = true
+	if _, err := PageList(src); !errors.Is(err, ErrPageNotLoaded) {
+		t.Errorf("page list: %v", err)
+	}
+	if _, err := PageCopy(src, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
+		t.Errorf("display copy: %v", err)
+	}
+}
+
+// "try again later" against "will fail every time": Retry is true only when the page
+// reader ran out of time, however the reader wrapped that
+func TestRetryOnlyWhenReadingRanOutOfTime(t *testing.T) {
+	if u := unreadable(fmt.Errorf("version 6: %w", rmformat.ErrTimeout)); !u.Retry {
+		t.Error("ran out of time: Retry is false")
+	}
+	if u := unreadable(errors.New("version 6: unexpected end of the file")); u.Retry {
+		t.Error("a damaged file: Retry is true")
+	}
+	if u := unreadable(rmformat.ErrUnsupported{Version: 9}); u.Retry {
+		t.Error("an unknown format: Retry is true")
+	}
+}
+
+// each of the three things a version is made of changes it
+func TestVersionChangesWithEachOfItsParts(t *testing.T) {
+	base := versionOf(1, "print", rmformat.DeviceRM2)
+	if base != versionOf(1, "print", rmformat.DeviceRM2) {
+		t.Error("the same three things give two versions")
+	}
+	for name, other := range map[string]string{
+		"the drawing version":         versionOf(2, "print", rmformat.DeviceRM2),
+		"the page file's fingerprint": versionOf(1, "print2", rmformat.DeviceRM2),
+		"the screen":                  versionOf(1, "print", rmformat.DeviceRMPP),
+	} {
+		if other == base {
+			t.Errorf("%s changed, the version did not", name)
+		}
+	}
+	// and the version a page gets is made with the drawing version of this build
+	src := twoPages(t)
+	list, _ := PageList(src)
+	if list[0].Version != versionOf(DrawingVersion, "print-a", rmformat.DeviceRM2) {
+		t.Error("a page's version is not made from DrawingVersion, its fingerprint and its screen")
 	}
 }
 
@@ -143,7 +206,7 @@ func TestPanicIsAnError(t *testing.T) {
 // library that writes the drawing differently, which is intended.
 func TestDrawingVersionIsRaisedWhenTheDrawingChanges(t *testing.T) {
 	drawn := map[int]string{
-		1: "f5991ace29b536b7",
+		1: "030f7aaeadfcf8be",
 	}
 	h := sha256.New()
 	for _, name := range []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm", "Accents_plain.rm", "test_v5.rm"} {
@@ -163,7 +226,13 @@ func TestDrawingVersionIsRaisedWhenTheDrawingChanges(t *testing.T) {
 		p, _ := r.GetPage(1)
 		drawing, _ := p.GetAllContentStreams()
 		box, _ := p.GetMediaBox()
-		fmt.Fprintf(h, "%s\n%.3f %.3f\n%s\n", name, box.Urx-box.Llx, box.Ury-box.Lly, drawing)
+		// what sits beside the drawing commands and changes the picture: the opacity of
+		// strokes (highlighter, pencil) is kept in the page's graphics states
+		states := ""
+		if p.Resources != nil && p.Resources.ExtGState != nil {
+			states = p.Resources.ExtGState.WriteString()
+		}
+		fmt.Fprintf(h, "%s\n%.3f %.3f\n%s\n%s\n", name, box.Urx-box.Llx, box.Ury-box.Lly, drawing, states)
 	}
 	got := hex.EncodeToString(h.Sum(nil))[:16]
 	want, known := drawn[DrawingVersion]

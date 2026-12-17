@@ -1,7 +1,7 @@
 package models
 
-// The sync 1.5 answer to storage.PageSource, the doorway between storing and display
-// (internal/storage/pagesource.go). This file knows how sync 1.5 stores a document (a
+// The sync 1.5 answer to doorway.PageSource, the doorway between storing and display
+// (internal/doorway). This file knows how sync 1.5 stores a document (a
 // list of files, each under its hash); nothing in it knows how pages are shown.
 
 import (
@@ -42,8 +42,8 @@ func NewPageSource(doc *HashDoc, rs RemoteStorage) *PageSource {
 // IsNotebook: a document, not a folder, with no PDF or EPUB.
 func (s *PageSource) IsNotebook() bool { return s.isDocument && !s.hasDocFile }
 
-// Details returns the stored .content file.
-func (s *PageSource) Details() ([]byte, error) {
+// ContentFile returns the stored .content file.
+func (s *PageSource) ContentFile() ([]byte, error) {
 	if s.contentHash == "" {
 		return nil, errors.New("the document has no .content file")
 	}
@@ -51,8 +51,9 @@ func (s *PageSource) Details() ([]byte, error) {
 }
 
 // PageFile returns the stored page file; found is false for a page that has none. A
-// file larger than a page file may be is cut just past the limit, which the decoder
-// then refuses.
+// file larger than a page file may be is cut one byte past the limit
+// (rmformat.MaxPageSize, the same number as doorway.MaxPageFile), which display then
+// reports as too large.
 func (s *PageSource) PageFile(pageID string) ([]byte, bool, error) {
 	hash, ok := s.pageHash[pageID]
 	if !ok {
@@ -64,5 +65,3 @@ func (s *PageSource) PageFile(pageID string) ([]byte, bool, error) {
 
 // PageFingerprint is the hash the page file is stored under.
 func (s *PageSource) PageFingerprint(pageID string) string { return s.pageHash[pageID] }
-
-var _ storage.PageSource = (*PageSource)(nil)

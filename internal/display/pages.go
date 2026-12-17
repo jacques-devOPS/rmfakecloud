@@ -3,10 +3,11 @@
 // docs/rebuild-plan.md). Words: docs/START-HERE.md, "Words".
 //
 // Rule (docs/START-HERE.md, "Storing and display"): this package reads a document only
-// through storage.PageSource. It must not import the sync packages
-// (internal/storage/models, internal/storage/fs, internal/app), it never writes to what
-// was stored, and it does not know which way of syncing a user is on. A test
-// (imports_test.go) fails if it does.
+// through doorway.PageSource. It never writes to what was stored, and it does not know
+// which way of syncing a user is on. Of this repository it may depend, directly or
+// through other packages, only on the doorway, the page file formats (internal/rmformat,
+// internal/rmscene) and the drawing code (internal/storage/exporter); a test
+// (imports_test.go) fails on anything else.
 //
 // Nothing is kept here: each call reads the page files and builds its answer.
 package display
@@ -17,11 +18,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"runtime/debug"
 
+	"github.com/ddvk/rmfakecloud/internal/doorway"
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
-	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/juruen/rmapi/archive"
+	log "github.com/sirupsen/logrus"
 )
 
 // DrawingVersion is one part of every page's version. Raise it by hand in any change
@@ -70,18 +73,18 @@ type PageEntry struct {
 type notebook struct {
 	refs []rmformat.PageRef
 	dev  rmformat.Device
-	src  storage.PageSource
+	src  doorway.PageSource
 }
 
-// openNotebook reads the document's details. A document with a document file (PDF, EPUB)
+// openNotebook reads the document's .content file. A document with a document file (PDF, EPUB)
 // and a folder give ErrNotByPage.
-func openNotebook(src storage.PageSource) (*notebook, error) {
+func openNotebook(src doorway.PageSource) (*notebook, error) {
 	if !src.IsNotebook() {
 		return nil, ErrNotByPage
 	}
-	content, err := src.Details()
+	content, err := src.ContentFile()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: the document's .content file: %v", ErrPageNotLoaded, err)
 	}
 	refs, dev, err := rmformat.ParseContent(content)
 	if err != nil {
@@ -90,12 +93,17 @@ func openNotebook(src storage.PageSource) (*notebook, error) {
 	return &notebook{refs: refs, dev: dev, src: src}, nil
 }
 
-// version is a fingerprint of what decides how the page looks: its page file (by the
-// fingerprint the storing side gives; none for a page with nothing written), the
-// screen, and the drawing version.
+// version is the page's version: it changes whenever the page would look different.
 func (n *notebook) version(pageID string) string {
+	return versionOf(DrawingVersion, n.src.PageFingerprint(pageID), n.dev)
+}
+
+// versionOf works a version out from the three things that decide how a page looks: the
+// drawing version, the page file (by the fingerprint the storing side gives; "" for a
+// page with nothing written) and the screen.
+func versionOf(drawingVersion int, pageFingerprint string, dev rmformat.Device) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%d\n%s\n%g %g %g\n", DrawingVersion, n.src.PageFingerprint(pageID), n.dev.Width, n.dev.Height, n.dev.DPI)
+	fmt.Fprintf(h, "%d\n%s\n%g %g %g\n", drawingVersion, pageFingerprint, dev.Width, dev.Height, dev.DPI)
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
@@ -108,26 +116,45 @@ func (n *notebook) decode(pageID string) (*rmformat.Page, error) {
 	if !found {
 		return nil, nil
 	}
-	if len(data) > rmformat.MaxPageSize {
+	if len(data) > doorway.MaxPageFile {
 		return nil, &PageUnreadableError{Reason: "the page file is too large"}
 	}
 	p, err := rmformat.Decode(data, rmformat.Options{DPI: n.dev.DPI})
 	if err != nil {
-		return nil, &PageUnreadableError{Reason: err.Error(), Retry: errors.Is(err, rmformat.ErrTimeout)}
+		return nil, unreadable(err)
 	}
 	return p, nil
+}
+
+// unreadable turns the page reader's error into a PageUnreadableError; Retry is true
+// only when reading ran out of time.
+func unreadable(err error) *PageUnreadableError {
+	return &PageUnreadableError{Reason: err.Error(), Retry: errors.Is(err, rmformat.ErrTimeout)}
+}
+
+// crashed turns a recovered panic into ErrPageNotLoaded, with where it happened in the
+// server's log: a crash while one document is shown must not end the request without an
+// answer. (recover itself must be called in the deferred function, not here.)
+func crashed(what string, r interface{}) error {
+	log.Errorf("[display] %s: panic: %v\n%s", what, r, debug.Stack())
+	return fmt.Errorf("%w: panic: %v", ErrPageNotLoaded, r)
 }
 
 // PageList gives the page list of a notebook: one line per page, in reading order.
 // A page that cannot be shown (its file cannot be read, or the storing side could not
 // give it) is in the list, marked, with the screen's size, so the other pages still
 // show.
-func PageList(src storage.PageSource) ([]PageEntry, error) {
+func PageList(src doorway.PageSource) (list []PageEntry, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			list, err = nil, crashed("page list", r)
+		}
+	}()
 	n, err := openNotebook(src)
 	if err != nil {
 		return nil, err
 	}
-	list := make([]PageEntry, 0, len(n.refs))
+	list = make([]PageEntry, 0, len(n.refs))
 	for _, ref := range n.refs {
 		e := PageEntry{ID: ref.ID, Version: n.version(ref.ID)}
 		p, err := n.decode(ref.ID)
@@ -142,11 +169,10 @@ func PageList(src storage.PageSource) ([]PageEntry, error) {
 
 // PageCopy builds the display copy of one page: a PDF of that page alone, made by the
 // code that makes the export. version is the page's version from the page list.
-func PageCopy(src storage.PageSource, pageID, version string) (pdf []byte, err error) {
-	// a panic while drawing one page must not end the request without an answer
+func PageCopy(src doorway.PageSource, pageID, version string) (pdf []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			pdf, err = nil, fmt.Errorf("%w: panic: %v", ErrPageNotLoaded, r)
+			pdf, err = nil, crashed("page "+pageID, r)
 		}
 	}()
 	n, err := openNotebook(src)
