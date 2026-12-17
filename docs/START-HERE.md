@@ -48,10 +48,32 @@ Rules gathered while working; they apply to every agent.
 - **Order:** deploy the branch, the maintainer tests, then merges and deletes the branch, then `deploy.sh` with no branch to run `rebuild` (expected version: the merge commit).
 - **Do not rush fixes found while testing:** if a fix belongs to a later step, record it there and leave it.
 
+## Words
+
+Not everyone understands a word the same way. These are the meanings used in this project: in the docs, the issues, the pull requests and when talking with the maintainer. Where two words mean the same thing, both are listed. **A new word gets a line here before it is used** in a design, an issue or a pull request.
+
+| Word | Meaning |
+|---|---|
+| Handwriting data | What was written on the tablet: pen strokes, highlights and typed text. It lives in the page files. It is the original; the server never changes it |
+| Page file | The tablet's own file for one page (`.rm`). Holds that page's handwriting data. Synced and stored as is (`docs/protocol.md` section 7.3) |
+| Document file | The original PDF or EPUB of a document. Stored as is |
+| `.rmdoc` | One document packed for download or upload: its page files, its document file if it has one, and its details. Exact copies (`docs/protocol.md` section 7.5) |
+| Display copy | A PDF made by the server from a page file, only so that a browser can show the page. A copy for viewing: it can be deleted and made again at any time, and nothing is ever read back from it into a page file |
+| Built page | Same as display copy |
+| Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea, not built |
+| Build, render | To make a display copy from a page file. Both words mean the same |
+| Cache | Anything the server or the browser stores so that it need not be made again: display copies, page lists, thumbnails. "Kept" means "in the cache" |
+| Page list | Each page's id and size, for one document |
+| Thumbnail | A small picture of page 1, for the library |
+| Background pass | The server making display copies after a sync, before anyone opens the document |
+| Built on open | A display copy made at the moment someone asks for the page |
+| Export | The whole document as one PDF, for Download PDF |
+
 ## Where things are written down
 
 | Question | Look in |
 |---|---|
+| What a word means here | "Words", above |
 | What is next, and the design of each step | [`docs/rebuild-plan.md`](rebuild-plan.md) |
 | The whole backlog | [`ROADMAP.md`](../ROADMAP.md) and the issues |
 | What crosses the wire, what the stored files look like | [`docs/protocol.md`](protocol.md) — each statement marked `[code]`, `[captured]` or `[docs]` |
