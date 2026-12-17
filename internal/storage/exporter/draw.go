@@ -21,8 +21,15 @@ type pageDrawer struct {
 	fonts         *textFonts
 }
 
+// Numbers are written to the pdf with few decimals: a position to 1/100 pt (1/7200
+// inch, about 1/30 of a tablet screen unit), a width, a text size or a colour part to 1/1000. A
+// float64 written in full takes about 17 characters, and a page of handwriting holds
+// tens of thousands of them: most of the file, and of the time to compress it.
+func places2(v float64) float64 { return math.Round(v*100) / 100 }
+func places3(v float64) float64 { return math.Round(v*1000) / 1000 }
+
 func (d *pageDrawer) point(p rmformat.Point) (float64, float64) {
-	return d.originX + p.X*d.scale, d.height - p.Y*d.scale
+	return places2(d.originX + p.X*d.scale), places2(d.height - p.Y*d.scale)
 }
 
 // draw draws the typed text, then the paths over it
@@ -49,7 +56,7 @@ func (d *pageDrawer) path(p rmformat.Path) error {
 		return err
 	}
 	if p.Fill {
-		d.cc.Add_rg(p.Color.R, p.Color.G, p.Color.B)
+		d.cc.Add_rg(places3(p.Color.R), places3(p.Color.G), places3(p.Color.B))
 	} else {
 		capStyle := int64(1) // round
 		if p.SquareCap {
@@ -57,8 +64,8 @@ func (d *pageDrawer) path(p rmformat.Path) error {
 		}
 		lineStyle(d.cc, "J", capStyle)
 		lineStyle(d.cc, "j", 1)
-		d.cc.Add_RG(p.Color.R, p.Color.G, p.Color.B)
-		d.cc.Add_w(p.Width * d.scale)
+		d.cc.Add_RG(places3(p.Color.R), places3(p.Color.G), places3(p.Color.B))
+		d.cc.Add_w(places3(p.Width * d.scale))
 	}
 	x, y := d.point(p.Points[0])
 	d.cc.Add_m(x, y)
@@ -84,7 +91,7 @@ func (d *pageDrawer) text(t rmformat.TextRun) error {
 	x, y := d.point(rmformat.Point{X: t.X, Y: t.Y})
 	d.cc.Add_BT()
 	d.cc.Add_rg(0, 0, 0)
-	d.cc.Add_Tf(name, t.Size*d.scale)
+	d.cc.Add_Tf(name, places3(t.Size*d.scale))
 	d.cc.Add_Td(x, y)
 	d.cc.Add_Tj(*core.MakeStringFromBytes(font.Encoder().Encode(t.Text)))
 	d.cc.Add_ET()

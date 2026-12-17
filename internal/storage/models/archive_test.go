@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
@@ -142,5 +143,33 @@ func TestExportAnnotatedPdf(t *testing.T) {
 	r := pages(t, export(t, d, st))
 	if n, _ := r.GetNumPages(); n != 3 {
 		t.Fatalf("%d pages, want 3", n)
+	}
+}
+
+// numbers in the drawn pages are written short: a position with at most 2 decimals,
+// any other number with at most 3 (a float written in full takes about 17 characters,
+// which made a notebook of handwriting about three times larger)
+func TestExportWritesShortNumbers(t *testing.T) {
+	long := regexp.MustCompile(`\d\.\d{4,}`)
+	longPosition := regexp.MustCompile(`\.\d{3,} [ml]\b|\.\d{3,} -?\d+(\.\d+)? [ml]\b`)
+	for _, name := range []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm"} {
+		d, st := doc(map[string][]byte{
+			"doc.content": []byte(`{"cPages":{"pages":[{"id":"a"}]}}`),
+			"a.rm":        testdata(t, name),
+		})
+		p, err := pages(t, export(t, d, st)).GetPage(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, _ := p.GetAllContentStreams()
+		if len(content) < 100 {
+			t.Fatalf("%s: nothing drawn", name)
+		}
+		if m := long.FindString(content); m != "" {
+			t.Errorf("%s: a number with more than 3 decimals: %q", name, m)
+		}
+		if m := longPosition.FindString(content); m != "" {
+			t.Errorf("%s: a position with more than 2 decimals: %q", name, m)
+		}
 	}
 }
