@@ -65,7 +65,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Data folder | The folder on the server's disk where the server stores everything. It holds one folder per user (the "user's folder") |
 | **Sync** | |
 | Sync | The tablet and the server exchanging files so both hold the same library. The server's first job |
-| Sync 1.5, sync 1.0 | Two ways tablets sync. Sync 1.5 is used by tablets with firmware 2.10 and later: every file is stored on its own, under its hash. Sync 1.0 is the older way: one packed file per document. A user is on one or the other (`docs/protocol.md` sections 3 and 4) |
+| Sync 1.5, sync 1.0 | Two ways tablets sync. Sync 1.5 is used by tablets with firmware 2.10 and later: every file is stored on its own, under its hash. Sync 1.0 is the older way: one packed file per document. A user is on one or the other (`docs/protocol.md` sections 4 and 5) |
 | Firmware 2.x, firmware 3.x | Versions of the tablet's software. They write page files differently: a page written by firmware 3.x can be larger than the screen, a page written by firmware 2.x always has the screen's size |
 | Hash | The name the server stores a synced file under: a fingerprint of its content. The tablet works it out and sends it; for a file uploaded from the web, the server works it out. A changed file has another hash, an unchanged file keeps its hash (`docs/protocol.md` section 4) |
 | Root update | The last step of a sync, and of any change made from the web (upload, rename, move, delete): the list of everything in the library is replaced by a new one. By comparing the new list with the old, the server knows which files are new |
