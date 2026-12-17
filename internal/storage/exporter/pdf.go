@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/sirupsen/logrus"
@@ -80,17 +79,12 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		// notebook pages (no pdf behind) have the size of the device screen,
 		// grown to fit content written below or beside it
 		dpi := rmformat.DeviceRM2.DPI
-		if p.template && (rp == nil || !rp.Fit) {
-			dpi = dev.DPI
-			w, h := dev.Width, dev.Height
-			if hasContent {
-				xMin, xMax, yMax := rp.Bounds()
-				w = math.Max(w, 2*math.Max(-xMin, xMax))
-				h = math.Max(h, yMax)
+		if p.template {
+			if rp == nil || !rp.Fit {
+				dpi = dev.DPI
 			}
-			c.SetPageSize(creator.PageSize{w * 72 / dpi, h * 72 / dpi})
-		} else if p.template {
-			c.SetPageSize(rmPageSize)
+			w, h := NotebookPageSize(rp, dev)
+			c.SetPageSize(creator.PageSize{w, h})
 		}
 
 		page, err := p.addBackgroundPage(c, zip.Pages[i].DocPage+1)
