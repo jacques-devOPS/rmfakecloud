@@ -41,7 +41,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 5 | V1–V4 Viewer | Depends on S1 |
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
-| 8 | DC1–DC4 Display copies, page by page | Design waiting for approval; found while measuring slow loading (#192) |
+| 8 | DC1–DC4 Display copies, each page on its own | Design waiting for approval; found while measuring slow loading (#192) |
 
 
 ---
@@ -396,7 +396,9 @@ list, library thumbnail, page thumbnails, background pass, built on open, queue,
 
 ### Steps (one pull request each)
 
-**DC1 — One page and the page list (server).**
+**DC1 — The server gives any page on its own, and the page list.**
+- "On its own" means one page per request, not one page on screen: the viewer asks for
+  as many pages as the view shows (DC2).
 - `GET /ui/api/documents/:docid/pages`: says whether the document is shown page by page
   (`byPage`: true for a sync 1.5 notebook, false for a PDF, an EPUB and every sync 1.0
   document), and if so the page list, each page with a version (see DC3).
@@ -414,7 +416,13 @@ list, library thumbnail, page thumbnails, background pass, built on open, queue,
   export's; an empty page; an unknown page id; a page that cannot be read; a PDF and a
   sync 1.0 document answer `byPage: false`.
 
-**DC2 — The viewer shows notebook pages one at a time.**
+**DC2 — The viewer asks only for the pages it shows, in every view.**
+- What it asks for after the page list: One page, the page shown; Two pages, the two
+  pages shown, both at the same time; Continuous, the pages in and near the window, more
+  as the reader scrolls; page thumbnails, the pages whose small pictures are in view.
+  The pages next to the ones shown are asked for ahead, so a page turn is ready. Two
+  pages together are expected to take about as long as the slower of the two; not
+  measured (the experiment showed one page alone).
 - The viewer asks for the page list. `byPage: false`: today's flow. `byPage: true`: it
   asks for the pages it shows: One page, Two pages and Continuous (boxes sized from the
   list; the largest-page fit, #169, worked out from the list instead of asking every
