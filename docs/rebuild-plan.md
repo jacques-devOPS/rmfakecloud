@@ -331,9 +331,9 @@ file names are not fixed here: each step's pull request fixes its own and writes
 
 ### In plain words
 
-- **Today.** Someone opens a notebook in the web viewer. The server makes one big PDF
-  holding every page of the notebook (the ***export***), and sends all of it to the
-  browser. Only when the whole PDF has arrived can the browser show a page. A notebook of
+- **Today.** Someone opens a notebook in the web viewer. The server compiles a large
+  PDF holding all the pages of the relevant notebook (the ***export***), and sends all of
+  it to the browser. Only when the whole PDF has arrived can the browser show a page. A notebook of
   36 handwritten pages takes over two seconds and 8 MB, to show one page.
 - **With this design.** The browser asks two kinds of questions instead:
   1. "Which pages does this notebook have?" The server answers with the ***page list***.
@@ -493,7 +493,7 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   page whose file can be read, it looks the same as that page of the export.
 - A page whose file cannot be read: the address answers with an error and the reason. It
   never answers with an empty page. (The export keeps drawing such a page empty, fact 5;
-  that difference is intended: a single page can say "failed", one big PDF cannot.)
+  that difference is intended: a single page can say "failed", a PDF compiled from all the pages cannot.)
 - An unknown page id: "not found".
 - Nothing is kept yet: each request builds its answer.
 - Files: new files in `internal/storage/fs` and `internal/ui`; two lines in
