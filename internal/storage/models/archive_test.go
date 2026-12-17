@@ -146,12 +146,13 @@ func TestExportAnnotatedPdf(t *testing.T) {
 	}
 }
 
-// numbers in the drawn pages are written short: a position with at most 2 decimals,
-// any other number with at most 3 (a float written in full takes about 17 characters,
-// which made a notebook of handwriting about three times larger)
+// numbers in the drawn pages are written short: a position (of a stroke point or of typed
+// text) with at most 2 decimals, any other number with at most 3 (a float written in
+// full takes about 17 characters, which made a page of handwriting two to three times
+// larger)
 func TestExportWritesShortNumbers(t *testing.T) {
 	long := regexp.MustCompile(`\d\.\d{4,}`)
-	longPosition := regexp.MustCompile(`\.\d{3,} [ml]\b|\.\d{3,} -?\d+(\.\d+)? [ml]\b`)
+	longPosition := regexp.MustCompile(`\.\d{3,} ([ml]|Td)\b|\.\d{3,} -?\d+(\.\d+)? ([ml]|Td)\b`)
 	for _, name := range []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm"} {
 		d, st := doc(map[string][]byte{
 			"doc.content": []byte(`{"cPages":{"pages":[{"id":"a"}]}}`),
