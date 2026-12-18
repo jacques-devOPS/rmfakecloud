@@ -13,11 +13,8 @@ import (
 	pdf "github.com/unidoc/unipdf/v3/model"
 )
 
-const (
-	DeviceWidth  = 1404
-	DeviceHeight = 1872
-)
-
+// rmPageSize is the size, in points, of a firmware 2.x page in the export. It is a page
+// size, not a screen: close to the first tablets' screen at 72 dpi, but not that number.
 var rmPageSize = creator.PageSize{445, 594}
 
 type PdfGenerator struct {
@@ -63,10 +60,7 @@ func (p *PdfGenerator) Generate(zip *MyArchive, output io.Writer, options PdfGen
 		c.SetOutlineTree(outlines)
 	}
 
-	dev := zip.Device
-	if dev.DPI == 0 {
-		dev = rmformat.DeviceRM2
-	}
+	dev := zip.Device.OrRM2()
 	for i := range zip.Pages {
 		rp := zip.page(i)
 		hasContent := !rp.Empty()

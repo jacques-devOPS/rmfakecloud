@@ -18,13 +18,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"runtime/debug"
 
+	"github.com/ddvk/rmfakecloud/internal/crash"
 	"github.com/ddvk/rmfakecloud/internal/doorway"
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/juruen/rmapi/archive"
-	log "github.com/sirupsen/logrus"
 )
 
 // DrawingVersion is one part of every page's version. Raise it by hand in any change
@@ -116,9 +115,6 @@ func (n *notebook) decode(pageID string) (*rmformat.Page, error) {
 	if !found {
 		return nil, nil
 	}
-	if len(data) > doorway.MaxPageFile {
-		return nil, &PageUnreadableError{Reason: "the page file is too large"}
-	}
 	p, err := rmformat.Decode(data, rmformat.Options{DPI: n.dev.DPI})
 	if err != nil {
 		return nil, unreadable(err)
@@ -132,12 +128,10 @@ func unreadable(err error) *PageUnreadableError {
 	return &PageUnreadableError{Reason: err.Error(), Retry: errors.Is(err, rmformat.ErrTimeout)}
 }
 
-// crashed turns a recovered panic into ErrPageNotLoaded, with where it happened in the
-// server's log: a crash while one document is shown must not end the request without an
-// answer. (recover itself must be called in the deferred function, not here.)
+// crashed: a crash while one document is shown is ErrPageNotLoaded (the server's fault),
+// logged by crash.Error. (recover itself must be called in the deferred function.)
 func crashed(what string, r interface{}) error {
-	log.Errorf("[display] %s: panic: %v\n%s", what, r, debug.Stack())
-	return fmt.Errorf("%w: panic: %v", ErrPageNotLoaded, r)
+	return fmt.Errorf("%w: %v", ErrPageNotLoaded, crash.Error("[display] "+what, r))
 }
 
 // PageList gives the page list of a notebook: one line per page, in reading order.

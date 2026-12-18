@@ -15,9 +15,7 @@ func NotebookPageSize(rp *rmformat.Page, dev rmformat.Device) (width, height flo
 	if rp != nil && rp.Fit {
 		return rmPageSize[0], rmPageSize[1]
 	}
-	if dev.DPI == 0 {
-		dev = rmformat.DeviceRM2
-	}
+	dev = dev.OrRM2()
 	w, h := dev.Width, dev.Height
 	if !rp.Empty() {
 		xMin, xMax, yMax := rp.Bounds()

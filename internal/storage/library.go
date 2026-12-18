@@ -7,6 +7,8 @@ package storage
 import (
 	"errors"
 	"fmt"
+
+	"github.com/ddvk/rmfakecloud/internal/common"
 )
 
 // WebRootID is the web interface's id for My Files. In the sync data My Files is the
@@ -37,6 +39,12 @@ type Item struct {
 	ID       string
 	Parent   string
 	IsFolder bool
+}
+
+// ItemOf is one library item as these rules see it, from what both ways of syncing
+// store for it: its id, its parent and its type (common.CollectionType for a folder).
+func ItemOf(id, parent string, kind common.EntryType) Item {
+	return Item{ID: id, Parent: parent, IsFolder: kind == common.CollectionType}
 }
 
 // Items indexes a library by id.

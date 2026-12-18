@@ -99,7 +99,7 @@ func (d *backend10) libraryItems(uid string) (storage.Items, error) {
 	}
 	items := storage.Items{}
 	for _, m := range all {
-		items[m.ID] = storage.Item{ID: m.ID, Parent: m.Parent, IsFolder: m.Type == common.CollectionType}
+		items[m.ID] = storage.ItemOf(m.ID, m.Parent, m.Type)
 	}
 	return items, nil
 }

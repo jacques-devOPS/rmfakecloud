@@ -130,6 +130,22 @@ func TestDamagedPageIsUnreadable(t *testing.T) {
 	}
 }
 
+// a page file larger than the page reader accepts (as a source gives it: cut one byte past
+// the limit) is unreadable, and not worth trying again
+func TestTooLargePageIsUnreadable(t *testing.T) {
+	src := twoPages(t)
+	src.files["a"] = make([]byte, rmformat.MaxPageSize+1)
+	list, _ := PageList(src)
+	if !list[0].Unreadable || list[2].Unreadable {
+		t.Errorf("list: %+v", list)
+	}
+	_, err := PageCopy(src, "a", list[0].Version)
+	var unreadable *PageUnreadableError
+	if !errors.As(err, &unreadable) || unreadable.Retry {
+		t.Fatalf("got %v, want a PageUnreadableError with Retry false", err)
+	}
+}
+
 // a panic while a page is made is an error of that page, not the end of the request
 type panicSource struct{ *memSource }
 

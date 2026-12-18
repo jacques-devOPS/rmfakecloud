@@ -136,6 +136,15 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Queue | The pages waiting to be built by the background pass |
 | Worker | The part of the server that takes pages from the queue and builds them, one at a time |
 | Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that display copies are never what fills the disk |
+| **In the code** | |
+| Package | One folder of Go code under `internal/`, with one job, named by its folder: `internal/storage/models` is the package `models` |
+| `models` | The package that describes the stored library in memory: the list of documents, each document's list of files, and how to read those files from storage. It belongs to storing |
+| Stored file (blob) | One file as the tablet synced it, kept by the server under its hash |
+| `readBlob` | The function in `models` that reads one stored file by its hash, cut one byte past the largest page file allowed (so a file too large is reported as such) |
+| `rmformat` | The package that reads the page file (`.rm`, versions 3, 5 and 6; `docs/protocol.md` section 7.3) and the `.content` file. It does not handle `.rmdoc` |
+| `.rmdoc` | The zip archive of one whole document: its `.metadata` and `.content` files and its page files. Used for upload and download from the web |
+| Helper | A small function that does one job for several callers, so that the job is written once. Each one is named for its job (for example `crash.Error`: a crash turned into an error) |
+| Handler | The function that answers one web route (`internal/ui`). Each route has its own handler; handlers that do the same work share one function for it |
 
 ## Where things are written down
 
@@ -176,7 +185,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
-| DC2 For notebooks, the viewer asks only for the pages it shows | Pull request #200 open |
+| DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |

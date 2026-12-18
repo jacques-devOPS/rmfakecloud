@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ddvk/rmfakecloud/internal/crash"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -267,7 +268,7 @@ func attempt(d Decoder, data []byte, o Options) (*Page, error) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				ch <- result{err: fmt.Errorf("decoder panic: %v", r)}
+				ch <- result{err: crash.Error("page reader", r)}
 			}
 		}()
 		p, err := d.Decode(data, o)

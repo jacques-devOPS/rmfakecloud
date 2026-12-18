@@ -44,6 +44,7 @@ func TestDisplayDependsOnlyOnWhatItMay(t *testing.T) {
 	allowed := map[string]string{
 		"internal/display":          "itself",
 		"internal/doorway":          "the doorway: all display may ask about a stored document",
+		"internal/crash":            "a crash turned into an error (imports nothing of this repository)",
 		"internal/rmformat":         "the tablet's page file formats",
 		"internal/rmscene":          "the tablet's page file formats (firmware 3.x)",
 		"internal/storage/exporter": "the drawing code (display code, in upstream's folder for it)",
