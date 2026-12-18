@@ -385,12 +385,18 @@ test("a page still changed after the list was asked for again shows the line; th
     body.pages[0].version = String(lists++).padStart(16, "0");
     await route.fulfill({ response, json: body });
   });
+  // the page is refused twice: on the first list, then on the list asked for again
+  let refusals = 0;
+  page.on("response", (r) => { if (r.url().includes(`/pages/${archive.pageIds[0]}?`) && r.status() === 409) refusals++; });
   const asked = watch(page, archive);
   await open(page, name);
+  await expect.poll(() => refusals).toBe(2);
   await expect(slot(page, 1).getByText(FAILED)).toBeVisible();
-  expect(asked.filter((a) => a === "list")).toHaveLength(2);
-  // the other pages are not affected
+  // the other pages are not affected; by the time page 2 is drawn (its own request), a
+  // third list asked for after the second refusal would have been seen
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  // (page 1 is now asked ahead, as the page before, and refused again: a plain request
+  // that asks for no list)
   expect(asked.filter((a) => a === "list")).toHaveLength(2);
 });

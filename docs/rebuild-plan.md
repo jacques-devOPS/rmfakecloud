@@ -556,9 +556,10 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   - On a page turn the new page's box is empty until its PDF is drawn (0.13 to 0.16 s
     measured on a desktop when asked ahead). The box keeps its size, so nothing moves.
   - Several page requests at the same moment read the library list safely since #202
-    (root reads and moves wait for each other; the review of #200 found the real cause).
+    (root reads and moves wait for each other; the review of #200, this step, found the real cause).
   - A page still "changed" after the page list was asked for again shows the line: a
-    page the tablet keeps writing on cannot make the viewer ask without end.
+    page the tablet keeps writing on cannot make the viewer ask without end. Once a page
+    has arrived, a later change to it is asked for anew.
 - Measured with the real 36-page notebook, the viewer of this step against the build
   before it (first page on screen after the click):
 
@@ -747,7 +748,7 @@ at a time; not measured.
   could be read faster. A guess, to check on real files.
 - **Reading a user's library list.** The function that reads it may rewrite a small
   file, and nothing stopped two readers from doing so at once. The main cause, a root
-  lock that never waited, is fixed by #202; what is left is on #199 (library list
+  lock that never waited, is fixed by #202 (root reads and moves wait for each other); what is left is on #199 (library list
   cache), to settle before DC4, whose background pass reads the list too.
 - **Raising the drawing version** rests on a person; a test (`internal/display`) fails
   when fixed test pages are drawn differently while the number stays (their drawing

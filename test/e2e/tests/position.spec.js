@@ -3,12 +3,10 @@
 // server keeps the viewer's last page per document, outside the library)
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, perTest } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, pageBox, slot } = require("./helpers");
 
 perTest();
 
-const pageBox = (page) => page.getByRole("textbox", { name: "Page" });
-const slot = (page, k) => page.getByTestId("viewer-page").locator(`[data-page="${k}"]`);
 
 async function goPage(page, k) {
   await pageBox(page).fill(String(k));

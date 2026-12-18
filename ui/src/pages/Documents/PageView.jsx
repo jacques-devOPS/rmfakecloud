@@ -126,7 +126,10 @@ function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
   return (
     <Document key={source.url(entry)} file={source.url(entry)} options={source.options} className={viewer.pagedoc} loading=""
       error={failed}
-      onLoadSuccess={() => onSettled?.(entry)}
+      onLoadSuccess={() => {
+        source.arrived(entry);
+        onSettled?.(entry);
+      }}
       onLoadError={(e) => {
         if (e?.status === 409) source.changed(entry);
         onSettled?.(entry);

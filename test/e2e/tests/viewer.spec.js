@@ -282,7 +282,6 @@ test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
   }
 });
 
-
 // a page's box lies inside the page area, left to right
 async function inside(page, p) {
   await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);

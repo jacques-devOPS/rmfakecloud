@@ -211,13 +211,15 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // page by page: the page list, asked for while the last page read is; then a source that
   // gives each page's address. `changed` (the server says a page is no longer the one in
   // the list: the tablet wrote on it meanwhile) asks for the list again, once at a time,
-  // and once per page: a page still "changed" after that shows that it could not be shown.
+  // and once per page until that page arrives: a page still "changed" after that shows that
+  // it could not be shown. A page that arrived may change again later and is asked anew.
   const listSource = (list) => ({
     list,
     options,
     url: (entry) => apiservice.pageUrl(file.id, entry),
     // asked ahead: the browser keeps the answer, so the page turn finds it there
     ahead: (entry) => { if (entry && !entry.unreadable) fetch(apiservice.pageUrl(file.id, entry), { credentials: "same-origin" }).catch(() => {}); },
+    arrived: (entry) => reasked.current.delete(entry.id),
     changed: (entry) => {
       if (reloading.current || reasked.current.has(entry.id)) return;
       reasked.current.add(entry.id);
