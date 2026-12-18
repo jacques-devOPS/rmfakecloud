@@ -1,12 +1,12 @@
 package pagetests
 
 // The export and the display copies of fixed test documents: each page's size and drawing
-// commands, unchanged. (Not the whole file: a PDF with typed text differs from one run to
-// the next in how its fonts are named inside the file, so the file is never the same
-// twice.) A change
-// that must not change what is shown (such as removing repeated code, #201) leaves these
-// numbers as they are; a change meant to change the drawing updates them on purpose, and
-// says so.
+// commands, unchanged. Not the whole file: a PDF with typed text names its fonts
+// differently on each run, so the file is never the same twice.
+//
+// A change that must not change what is shown (such as removing repeated code, #201)
+// leaves these numbers as they are; a change meant to change the drawing updates them on
+// purpose, and says so.
 
 import (
 	"crypto/sha256"
@@ -80,20 +80,20 @@ func TestExportAndPageCopiesStayTheSame(t *testing.T) {
 			got[key] = drawn(t, b)
 		}
 	}
-	for k, w := range sameBytes {
+	for k, w := range sameDrawing {
 		if got[k] != w {
 			t.Errorf("%s: %s, was %s", k, got[k], w)
 		}
 	}
 	for k, g := range got {
-		if _, ok := sameBytes[k]; !ok {
+		if _, ok := sameDrawing[k]; !ok {
 			t.Errorf("%s: %s, not recorded", k, g)
 		}
 	}
 }
 
 // recorded on rebuild at 1f929ce, before the repeated code was removed (#201)
-var sameBytes = map[string]string{
+var sameDrawing = map[string]string{
 	"first tablets export": "bd654988d8fe1484",
 	"first tablets page 1": "f290f415e2d226aa",
 	"first tablets page 2": "cb334387edb97c09",

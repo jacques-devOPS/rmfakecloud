@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/unidoc/unipdf/v3/creator"
 	pdf "github.com/unidoc/unipdf/v3/model"
@@ -142,5 +143,17 @@ func TestExportAnnotatedPdf(t *testing.T) {
 	r := pages(t, export(t, d, st))
 	if n, _ := r.GetNumPages(); n != 3 {
 		t.Fatalf("%d pages, want 3", n)
+	}
+}
+
+// readBlob cuts a stored file one byte past the largest page file, whatever its kind
+// (page file or .content file), so the reader reports it as too large
+func TestReadBlobCutsPastTheLimit(t *testing.T) {
+	st := memStorage{"big": make([]byte, rmformat.MaxPageSize+10), "small": []byte("{}")}
+	if b, err := readBlob(st, "big"); err != nil || len(b) != rmformat.MaxPageSize+1 {
+		t.Errorf("big: %d bytes, %v", len(b), err)
+	}
+	if b, err := readBlob(st, "small"); err != nil || string(b) != "{}" {
+		t.Errorf("small: %q, %v", b, err)
 	}
 }

@@ -31,7 +31,8 @@ type PageSource interface {
 	ContentFile() ([]byte, error)
 	// PageFile returns the page file of a page, as stored. A source may cut a file one
 	// byte past the largest page file the page reader accepts (rmformat.MaxPageSize; not
-	// imported here, see above): the reader then reports the file as too large. found is false for a page with nothing written, which has no page file. An
+	// imported here, see above): the reader then reports the file as too large. found is
+	// false for a page with nothing written, which has no page file. An
 	// error means the storing side could not give the file; it says nothing about the
 	// file's content.
 	PageFile(pageID string) (data []byte, found bool, err error)

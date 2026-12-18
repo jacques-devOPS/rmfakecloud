@@ -140,7 +140,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Package | One folder of Go code under `internal/`, with one job, named by its folder: `internal/storage/models` is the package `models` |
 | `models` | The package that describes the stored library in memory: the list of documents, each document's list of files, and how to read those files from storage. It belongs to storing |
 | Stored file (blob) | One file as the tablet synced it, kept by the server under its hash |
-| `readBlob` | The function in `models` that reads one stored file by its hash, cut one byte past the largest page file allowed (so a file too large is reported as such) |
+| `readBlob` | The function in `models` that reads one stored file of a document (a page file or the `.content` file) by its hash, cut one byte past the largest page file allowed, so a file too large is reported as such. The `.content` file had no limit before #205 (#201, part 1); it is a few kilobytes in practice |
 | `rmformat` | The package that reads the page file (`.rm`, versions 3, 5 and 6; `docs/protocol.md` section 7.3) and the `.content` file. It does not handle `.rmdoc` |
 | `.rmdoc` | The zip archive of one whole document: its `.metadata` and `.content` files and its page files. Used for upload and download from the web |
 | Helper | A small function that does one job for several callers, so that the job is written once. Each one is named for its job (for example `crash.Error`: a crash turned into an error) |
