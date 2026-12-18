@@ -9,12 +9,9 @@ import (
 	"github.com/juruen/rmapi/encoding/rm"
 )
 
-const (
-	v5Width  = 1404
-	v5Height = 1872
-	// line widths were drawn in pt (BrushSize/10); convert at the screen's 226 dpi
-	v5WidthScale = 226.0 / 72 / 10
-)
+// line widths were drawn in pt (BrushSize/10); convert at the screen's dpi (firmware 2.x
+// ran on the reMarkable 1 and 2 only)
+var v5WidthScale = DeviceRM2.DPI / 72 / 10
 
 type v3v5 struct{}
 
@@ -40,7 +37,7 @@ func FromRm(r *rm.Rm) *Page {
 	if r.Version == rm.V3 {
 		v = 3
 	}
-	p := &Page{Version: v, Fit: true, Width: v5Width, Height: v5Height}
+	p := &Page{Version: v, Fit: true, Width: DeviceRM2.Width, Height: DeviceRM2.Height}
 	for _, layer := range r.Layers {
 		for _, line := range layer.Lines {
 			if len(line.Points) == 0 || line.BrushType == rm.Eraser || line.BrushType == rm.EraseArea {

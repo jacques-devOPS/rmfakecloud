@@ -13,10 +13,6 @@
 // code can import it without getting within reach of display code.
 package doorway
 
-// MaxPageFile is the largest page file display will read, in bytes. A source may stop
-// reading a page file one byte past it; display treats a longer file as too large.
-const MaxPageFile = 50 << 20
-
 // PageSource is one stored document, opened for display.
 //
 // What both sides agree on, beyond the methods:
@@ -33,8 +29,10 @@ type PageSource interface {
 	// record of the order of the pages and of the screen the notebook was written on
 	// (docs/protocol.md section 7.2; the same file in every way of syncing).
 	ContentFile() ([]byte, error)
-	// PageFile returns the page file of a page, as stored (at most MaxPageFile+1 bytes of
-	// it). found is false for a page with nothing written, which has no page file. An
+	// PageFile returns the page file of a page, as stored. A source may cut a file one
+	// byte past the largest page file the page reader accepts (rmformat.MaxPageSize; not
+	// imported here, see above): the reader then reports the file as too large. found is
+	// false for a page with nothing written, which has no page file. An
 	// error means the storing side could not give the file; it says nothing about the
 	// file's content.
 	PageFile(pageID string) (data []byte, found bool, err error)

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/crash"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
@@ -137,8 +137,7 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 		// a panic here would stop the whole server: report it as a failed export
 		defer func() {
 			if r := recover(); r != nil {
-				log.Errorf("export %s: panic: %v", docid, r)
-				writer.CloseWithError(fmt.Errorf("export failed"))
+				writer.CloseWithError(crash.Error("export "+docid, r))
 			}
 		}()
 		if err := exporter.RenderRmapi(archive, writer); err != nil {

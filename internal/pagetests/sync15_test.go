@@ -16,8 +16,6 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/display"
-	"github.com/ddvk/rmfakecloud/internal/doorway"
-	"github.com/ddvk/rmfakecloud/internal/rmformat"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/unidoc/unipdf/v3/creator"
@@ -94,13 +92,6 @@ func backgroundPdf(t *testing.T, n int) []byte {
 		t.Fatal(err)
 	}
 	return b.Bytes()
-}
-
-// the two sides agree on the largest page file
-func TestTheTwoSidesAgreeOnTheLargestPageFile(t *testing.T) {
-	if doorway.MaxPageFile != rmformat.MaxPageSize {
-		t.Fatalf("doorway.MaxPageFile is %d, rmformat.MaxPageSize is %d", doorway.MaxPageFile, rmformat.MaxPageSize)
-	}
 }
 
 // the bytes of a page file in a format no decoder knows

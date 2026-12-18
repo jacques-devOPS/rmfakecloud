@@ -320,7 +320,7 @@ Rules:
 
 ## DC — Display copies, page by page (#192)
 
-**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (merged, #198) and DC2 (pull request #200).** It answers
+**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (merged, #198) and DC2 (merged, #200).** It answers
 issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
 words (in ***bold italics*** where they first matter) each have a line in
 `docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,

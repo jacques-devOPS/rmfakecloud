@@ -12,7 +12,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 )
@@ -97,11 +96,7 @@ func (fs *FileSystemStorage) changeTree(uid string, change func(*models.HashTree
 func libraryItems(t *models.HashTree) storage.Items {
 	items := storage.Items{}
 	for _, d := range t.Docs {
-		items[d.EntryName] = storage.Item{
-			ID:       d.EntryName,
-			Parent:   d.Parent,
-			IsFolder: d.CollectionType == common.CollectionType,
-		}
+		items[d.EntryName] = storage.ItemOf(d.EntryName, d.Parent, d.CollectionType)
 	}
 	return items
 }
