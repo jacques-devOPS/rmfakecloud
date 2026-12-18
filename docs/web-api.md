@@ -144,7 +144,7 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 
 ### 3.7 Page list and display copies
 
-**(this server)** Design DC, step DC1 (`docs/rebuild-plan.md`); the words are in `docs/START-HERE.md`, "Words". Two routes that let the viewer ask for a notebook's pages one at a time, in place of the export (3.2). In DC1 no viewer uses them yet, and nothing is kept: each request reads the page files and builds its answer. **[code]** `page_handlers.go`, `backend_pages.go`, `internal/display/pages.go`; the stored document is read through `doorway.PageSource` (`docs/START-HERE.md`, "Storing and display")
+**(this server)** Design DC, step DC1 (`docs/rebuild-plan.md`); the words are in `docs/START-HERE.md`, "Words". Two routes that let the viewer ask for a notebook's pages one at a time, in place of the export (3.2). Since DC2 the viewer uses them for notebooks; nothing is kept yet: each request reads the page files and builds its answer. **[code]** `page_handlers.go`, `backend_pages.go`, `internal/display/pages.go`; the stored document is read through `doorway.PageSource` (`docs/START-HERE.md`, "Storing and display")
 
 **Page list**, `GET /ui/api/documents/:docid/pages`:
 

@@ -11,6 +11,8 @@ import (
 
 // PageSource opens a document of the user's library for display; storage.ErrNotFound
 // when the library has no such document.
+// Several at the same moment are safe: the root is read under lockRoot, and the library
+// list cache is written in one step (#202).
 func (fs *FileSystemStorage) PageSource(uid, docid string) (doorway.PageSource, error) {
 	tree, err := fs.GetCachedTree(uid)
 	if err != nil {

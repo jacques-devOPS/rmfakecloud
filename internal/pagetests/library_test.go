@@ -103,3 +103,35 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 		t.Errorf("a folder: notebook %v, error %v", src != nil && src.IsNotebook(), err)
 	}
 }
+
+// the viewer asks for several pages at the same moment, right after the library changed:
+// every request finds the document (#199, #202)
+func TestPageSourcesAtTheSameMoment(t *testing.T) {
+	fs, uid := newLibrary(t)
+	if _, err := fs.CreateBlobDocument(uid, "Note.rmdoc", "", pagesRmdoc(t)); err != nil {
+		t.Fatal(err)
+	}
+	// the cache of the library list is gone, as after a sync: several readers rebuild it
+	if err := os.Remove(filepath.Join(fs.Cfg.DataDir, "users", uid, ".tree")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	const n = 24
+	errs := make(chan error, n)
+	for i := 0; i < n; i++ {
+		go func() {
+			src, err := fs.PageSource(uid, pagesDoc)
+			if err == nil && !src.IsNotebook() {
+				err = errors.New("not a notebook")
+			}
+			if err == nil {
+				_, err = display.PageList(src)
+			}
+			errs <- err
+		}()
+	}
+	for i := 0; i < n; i++ {
+		if err := <-errs; err != nil {
+			t.Errorf("request %d: %v", i, err)
+		}
+	}
+}

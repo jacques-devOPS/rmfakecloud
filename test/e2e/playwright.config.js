@@ -9,14 +9,14 @@ module.exports = defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    // phones, with touch: the layout, viewer and viewer-position checks (S1, V1, #162). Chromium at the Fold's folded size
+    // phones, with touch: the layout, viewer, viewer-position and page-by-page checks (S1, V1, #162, DC2). Chromium at the Fold's folded size
     // (#76), WebKit as an iPhone.
     {
       name: "phone_chromium",
-      testMatch: /(layout|viewer|position)\.spec\.js/,
+      testMatch: /(layout|viewer|position|pages)\.spec\.js/,
       use: { ...devices["Pixel 7"], viewport: { width: 396, height: 532 }, deviceScaleFactor: 3.15 },
     },
-    { name: "phone_webkit", testMatch: /(layout|viewer|position)\.spec\.js/, use: { ...devices["iPhone 13"] } },
+    { name: "phone_webkit", testMatch: /(layout|viewer|position|pages)\.spec\.js/, use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
     command: "./serve.sh",
