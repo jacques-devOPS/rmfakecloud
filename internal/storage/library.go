@@ -34,6 +34,21 @@ func NormalizeParent(parent string) string {
 	return parent
 }
 
+// PrepareChange readies a move or rename from the web, before the library is read:
+// repeated ids are dropped, a new name is allowed on one item only, and My Files is
+// translated (NormalizeParent). No ids left: nothing to do.
+func PrepareChange(ids []string, name, parent *string) ([]string, *string, error) {
+	ids = Unique(ids)
+	if name != nil && len(ids) != 1 {
+		return nil, nil, fmt.Errorf("%w: a name can only be set on one item", ErrInvalidMove)
+	}
+	if parent != nil {
+		p := NormalizeParent(*parent)
+		parent = &p
+	}
+	return ids, parent, nil
+}
+
 // Item is what the rules need to know about a document or folder.
 type Item struct {
 	ID       string
@@ -74,6 +89,33 @@ func (items Items) CheckDestination(id, parent string) error {
 			return fmt.Errorf("%w: destination is not a folder", ErrInvalidMove)
 		}
 		p = it.Parent
+	}
+	return nil
+}
+
+// CheckChange refuses a move or rename before anything is written: every item must
+// still exist, and for a move (parent given) the destination must be allowed
+// (CheckDestination).
+func (items Items) CheckChange(ids []string, parent *string) error {
+	for _, id := range ids {
+		if parent != nil {
+			if err := items.CheckDestination(id, *parent); err != nil {
+				return err
+			}
+		} else if _, ok := items[id]; !ok {
+			return fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+	}
+	return nil
+}
+
+// CheckDelete refuses a permanent delete unless every item is in the trash
+// (CheckInTrash).
+func (items Items) CheckDelete(ids []string) error {
+	for _, id := range ids {
+		if err := items.CheckInTrash(id); err != nil {
+			return err
+		}
 	}
 	return nil
 }

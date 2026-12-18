@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"io"
 	"time"
 
@@ -107,27 +106,16 @@ func (d *backend10) libraryItems(uid string) (storage.Items, error) {
 // UpdateDocuments checks every item before changing any; sync 1.0 then writes them
 // one by one (it has no single update for the whole library)
 func (d *backend10) UpdateDocuments(uid string, ids []string, name, parent *string) (err error) {
-	ids = storage.Unique(ids)
-	if name != nil && len(ids) != 1 {
-		return fmt.Errorf("%w: a name can only be set on one item", storage.ErrInvalidMove)
-	}
-	if parent != nil {
-		p := storage.NormalizeParent(*parent)
-		parent = &p
+	ids, parent, err = storage.PrepareChange(ids, name, parent)
+	if err != nil || len(ids) == 0 {
+		return err
 	}
 	items, err := d.libraryItems(uid)
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if parent != nil {
-			err = items.CheckDestination(id, *parent)
-		} else if _, ok := items[id]; !ok {
-			err = fmt.Errorf("%w: %s", storage.ErrNotFound, id)
-		}
-		if err != nil {
-			return err
-		}
+	if err = items.CheckChange(ids, parent); err != nil {
+		return err
 	}
 	for _, docID := range ids {
 		metadata, err := d.documentHandler.GetMetadata(uid, docID)
@@ -164,10 +152,8 @@ func (d *backend10) DeleteDocuments(uid string, ids []string) (err error) {
 		return err
 	}
 	ids = storage.Unique(ids)
-	for _, id := range ids {
-		if err := items.CheckInTrash(id); err != nil {
-			return err
-		}
+	if err := items.CheckDelete(ids); err != nil {
+		return err
 	}
 	return d.remove(uid, items.WithDescendants(ids))
 }
