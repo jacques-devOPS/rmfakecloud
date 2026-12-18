@@ -36,9 +36,13 @@ func NormalizeParent(parent string) string {
 
 // PrepareChange readies a move or rename from the web, before the library is read:
 // repeated ids are dropped, a new name is allowed on one item only, and My Files is
-// translated (NormalizeParent). No ids left: nothing to do.
+// translated (NormalizeParent). With no ids it gives no ids and no error, and the caller
+// has nothing to do.
 func PrepareChange(ids []string, name, parent *string) ([]string, *string, error) {
 	ids = Unique(ids)
+	if len(ids) == 0 {
+		return nil, parent, nil
+	}
 	if name != nil && len(ids) != 1 {
 		return nil, nil, fmt.Errorf("%w: a name can only be set on one item", ErrInvalidMove)
 	}

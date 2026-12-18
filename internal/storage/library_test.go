@@ -69,12 +69,17 @@ func TestPrepareChange(t *testing.T) {
 	if ids, parent, err := PrepareChange(nil, nil, nil); err != nil || len(ids) != 0 || parent != nil {
 		t.Errorf("nothing: %v %v %v", ids, parent, err)
 	}
+	// no ids, with a name: nothing to do, not refused (as sync 1.5 did before #207)
+	if ids, _, err := PrepareChange(nil, &name, nil); err != nil || len(ids) != 0 {
+		t.Errorf("nothing, with a name: %v %v", ids, err)
+	}
 }
 
 // every item is checked before any change: one refused item refuses all
 func TestCheckChangeAndDelete(t *testing.T) {
 	items := Items{
 		"a":   {ID: "a", IsFolder: true},
+		"sub": {ID: "sub", Parent: "a", IsFolder: true},
 		"doc": {ID: "doc", Parent: "a"},
 		"t":   {ID: "t", Parent: TrashID, IsFolder: true},
 		"tin": {ID: "tin", Parent: "t"},
@@ -86,7 +91,9 @@ func TestCheckChangeAndDelete(t *testing.T) {
 		want   error
 	}{
 		{[]string{"doc", "t"}, to("a"), nil},
-		{[]string{"doc", "a"}, to("a"), ErrInvalidMove}, // a folder into itself
+		{[]string{"doc", "a"}, to("a"), ErrInvalidMove},   // a folder into itself
+		{[]string{"doc", "a"}, to("sub"), ErrInvalidMove}, // a folder into its own subfolder
+		{[]string{"doc", "a"}, to(TrashID), nil},          // into the trash
 		{[]string{"doc", "gone"}, to(""), ErrNotFound},
 		{[]string{"doc"}, nil, nil}, // rename
 		{[]string{"gone"}, nil, ErrNotFound},
