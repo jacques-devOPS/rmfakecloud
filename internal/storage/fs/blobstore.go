@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/danjacques/gofslock/fslock"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -611,12 +610,11 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.Lock(historyPath)
+		unlock, err := lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		fi, err1 := os.Stat(historyPath)
 		if err1 == nil {
@@ -656,13 +654,12 @@ func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen
 	reader := stream
 	if id == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		var lock fslock.Handle
-		lock, err = fslock.Lock(historyPath)
+		var unlock func()
+		unlock, err = lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return 0, err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		currentGen := int64(0)
 		fi, err1 := os.Stat(historyPath)
