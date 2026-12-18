@@ -105,13 +105,13 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 }
 
 // the viewer asks for several pages at the same moment, right after the library changed:
-// every request finds the document (run with -race on GitHub)
+// every request finds the document (#199, #202)
 func TestPageSourcesAtTheSameMoment(t *testing.T) {
 	fs, uid := newLibrary(t)
 	if _, err := fs.CreateBlobDocument(uid, "Note.rmdoc", "", pagesRmdoc(t)); err != nil {
 		t.Fatal(err)
 	}
-	// the cache of the library list is gone, as after a sync: the first readers rebuild it
+	// the cache of the library list is gone, as after a sync: several readers rebuild it
 	if err := os.Remove(filepath.Join(fs.Cfg.DataDir, "users", uid, ".tree")); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}

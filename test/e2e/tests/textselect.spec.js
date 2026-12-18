@@ -2,11 +2,10 @@
 // notebook (drawn as PDF text by the server)
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, textPdf, rmdocWithPage, n, perTest } = require("./helpers");
+const { login, row, inFolder, uploadPdf, uploadRmdoc, textPdf, n, perTest, pageArea, selected, view } = require("./helpers");
 
 perTest();
 
-const pageArea = (page) => page.getByTestId("viewer-page");
 const textLayer = (page) => pageArea(page).locator('[data-page="1"] .textLayer');
 const canvas = (page) => pageArea(page).locator('[data-page="1"] canvas');
 
@@ -18,24 +17,9 @@ async function aligned(page) {
   }).toPass();
 }
 
-async function view(page, name) {
-  await page.getByRole("button", { name: "View", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "View" });
-  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
-}
-
-const selected = (page) => page.evaluate(() => window.getSelection().toString().replace(/\s+/g, " ").trim());
-
 async function open(page, name) {
   await row(page, name).getByText(name).click();
   await expect(textLayer(page).locator("span").first()).toBeAttached();
-}
-
-async function uploadRmdoc(page, name, rmFile) {
-  await page.locator('input[type="file"]').setInputFiles([
-    { name: `${name}.rmdoc`, mimeType: "application/zip", buffer: rmdocWithPage(name, rmFile) },
-  ]);
-  await expect(row(page, name)).toBeVisible();
 }
 
 test("a PDF's text can be selected with the mouse; zoom and pages still work", async ({ page }) => {
@@ -91,7 +75,7 @@ test("a notebook's typed text can be selected, with bold, italic and headings", 
   await login(page);
   await inFolder(page, n("T2"));
   const name = n("t2-typed");
-  await uploadRmdoc(page, name, "Normal_A_stroke_2_layers_v3.3.2.rm");
+  await uploadRmdoc(page, name, ["Normal_A_stroke_2_layers_v3.3.2.rm"]);
   await open(page, name);
   await textLayer(page).selectText();
   const text = await selected(page);
@@ -102,7 +86,7 @@ test("a notebook's typed text keeps its accents when selected", async ({ page })
   await login(page);
   await inFolder(page, n("T3"));
   const name = n("t3-accents");
-  await uploadRmdoc(page, name, "Accents_plain.rm");
+  await uploadRmdoc(page, name, ["Accents_plain.rm"]);
   await open(page, name);
   await textLayer(page).selectText();
   expect(await selected(page)).toContain("Été à Noël, ça va: où, être, cœur");

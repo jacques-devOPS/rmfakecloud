@@ -98,12 +98,20 @@ export function usePageInfo(source, n, want = true) {
   return known || null;
 }
 
-const FAILED = "This page could not be shown";
+// a page's drawing, the same for the export and page by page: `n` is the page number in
+// its PDF (page by page: always 1)
+function PageCanvas({ n, scale, rotate, text }) {
+  return <Page pageNumber={n} scale={scale} rotate={rotate} renderAnnotationLayer={false} renderTextLayer={text} loading="" />;
+}
+
+// shown in place of a page that could not be shown. Not a live region: in continuous or
+// the thumbnails several pages can fail at once, and each would be announced.
+const failed = <p className={viewer.pagefail}>This page could not be shown</p>;
 
 // page by page: one page as its own small PDF, asked for when it is drawn. A page the
 // server marks as unreadable is not asked for; a page that fails shows a line in its
 // place and the other pages are not affected. "Changed" (409: the tablet wrote on the
-// page since the list was sent) asks File.jsx for the page list again.
+// page since the list was sent) asks File.jsx for the page list again (once per page).
 // `onSettled` tells the page area that this page has arrived or failed (it then asks for
 // the next pages ahead, so that they never compete with the page being shown).
 function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
@@ -111,19 +119,19 @@ function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
   useEffect(() => {
     if (unreadable) onSettled?.(entry);
   }, [entry, unreadable]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (unreadable) return <p className={viewer.pagefail} role="alert">{FAILED}</p>;
+  if (unreadable) return failed;
   // `key`: another page is another PDF, so it gets a <Document> of its own. Without it,
   // react-pdf would swap the file under a <Page> that still holds the previous PDF, and
   // drawing would reach into a PDF that has just been closed (a crash on a quick page turn).
   return (
     <Document key={source.url(entry)} file={source.url(entry)} options={source.options} className={viewer.pagedoc} loading=""
-      error={<p className={viewer.pagefail} role="alert">{FAILED}</p>}
+      error={failed}
       onLoadSuccess={() => onSettled?.(entry)}
       onLoadError={(e) => {
-        if (e?.status === 409) source.changed();
+        if (e?.status === 409) source.changed(entry);
         onSettled?.(entry);
       }}>
-      <Page pageNumber={1} scale={scale} rotate={rotate} renderAnnotationLayer={false} renderTextLayer={text} loading="" />
+      <PageCanvas n={1} scale={scale} rotate={rotate} text={text} />
     </Document>
   );
 }
@@ -141,7 +149,7 @@ export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, 
     <div className={`${viewer.pageslot} ${className || ""}`} style={box} data-page={n} {...props}>
       {near && info && (source.list
         ? <OwnPage source={source} entry={source.list[n - 1]} scale={zoom * UNIT} rotate={turn} text={text} onSettled={onSettled} />
-        : <Page pageNumber={n} scale={zoom * UNIT} rotate={turn} renderAnnotationLayer={false} renderTextLayer={text} loading="" />
+        : <PageCanvas n={n} scale={zoom * UNIT} rotate={turn} text={text} />
       )}
     </div>
   );
@@ -212,9 +220,14 @@ export default function PageView({ source, pages, layout, page, fit, margin, man
   // and only once the pages on screen have arrived, so that they never wait behind them.
   const by = layout === "spread" ? 2 : 1;
   const onScreen = layout === "continuous" ? [] : [first, by === 2 ? first + 1 : 0].filter((n) => n >= 1 && n <= pages);
-  const [settled, setSettled] = useState(() => new Set()); // page list entries that arrived or failed
-  const onSettled = (entry) => setSettled((prev) => (prev.has(entry) ? prev : new Set(prev).add(entry)));
-  const arrived = !!list && onScreen.length > 0 && onScreen.every((n) => settled.has(list[n - 1]));
+  // by address: after the page list is asked for again, a page whose address did not
+  // change has still arrived
+  const [settled, setSettled] = useState(() => new Set()); // addresses of pages that arrived or failed
+  const onSettled = (entry) => {
+    const at = source.url(entry);
+    setSettled((prev) => (prev.has(at) ? prev : new Set(prev).add(at)));
+  };
+  const arrived = !!list && onScreen.length > 0 && onScreen.every((n) => settled.has(source.url(list[n - 1])));
   useEffect(() => {
     if (layout === "continuous") return;
     const inRange = (n) => n >= 1 && n <= pages;

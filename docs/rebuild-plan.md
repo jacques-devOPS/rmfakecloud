@@ -320,7 +320,7 @@ Rules:
 
 ## DC — Display copies, page by page (#192)
 
-**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (merged, #198) and DC2 (pull request open).** It answers
+**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (merged, #198) and DC2 (pull request #200).** It answers
 issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
 words (in ***bold italics*** where they first matter) each have a line in
 `docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,
@@ -555,19 +555,21 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
     being drawn); the tests found it, and each page now has its own instance.
   - On a page turn the new page's box is empty until its PDF is drawn (0.13 to 0.16 s
     measured on a desktop when asked ahead). The box keeps its size, so nothing moves.
-  - The viewer's simultaneous page requests read the library list one after the other
-    on the server; the wider question is #199 (library list cache).
+  - Several page requests at the same moment read the library list safely since #202
+    (root reads and moves wait for each other; the review of #200 found the real cause).
+  - A page still "changed" after the page list was asked for again shows the line: a
+    page the tablet keeps writing on cannot make the viewer ask without end.
 - Measured with the real 36-page notebook, the viewer of this step against the build
   before it (first page on screen after the click):
 
   | | Before (the export) | DC2 |
   |---|---|---|
-  | Desktop, fast link, page 1 | 2.3 to 2.6 s | 0.6 to 0.7 s |
+  | Desktop, fast network connection, page 1 | 2.3 to 2.6 s | 0.6 to 0.7 s |
   | Desktop, the last page read is page 35 | 2.3 to 2.6 s | 0.6 s |
   | Desktop, the last page read is a heavy page | 2.3 to 2.6 s | 0.9 s |
   | Desktop, Two pages; Continuous | not measured | 0.8 s |
   | Phone conditions (sharp screen, slow processor), 7 Mbit/s | 12.9 s | 2.2 to 3.1 s |
-  | Phone conditions, fast link | 2.4 s | 0.7 s |
+  | Phone conditions, fast network connection | 2.4 s | 0.7 s |
   | A page turn (One page) | not measured | 0.13 to 0.16 s desktop; 0.27 to 0.54 s phone conditions |
   | Sent to the browser to show the first page | 8,045 kB | 235 kB (page 1) plus 5 kB (the page list) |
 
@@ -744,10 +746,9 @@ at a time; not measured.
   server skips today ("scene info", `docs/protocol.md` section 7.3). If so, page sizes
   could be read faster. A guess, to check on real files.
 - **Reading a user's library list.** The function that reads it may rewrite a small
-  file, and nothing stops two readers from doing so at once. DC2 orders the viewer's own
-  requests (they read it one after the other, per user); a sync or another request can
-  still meet them. Recorded as #199 (library list cache); to settle before DC4, whose
-  background pass reads the list too.
+  file, and nothing stopped two readers from doing so at once. The main cause, a root
+  lock that never waited, is fixed by #202; what is left is on #199 (library list
+  cache), to settle before DC4, whose background pass reads the list too.
 - **Raising the drawing version** rests on a person; a test (`internal/display`) fails
   when fixed test pages are drawn differently while the number stays (their drawing
   commands, size or opacity). It does not see a change in how the embedded fonts are

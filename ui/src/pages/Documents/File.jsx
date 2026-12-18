@@ -184,6 +184,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(1);
   const [jump, setJump] = useState(null); // { page, seq }: show this page (PageView)
+  const show = (to) => setJump((j) => ({ page: to, seq: (j?.seq || 0) + 1 }));
   // where to start (#162): the page in the address (a reload, Back/Forward, a copied
   // link), else the page the server kept for this document, else 1. The kept page is
   // asked for while the PDF loads; the document is shown only once the start is known,
@@ -199,7 +200,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     started.current = true;
     setPages(count);
     setPage(start);
-    if (start > 1) setJump((j) => ({ page: start, seq: (j?.seq || 0) + 1 }));
+    if (start > 1) show(start);
     // last: the source is what turns the toolbar on, so no page typed in the page box
     // can come before the page count and the starting page are in place
     setSource(src);
@@ -209,15 +210,17 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   // page by page: the page list, asked for while the last page read is; then a source that
   // gives each page's address. `changed` (the server says a page is no longer the one in
-  // the list: the tablet wrote on it meanwhile) asks for the list again, once at a time.
+  // the list: the tablet wrote on it meanwhile) asks for the list again, once at a time,
+  // and once per page: a page still "changed" after that shows that it could not be shown.
   const listSource = (list) => ({
     list,
     options,
     url: (entry) => apiservice.pageUrl(file.id, entry),
     // asked ahead: the browser keeps the answer, so the page turn finds it there
     ahead: (entry) => { if (entry && !entry.unreadable) fetch(apiservice.pageUrl(file.id, entry), { credentials: "same-origin" }).catch(() => {}); },
-    changed: () => {
-      if (reloading.current) return;
+    changed: (entry) => {
+      if (reloading.current || reasked.current.has(entry.id)) return;
+      reasked.current.add(entry.id);
       reloading.current = true;
       apiservice.getPageList(file.id)
         .then((answer) => {
@@ -230,6 +233,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     },
   });
   const reloading = useRef(false);
+  const reasked = useRef(new Set()); // ids of pages the list was asked for again
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -250,7 +254,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const goto = (n) => {
     const to = Math.min(pages, Math.max(1, n));
     setPage(to);
-    setJump((j) => ({ page: to, seq: (j?.seq || 0) + 1 }));
+    show(to);
   };
 
   // the page shown goes in the address at once, and to the server 2 s after the last
@@ -364,9 +368,14 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const viewerRef = useRef(null);
   const barsHidden = useHidingBars(viewerRef);
 
-  const pageView = (src) => (
-    <PageView source={src} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
-      rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
+  // the thumbnails (when shown) and the pages; the same for both sources
+  const loading = <p className={viewer.status}>Loading {kind}…</p>;
+  const body = source && (
+    <>
+      {thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
+      <PageView source={source} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
+        rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
+    </>
   );
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
@@ -394,19 +403,16 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         onDownloadPdf={onDownloadPdf} onDownloadRmdoc={onDownloadRmdoc}
       />
 
-      {mode === "whole" && (
+      {mode === "whole" ? (
         <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
-          loading={<p className={viewer.status}>Loading {kind}…</p>}
+          loading={loading}
           error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
-          {source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
-          {source && pageView(source)}
+          {body}
         </Document>
-      )}
-      {mode !== "whole" && (
-        <div className={viewer.body} data-pages="own">
-          {!source && <p className={viewer.status}>Loading {kind}…</p>}
-          {source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
-          {source && pageView(source)}
+      ) : (
+        <div className={viewer.body}>
+          {!source && loading}
+          {body}
         </div>
       )}
     </div>

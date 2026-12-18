@@ -101,6 +101,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Root update | The last step of a sync, and of any change made from the web (upload, rename, move, delete): the list of everything in the library is replaced by a new one. By comparing the new list with the old, the server knows which files are new |
 | **Documents and pages** | |
 | Library | Everything a user has on the tablet: documents and folders |
+| Library list | The list of every document and folder in a user's library, as the server reads it from the stored files. The server keeps a copy of it in the file `.tree`, so it need not read every stored file on each request |
 | Document | One item of the library that has pages: a notebook, a PDF or an EPUB |
 | Notebook | A document with no document file: every page is the tablet's own page |
 | Document file | The original PDF or EPUB of a document. Stored as is |
@@ -115,7 +116,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | View | How the viewer lays pages out: **One page**, **Two pages** (two pages side by side), or **Continuous** (all pages one under the other, scrolled) |
 | Fit | How the viewer picks the zoom: so that the whole page, its width or its height fills the page area, or so that the page shows as large as on the tablet |
 | Text layer | The invisible text the viewer puts over a page so that typed text can be selected and copied |
-| Export | The whole document as one PDF. It is what Download PDF gives, and what the viewer loads to show a document (design DC, once built, replaces that for notebooks only). For a PDF with nothing written on it, the export is the document file itself, unchanged |
+| Export | The whole document as one PDF. It is what Download PDF gives, and what the viewer loads to show a document (for notebooks of sync 1.5 users, design DC step DC2 replaces that: the viewer asks for the pages one at a time). For a PDF with nothing written on it, the export is the document file itself, unchanged |
 | Display copy | A PDF of one single page, made by the server only so that a browser can show that page. Made from the page file and the screen; for a page with nothing written, from the screen alone. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
 | Built page | Same as display copy |
 | Build, render | To make a display copy, or the export, from the page files. Both words mean the same |
@@ -175,7 +176,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
-| DC2 For notebooks, the viewer asks only for the pages it shows | Pull request open |
+| DC2 For notebooks, the viewer asks only for the pages it shows | Pull request #200 open |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |
@@ -198,7 +199,7 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 - The browser tests start their own server with an empty data folder and one user per browser and spec file (`test/e2e/serve.sh`, `e2e_<browser>_<file>`), so files running at the same time never share a library. A new spec file needs its name added to the list in `serve.sh`. Test names are unique per run, so tests can repeat.
 - User names: the server strips hyphens (and other characters) from new user names, so test users use `_` (`e2e_chromium`, not `e2e-chromium`). A spec file name with a hyphen gives a user that does not exist, and login fails.
 - Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`); no test framework is added. CI runs them after the web build.
-- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run `layout.spec.js`, `viewer.spec.js` and `position.spec.js` (`testMatch` in `playwright.config.js`); the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
+- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run `layout.spec.js`, `viewer.spec.js`, `position.spec.js` and `pages.spec.js` (`testMatch` in `playwright.config.js`); the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
 - Each move or drag test works in a fresh folder (`inFolder` in `tests/helpers.js`), so its rows stay on screen whatever the sort order and however many items earlier runs left.
 - CI: the built server is passed to the browser jobs as an artifact kept 1 day, failure reports 7 days; the account's artifact storage is limited, and when it is full the build job fails at the upload with `Artifact storage quota has been hit` (seen 2026-12-13): delete old artifacts on GitHub (Actions → the run → Artifacts), then wait: the freed space counts only after GitHub's recount, every 6–12 h. Because the binary is kept 1 day, rerunning only the failed jobs of a run older than a day fails at the download; use "Re-run all jobs" then.
 - CI: a browser job can fail before any test runs, while installing the browser (seen once on WebKit: `Installation process exited with code: 100`). Read the job log: if the failure is in the install step, rerun the job; it is not a test failure.
