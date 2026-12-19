@@ -860,6 +860,21 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      outside the phone's folding menu when it comes first, as today. The default look:
      the app's top menu, wide, phone, and phone menu open, compared by screenshots with
      the build before: the same.
+   - Moving, approved 2026-12-19 after the maintainer's test of the first version (items
+     landed each in a strip of its own; drop marks hard to hit): a button or menu item is
+     dragged by itself; a copy follows the pointer and the others slide aside to show
+     where it lands; dropped in a toolbar or block, it joins it there; dropped outside any,
+     it goes back. It never makes a strip by accident. Arrow keys move the focused item
+     one place (across its toolbar's groups), Esc cancels a drag. The drop marks between
+     buttons are gone (one piece of code moves buttons and menu items); blocks still move
+     by their handle and the arrows. "+ New block" in the controls panel makes an empty
+     block with its own name, above the pages; it is moved by its handle like any block,
+     items are dragged into it, it stays when empty and goes with its ×. "Put aside" in
+     the controls panel (asked by the maintainer the same day): a toolbar button dropped
+     there leaves the preview and waits there, to be dragged back into any toolbar or
+     block later (Delete and Enter do the same by keyboard); a menu item dropped there
+     goes back, since it is never hidden. Inspired by the smooth dragging of Open WebUI's
+     sidebar, not its look.
 4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
    person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
    blocks, and a way to switch between them. The app draws those pages from the layout.

@@ -60,11 +60,14 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <h1>rmfakecloud UI lab</h1>
   <p class="labver" id="labver" data-step="3">Step 3 (top menu) · build <span id="labbuild"></span></p>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview: the app changes only when you press “Use in the app” (Result), in this browser.</p>
-  <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
+  <p class="sub">Every part, toolbar, toolbar button and menu item is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, then drop it on an arrow of the block it goes next to; or click, then click an arrow. Drag a button or menu item by itself: the others make room, and it joins the toolbar it is dropped in (arrow keys move it too). <b>Try</b>: use the preview as the app.</p>
   <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview; Properties and the folder tree also have them under “Over the pages” in the Parts list below.</p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
+  <section class="tray" aria-labelledby="tray-h"><h2 id="tray-h">Put aside</h2><div id="tray"></div>
+    <p class="note">In Edit, drag a toolbar button here to take it out; drag it back into any toolbar or block later. Menu items stay in the preview.</p>
+    <div class="row"><input id="nbname" maxlength="40" placeholder="Name" aria-label="New block name"><button type="button" class="sb" id="newblock">+ New block</button></div></section>
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
@@ -239,9 +242,13 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
 .tgt:hover,.tgt.show{border-color:#EE7B30}
 /* moving a button: a mark between every two buttons of every toolbar */
-.slot{position:absolute;z-index:3;padding:0;border:0;background:transparent;cursor:pointer}
-.slot::after{content:"";position:absolute;inset:2px 3px;border-radius:3px;background:#EE7B30;opacity:.55}
-.slot:hover::after,.slot:focus-visible::after,.slot.over::after{opacity:1;box-shadow:0 0 0 2px #fff}
+.edit .it{touch-action:none}.it:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.dragcopy{position:fixed;z-index:1000;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));color:var(--f1)}
+.dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
+.rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
+.tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
+#tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
+#tray.over{outline:2px solid #EE7B30}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">

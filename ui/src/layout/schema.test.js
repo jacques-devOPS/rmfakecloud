@@ -102,3 +102,12 @@ test("cleanLayout: a broken tree falls back with the account menu right; a /2 pr
   assert.equal(r.layout.align.account, "right");
   assert.deepEqual(menuGroups(r.layout).right, ["account"]);
 });
+
+// a block made in the lab: its own name, text only and short; it stays when empty
+test("cleanTree: a named block stays empty; its name is cleaned; an empty toolbar without one goes", () => {
+  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
+  assert.deepEqual(t.c[1], { bar: [], name: "Tools<b>" }); // drawn as text by the lab
+  assert.equal(t.c.length, 3);
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: 7 }, { p: "pages" }] }).c.length, 2);
+});

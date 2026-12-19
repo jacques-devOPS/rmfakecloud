@@ -5,7 +5,7 @@
 // A layout: { tree, size, groups, lib, align, theme }.
 // - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are parts
 //   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
-//   ({bar:[button or menu item ids], o?:'float'}). The top menu is a toolbar of menu items
+//   ({bar:[button or menu item ids], o?:'float', name?: a block made in the lab}). The top menu is a toolbar of menu items
 //   (LAB step 3); a layout saved before it has a part {p:'nav'}, read as that toolbar.
 // - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
@@ -75,7 +75,7 @@ export function tidy(n) {
   let same = true;
   for (let k of n.c) {
     k = tidy(k);
-    if ((k.c && !k.c.length) || (k.bar && !k.bar.length)) { same = false; continue; }
+    if ((k.c && !k.c.length) || (k.bar && !k.bar.length && !k.name)) { same = false; continue; } // a named block stays, empty
     if (k.c && k.c.length === 1) k = k.c[0];
     if (k.d && k.d === n.d) { c.push(...k.c); same = false; } else c.push(k);
   }
@@ -117,8 +117,11 @@ function cleanTreeAdding(t) {
         seenB.add(i);
         return true;
       });
-      if (!ids.length) return null;
+      // a block made in the lab has its own name: text only, short; it stays even when empty
+      const name = typeof n.name === "string" ? n.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "";
+      if (!ids.length && !name) return null;
       const o = { bar: ids };
+      if (name) o.name = name;
       if (n.o === "float") o.o = "float";
       return o;
     }

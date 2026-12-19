@@ -115,18 +115,21 @@ function runsHTML(ids){
   while(i<ids.length){
     const set=JOIN.find(j=>j.includes(ids[i]));let run=[ids[i]];
     if(set)while(i+run.length<ids.length&&set.includes(ids[i+run.length]))run.push(ids[i+run.length]);
-    const inner=run.map(r=>`<span class="it${picked&&picked.btn===r?' picked':''}" draggable="${S.edit}" data-id="${r}">${item(r)}</span>`).join('');
+    const inner=run.map(r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${ITEMS[r]}: drag, or arrow keys to move"`:''}>${item(r)}</span>`).join('');
     h+=run.length>1?`<span class="grp">${inner}</span>`:inner;i+=run.length;
   }
   return h;
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
+// a toolbar's name: its own (a block made in the lab), or what it holds
+const barName=n=>n.name||(n.bar.includes('brand')?'Top menu':'Toolbar');
 function barHTML(n,vertical,cls){
-  const ids=n.bar.filter(shown);if(!ids.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
+  const ids=n.bar.filter(shown);if(!ids.length&&n.bar.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   cls=(cls||'')+menu;
-  const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length?`<span class="bz bz-${a}">${runsHTML(g)}</span>`:''}).join('');
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${n.bar.includes('brand')?'Top menu':'Toolbar'}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${n.bar.includes('brand')?'Top menu':'Toolbar'}</span>${h}</div>`;
+  const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
+  const name=esc(barName(n)),rm=S.edit&&n.name&&!n.bar.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -245,7 +248,7 @@ function render(){
   const t=S.theme,st=app.style;
   [['--b1',t.b1],['--b2',t.b2],['--f1',t.f1],['--f2',t.f2],['--ac',t.ac],['--cv',t.cv],['--nav',t.nav],['--ring',t.ring+'px'],['--rad',t.rad+'px'],['--h',t.h+'px'],['--fs',t.fs+'px'],['--ln',t.lines?'1px':'0'],['--font',FONTS[t.font]],['--sh',t.shadow?'0 2px 10px rgba(0,0,0,.35)':'none'],['--hov',`color-mix(in srgb,${t.f1} ${t.hov}%,transparent)`]].forEach(([k,v])=>st.setProperty(k,v));
   $('frame').className='frame '+S.vp;
-  app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'');
+  app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'')+(drag&&drag.on?' dragging':'');
   LEAF=[];BOX=[];OVL=[];
   app.innerHTML=`<div class="box b-${dirOf(S.tree)} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
   const pl=app.querySelector('.pagesleaf');
@@ -289,7 +292,8 @@ function closeMenu(){if(open){open.remove();open=null}}
 app.addEventListener('click',e=>{
   if(zonesOn())return;
   const hd=e.target.closest('.hd');if(hd){pick({node:LEAF[+hd.dataset.hd]});return}
-  if(S.edit){const it=e.target.closest('.it');if(it&&!e.target.closest('.menu')){pick({btn:it.dataset.id});return}}
+  const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
+  if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
@@ -311,8 +315,8 @@ const zones=$('zones');
 const zonesOn=()=>zones.classList.contains('on');
 function pick(what){
   picked=what;render();
-  const fr=$('frame').getBoundingClientRect(),moving=what.node||null;
-  const movingName=moving?(moving.p?NAMES[moving.p]:'Toolbar'):ITEMS[what.btn];
+  const fr=$('frame').getBoundingClientRect(),moving=what.node;
+  const movingName=moving.p?NAMES[moving.p]:barName(moving);
   let h='';
   // a compass per block, shown on the block under the pointer (or tapped, or focused)
   app.querySelectorAll('[data-leaf]').forEach(el=>{
@@ -322,38 +326,11 @@ function pick(what){
     const flat=hh<100||w<100;
     h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div></div>`;
   });
-  // moving a button: a mark before every button of every toolbar, and after the last
-  if(what.btn)app.querySelectorAll('.bar[data-leaf]').forEach(bar=>{
-    const n=LEAF[+bar.dataset.leaf],k=+bar.dataset.leaf,v=bar.classList.contains('v');
-    const its=[...bar.querySelectorAll('.it')].filter(it=>it.dataset.id!==what.btn),br=bar.getBoundingClientRect();
-    // r: where the mark goes; at: the index in the toolbar's list; g: the group it joins
-    const mark=(r,after,at,g,label)=>{
-      const st=v?`left:${r.left-fr.left}px;top:${(after?r.bottom:r.top)-fr.top-7}px;width:${r.width}px;height:14px`:`left:${(after?r.right:r.left)-fr.left-7}px;top:${r.top-fr.top}px;width:14px;height:${r.height}px`;
-      return `<button type="button" class="slot zn-slot" data-to="${k}:at:${at}:${g}" style="${st}" title="${label}" aria-label="${label}"></button>`;
-    };
-    const rest=n.bar.filter(i=>i!==what.btn);
-    Object.keys(ALIGN).forEach(g=>{
-      const mine=its.filter(it=>alignOf(it.dataset.id)===g);
-      mine.forEach(it=>{h+=mark(it.getBoundingClientRect(),false,n.bar.indexOf(it.dataset.id),g,`Before ${ITEMS[it.dataset.id]}`)});
-      const end=rest.filter(i=>GORD[alignOf(i)]<=GORD[g]).length,endAt=end<rest.length?n.bar.indexOf(rest[end]):n.bar.length;
-      if(mine.length){const l=mine[mine.length-1];h+=mark(l.getBoundingClientRect(),true,endAt,g,`After ${ITEMS[l.dataset.id]}`)}
-      else{ // an empty group: a mark where it would be
-        // between the groups around it: after the last button before it, before the first after it
-        const before=its.filter(it=>GORD[alignOf(it.dataset.id)]<GORD[g]).pop(),after=its.find(it=>GORD[alignOf(it.dataset.id)]>GORD[g]);
-        const lo=before?(v?before.getBoundingClientRect().bottom:before.getBoundingClientRect().right)+10:(v?br.top+22:br.left+22);
-        const hi=after?(v?after.getBoundingClientRect().top:after.getBoundingClientRect().left)-10:(v?br.bottom-8:br.right-8);
-        if(hi-lo<14)return; // no room left between the groups
-        const size=v?br.width:br.height,pos=g==='left'?lo:g==='right'?hi:(lo+hi)/2;
-        const r=v?{left:br.left,top:pos,width:size,bottom:pos}:{left:pos,right:pos,top:br.top,height:size};
-        h+=mark(r,false,endAt,g,`${ALIGN[g]} group (empty) of the ${bar.dataset.name.toLowerCase()}`);
-      }
-    });
-  });
-  const ovs=moving?OVER[moving.bar?'bar':moving.p]:null;
+  const ovs=OVER[moving.bar?'bar':moving.p];
   $('ovpick').innerHTML=ovs?Object.entries(ovs).map(([o,l])=>`<button type="button" class="sb ovb" data-ov="${o}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')+(ovOf(moving)?'<span>or an arrow docks it again</span>':''):'';
-  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow${what.btn?', or a mark inside a toolbar':''}. Esc or a click outside the blocks cancels.</div>`;
+  zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow. Esc or a click outside the blocks cancels.</div>`;
   zones.classList.add('on');
-  const first=zones.querySelector(what.btn?'.slot':'.zn');if(first)first.focus({preventScroll:true});
+  const first=zones.querySelector('.zn');if(first)first.focus({preventScroll:true});
 }
 // shade the half of the target block where the moved block will land
 function shadeFor(btn){
@@ -374,45 +351,122 @@ function dropOn(to){
   if(!target||!what)return endPick();
   picked=null;
   change(()=>{
-    let node=what.node;
-    if(what.btn){
-      const b=barOf(what.btn);
-      if(edge==='at'){ // into a toolbar, before the button at that place
-        let [,,at,g]=to.split(':');at=+at;
-        if(b===target&&b.bar.indexOf(what.btn)<at)at--;
-        if(b)b.bar=b.bar.filter(i=>i!==what.btn);
-        // the button joins the group of the mark
-        if(g==='center'||g==='right')S.align[what.btn]=g;else delete S.align[what.btn];
-        target.bar.splice(Math.min(at,target.bar.length),0,what.btn);return;
-      }
-      if(b)b.bar=b.bar.filter(i=>i!==what.btn);node={bar:[what.btn]};
-    }
-    else{takeOut(node);delete node.o}
+    const node=what.node;
+    takeOut(node);delete node.o;
     putAt(target,edge,node);
   });
   picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML='';render();
 }
 zones.addEventListener('click',e=>{
-  const d=e.target.closest('.zn,.slot');if(d)return dropOn(d.dataset.to);
+  const d=e.target.closest('.zn');if(d)return dropOn(d.dataset.to);
   const t=e.target.closest('.tgt');
   if(t){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show');return} // a tap shows that block's arrows
   endPick();
 });
 zones.addEventListener('dragover',e=>{
   const t=e.target.closest('.tgt');if(t&&!t.classList.contains('show')){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show')}
-  const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');if(d.classList.contains('zn'))shadeFor(d);
+  const d=e.target.closest('.zn');if(!d)return;e.preventDefault();zones.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));d.classList.add('over');shadeFor(d);
 });
-zones.addEventListener('drop',e=>{const d=e.target.closest('.zn,.slot');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
+zones.addEventListener('drop',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
 app.addEventListener('dragstart',e=>{
-  const hd=e.target.closest('.hd'),it=e.target.closest('.it');
-  if(!hd&&!(it&&S.edit))return;
+  const hd=e.target.closest('.hd');if(!hd)return;
   e.dataTransfer.setData('text/plain','block');e.dataTransfer.effectAllowed='move';
-  const what=hd?{node:LEAF[+hd.dataset.hd]}:{btn:it.dataset.id};
+  const what={node:LEAF[+hd.dataset.hd]};
   setTimeout(()=>pick(what),0);
+});
+
+/* ---------- moving a button or menu item: drag it, the others make room ---------- */
+// drag: {id, x, y, on, snap (tree and groups before), at (where it is shown now), ghost}
+let drag=null;
+// the items' places on screen, by id
+function placesOf(){const r={};app.querySelectorAll('.it[data-id]').forEach(e=>{r[e.dataset.id]=e.getBoundingClientRect()});return r}
+// draw the preview again; the items glide from where they were
+function slide(f){
+  const was=placesOf();f();render();
+  app.querySelectorAll('.it[data-id]').forEach(e=>{
+    const a=was[e.dataset.id];if(!a)return;
+    const b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)return;
+    e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:150,easing:'ease-out'});
+  });
+}
+// the item into a toolbar: group g, place i among that group's items shown
+function placeItem(id,bar,g,i){
+  const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);
+  const on=bar.bar.filter(shown),off=bar.bar.filter(x=>!shown(x)),grp=a=>on.filter(x=>alignOf(x)===a);
+  if(g==='left')delete S.align[id];else S.align[id]=g;
+  bar.bar=Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).concat(off);
+}
+// where the item would go under the pointer: a toolbar, a group, a place; null outside toolbars
+function placeAt(x,y){
+  const el=document.elementFromPoint(x,y);
+  if(el&&el.closest('#tray'))return MENU.includes(drag.id)?null:{tray:true}; // menu items are never put aside
+  const bar=el&&el.closest('#app .bar[data-leaf]');if(!bar)return null;
+  const v=bar.classList.contains('v'),mid=r=>v?(r.top+r.bottom)/2:(r.left+r.right)/2,p=v?y:x;
+  let bz=el.closest('.bz');
+  if(!bz){let best=Infinity;bar.querySelectorAll('.bz').forEach(z=>{const d=Math.abs(p-mid(z.getBoundingClientRect()));if(d<best){best=d;bz=z}})}
+  if(!bz)return null;
+  const its=[...bz.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id);
+  let i=its.findIndex(e=>p<mid(e.getBoundingClientRect()));if(i<0)i=its.length;
+  // the toolbar by its place among all toolbars: the preview is rebuilt from a copy on each move
+  return {n:allBars(S.tree).indexOf(LEAF[+bar.dataset.leaf]),g:bz.dataset.g,i};
+}
+const back=()=>{S.tree=clone(drag.snap.tree);S.align=clone(drag.snap.align)};
+function endDrag(keep){
+  if(!drag)return;
+  const d=drag;drag=null;if(d.ghost)d.ghost.remove();
+  if(!d.on)return;
+  const out={tree:S.tree,align:S.align};
+  S.tree=d.snap.tree;S.align=d.snap.align;
+  if(keep&&d.at)change(()=>{S.tree=out.tree;S.align=out.align});else render();
+  const it=app.querySelector(`.it[data-id="${d.id}"]`);if(it)it.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',e=>{
+  if(!S.edit||e.button!==0||zonesOn())return;
+  const it=e.target.closest('#app .it,#tray .it');if(!it||e.target.closest('.menu'))return;
+  e.preventDefault();it.focus({preventScroll:true});
+  drag={id:it.dataset.id,x:e.clientX,y:e.clientY,on:false};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+    const it=document.querySelector(`#app .it[data-id="${drag.id}"],#tray .it[data-id="${drag.id}"]`);if(!it){drag=null;return}
+    const r=it.getBoundingClientRect();
+    drag.on=true;drag.snap={tree:clone(S.tree),align:clone(S.align)};drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;
+    drag.ghost=document.createElement('div');drag.ghost.className='dragcopy';drag.ghost.setAttribute('style',app.getAttribute('style')||'');drag.ghost.innerHTML=it.outerHTML;document.body.appendChild(drag.ghost);
+    drag.at=placeAt(drag.x,drag.y);slide(()=>{});
+  }
+  Object.assign(drag.ghost.style,{position:'fixed',left:e.clientX-drag.dx+'px',top:e.clientY-drag.dy+'px'});
+  const at=placeAt(e.clientX,e.clientY),same=(a,b)=>a===b||(a&&b&&a.tray===b.tray&&a.n===b.n&&a.g===b.g&&a.i===b.i);
+  if(same(at,drag.at))return;
+  drag.at=at;
+  slide(()=>{back();if(at&&at.tray){const b=barOf(drag.id);if(b)b.bar=b.bar.filter(x=>x!==drag.id)}else if(at)placeItem(drag.id,allBars(S.tree)[at.n],at.g,at.i)});
+  $('tray').classList.toggle('over',!!(at&&at.tray));
+});
+document.addEventListener('pointerup',()=>endDrag(true));
+document.addEventListener('pointercancel',()=>endDrag(false));
+// the keyboard way: arrow keys move the focused item one place, across its toolbar's groups;
+// Delete puts a button aside; Enter on a button put aside brings it back
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='nbname'&&e.key==='Enter'){e.preventDefault();newBlock();return}
+  const t=e.target.closest&&e.target.closest('#tray .it');
+  if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
+  if(!S.edit||drag)return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
+  if(e.key==='Delete'&&!MENU.includes(it.dataset.id)){e.preventDefault();const id=it.dataset.id;change(()=>{const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id)});return}
+  const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;
+  e.preventDefault();
+  const id=it.dataset.id,bar=barOf(id);if(!bar)return;
+  const gs=Object.keys(ALIGN),g=alignOf(id),mine=bar.bar.filter(x=>shown(x)&&alignOf(x)===g),i=mine.indexOf(id)+d;
+  let to=null;
+  if(i>=0&&i<mine.length)to=[g,i];
+  else{const j=gs.indexOf(g)+d;if(j>=0&&j<gs.length)to=[gs[j],d>0?0:bar.bar.filter(x=>x!==id&&shown(x)&&alignOf(x)===gs[j]).length]}
+  if(!to)return;
+  slide(()=>change(()=>placeItem(id,bar,to[0],to[1])));
+  const now=app.querySelector(`.it[data-id="${id}"]`);if(now)now.focus({preventScroll:true});
 });
 document.addEventListener('dragend',()=>{if(zonesOn()&&!zones.querySelector('.over'))return});
 app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(hd&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hd.click()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){back();endDrag(false);return}if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
 
 /* ---------- the controls column ---------- */
 const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)===k?' selected':''}>${l}</option>`).join('');
@@ -432,6 +486,7 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
+  $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: put aside, drag into a toolbar">${ITEMS[id]}</span>`).join('')||'<span class="note">Nothing put aside.</span>';
   $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
@@ -446,7 +501,7 @@ function controls(){
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
 }
-function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;if(n.bar)return 'Toolbar('+n.bar.map(i=>ITEMS[i]).join(', ')+')'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
+function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;if(n.bar)return barName(n)+'('+n.bar.map(i=>ITEMS[i]).join(', ')+')'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
   const t=S.theme;
   return `Layout: ${treeText(S.tree)}
@@ -470,6 +525,8 @@ ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.alig
 }
 // where a part or button comes back when shown again
 function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
+// a new block: an empty toolbar with its own name, above the pages; items are dragged into it
+function newBlock(){const name=($('nbname').value||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||'Block';$('nbname').value='';change(()=>putAt(findPart(S.tree,'pages'),'top',{bar:[],name}))}
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -531,6 +588,7 @@ ctl.addEventListener('click',e=>{
   if(b.dataset.v)return change(()=>S.vp=b.dataset.v);
   if(b.dataset.p)return change(()=>S.theme={...PRESET[b.dataset.p]});
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
+  if(b.id==='newblock')return newBlock();
   if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
 });

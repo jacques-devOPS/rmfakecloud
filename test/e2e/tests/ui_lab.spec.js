@@ -24,6 +24,23 @@ async function arrow(page, title) {
   return page.locator(`#zones .zn[title="${title}"]`);
 }
 
+// drags an item (a button or menu item) by itself with the pointer, in small steps, to a
+// place given by a function that runs once the drag has started (groups drawn while dragging)
+async function dragItem(page, from, to) {
+  const a = await from.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2, { steps: 2 });
+  const [x, y] = await to();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+}
+// points: just inside the start or the end of an element, or its middle
+const at = (page, sel, where = "mid") => async () => {
+  const b = await page.locator(sel).boundingBox();
+  return [where === "start" ? b.x + 3 : where === "end" ? b.x + b.width - 3 : b.x + b.width / 2, b.y + b.height / 2];
+};
+
 async function theme(page) {
   const d = page.locator("details", { has: page.locator("#presets") });
   if (!(await d.evaluate((el) => el.open))) await d.locator("summary").click();
@@ -135,28 +152,32 @@ test("any block docks on any edge of another: Properties under the folder tree",
   expect(Math.abs(p.width - s.width)).toBeLessThanOrEqual(1); // one column, one width
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 
-  // a toolbar button becomes a block of its own, left of the pages
-  await page.locator('#app .it[data-id="export"]').click();
-  await (await arrow(page, "Left of Pages")).click();
-  await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
+  // a toolbar button goes into a block made in the lab
+  await page.locator("#nbname").fill("Tools");
+  await page.locator("#newblock").click();
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .bar[data-name="Tools"] .bz-left'));
+  await expect(page.locator("#out")).toContainText("Tools(Export)");
 
   // undo brings the button back; the layout is kept after a reload
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
+  await expect(page.locator("#out")).toContainText("Tools()");
   await page.reload();
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 });
 
-test("moving a toolbar's last button out leaves no empty toolbar; a pick ends on undo", async ({ page }) => {
+test("a block made in the lab stays when emptied, and goes with its ×; a pick ends on undo", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await page.locator('#app .it[data-id="export"]').click();
-  await (await arrow(page, "Left of Pages")).click();
-  await expect(page.locator("#out")).toContainText("Toolbar(Export), Pages");
-  // its only button back into the first toolbar: the one-button toolbar goes away
-  await page.locator('#app .it[data-id="export"]').click();
-  await page.locator('#zones .slot[title="After Properties toggle"]').click();
+  await page.locator("#nbname").fill("Tools");
+  await page.locator("#nbname").press("Enter");
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .bar[data-name="Tools"] .bz-left'));
+  await expect(page.locator("#out")).toContainText("Tools(Export)");
+  // its only button back after Properties: the block stays, empty, with its ×
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .it[data-id="props"]', "end"));
+  await expect(page.locator("#out")).toContainText("Tools()");
+  await page.getByRole("button", { name: "Remove Tools" }).click();
+  await expect(page.locator("#out")).not.toContainText("Tools(");
+  // a toolbar without a name still goes when emptied
   await expect(page.locator("#out")).not.toContainText("Toolbar()");
-  await expect(page.locator("#out")).not.toContainText("Toolbar(Export), Pages");
 
   // a block picked, then Undo: the drop places go, nothing is drawn twice
   await page.locator('#app [data-part="props"] .hd').click();
@@ -217,13 +238,69 @@ test("Try uses the preview as the app; Full screen hides the controls; an arrow 
   await expect(page.locator(".ctl")).toBeVisible();
 });
 
-test("a button goes exactly between two buttons of a toolbar", async ({ page }) => {
+test("a button dragged by itself goes exactly between two buttons; the others make room", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await page.locator('#app .it[data-id="export"]').click();
-  // only the marks show; the compasses wait for the pointer
-  await expect(page.locator("#zones .slot").first()).toBeVisible();
-  await page.locator('#zones .slot[title="Before Zoom in"]').click();
+  const exp = page.locator('#app .it[data-id="export"]'), a = await exp.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 - 10, a.y + a.height / 2, { steps: 2 });
+  await expect(page.locator(".dragcopy")).toHaveCount(1); // a copy follows the pointer
+  const [x, y] = await at(page, '#app .it[data-id="zplus"]', "start")();
+  await page.mouse.move(x, y, { steps: 8 });
+  // before the drop, the preview already shows it there
+  await expect(page.locator("#app .it.drag")).toHaveAttribute("data-id", "export");
+  const order = await page.locator("#app .bar:not(.topmenu) .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+  expect(order.indexOf("export")).toBe(order.indexOf("zplus") - 1);
+  await page.mouse.up();
+  await expect(page.locator(".dragcopy")).toHaveCount(0);
   await expect(page.locator("#out")).toContainText("Zoom %, Export, Zoom in");
+});
+
+test("a button put aside comes back later by dragging; a menu item is never put aside", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await dragItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#tray"));
+  await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(0);
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveText("Rotate");
+  await page.reload(); // kept
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(1);
+  await dragItem(page, page.locator('#tray .it[data-id="rotate"]'), at(page, '#app .it[data-id="zminus"]', "start"));
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(0);
+  await expect(page.locator("#out")).toContainText("Zoom out");
+  const order = await page.locator("#app .bar:not(.topmenu) .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+  expect(order.indexOf("rotate")).toBe(order.indexOf("zminus") - 1);
+  // a menu item dropped on the tray goes back where it was
+  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, "#tray"));
+  await expect(page.locator('#app .bar.topmenu .it[data-id="connect"]')).toHaveCount(1);
+  await expect(page.locator('#tray .it[data-id="connect"]')).toHaveCount(0);
+  // dropped outside any toolbar: back where it was, nothing changed
+  const before = await page.locator("#out").textContent();
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, "#app .pages"));
+  await expect(page.locator("#out")).toHaveText(before);
+});
+
+test("the keyboard moves an item: arrows, Delete puts a button aside, Enter brings it back; Esc cancels a drag", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app .it[data-id="documents"]').focus();
+  await page.keyboard.press("ArrowLeft");
+  let order = await page.locator("#app .bar.topmenu .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+  expect(order.slice(0, 2)).toEqual(["documents", "brand"]);
+  await expect(page.locator('#app .it[data-id="documents"]')).toBeFocused(); // the focus follows
+  await page.locator('#app .it[data-id="rotate"]').focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(1);
+  await page.locator('#tray .it[data-id="rotate"]').press("Enter");
+  await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(1);
+  // Esc during a drag: back where it was
+  const before = await page.locator("#out").textContent();
+  const a = await page.locator('#app .it[data-id="export"]').boundingBox();
+  await page.mouse.move(a.x + 5, a.y + 5);
+  await page.mouse.down();
+  const [x, y] = await at(page, '#app .it[data-id="prev"]', "start")();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".dragcopy")).toHaveCount(0);
+  await expect(page.locator("#out")).toHaveText(before);
 });
 
 test("the line between two blocks resizes them; the sizes are kept", async ({ page }) => {
@@ -396,8 +473,8 @@ test("the drawer closes with the path hidden; choices do not cover the arrows; a
   await (await arrow(page, "Below Top menu")).click();
   await expect(page.locator("#ovpick .ovb")).toHaveCount(0);
 
-  await page.locator('#app .it[data-id="rotate"]').click();
-  await page.locator('#zones .slot[title="Centre group (empty) of the toolbar"]').click();
+  // the empty centre group shows while dragging, so a button goes into it
+  await dragItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#app .bar:not(.topmenu) .bz-center"));
   await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
 });
 
@@ -504,8 +581,7 @@ test("the top menu's items move, are never hidden, and the app follows their ord
   await expect(page.locator('#app .bar.topmenu .bz-center [data-id="connect"]')).toHaveCount(1);
   // Screen Share moved before Documents, as a button is moved
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
-  await page.locator('#app .it[data-id="screenshare"]').click();
-  await page.locator('#zones .slot[title="Before Documents"]').click();
+  await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, '#app .it[data-id="documents"]', "start"));
   const order = await page.locator("#app .bar.topmenu .it").evaluateAll((e) => e.map((x) => x.dataset.id));
   expect(order).toEqual(["brand", "screenshare", "documents", "integrations", "admin", "connect", "account"]);
   await page.getByRole("button", { name: "Use in the app" }).click();
