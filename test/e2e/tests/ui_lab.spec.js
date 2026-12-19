@@ -532,7 +532,6 @@ const STACKED = {
 };
 for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Resize Thumbnails and Pages", "Resize Pages and Properties"]], ["a stacked layout", ["Resize Folder tree and Properties", "Resize blocks and Thumbnails", "Resize Thumbnails and Pages"]]]) {
   test(`${name}: each resize line moves the blocks beside it`, async ({ page }, info) => {
-    test.skip(/phone/.test(info.project.name), "no resize lines on a narrow screen");
     await page.goto("/ui-lab.html");
     if (name !== "the default layout") {
       const file = info.outputPath("stacked.json");
@@ -541,17 +540,20 @@ for (const [name, lines] of [["the default layout", ["Resize Folder tree and blo
     }
     const found = await page.locator("#app .split").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     expect([...found].sort()).toEqual([...lines].sort());
-    const sizes = () => page.locator("#app").evaluate((a) => [...a.querySelectorAll("[data-ci]")].map((x) => { const r = x.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }).join(" "));
     for (const label of lines) {
       const line = page.locator(`#app .split[aria-label="${label}"]`);
       const b = await line.boundingBox();
       const across = b.width < b.height; // a line between side-by-side blocks moves sideways
+      // the two blocks the line stands between: widths for side by side, heights for stacked
+      const sizes = () => line.evaluate((el, across) => [el.previousElementSibling, el.nextElementSibling].map((x) => Math.round(across ? x.getBoundingClientRect().width : x.getBoundingClientRect().height)), across);
       const before = await sizes();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();
       await page.mouse.move(b.x + b.width / 2 + (across ? 40 : 0), b.y + b.height / 2 + (across ? 0 : 40), { steps: 5 });
       await page.mouse.up();
-      expect(await sizes(), label).not.toBe(before);
+      const after = await sizes();
+      expect(after[0], `${label}: the block before the line`).toBeGreaterThan(before[0]);
+      expect(after[1], `${label}: the block after the line`).toBeLessThan(before[1]);
     }
   });
 }

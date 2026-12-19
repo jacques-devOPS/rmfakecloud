@@ -1,9 +1,9 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
-import {ITEMS,FIXED} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -171,7 +171,7 @@ function ovHTML(n){
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
 function leafHTML(n,dir,withPages,sized,ovCls){
   const p=n.p;if(!live(p))return '';
-  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
   // share the column's width (the widest block's size, set on the column)
   let style='';
@@ -202,7 +202,7 @@ function nodeHTML(n,dir,withPages,sized){
     if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
     const mine=useSz&&sizable(k);
     const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
-    const grow=mine||has(k,'pages')||(stripRow?['nav','crumbs'].includes(k.p):!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
+    const grow=mine||has(k,'pages')||(stripRow?FIXED.has(k.p):!narrow()&&!has(n,'pages')&&(k.c||Object.hasOwn(SIZES,k.p)));
     const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
     const st=mine?`flex:${Math.max(1,n.sz[i])} 1 0`:w?`width:${w}px`:'';
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
@@ -465,7 +465,7 @@ $app-focus-ring-width: ${t.ring}px;
 ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme})}`;
 }
 // where a part or button comes back when shown again
-function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,{side:'left',thumbs:'left',props:'right',nav:'top',crumbs:'top'}[p],{p})}
+function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
