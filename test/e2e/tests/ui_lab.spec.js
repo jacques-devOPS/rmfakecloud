@@ -487,3 +487,33 @@ test("picking a theme colour updates the preview live, without errors", async ({
   await page.locator("#t-b1").fill("#123456");
   expect(await page.locator("#app").evaluate((el) => el.style.getPropertyValue("--b1").trim())).toBe("#123456");
 });
+
+test("Use in the app: the lab's theme colours the app; Default takes it off (#165 step 3, stage 2)", async ({ page }) => {
+  await login(page);
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  const look = () => page.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    nav: getComputedStyle(document.querySelector(".navbar")).backgroundColor,
+    scheme: document.documentElement.dataset.bsTheme,
+    font: getComputedStyle(document.body).fontFamily,
+  }));
+  const before = await look();
+  expect(before.scheme).toBe("dark");
+
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect.poll(async () => (await look()).bg).toBe("rgb(250, 248, 243)"); // Paper's background
+  const paper = await look();
+  expect(paper.nav).toBe("rgb(241, 236, 225)"); // Paper's top menu
+  expect(paper.scheme).toBe("light");
+  expect(paper.font).toContain("Georgia");
+
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect.poll(look).toEqual(before); // the app's own look, exactly
+});

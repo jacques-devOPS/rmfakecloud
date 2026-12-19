@@ -31,7 +31,7 @@ jobs:
       - name: Web build
         run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$VERSION pnpm build
       - name: Web unit tests
-        run: node --test ui/src/pages/Documents/zoom.test.js ui/src/layout/schema.test.js
+        run: node --test ui/src/pages/Documents/zoom.test.js ui/src/layout/schema.test.js ui/src/layout/theme.test.js
       - name: Go build
         run: go build -ldflags "-X main.version=$VERSION" -o rmfakecloud ./cmd/rmfakecloud
       - name: Go test

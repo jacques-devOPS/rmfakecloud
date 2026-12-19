@@ -24,8 +24,8 @@ $code-color-dark: $action;
 
 // disabled buttons and fields (button colours: App.scss, Bootstrap sets them per variant)
 $btn-disabled-opacity: .7;
-$input-disabled-color: $foreground2;
-$input-disabled-bg: $background2;
+$input-disabled-color: var(--app-f2); // the theme's variables (App.scss :root)
+$input-disabled-bg: var(--app-b2);
 $form-check-input-disabled-opacity: .7;
 
 @import "bootstrap/scss/functions";
