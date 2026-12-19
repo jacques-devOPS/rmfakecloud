@@ -12,7 +12,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 )
@@ -20,28 +19,14 @@ import (
 // UpdateBlobDocuments renames and/or moves documents. A nil name or parent is left
 // unchanged; a name can only be given for a single document.
 func (fs *FileSystemStorage) UpdateBlobDocuments(uid string, ids []string, name, parent *string) error {
-	ids = storage.Unique(ids)
-	if len(ids) == 0 {
-		return nil
-	}
-	if name != nil && len(ids) != 1 {
-		return fmt.Errorf("%w: a name can only be set on one item", storage.ErrInvalidMove)
-	}
-	if parent != nil {
-		p := storage.NormalizeParent(*parent)
-		parent = &p
+	ids, parent, err := storage.PrepareChange(ids, name, parent)
+	if err != nil || len(ids) == 0 {
+		return err
 	}
 	now := models.FromTime(time.Now())
 	return fs.changeTree(uid, func(t *models.HashTree, blobs *LocalBlobStorage) error {
-		items := libraryItems(t)
-		for _, id := range ids {
-			if parent != nil {
-				if err := items.CheckDestination(id, *parent); err != nil {
-					return err
-				}
-			} else if _, ok := items[id]; !ok {
-				return fmt.Errorf("%w: %s", storage.ErrNotFound, id)
-			}
+		if err := libraryItems(t).CheckChange(ids, parent); err != nil {
+			return err
 		}
 		for _, id := range ids {
 			doc, _ := t.FindDoc(id)
@@ -67,10 +52,8 @@ func (fs *FileSystemStorage) DeleteBlobDocuments(uid string, ids []string) error
 	ids = storage.Unique(ids)
 	return fs.changeTree(uid, func(t *models.HashTree, _ *LocalBlobStorage) error {
 		items := libraryItems(t)
-		for _, id := range ids {
-			if err := items.CheckInTrash(id); err != nil {
-				return err
-			}
+		if err := items.CheckDelete(ids); err != nil {
+			return err
 		}
 		return removeDocs(t, items.WithDescendants(ids))
 	})
@@ -97,11 +80,7 @@ func (fs *FileSystemStorage) changeTree(uid string, change func(*models.HashTree
 func libraryItems(t *models.HashTree) storage.Items {
 	items := storage.Items{}
 	for _, d := range t.Docs {
-		items[d.EntryName] = storage.Item{
-			ID:       d.EntryName,
-			Parent:   d.Parent,
-			IsFolder: d.CollectionType == common.CollectionType,
-		}
+		items[d.EntryName] = storage.ItemOf(d.EntryName, d.Parent, d.CollectionType)
 	}
 	return items
 }

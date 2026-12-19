@@ -23,9 +23,7 @@ func (v6) Decode(data []byte, o Options) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.DPI == 0 {
-		o.DPI = DeviceRM2.DPI
-	}
+	o.DPI = Device{DPI: o.DPI}.OrRM2().DPI
 	text := layoutText(scene.RootText, o.DPI)
 	b := &v6Builder{page: &Page{Version: 6}, text: text, dpi: o.DPI, seen: map[*rmscene.Group]bool{}}
 	b.drawText()
