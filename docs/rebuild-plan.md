@@ -42,6 +42,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
+| 9 | LAB Every part of the interface is a block of the lab (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190). Before DC3b, so that its setting is built as a block from the start |
 
 
 ---
@@ -770,6 +771,99 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,
   Continuous, a large library, PDFs with handwriting.
+
+## LAB — Every part of the interface is a block of the lab (#165)
+
+**Approved by the maintainer on 2026-12-19 (#212). Step 1 done: #189 and #190 merged.** It widens the design approved on 2026-12-14 on
+#165 ("Use in the app", stages 1 to 5), which covered only the documents page.
+
+### In plain words
+
+- **The lab** is the page where the maintainer arranges the interface and its look on a
+  working copy of the app (a mock), then hands the result to the real app ("Use in the
+  app", #189). Today it knows six parts: the top menu, the folder tree, the path, the
+  pages, the thumbnails and Properties.
+- **The aim** (maintainer, 2026-12-19): every part of the interface can be placed
+  anywhere, so the maintainer can try layouts freely and pick a smooth one. That
+  includes each item of the top menu (Documents, Integrations, Connect, Screen Share,
+  Admin, the account menu), the parts of every page, and anything added later.
+- **The rule that follows:** a new part of the interface is a block from the day it is
+  built. Where its pull request puts it is only its place in the default layout.
+
+### Words
+
+Lab, mock, block, layout, default layout, block list, "Use in the app", preset and path
+have their lines in `docs/START-HERE.md`, "Words" ("The lab and the layout").
+
+### The design of 2026-12-14, in short
+
+Approved on #165 (Appearance editor), for the documents page only, per browser: (1) the
+lab hands its layout to the app (#189); (2) the lab's theme colours the app (#190); (3)
+the viewer is drawn from the layout; (4) the library's action bar and menus follow it;
+(5) Properties follows it. Steps 1 and 2 are built and open.
+
+### Facts (`rebuild` at `6034dcc`)
+
+- The top menu is one fixed component (`ui/src/components/Navigation.jsx`): the name and
+  version, Documents, Integrations, Connect, Screen Share, Admin, then the account menu.
+  The lab shows it as one block, "Top menu", which cannot be split.
+- The app has seven pages: Documents (library and viewer), Integrations, Connect, Screen
+  Share, Admin, Profile, Login. The lab's mock shows only Documents.
+- The blocks are named in the lab itself (`NAMES`, `ui/public/ui-lab.html` line 291).
+  #189 (open) moves the layout's checks into `ui/src/layout/schema.js`, shared by the lab
+  and the app; the names stay in the lab.
+- Resizing works between two blocks that can both change size; the top menu, the path
+  and toolbars keep their size. The resize line is invisible until pointed at. The
+  maintainer reported borders that do not resize (2026-12-19); which ones is found from
+  the maintainer's preset of that layout.
+- #189 (layout handed to the app) and #190 (theme) are open and pass their tests; #189
+  must be brought up to date with `rebuild`: both changed the status table of
+  `docs/START-HERE.md`.
+
+### Proposal, in this order (one pull request each, tested and approved before the next)
+
+1. **Bring #189 and #190 up to date and merge them.** Already approved on 2026-12-14;
+   not part of the approval asked here.
+2. **The block list.** One list in `ui/src/layout/blocks.js`, read by the lab and the
+   app; the names and rules the lab holds in its own code today move into it. From then
+   on, the default layout is written there, and matches today's screens. No change on
+   screen.
+3. **The top menu splits.** Each item is a block: name and version, Documents,
+   Integrations, Connect, Screen Share, Admin, account menu. In the lab they can be
+   placed anywhere (another strip, the side, a corner), like any block. In the app
+   they follow the layout once "Use in the app" is pressed in that browser.
+   - The lab refuses a layout that leaves no way to reach a page or the account menu
+     (sign out): those blocks can move, not disappear.
+   - On a phone, the phone rules of the lab apply to them as to any block (strips and
+     drawers).
+   - Admin shows only to admin accounts, wherever it is placed, as today.
+4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
+   person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
+   blocks, and a way to switch between them. The app draws those pages from the layout.
+5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
+   2026-12-14).
+
+The resize report is settled in step 2 at the latest: once the maintainer's preset shows
+which borders fail, the fix comes with a test for each pair of blocks that can share a
+border.
+
+Each step's pull request gives, as the rules ask: what the maintainer sees, the
+approach, the files, what is removed, and the browser tests on desktop and phone sizes.
+A drawing of a step is offered in the chat before it is built when the choice is
+visual.
+
+**Not changed:** the app looks as it does today until "Use in the app" is pressed in a
+browser. Login stays fixed (it is shown before anyone is signed in).
+
+**DC3b** (the setting to keep display copies, in Admin) waits for step 4, so that its
+section is a block of the Admin page from the start.
+
+### To approve or change
+
+1. The order 1 to 5.
+2. Items of the top menu may leave the top strip (for example, Admin at the bottom of
+   the side).
+3. Login stays fixed.
 
 ## Not rebuilt
 
