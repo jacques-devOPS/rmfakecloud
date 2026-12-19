@@ -136,6 +136,16 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Queue | The pages waiting to be built by the background pass |
 | Worker | The part of the server that takes pages from the queue and builds them, one at a time |
 | Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that display copies are never what fills the disk |
+| **The lab and the layout** | |
+| Lab (UI lab) | A page of the server where the maintainer arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165) |
+| Mock | The working copy of the app inside the lab: the same parts, with sample documents, so that layouts can be tried without touching the real library |
+| Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons is a block too |
+| Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
+| Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
+| Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
+| Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
+| Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |
+| Path | The line above a folder or document showing where it is: My Files › folder › document (breadcrumb) |
 | **In the code** | |
 | Package | One folder of Go code under `internal/`, with one job, named by its folder: `internal/storage/models` is the package `models` |
 | `models` | The package that describes the stored library in memory: the list of documents, each document's list of files, and how to read those files from storage. It belongs to storing |
@@ -190,7 +200,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | DC3a The server keeps display copies, page sizes and the list of failed pages; unused ones removed daily | Pull request open |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
-| UI lab: step and build shown (#186) | **Open**: branch `v3/lab-label` |
+| UI lab: step and build shown (#186) | Merged (#187) |
 | CI: artifact retention | Merged (#176) |
 | V2 Properties panel | **Open**: pull request #155 |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |

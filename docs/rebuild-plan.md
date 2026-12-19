@@ -792,17 +792,15 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
 
 ### Words
 
-Each gets a line in `docs/START-HERE.md`, "Words", when this design is merged.
+Lab, mock, block, layout, default layout, block list, "Use in the app", preset and path
+have their lines in `docs/START-HERE.md`, "Words" ("The lab and the layout").
 
-- ***Block***: one part of the interface that the lab can place: dock beside another,
-  float over the pages, resize, or hide. A toolbar button is a block too.
-- ***Layout***: where every block is and how large, for every page of the app. Kept as
-  a tree of rows and columns (`ui/src/layout/schema.js`, #189).
-- ***Default layout***: the layout the app has when nothing else is chosen. It is the
-  layout the code builds today.
-- ***Block list***: the one list, in the code, of every block the interface has, with
-  its name, the page it belongs to, what it may do (resize, float, hide) and its place
-  in the default layout. The lab and the app both read it; nothing else names blocks.
+### The design of 2026-12-14, in short
+
+Approved on #165 (Appearance editor), for the documents page only, per browser: (1) the
+lab hands its layout to the app (#189); (2) the lab's theme colours the app (#190); (3)
+the viewer is drawn from the layout; (4) the library's action bar and menus follow it;
+(5) Properties follows it. Steps 1 and 2 are built and open.
 
 ### Facts (`rebuild` at `6034dcc`)
 
@@ -815,31 +813,44 @@ Each gets a line in `docs/START-HERE.md`, "Words", when this design is merged.
   #189 (open) moves the layout's checks into `ui/src/layout/schema.js`, shared by the lab
   and the app; the names stay in the lab.
 - Resizing works between two blocks that can both change size; the top menu, the path
-  and toolbars keep their size (`sizable`, `ui-lab.html` line 507). The resize line is
-  invisible until pointed at (lines 182–185). The maintainer reported borders that do not
-  resize (2026-12-19); which ones is still to be found from a saved layout.
+  and toolbars keep their size. The resize line is invisible until pointed at. The
+  maintainer reported borders that do not resize (2026-12-19); which ones is found from
+  the maintainer's preset of that layout.
 - #189 (layout handed to the app) and #190 (theme) are open and pass their tests; #189
-  must be brought up to date with `rebuild` (one conflict, in `docs/START-HERE.md`).
+  must be brought up to date with `rebuild`: both changed the status table of
+  `docs/START-HERE.md`.
 
 ### Proposal, in this order (one pull request each, tested and approved before the next)
 
-1. **Bring #189 and #190 up to date and merge them** (approved 2026-12-14): the layout
-   and the theme reach the app.
+1. **Bring #189 and #190 up to date and merge them.** Already approved on 2026-12-14;
+   not part of the approval asked here.
 2. **The block list.** One list in `ui/src/layout/blocks.js`, read by the lab and the
-   app; the lab's own `NAMES` and fixed rules (`sizable`) come from it. No change on
+   app; the names and rules the lab holds in its own code today move into it. From then
+   on, the default layout is written there, and matches today's screens. No change on
    screen.
 3. **The top menu splits.** Each item is a block: name and version, Documents,
    Integrations, Connect, Screen Share, Admin, account menu. In the lab they can be
    placed anywhere (another strip, the side, a corner), like any block. In the app
-   they follow the layout.
-4. **Every page in the lab.** The lab's mock gains the other pages (Integrations,
-   Connect, Screen Share, Admin, Profile), each with its own blocks, and a way to switch
-   between them. The app draws those pages from the layout.
+   they follow the layout once "Use in the app" is pressed in that browser.
+   - The lab refuses a layout that leaves no way to reach a page or the account menu
+     (sign out): those blocks can move, not disappear.
+   - On a phone, the phone rules of the lab apply to them as to any block (strips and
+     drawers).
+   - Admin shows only to admin accounts, wherever it is placed, as today.
+4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
+   person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
+   blocks, and a way to switch between them. The app draws those pages from the layout.
 5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
    2026-12-14).
 
-The resize report is settled in step 2 at the latest: once the saved layout shows which
-borders fail, the fix and a test for each kind of border go with it.
+The resize report is settled in step 2 at the latest: once the maintainer's preset shows
+which borders fail, the fix comes with a test for each pair of blocks that can share a
+border.
+
+Each step's pull request gives, as the rules ask: what the maintainer sees, the
+approach, the files, what is removed, and the browser tests on desktop and phone sizes.
+A drawing of a step is offered in the chat before it is built when the choice is
+visual.
 
 **Not changed:** the app looks as it does today until "Use in the app" is pressed in a
 browser. Login stays fixed (it is shown before anyone is signed in).
