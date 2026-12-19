@@ -13,6 +13,8 @@
 // code can import it without getting within reach of display code.
 package doorway
 
+import "time"
+
 // PageSource is one stored document, opened for display.
 //
 // What both sides agree on, beyond the methods:
@@ -42,4 +44,27 @@ type PageSource interface {
 	// reading the file. It must be cheap and cannot fail: a source that has to open
 	// something to know it does so when the source is made.
 	PageFingerprint(pageID string) string
+}
+
+// CopyStore is where display keeps what it made for one user: display copies, page
+// sizes, and the list of pages that could not be built, each under a page's version
+// (design DC, step DC3). The storing side gives a folder of its own for it and knows
+// nothing about what the files hold; nothing in it is a synced file, and display never
+// reads a synced file through it.
+type CopyStore interface {
+	// Copy gives the kept display copy of a version; found is false when none is kept.
+	Copy(version string) (pdf []byte, found bool)
+	// KeepCopy keeps a display copy. It may decline without an error: while the disk is
+	// nearly full (the disk guard), nothing new is kept.
+	KeepCopy(version string, pdf []byte) error
+	// Size gives the kept size of a version's page, in points.
+	Size(version string) (width, height float64, found bool)
+	KeepSize(version string, width, height float64) error
+	// Failed gives the reason a version could not be built, when it is on the list.
+	Failed(version string) (reason string, found bool)
+	KeepFailed(version, reason string) error
+	// RemoveUnused removes every kept copy and size, and every entry of the list, whose
+	// version is not in used, except files kept less than minAge ago. It removes nothing
+	// else.
+	RemoveUnused(used map[string]bool, minAge time.Duration) error
 }

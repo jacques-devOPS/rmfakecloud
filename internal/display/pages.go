@@ -9,7 +9,8 @@
 // internal/rmscene) and the drawing code (internal/storage/exporter); a test
 // (imports_test.go) fails on anything else.
 //
-// Nothing is kept here: each call reads the page files and builds its answer.
+// What is made can be kept (step DC3): PageList and PageCopy take a doorway.CopyStore,
+// or nil to keep nothing (kept.go).
 package display
 
 import (
@@ -106,6 +107,10 @@ func versionOf(drawingVersion int, pageFingerprint string, dev rmformat.Device) 
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
+// decodePage is the page reader; a variable so that a test can make reading run out of
+// time
+var decodePage = rmformat.Decode
+
 // decode reads the page file; nil without error for a page with nothing written.
 func (n *notebook) decode(pageID string) (*rmformat.Page, error) {
 	data, found, err := n.src.PageFile(pageID)
@@ -115,7 +120,7 @@ func (n *notebook) decode(pageID string) (*rmformat.Page, error) {
 	if !found {
 		return nil, nil
 	}
-	p, err := rmformat.Decode(data, rmformat.Options{DPI: n.dev.DPI})
+	p, err := decodePage(data, rmformat.Options{DPI: n.dev.DPI})
 	if err != nil {
 		return nil, unreadable(err)
 	}
@@ -138,7 +143,10 @@ func crashed(what string, r interface{}) error {
 // A page that cannot be shown (its file cannot be read, or the storing side could not
 // give it) is in the list, marked, with the screen's size, so the other pages still
 // show.
-func PageList(src doorway.PageSource) (list []PageEntry, err error) {
+//
+// With a store, a page's size is taken from it when kept, and kept when worked out; a
+// page on the list of failed pages is marked without reading its file.
+func PageList(src doorway.PageSource, store doorway.CopyStore) (list []PageEntry, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			list, err = nil, crashed("page list", r)
@@ -150,20 +158,19 @@ func PageList(src doorway.PageSource) (list []PageEntry, err error) {
 	}
 	list = make([]PageEntry, 0, len(n.refs))
 	for _, ref := range n.refs {
-		e := PageEntry{ID: ref.ID, Version: n.version(ref.ID)}
-		p, err := n.decode(ref.ID)
-		if err != nil {
-			e.Unreadable = true
-		}
-		e.Width, e.Height = exporter.NotebookPageSize(p, n.dev)
-		list = append(list, e)
+		list = append(list, n.entry(ref.ID, store))
 	}
 	return list, nil
 }
 
-// PageCopy builds the display copy of one page: a PDF of that page alone, made by the
+// PageCopy gives the display copy of one page: a PDF of that page alone, made by the
 // code that makes the export. version is the page's version from the page list.
-func PageCopy(src doorway.PageSource, pageID, version string) (pdf []byte, err error) {
+//
+// With a store: a kept copy is given as it is; a version on the list of failed pages
+// gives its error without being built again; a copy built is kept (not for a page with
+// nothing written); a page whose file cannot be read is put on the list, unless reading
+// only ran out of time. One version is built once at a time (kept.go).
+func PageCopy(src doorway.PageSource, store doorway.CopyStore, pageID, version string) (pdf []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			pdf, err = nil, crashed("page "+pageID, r)
@@ -186,6 +193,14 @@ func PageCopy(src doorway.PageSource, pageID, version string) (pdf []byte, err e
 	if version != n.version(pageID) {
 		return nil, ErrPageChanged
 	}
+	if store == nil {
+		return n.build(pageID)
+	}
+	return n.kept(store, pageID, version)
+}
+
+// build makes the display copy of one page, keeping nothing.
+func (n *notebook) build(pageID string) ([]byte, error) {
 	p, err := n.decode(pageID)
 	if err != nil {
 		return nil, err

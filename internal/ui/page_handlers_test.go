@@ -48,6 +48,10 @@ func (s fakeSource) PageFile(id string) ([]byte, bool, error) {
 }
 func (s fakeSource) PageFingerprint(id string) string { return "print-" + id }
 
+// the route tests keep nothing; keeping is tested in internal/display and
+// internal/storage/fs
+func (fakePages) DisplayCopies(uid string) doorway.CopyStore { return nil }
+
 func (fakePages) PageSource(uid, docid string) (doorway.PageSource, error) {
 	switch docid {
 	case "nb":

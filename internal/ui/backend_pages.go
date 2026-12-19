@@ -10,11 +10,21 @@ import "github.com/ddvk/rmfakecloud/internal/doorway"
 // backend whether it is one; they know nothing else about how that user syncs.
 type pageStore interface {
 	PageSource(uid, docid string) (doorway.PageSource, error)
+	PageSources(uid string) ([]doorway.PageSource, error)
+	DisplayCopies(uid string) doorway.CopyStore
 }
 
 // Sync 1.5 can: its storage keeps every page file on its own.
 func (b *backend15) PageSource(uid, docid string) (doorway.PageSource, error) {
 	return b.blobHandler.PageSource(uid, docid)
+}
+
+func (b *backend15) PageSources(uid string) ([]doorway.PageSource, error) {
+	return b.blobHandler.PageSources(uid)
+}
+
+func (b *backend15) DisplayCopies(uid string) doorway.CopyStore {
+	return b.blobHandler.DisplayCopies(uid)
 }
 
 var _ pageStore = (*backend15)(nil)

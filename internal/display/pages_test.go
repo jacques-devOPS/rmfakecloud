@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/ddvk/rmfakecloud/internal/rmformat"
@@ -25,6 +26,9 @@ type memSource struct {
 	failRead bool
 	// failContent: the storing side cannot give the .content file
 	failContent bool
+	// reads counts the page files read, by page id
+	reads   map[string]int
+	readsMu sync.Mutex
 }
 
 func (m *memSource) IsNotebook() bool { return m.notebook }
@@ -35,6 +39,12 @@ func (m *memSource) ContentFile() ([]byte, error) {
 	return []byte(m.details), nil
 }
 func (m *memSource) PageFile(id string) ([]byte, bool, error) {
+	m.readsMu.Lock()
+	if m.reads == nil {
+		m.reads = map[string]int{}
+	}
+	m.reads[id]++
+	m.readsMu.Unlock()
 	b, ok := m.files[id]
 	if ok && m.failRead {
 		return nil, true, errors.New("the store cannot be reached")
@@ -64,7 +74,7 @@ func twoPages(t *testing.T) *memSource {
 // the page list and a display copy from a source that is not a sync 1.5 document
 func TestDisplayNeedsOnlyThePageSource(t *testing.T) {
 	src := twoPages(t)
-	list, err := PageList(src)
+	list, err := PageList(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +82,7 @@ func TestDisplayNeedsOnlyThePageSource(t *testing.T) {
 		t.Fatalf("page list: %+v", list)
 	}
 	for _, e := range list {
-		b, err := PageCopy(src, e.ID, e.Version)
+		b, err := PageCopy(src, nil, e.ID, e.Version)
 		if err != nil || len(b) < 100 || string(b[:5]) != "%PDF-" {
 			t.Errorf("page %s: %d bytes, %v", e.ID, len(b), err)
 		}
@@ -83,16 +93,16 @@ func TestDisplayNeedsOnlyThePageSource(t *testing.T) {
 // does not read a page file to learn whether it changed
 func TestVersionFollowsTheFingerprint(t *testing.T) {
 	src := twoPages(t)
-	before, _ := PageList(src)
+	before, _ := PageList(src, nil)
 	src.prints["a"] = "print-a-changed"
-	after, _ := PageList(src)
+	after, _ := PageList(src, nil)
 	if before[0].Version == after[0].Version {
 		t.Error("page a: another fingerprint, the same version")
 	}
 	if before[1].Version != after[1].Version || before[2].Version != after[2].Version {
 		t.Error("pages b and c changed version though their fingerprints did not")
 	}
-	if _, err := PageCopy(src, "a", before[0].Version); !errors.Is(err, ErrPageChanged) {
+	if _, err := PageCopy(src, nil, "a", before[0].Version); !errors.Is(err, ErrPageChanged) {
 		t.Errorf("the old version of page a: %v", err)
 	}
 }
@@ -102,14 +112,14 @@ func TestVersionFollowsTheFingerprint(t *testing.T) {
 // other pages still show
 func TestStoreFailureIsNotAnEmptyPage(t *testing.T) {
 	src := twoPages(t)
-	list, _ := PageList(src)
+	list, _ := PageList(src, nil)
 	src.failRead = true
-	_, err := PageCopy(src, "a", list[0].Version)
+	_, err := PageCopy(src, nil, "a", list[0].Version)
 	var unreadable *PageUnreadableError
 	if !errors.Is(err, ErrPageNotLoaded) || errors.As(err, &unreadable) {
 		t.Fatalf("got %v, want ErrPageNotLoaded and not a PageUnreadableError", err)
 	}
-	marked, err := PageList(src)
+	marked, err := PageList(src, nil)
 	if err != nil || !marked[0].Unreadable || marked[1].Unreadable || !marked[2].Unreadable {
 		t.Errorf("page list while the store fails: %+v, %v", marked, err)
 	}
@@ -119,11 +129,11 @@ func TestStoreFailureIsNotAnEmptyPage(t *testing.T) {
 func TestDamagedPageIsUnreadable(t *testing.T) {
 	src := twoPages(t)
 	src.files["a"] = append([]byte("reMarkable .lines file, version=9          "), make([]byte, 64)...)
-	list, _ := PageList(src)
+	list, _ := PageList(src, nil)
 	if !list[0].Unreadable {
 		t.Errorf("the list does not mark the damaged page: %+v", list[0])
 	}
-	_, err := PageCopy(src, "a", list[0].Version)
+	_, err := PageCopy(src, nil, "a", list[0].Version)
 	var unreadable *PageUnreadableError
 	if !errors.As(err, &unreadable) || unreadable.Retry {
 		t.Fatalf("got %v, want a PageUnreadableError with Retry false", err)
@@ -135,11 +145,11 @@ func TestDamagedPageIsUnreadable(t *testing.T) {
 func TestTooLargePageIsUnreadable(t *testing.T) {
 	src := twoPages(t)
 	src.files["a"] = make([]byte, rmformat.MaxPageSize+1)
-	list, _ := PageList(src)
+	list, _ := PageList(src, nil)
 	if !list[0].Unreadable || list[2].Unreadable {
 		t.Errorf("list: %+v", list)
 	}
-	_, err := PageCopy(src, "a", list[0].Version)
+	_, err := PageCopy(src, nil, "a", list[0].Version)
 	var unreadable *PageUnreadableError
 	if !errors.As(err, &unreadable) || unreadable.Retry {
 		t.Fatalf("got %v, want a PageUnreadableError with Retry false", err)
@@ -153,12 +163,12 @@ func (panicSource) PageFile(string) ([]byte, bool, error) { panic("the store ble
 
 func TestPanicIsAnError(t *testing.T) {
 	src := twoPages(t)
-	list, _ := PageList(src)
-	if _, err := PageCopy(panicSource{src}, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
+	list, _ := PageList(src, nil)
+	if _, err := PageCopy(panicSource{src}, nil, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
 		t.Fatalf("display copy: got %v, want ErrPageNotLoaded", err)
 	}
 	// the page list reads every page file: the same crash there is an error too
-	if list, err := PageList(panicSource{src}); !errors.Is(err, ErrPageNotLoaded) || list != nil {
+	if list, err := PageList(panicSource{src}, nil); !errors.Is(err, ErrPageNotLoaded) || list != nil {
 		t.Fatalf("page list: got %v, %v; want ErrPageNotLoaded and no list", list, err)
 	}
 }
@@ -167,12 +177,12 @@ func TestPanicIsAnError(t *testing.T) {
 // for a page alike
 func TestContentFileNotLoaded(t *testing.T) {
 	src := twoPages(t)
-	list, _ := PageList(src)
+	list, _ := PageList(src, nil)
 	src.failContent = true
-	if _, err := PageList(src); !errors.Is(err, ErrPageNotLoaded) {
+	if _, err := PageList(src, nil); !errors.Is(err, ErrPageNotLoaded) {
 		t.Errorf("page list: %v", err)
 	}
-	if _, err := PageCopy(src, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
+	if _, err := PageCopy(src, nil, "a", list[0].Version); !errors.Is(err, ErrPageNotLoaded) {
 		t.Errorf("display copy: %v", err)
 	}
 }
@@ -208,7 +218,7 @@ func TestVersionChangesWithEachOfItsParts(t *testing.T) {
 	}
 	// and the version a page gets is made with the drawing version of this build
 	src := twoPages(t)
-	list, _ := PageList(src)
+	list, _ := PageList(src, nil)
 	if list[0].Version != versionOf(DrawingVersion, "print-a", rmformat.DeviceRM2) {
 		t.Error("a page's version is not made from DrawingVersion, its fingerprint and its screen")
 	}
@@ -227,11 +237,11 @@ func TestDrawingVersionIsRaisedWhenTheDrawingChanges(t *testing.T) {
 	h := sha256.New()
 	for _, name := range []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm", "Accents_plain.rm", "test_v5.rm"} {
 		src := &memSource{notebook: true, details: `{"cPages":{"pages":[{"id":"a"}]}}`, files: map[string][]byte{"a": pageFile(t, name)}, prints: map[string]string{"a": "x"}}
-		list, err := PageList(src)
+		list, err := PageList(src, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := PageCopy(src, "a", list[0].Version)
+		b, err := PageCopy(src, nil, "a", list[0].Version)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -263,10 +273,10 @@ func TestDrawingVersionIsRaisedWhenTheDrawingChanges(t *testing.T) {
 func TestNotANotebook(t *testing.T) {
 	src := twoPages(t)
 	src.notebook = false
-	if _, err := PageList(src); !errors.Is(err, ErrNotByPage) {
+	if _, err := PageList(src, nil); !errors.Is(err, ErrNotByPage) {
 		t.Errorf("page list: %v", err)
 	}
-	if _, err := PageCopy(src, "a", "x"); !errors.Is(err, ErrNotByPage) {
+	if _, err := PageCopy(src, nil, "a", "x"); !errors.Is(err, ErrNotByPage) {
 		t.Errorf("page: %v", err)
 	}
 }

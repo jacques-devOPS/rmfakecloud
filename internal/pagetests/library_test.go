@@ -62,7 +62,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := display.PageList(src)
+	list, err := display.PageList(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 		t.Fatalf("page list: %+v", list)
 	}
 	for _, e := range list {
-		b, err := display.PageCopy(src, e.ID, e.Version)
+		b, err := display.PageCopy(src, nil, e.ID, e.Version)
 		if err != nil {
 			t.Fatalf("page %s: %v", e.ID, err)
 		}
@@ -92,7 +92,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 	if src.IsNotebook() {
 		t.Error("a PDF is taken for a notebook")
 	}
-	if _, err := display.PageList(src); !errors.Is(err, display.ErrNotByPage) {
+	if _, err := display.PageList(src, nil); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a PDF: %v", err)
 	}
 	folder, err := fs.CreateBlobFolder(uid, "Folder", "")
@@ -124,7 +124,7 @@ func TestPageSourcesAtTheSameMoment(t *testing.T) {
 				err = errors.New("not a notebook")
 			}
 			if err == nil {
-				_, err = display.PageList(src)
+				_, err = display.PageList(src, nil)
 			}
 			errs <- err
 		}()

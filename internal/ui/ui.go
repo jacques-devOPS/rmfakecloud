@@ -60,6 +60,10 @@ type blobHandler interface {
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
 	// PageSource opens a stored document for display (internal/doorway)
 	PageSource(uid, docid string) (doorway.PageSource, error)
+	// PageSources opens every document of the library at one moment, for display
+	PageSources(uid string) ([]doorway.PageSource, error)
+	// DisplayCopies is where display keeps what it made for the user (doorway.CopyStore)
+	DisplayCopies(uid string) doorway.CopyStore
 }
 
 type notificationHub interface {
@@ -133,6 +137,7 @@ func New(cfg *config.Config,
 		mqtt:        mqttBroker,
 		positions:   positions,
 	}
+	go staticWrapper.removeUnusedCopies()
 	return &staticWrapper
 }
 
