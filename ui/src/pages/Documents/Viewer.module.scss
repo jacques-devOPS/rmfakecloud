@@ -261,6 +261,19 @@
   box-shadow: var(--app-page-shadow);
 }
 
+// page by page (design DC): each page is its own PDF inside its slot; react-pdf's wrapper
+// takes no room of its own
+.pagedoc {
+  display: contents;
+}
+// a page that could not be shown: a line in its place
+.pagefail {
+  margin: 0;
+  padding: 1rem;
+  color: $foreground2;
+  text-align: center;
+}
+
 // the text layer's text stays invisible when selected: only the selection's colour
 // shows, over the drawn page (react-pdf's TextLayer.css makes the text transparent but
 // leaves selected text to the browser, which paints it in its own font and colour, #168)

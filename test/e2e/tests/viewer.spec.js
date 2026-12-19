@@ -3,23 +3,14 @@
 // phone tests at their own size.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, textPdf, n, perTest } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, textPdf, n, perTest, pageArea, pageBox, slot, sideways, selected, view } = require("./helpers");
 
 perTest();
 
 const WIDE = { width: 1300, height: 800 };
 const PHONE = { width: 396, height: 532 };
 
-const pageBox = (page) => page.getByRole("textbox", { name: "Page" });
-const pageArea = (page) => page.getByTestId("viewer-page");
 const percent = (page) => page.getByRole("button", { name: /^Zoom \d+ %, back to the fit$/ });
-const slot = (page, p) => pageArea(page).locator(`[data-page="${p}"]`);
-
-async function view(page, name) {
-  await page.getByRole("button", { name: "View", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "View" });
-  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
-}
 
 // a 12-page document (300 x 400 units a page), opened in the viewer
 async function openDocument(page, pages = 12, width = 300, height = 400) {
@@ -291,8 +282,6 @@ test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
   }
 });
 
-const sideways = (page) => pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth);
-
 // a page's box lies inside the page area, left to right
 async function inside(page, p) {
   await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);
@@ -499,7 +488,7 @@ test("Select all takes only the document's text, not the menus, folders or bars 
     await pageArea(page).click();
     if (how === "keys") await page.keyboard.press("ControlOrMeta+A");
     else await page.evaluate(() => document.execCommand("selectAll")); // as a phone's selection menu does
-    const all = await page.evaluate(() => window.getSelection().toString().replace(/\s+/g, " ").trim());
+    const all = await selected(page);
     expect(all, how).toContain("Only the document");
     for (const outside of ["Documents", "My Files", folder, "View"]) expect(all, `${how}: ${outside}`).not.toContain(outside);
   }

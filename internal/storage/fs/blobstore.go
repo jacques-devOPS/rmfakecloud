@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -14,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/danjacques/gofslock/fslock"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/crash"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
@@ -138,8 +137,7 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 		// a panic here would stop the whole server: report it as a failed export
 		defer func() {
 			if r := recover(); r != nil {
-				log.Errorf("export %s: panic: %v", docid, r)
-				writer.CloseWithError(fmt.Errorf("export failed"))
+				writer.CloseWithError(crash.Error("export "+docid, r))
 			}
 		}()
 		if err := exporter.RenderRmapi(archive, writer); err != nil {
@@ -611,12 +609,11 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.Lock(historyPath)
+		unlock, err := lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		fi, err1 := os.Stat(historyPath)
 		if err1 == nil {
@@ -656,13 +653,12 @@ func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen
 	reader := stream
 	if id == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		var lock fslock.Handle
-		lock, err = fslock.Lock(historyPath)
+		var unlock func()
+		unlock, err = lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return 0, err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		currentGen := int64(0)
 		fi, err1 := os.Stat(historyPath)

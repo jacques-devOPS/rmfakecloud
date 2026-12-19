@@ -75,10 +75,36 @@ async function upload(page, ...names) {
   for (const n of names) await expect(row(page, n)).toBeVisible();
 }
 
-// one document from a PDF buffer (pdfPages)
-async function uploadPdf(page, name, buffer) {
-  await page.locator('input[type="file"]').setInputFiles([{ name: `${name}.pdf`, mimeType: "application/pdf", buffer }]);
+// one document from a file in memory, by the upload button
+async function uploadBuffer(page, name, extension, mimeType, buffer) {
+  await page.locator('input[type="file"]').setInputFiles([{ name: `${name}.${extension}`, mimeType, buffer }]);
   await expect(row(page, name)).toBeVisible();
+}
+
+// one document from a PDF buffer (pdfPages)
+const uploadPdf = (page, name, buffer) => uploadBuffer(page, name, "pdf", "application/pdf", buffer);
+
+// a notebook whose pages are .rm files (rmdocWithPages); gives the archive, with its ids
+async function uploadRmdoc(page, name, rmFiles) {
+  const archive = rmdocWithPages(name, rmFiles);
+  await uploadBuffer(page, name, "rmdoc", "application/zip", archive);
+  return archive;
+}
+
+// the viewer
+const pageArea = (page) => page.getByTestId("viewer-page");
+const pageBox = (page) => page.getByRole("textbox", { name: "Page" });
+const slot = (page, k) => pageArea(page).locator(`[data-page="${k}"]`);
+// how far the pages reach past the page area's width (0: no sideways scroll)
+const sideways = (page) => pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+// the text selected in the page, spaces made single
+const selected = (page) => page.evaluate(() => window.getSelection().toString().replace(/\s+/g, " ").trim());
+
+// a choice of the toolbar's View menu (a layout, a fit, Rotate, Thumbnails)
+async function view(page, name) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "View" });
+  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
 }
 
 // a fresh folder for one test, opened: few items, so every row is on screen
@@ -171,18 +197,29 @@ function zipStored(files) {
   return Buffer.concat([...local, cd, end]);
 }
 
-// an .rmdoc: a one-page notebook whose page is a .rm v6 file from internal/rmformat/testdata
-function rmdocWithPage(name, rmFile) {
-  const doc = require("crypto").randomUUID();
-  const pageId = require("crypto").randomUUID();
-  const rm = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rmFile));
+// an .rmdoc: a notebook with one page per entry of `rmFiles`, in that order. An entry is
+// the name of a page file in internal/rmformat/testdata, a Buffer (the bytes of a page
+// file), or null: a page with nothing written, which has no page file. Returns the
+// archive; its `pageIds` are the pages' ids in order.
+function rmdocWithPages(name, rmFiles) {
+  const uuid = () => require("crypto").randomUUID();
+  const doc = uuid();
+  const pageIds = rmFiles.map(uuid);
   const metadata = { visibleName: name, type: "DocumentType", parent: "", lastModified: String(Date.now()) };
-  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: [{ id: pageId, idx: { timestamp: "1:2", value: "ba" } }] } };
-  return zipStored([
+  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: pageIds.map((id, i) => ({ id, idx: { timestamp: "1:2", value: "b" + String.fromCharCode(97 + i) } })) } };
+  const files = [
     [`${doc}.metadata`, Buffer.from(JSON.stringify(metadata))],
     [`${doc}.content`, Buffer.from(JSON.stringify(content))],
-    [`${doc}/${pageId}.rm`, rm],
-  ]);
+  ];
+  rmFiles.forEach((rm, i) => {
+    if (rm === null) return;
+    const bytes = Buffer.isBuffer(rm) ? rm : require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rm));
+    files.push([`${doc}/${pageIds[i]}.rm`, bytes]);
+  });
+  const archive = zipStored(files);
+  archive.pageIds = pageIds;
+  archive.docId = doc;
+  return archive;
 }
 
-module.exports = { PDF, pdfPages, textPdf, rmdocWithPage, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+module.exports = { PDF, pdfPages, textPdf, rmdocWithPages, uploadPdf, uploadRmdoc, pageArea, pageBox, slot, sideways, selected, view, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

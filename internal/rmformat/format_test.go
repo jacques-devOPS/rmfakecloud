@@ -117,12 +117,54 @@ func TestAttemptProtections(t *testing.T) {
 	if _, err := attempt(panicky{}, nil, Options{}); err == nil {
 		t.Error("panic not reported")
 	}
-	if testing.Short() {
-		return
-	}
+	shortTimeout(t)
 	start := time.Now()
-	if _, err := attempt(slow{}, nil, Options{}); err == nil || time.Since(start) > decodeTimeout+time.Second {
+	if _, err := attempt(slow{}, nil, Options{}); !errors.Is(err, ErrTimeout) || time.Since(start) > decodeTimeout+time.Second {
 		t.Errorf("timeout not applied: %v", err)
+	}
+}
+
+// shortTimeout makes a reader run out of time after 50 ms for the length of one test
+func shortTimeout(t *testing.T) {
+	t.Helper()
+	was := decodeTimeout
+	decodeTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { decodeTimeout = was })
+}
+
+// slow77 is a reader for version 77 that never finishes
+type slow77 struct{ slow }
+
+func (slow77) Versions() []int { return []int{77} }
+
+// A page whose reading ran out of time is reported as ErrTimeout by Decode, so that the
+// caller can tell "try again later" from "this file will never be read": for a format
+// with its own reader, and for a format without one, where the nearest readers are tried.
+func TestDecodeReportsATimeout(t *testing.T) {
+	shortTimeout(t)
+	Register(slow77{})
+	t.Cleanup(func() { delete(registry, 77) })
+	if _, err := Decode(withVersion(make([]byte, 64), 77), Options{}); !errors.Is(err, ErrTimeout) {
+		t.Errorf("a format with its own reader: %v, want ErrTimeout", err)
+	}
+	// version 78 has no reader; among the nearest readers tried, the one for 77 runs out
+	// of time
+	_, err := Decode(withVersion(make([]byte, 64), 78), Options{})
+	if !errors.Is(err, ErrTimeout) {
+		t.Errorf("a format without a reader, one nearest reader out of time: %v, want ErrTimeout", err)
+	}
+	var unsupported ErrUnsupported
+	if errors.As(err, &unsupported) {
+		t.Errorf("a timeout reported as an unsupported format: %v", err)
+	}
+}
+
+// without a timeout, an unknown format stays "unsupported"
+func TestDecodeUnknownFormatIsUnsupported(t *testing.T) {
+	_, err := Decode(withVersion(make([]byte, 64), 78), Options{})
+	var unsupported ErrUnsupported
+	if !errors.As(err, &unsupported) || errors.Is(err, ErrTimeout) {
+		t.Errorf("got %v, want ErrUnsupported", err)
 	}
 }
 
