@@ -82,16 +82,22 @@ var (
 	builds   = map[string]*build{}
 )
 
+// waiting is called when a request starts waiting for another's build; nil but in a test
+var waiting func()
+
 type build struct {
 	done chan struct{}
 	pdf  []byte
 	err  error
 }
 
-func once(version string, run func() ([]byte, error)) ([]byte, error) {
+func once(version string, run func() ([]byte, error)) (pdf []byte, err error) {
 	buildsMu.Lock()
 	if b, ok := builds[version]; ok {
 		buildsMu.Unlock()
+		if waiting != nil {
+			waiting()
+		}
 		<-b.done
 		return b.pdf, b.err
 	}
@@ -99,6 +105,11 @@ func once(version string, run func() ([]byte, error)) ([]byte, error) {
 	builds[version] = b
 	buildsMu.Unlock()
 	defer func() {
+		// a crash in the build is that build's error, for every request waiting on it
+		if r := recover(); r != nil {
+			b.pdf, b.err = nil, crashed("page version "+version, r)
+			pdf, err = b.pdf, b.err
+		}
 		buildsMu.Lock()
 		delete(builds, version)
 		buildsMu.Unlock()
@@ -126,14 +137,22 @@ func Versions(src doorway.PageSource) ([]string, error) {
 }
 
 // RemoveUnused removes from a user's store what no page of the library uses any more,
-// given every document of that library (one moment of it). A document whose page
-// order cannot be read stops the removal, so that its copies are not taken for unused.
+// given every document of that library (one moment of it).
+//   - A document whose .content file the storing side could not give stops the
+//     removal: its pages are unknown, and its copies may be used again.
+//   - A document whose page order cannot be read is skipped: its pages cannot be shown,
+//     so its copies cannot be used; it must not stop the removal for good (the review
+//     of #211, DC3a).
 func RemoveUnused(store doorway.CopyStore, library []doorway.PageSource) error {
 	used := map[string]bool{}
 	for _, src := range library {
 		vs, err := Versions(src)
-		if err != nil {
+		if errors.Is(err, ErrPageNotLoaded) {
 			return err
+		}
+		if err != nil {
+			log.Warn("[display copies] a document whose page order cannot be read is skipped: ", err)
+			continue
 		}
 		for _, v := range vs {
 			used[v] = true

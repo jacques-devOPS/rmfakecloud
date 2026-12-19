@@ -39,8 +39,16 @@ type displayCopies struct {
 	dataDir string
 }
 
-// failedLocks: the list of failed pages of one user is written by one request at a time
-var failedLocks sync.Map // folder -> *sync.Mutex
+// failedLists: the list of failed pages of each user, read from its file once and kept
+// in memory; only this server writes the file. One request at a time reads or changes
+// it.
+var failedLists sync.Map // folder -> *failedList
+
+type failedList struct {
+	sync.Mutex
+	loaded   bool
+	versions map[string]string // version -> reason
+}
 
 // DisplayCopies gives the place where display keeps what it made for a user.
 func (fs *FileSystemStorage) DisplayCopies(uid string) doorway.CopyStore {
@@ -116,18 +124,20 @@ func (d *displayCopies) KeepSize(version string, width, height float64) error {
 	return common.WriteFileSafely(d.path(version, sizeExt), []byte(fmt.Sprintf("%g %g", width, height)), 0600)
 }
 
-func (d *displayCopies) lock() *sync.Mutex {
-	m, _ := failedLocks.LoadOrStore(d.dir, &sync.Mutex{})
-	return m.(*sync.Mutex)
-}
-
-// readFailed reads the list of failed versions; an empty list when there is none
-func (d *displayCopies) readFailed() map[string]string {
-	failed := map[string]string{}
-	if b, err := os.ReadFile(filepath.Join(d.dir, failedFile)); err == nil {
-		_ = json.Unmarshal(b, &failed)
+// failed gives the user's list, locked, read from its file the first time; the caller
+// unlocks it
+func (d *displayCopies) failed() *failedList {
+	m, _ := failedLists.LoadOrStore(d.dir, &failedList{})
+	l := m.(*failedList)
+	l.Lock()
+	if !l.loaded {
+		l.versions = map[string]string{}
+		if b, err := os.ReadFile(filepath.Join(d.dir, failedFile)); err == nil {
+			_ = json.Unmarshal(b, &l.versions)
+		}
+		l.loaded = true
 	}
-	return failed
+	return l
 }
 
 func (d *displayCopies) writeFailed(failed map[string]string) error {
@@ -142,10 +152,9 @@ func (d *displayCopies) writeFailed(failed map[string]string) error {
 }
 
 func (d *displayCopies) Failed(version string) (string, bool) {
-	l := d.lock()
-	l.Lock()
+	l := d.failed()
 	defer l.Unlock()
-	reason, ok := d.readFailed()[version]
+	reason, ok := l.versions[version]
 	return reason, ok
 }
 
@@ -153,12 +162,10 @@ func (d *displayCopies) KeepFailed(version, reason string) error {
 	if !validVersion(version) {
 		return fmt.Errorf("not a version: %q", version)
 	}
-	l := d.lock()
-	l.Lock()
+	l := d.failed()
 	defer l.Unlock()
-	failed := d.readFailed()
-	failed[version] = reason
-	return d.writeFailed(failed)
+	l.versions[version] = reason
+	return d.writeFailed(l.versions)
 }
 
 func (d *displayCopies) RemoveUnused(used map[string]bool, minAge time.Duration) error {
@@ -184,21 +191,19 @@ func (d *displayCopies) RemoveUnused(used map[string]bool, minAge time.Duration)
 			return err
 		}
 	}
-	l := d.lock()
-	l.Lock()
+	l := d.failed()
 	defer l.Unlock()
-	failed := d.readFailed()
 	changed := false
-	for v := range failed {
+	for v := range l.versions {
 		if !used[v] {
-			delete(failed, v)
+			delete(l.versions, v)
 			changed = true
 		}
 	}
 	if !changed {
 		return nil
 	}
-	return d.writeFailed(failed)
+	return d.writeFailed(l.versions)
 }
 
 var _ doorway.CopyStore = (*displayCopies)(nil)

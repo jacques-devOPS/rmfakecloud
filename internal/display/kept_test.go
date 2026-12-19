@@ -228,9 +228,69 @@ func TestRemoveUnusedKeepsWhatIsUsed(t *testing.T) {
 	if store.removed[list[0].Version] || !store.removed["0123456789abcdef"] || store.minAge != KeepAtLeast {
 		t.Errorf("removed %v, min age %v", store.removed, store.minAge)
 	}
+	// a document whose page order cannot be read is skipped; one the storing side could
+	// not give stops the removal
 	broken := twoPages(t)
 	broken.details = "not json"
-	if err := RemoveUnused(store, []doorway.PageSource{src, broken}); err == nil {
-		t.Error("a library with an unreadable page order must stop the removal")
+	if err := RemoveUnused(store, []doorway.PageSource{src, broken}); err != nil || store.removed[list[0].Version] {
+		t.Errorf("unreadable page order: %v; removed %v", err, store.removed)
+	}
+	away := twoPages(t)
+	away.failContent = true
+	if err := RemoveUnused(store, []doorway.PageSource{src, away}); !errors.Is(err, ErrPageNotLoaded) {
+		t.Errorf("content not given: %v, want the removal stopped", err)
+	}
+}
+
+// a crash in a build: a request waiting on it gets an error, not an empty answer
+func TestCrashInBuildReachesTheWaiting(t *testing.T) {
+	started, joined := make(chan struct{}), make(chan struct{})
+	waiting = func() { close(joined) }
+	defer func() { waiting = nil }()
+	go func() {
+		defer func() { recover() }()
+		once("crash", func() ([]byte, error) { close(started); <-joined; panic("broken reader") })
+	}()
+	<-started
+	pdf, err := once("crash", func() ([]byte, error) { t.Error("built again instead of waiting"); return nil, nil })
+	if err == nil || pdf != nil {
+		t.Errorf("waiting request: %d bytes, %v; want an error", len(pdf), err)
+	}
+}
+
+// a crash in a build: the request and every one waiting on it get an error, not an
+// empty answer
+func TestCrashInBuildIsAnError(t *testing.T) {
+	src, store := twoPages(t), newStore()
+	list, _ := PageList(src, nil)
+	decodePage = func([]byte, rmformat.Options) (*rmformat.Page, error) { panic("broken reader") }
+	defer func() { decodePage = rmformat.Decode }()
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if pdf, err := PageCopy(src, store, "a", list[0].Version); err == nil || pdf != nil {
+				t.Errorf("got %d bytes, %v; want an error", len(pdf), err)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// another screen is another version: the copy kept for the first is not given
+func TestOtherScreenIsAnotherVersion(t *testing.T) {
+	src, store := twoPages(t), newStore()
+	list, _ := PageList(src, store)
+	if _, err := PageCopy(src, store, "a", list[0].Version); err != nil {
+		t.Fatal(err)
+	}
+	src.details = `{"customZoomPageWidth":1620,"customZoomPageHeight":2160,"cPages":{"pages":[{"id":"a"},{"id":"b"},{"id":"c"}]}}`
+	pro, _ := PageList(src, store)
+	if pro[0].Version == list[0].Version || pro[0].Width == list[0].Width {
+		t.Fatalf("Paper Pro screen: version %s (was %s), width %v (was %v)", pro[0].Version, list[0].Version, pro[0].Width, list[0].Width)
+	}
+	if _, ok := store.copies[pro[0].Version]; ok {
+		t.Error("a copy for the new screen exists before it was built")
 	}
 }
