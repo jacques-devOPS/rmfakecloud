@@ -42,6 +42,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
+| 9 | LAB Every part of the interface is a block of the lab (#165) | Design for approval (2026-12-19). Before DC3b, so that its setting is built as a block from the start |
 
 
 ---
@@ -770,6 +771,88 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,
   Continuous, a large library, PDFs with handwriting.
+
+## LAB — Every part of the interface is a block of the lab (#165)
+
+**Design for approval, 2026-12-19.** It widens the design approved on 2026-12-14 on
+#165 ("Use in the app", stages 1 to 5), which covered only the documents page.
+
+### In plain words
+
+- **The lab** is the page where the maintainer arranges the interface and its look on a
+  working copy of the app (a mock), then hands the result to the real app ("Use in the
+  app", #189). Today it knows six parts: the top menu, the folder tree, the path, the
+  pages, the thumbnails and Properties.
+- **The aim** (maintainer, 2026-12-19): every part of the interface can be placed
+  anywhere, so the maintainer can try layouts freely and pick a smooth one. That
+  includes each item of the top menu (Documents, Integrations, Connect, Screen Share,
+  Admin, the account menu), the parts of every page, and anything added later.
+- **The rule that follows:** a new part of the interface is a block from the day it is
+  built. Where its pull request puts it is only its place in the default layout.
+
+### Words
+
+Each gets a line in `docs/START-HERE.md`, "Words", when this design is merged.
+
+- ***Block***: one part of the interface that the lab can place: dock beside another,
+  float over the pages, resize, or hide. A toolbar button is a block too.
+- ***Layout***: where every block is and how large, for every page of the app. Kept as
+  a tree of rows and columns (`ui/src/layout/schema.js`, #189).
+- ***Default layout***: the layout the app has when nothing else is chosen. It is the
+  layout the code builds today.
+- ***Block list***: the one list, in the code, of every block the interface has, with
+  its name, the page it belongs to, what it may do (resize, float, hide) and its place
+  in the default layout. The lab and the app both read it; nothing else names blocks.
+
+### Facts (`rebuild` at `6034dcc`)
+
+- The top menu is one fixed component (`ui/src/components/Navigation.jsx`): the name and
+  version, Documents, Integrations, Connect, Screen Share, Admin, then the account menu.
+  The lab shows it as one block, "Top menu", which cannot be split.
+- The app has seven pages: Documents (library and viewer), Integrations, Connect, Screen
+  Share, Admin, Profile, Login. The lab's mock shows only Documents.
+- The blocks are named in the lab itself (`NAMES`, `ui/public/ui-lab.html` line 291).
+  #189 (open) moves the layout's checks into `ui/src/layout/schema.js`, shared by the lab
+  and the app; the names stay in the lab.
+- Resizing works between two blocks that can both change size; the top menu, the path
+  and toolbars keep their size (`sizable`, `ui-lab.html` line 507). The resize line is
+  invisible until pointed at (lines 182–185). The maintainer reported borders that do not
+  resize (2026-12-19); which ones is still to be found from a saved layout.
+- #189 (layout handed to the app) and #190 (theme) are open and pass their tests; #189
+  must be brought up to date with `rebuild` (one conflict, in `docs/START-HERE.md`).
+
+### Proposal, in this order (one pull request each, tested and approved before the next)
+
+1. **Bring #189 and #190 up to date and merge them** (approved 2026-12-14): the layout
+   and the theme reach the app.
+2. **The block list.** One list in `ui/src/layout/blocks.js`, read by the lab and the
+   app; the lab's own `NAMES` and fixed rules (`sizable`) come from it. No change on
+   screen.
+3. **The top menu splits.** Each item is a block: name and version, Documents,
+   Integrations, Connect, Screen Share, Admin, account menu. In the lab they can be
+   placed anywhere (another strip, the side, a corner), like any block. In the app
+   they follow the layout.
+4. **Every page in the lab.** The lab's mock gains the other pages (Integrations,
+   Connect, Screen Share, Admin, Profile), each with its own blocks, and a way to switch
+   between them. The app draws those pages from the layout.
+5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
+   2026-12-14).
+
+The resize report is settled in step 2 at the latest: once the saved layout shows which
+borders fail, the fix and a test for each kind of border go with it.
+
+**Not changed:** the app looks as it does today until "Use in the app" is pressed in a
+browser. Login stays fixed (it is shown before anyone is signed in).
+
+**DC3b** (the setting to keep display copies, in Admin) waits for step 4, so that its
+section is a block of the Admin page from the start.
+
+### To approve or change
+
+1. The order 1 to 5.
+2. Items of the top menu may leave the top strip (for example, Admin at the bottom of
+   the side).
+3. Login stays fixed.
 
 ## Not rebuilt
 
