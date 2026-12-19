@@ -38,10 +38,10 @@ test("the account menu opens the lab in a new tab; the lab loads nothing from ou
   await lab.waitForLoadState("load");
   await expect(lab).toHaveURL(/\/ui-lab\.html$/);
   await expect(lab.getByRole("heading", { name: "rmfakecloud UI lab" })).toBeVisible();
-  await expect(lab.locator("#app .nav, #app .rail").first()).toBeVisible();
+  await expect(lab.locator("#app .bar.topmenu").first()).toBeVisible();
   // the lab says which step and which build it is: the app's own version (#186)
   const version = (await page.getByTestId("version").textContent()).trim();
-  await expect(lab.locator("#labver")).toHaveText(`Step 2 (blocks) · build ${version}`);
+  await expect(lab.locator("#labver")).toHaveText(`Step 3 (top menu) · build ${version}`);
   await expect(lab.locator("#app .ver")).toHaveText(version); // the mock's top menu too, no fake number
   expect(outside).toEqual([]);
   const csp = (await lab.request.get("/ui-lab.html")).headers()["content-security-policy"];
@@ -60,7 +60,7 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   const file = info.outputPath("preset.json");
   await dl.saveAs(file);
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
-  expect(saved.format).toBe("rmfakecloud-ui-lab/2");
+  expect(saved.format).toBe("rmfakecloud-ui-lab/3");
   expect(saved.theme.b1).toBe("#ecebe6");
   expect(saved.align.rotate).toBe("center");
 
@@ -98,7 +98,8 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
   await expect(page.locator("#t-h")).toHaveValue("40");
   // the layout keeps only known parts and buttons, once each
   const kept0 = JSON.parse(await page.evaluate(() => localStorage.getItem("rmf-ui-lab-3")));
-  expect(kept0.tree).toEqual({ d: "col", c: [{ p: "pages" }, { bar: ["next"] }] });
+  // a layout without the menu items gets them back at the top: no menu item is ever lost
+  expect(kept0.tree).toEqual({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { p: "pages" }, { bar: ["next"] }] });
   await expect(page.locator("#s-props")).toHaveValue("300");
   await expect(page.locator("img[src=x]")).toHaveCount(0);
   // the cleaned state is what the browser keeps
@@ -275,7 +276,7 @@ test("resizing keeps closed parts, fractional drags and typed widths working", a
   await expect.poll(async () => (await thumbs.boundingBox()).width).toBeLessThan(100);
 });
 
-test("a row of only toolbars and the top menu stays one strip; the top menu stays visible", async ({ page }) => {
+test("a row of only toolbars and the top menu stays one strip; the top menu stays visible; a layout from before step 3 reads", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3") || "{}");
@@ -283,7 +284,8 @@ test("a row of only toolbars and the top menu stays one strip; the top menu stay
     localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s));
   });
   await page.reload();
-  const nav = await page.locator('#app [data-part="nav"]').boundingBox();
+  // the top menu, saved as one part before LAB step 3, is the toolbar of menu items
+  const nav = await page.locator("#app .bar.topmenu").boundingBox();
   expect(nav.width).toBeGreaterThan(300);
   expect(nav.height).toBeLessThan(80);
   for (const bar of await page.locator("#app .bar").all()) {
@@ -353,7 +355,8 @@ test("a button goes to the left, centre or right group of its toolbar", async ({
   await page.locator('#items select[data-b="rotate"]').selectOption("center");
   await expect(page.locator('#app .bz-center [data-id="rotate"]')).toHaveCount(1);
   // the centre group sits midway between the end of the left group and the start of the right one
-  const [l, c, r] = [await page.locator("#app .bz-left").boundingBox(), await page.locator("#app .bz-center").boundingBox(), await page.locator("#app .bz-right").boundingBox()];
+  const v = "#app .bar:not(.topmenu)"; // the viewer's toolbar; the top menu has groups too
+  const [l, c, r] = [await page.locator(`${v} .bz-left`).boundingBox(), await page.locator(`${v} .bz-center`).boundingBox(), await page.locator(`${v} .bz-right`).boundingBox()];
   const gapL = c.x - (l.x + l.width), gapR = r.x - (c.x + c.width);
   expect(gapL).toBeGreaterThan(10);
   expect(Math.abs(gapL - gapR)).toBeLessThan(4);
@@ -388,7 +391,7 @@ test("the drawer closes with the path hidden; choices do not cover the arrows; a
   await expect(page.locator("#app .side")).toHaveCount(0);
 
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
-  await page.locator("#app .bar .hd").first().click();
+  await page.locator("#app .bar:not(.topmenu) .hd").first().click();
   await expect(page.locator("#ovpick .ovb")).toHaveText("Float over the pages");
   await (await arrow(page, "Below Top menu")).click();
   await expect(page.locator("#ovpick .ovb")).toHaveCount(0);
@@ -451,7 +454,7 @@ test("Use in the app: the app in this browser takes the lab's layout; the accoun
   await expect(page.locator("#pmsg")).toContainText("now uses this layout");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
   expect(stored.use).toBe("lab");
-  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/2");
+  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/3");
   expect(stored.preset.theme.font).toBe("serif");
 
   await page.goto("/documents");
@@ -486,6 +489,38 @@ test("picking a theme colour updates the preview live, without errors", async ({
   await theme(page);
   await page.locator("#t-b1").fill("#123456");
   expect(await page.locator("#app").evaluate((el) => el.style.getPropertyValue("--b1").trim())).toBe("#123456");
+});
+
+// LAB step 3: the top menu is a toolbar of menu items; they move but are never hidden, and
+// the app follows their order and groups
+test("the top menu's items move, are never hidden, and the app follows their order and groups", async ({ page }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
+  const connect = page.locator('#items select[data-b="connect"]');
+  await expect(connect.locator("option")).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right"]); // no Hidden
+  await expect(page.locator('#items select[data-b="rotate"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
+  await connect.selectOption("center");
+  await expect(page.locator('#app .bar.topmenu .bz-center [data-id="connect"]')).toHaveCount(1);
+  // Screen Share moved before Documents, as a button is moved
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  await page.locator('#app .it[data-id="screenshare"]').click();
+  await page.locator('#zones .slot[title="Before Documents"]').click();
+  const order = await page.locator("#app .bar.topmenu .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+  expect(order).toEqual(["brand", "screenshare", "documents", "integrations", "admin", "connect", "account"]);
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+
+  await page.goto("/documents");
+  const links = page.locator("#topbar-menu .nav-link");
+  await expect(links).toHaveText(["Screen Share", "Documents", "Integrations", "Admin", "Connect", /^e2e/]);
+  // Connect sits in the middle: its centre near the bar's centre
+  const bar = await page.locator("nav.navbar").boundingBox(), c = await page.locator('#topbar-menu .nav-link', { hasText: "Connect" }).boundingBox();
+  expect(Math.abs(c.x + c.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(bar.width / 4);
+  // Default: the menu as it always was
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(links).toHaveText(["Documents", "Integrations", "Connect", "Screen Share", "Admin", /^e2e/]);
 });
 
 test("Use in the app: the lab's theme colours the app; Default takes it off (#165 step 3, stage 2)", async ({ page }) => {

@@ -3,7 +3,7 @@
 import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -72,6 +72,8 @@ const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f
 /* ---------- buttons ---------- */
 function shown(id){
   const g=S.groups;
+  if(MENU.includes(id))return true; // menu items: on every screen, never hidden
+  if(S.screen==='library')return false; // the viewer's buttons: in the viewer only
   if(id==='thumbs')return g.thumbs==='button'&&!!findPart(S.tree,'thumbs');
   if(id==='props')return g.props==='button'&&!!findPart(S.tree,'props');
   if(id==='rotate')return g.rotate==='button';
@@ -98,8 +100,13 @@ function item(id){
    case 'view':return b('menu:view','anchor','View')+ICON.eye+' View</button>';
    case 'props':return b('props','','Properties',UI.props)+ICON.info+'</button>';
    case 'export':return b('menu:export','anchor','Export')+ICON.dl+'</button>';
+   // the menu items (LAB step 3): text in a row, icon and short name when stacked
+   case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
+   case 'account':return `<span class="mi me">Account ▾</span>`;
+   default:{const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
+const MENUICON={documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
 const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
@@ -116,9 +123,11 @@ function runsHTML(ids){
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
 function barHTML(n,vertical,cls){
-  const k=LEAF.push(n)-1,ids=n.bar.filter(shown);
+  const ids=n.bar.filter(shown);if(!ids.length)return '';
+  const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
+  cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length?`<span class="bz bz-${a}">${runsHTML(g)}</span>`:''}).join('');
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="Toolbar"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ Toolbar</span>${h}</div>`;
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${n.bar.includes('brand')?'Top menu':'Toolbar'}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${n.bar.includes('brand')?'Top menu':'Toolbar'}</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -139,9 +148,6 @@ function pagesHTML(){
 function partInner(p,dir,withPages){
   const lib=S.screen==='library',r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   switch(p){
-   case 'nav':return dir==='row'
-     ?`<b>rm</b><span class="on">${ICON.docs}Docs</span><span>${ICON.plug}Integr.</span><span>${ICON.link}Connect</span><span>${ICON.screen}Share</span><span>${ICON.cog}Admin</span>`
-     :`<b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span>${narrow()?'':`<span class="on">Documents</span><span>Integrations</span><span>Connect</span><span>Screen Share</span><span>Admin</span>`}<span class="me">Account ▾</span>`;
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
    case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
@@ -163,7 +169,7 @@ function ovOf(n){if(narrow()&&n.p==='side')return 'drawer';if(narrow()&&n.p==='p
 let OVL=[]; // blocks drawn over the pages, collected on every render
 function ovHTML(n){
   const o=ovOf(n);
-  if(n.bar)return S.screen==='library'?'':barHTML(n,false,'ov ov-float');
+  if(n.bar)return barHTML(n,false,'ov ov-float');
   if(o==='drawer'&&!UI.side)return '';
   if(!live(n.p))return '';
   return leafHTML(n,'ov',false,false,'ov ov-'+o);
@@ -177,8 +183,7 @@ function leafHTML(n,dir,withPages,sized,ovCls){
   let style='';
   if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
   if(ovCls&&p!=='props'||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`;
-  const navCls=p==='nav'&&dir==='row'?'rail':cls;
-  return `<div class="leaf ${navCls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
 }
 const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
 function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partWidth(n.p):0;return Math.max(0,...(n.c||[]).map(widest))}
@@ -192,7 +197,7 @@ let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
   if(n.p)return leafHTML(n,dir,withPages,sized);
-  if(n.bar)return S.screen==='library'?'':barHTML(n,dir==='row');
+  if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
   // a row of only toolbars, the top menu and the path sets no height of its own: it stays
   // one strip (nothing turns vertical), the top menu and the path fill what is left
@@ -341,7 +346,7 @@ function pick(what){
         if(hi-lo<14)return; // no room left between the groups
         const size=v?br.width:br.height,pos=g==='left'?lo:g==='right'?hi:(lo+hi)/2;
         const r=v?{left:br.left,top:pos,width:size,bottom:pos}:{left:pos,right:pos,top:br.top,height:size};
-        h+=mark(r,false,endAt,g,`${ALIGN[g]} group (empty) of the toolbar`);
+        h+=mark(r,false,endAt,g,`${ALIGN[g]} group (empty) of the ${bar.dataset.name.toLowerCase()}`);
       }
     });
   });
@@ -428,7 +433,7 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
-  $('items').innerHTML=ALLBTN.map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',off:'Hidden'},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
+  $('items').innerHTML=[...MENU,...ALLBTN].map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>

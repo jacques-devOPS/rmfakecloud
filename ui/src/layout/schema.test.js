@@ -1,7 +1,8 @@
 // node --test ui/src/layout/schema.test.js: the checks every layout from outside goes through
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanTree, fromPreset, presetOf, DEF_LAYOUT, DEFTREE, PRESET_FORMAT } from "./schema.js";
+import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT } from "./schema.js";
+import { MENU } from "./blocks.js";
 
 test("cleanLayout: nothing, or not an object, gives the default", () => {
   assert.deepEqual(cleanLayout(undefined), DEF_LAYOUT);
@@ -27,25 +28,50 @@ test("cleanLayout: unknown keys and bad values keep the default", () => {
   assert.equal(o.lib.bar, "float");
   assert.equal(o.lib.card, DEF_LAYOUT.lib.card);
   assert.deepEqual(o.groups, { ...DEF_LAYOUT.groups, fit: "view" });
-  assert.deepEqual(o.align, { rotate: "center" });
+  // no tree: the default one, whose top menu keeps the account menu on the right
+  assert.deepEqual(o.align, { rotate: "center", account: "right" });
 });
 
 test("cleanTree: unknown parts, repeated parts and buttons go; a tree without pages is the default", () => {
-  const t = cleanTree({ d: "col", c: [{ p: "pages" }, { p: "pages" }, { p: "evil" }, { bar: ["next", "next", "<x>"], o: "float" }, { p: "props", o: "evil" }] });
-  assert.deepEqual(t, { d: "col", c: [{ p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
+  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { p: "pages" }, { p: "pages" }, { p: "evil" }, { bar: ["next", "next", "<x>"], o: "float" }, { p: "props", o: "evil" }] });
+  assert.deepEqual(t, { d: "col", c: [{ bar: [...MENU] }, { p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
   assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }] }), DEFTREE);
   assert.deepEqual(cleanTree("x"), DEFTREE);
 });
 
 test("cleanTree: sizes kept only when whole and in range; a lone part becomes a column", () => {
-  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1, 2] }).sz, [1, 2]);
-  assert.equal(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1.5, 2] }).sz, undefined);
-  assert.deepEqual(cleanTree({ p: "pages" }), { d: "col", c: [{ p: "pages" }] });
+  const menu = { bar: [...MENU] };
+  assert.deepEqual(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1, 2] }] }).c[1].sz, [1, 2]);
+  assert.equal(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1.5, 2] }] }).c[1].sz, undefined);
+  assert.deepEqual(cleanTree({ p: "pages" }), { d: "col", c: [menu, { p: "pages" }] });
+});
+
+// LAB step 3: the top menu is a toolbar of menu items
+test("cleanTree: a layout from before step 3 reads its top menu as the toolbar of menu items", () => {
+  const old = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { p: "pages" }] }] };
+  assert.deepEqual(cleanTree(old).c[0], { bar: [...MENU] });
+  const o = cleanLayout({ tree: old, align: { props: "right" } });
+  assert.equal(o.align.account, "right");
+  // a layout of this step keeps the account menu where it was put (left: no entry)
+  const now = cleanLayout({ tree: { d: "col", c: [{ bar: [...MENU] }, { p: "pages" }] }, align: {} });
+  assert.equal(now.align.account, undefined);
+});
+
+test("cleanTree: a menu item is never lost; one may sit in any toolbar", () => {
+  // two items left out: back into the toolbar holding the name
+  const t = cleanTree({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare"] }, { p: "pages" }] });
+  assert.deepEqual(t.c[0].bar, [...MENU]);
+  // Admin beside the viewer's buttons: kept there
+  const u = cleanTree({ d: "col", c: [{ bar: MENU.filter((i) => i !== "admin") }, { bar: ["prev", "admin"] }, { p: "pages" }] });
+  assert.deepEqual(u.c[1].bar, ["prev", "admin"]);
+  assert.ok(!u.c[0].bar.includes("admin"));
+  // no menu item at all: a top menu is added at the top
+  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }] }).c[0], { bar: [...MENU] });
 });
 
 test("cleanLayout: toolbars follow their groups' order", () => {
   const o = cleanLayout({ tree: { d: "col", c: [{ bar: ["export", "rotate", "next"] }, { p: "pages" }] }, align: { export: "right", rotate: "center" } });
-  assert.deepEqual(o.tree.c[0].bar, ["next", "rotate", "export"]);
+  assert.deepEqual(o.tree.c[1].bar, ["next", "rotate", "export"]); // c[0]: the top menu, added back
 });
 
 test("fromPreset: a preset round-trips; a /1 preset keeps its theme with the default tree; others refused", () => {
@@ -59,4 +85,10 @@ test("fromPreset: a preset round-trips; a /1 preset keeps its theme with the def
   assert.equal(fromPreset({ format: "other", theme: {} }), null);
   assert.equal(fromPreset({ format: PRESET_FORMAT }), null);
   assert.equal(fromPreset(null), null);
+});
+
+test("menuGroups: the default is today's top menu; moved items keep their order and group", () => {
+  assert.deepEqual(menuGroups(DEF_LAYOUT), { left: ["brand", "documents", "integrations", "connect", "screenshare", "admin"], center: [], right: ["account"] });
+  const o = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand", "account", "connect", "documents", "integrations", "screenshare"] }, { bar: ["prev", "admin"] }, { p: "pages" }] }, align: { connect: "center", documents: "right" } });
+  assert.deepEqual(menuGroups(o), { left: ["brand", "account", "integrations", "screenshare", "admin"], center: ["connect"], right: ["documents"] });
 });

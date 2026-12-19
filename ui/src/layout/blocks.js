@@ -1,8 +1,10 @@
 // The block list (#165, LAB design step 2): every block the interface has, in one place.
 // The lab and the app read it; nothing else names blocks. Pure data: no DOM, no storage.
 //
-// - kind: "part" (a block of a page), "toolbar" (a row of buttons, a block of its own) or
-//   "button" (a toolbar button).
+// - kind: "part" (a block of a page), "toolbar" (a row of buttons or menu items, a block
+//   of its own), "button" (a toolbar button of the viewer) or "item" (a menu item: the top
+//   menu's parts, LAB step 3). Buttons and items go in toolbars, in any order and place.
+//   Menu items can move but never be hidden: every page and signing out stay reachable.
 // - page: the page the block belongs to ("all": on every page).
 // - resize: "fixed" (keeps its size: no resize line next to it), "fill" (takes the room
 //   left, shared with its neighbours by dragging) or [min, max] (a width in px, dragged).
@@ -13,7 +15,6 @@
 // position in a tree, not a field; a test checks that the two hold the same blocks.
 
 export const BLOCKS = [
-  { id: "nav", kind: "part", page: "all", name: "Top menu", resize: "fixed", back: "top" },
   { id: "side", kind: "part", page: "documents", name: "Folder tree", resize: [160, 360], width: 220, back: "left", over: { drawer: "Drawer over the pages" } },
   { id: "crumbs", kind: "part", page: "documents", name: "Path", resize: "fixed", back: "top" },
   { id: "pages", kind: "part", page: "documents", name: "Pages", resize: "fill" },
@@ -34,6 +35,13 @@ export const BLOCKS = [
   { id: "view", kind: "button", page: "documents", name: "View menu" },
   { id: "props", kind: "button", page: "documents", name: "Properties toggle" },
   { id: "export", kind: "button", page: "documents", name: "Export" },
+  { id: "brand", kind: "item", page: "all", name: "Name and version" },
+  { id: "documents", kind: "item", page: "all", name: "Documents" },
+  { id: "integrations", kind: "item", page: "all", name: "Integrations" },
+  { id: "connect", kind: "item", page: "all", name: "Connect" },
+  { id: "screenshare", kind: "item", page: "all", name: "Screen Share" },
+  { id: "admin", kind: "item", page: "all", name: "Admin", admin: true },
+  { id: "account", kind: "item", page: "all", name: "Account menu" },
 ];
 
 const of = (kind) => BLOCKS.filter((b) => b.kind === kind);
@@ -44,7 +52,11 @@ export const PARTS = Object.keys(NAMES);
 export const SIZES = Object.fromEntries(of("part").filter((b) => Array.isArray(b.resize)).map((b) => [b.id, b.resize]));
 export const WIDTHS = Object.fromEntries(of("part").filter((b) => b.width).map((b) => [b.id, b.width]));
 export const ALLBTN = of("button").map((b) => b.id);
-export const ITEMS = Object.fromEntries(of("button").map((b) => [b.id, b.name]));
+// the menu items, in the default order of the top menu
+export const MENU = of("item").map((b) => b.id);
+// what a toolbar may hold: the viewer's buttons and the menu items
+export const ALLIDS = [...ALLBTN, ...MENU];
+export const ITEMS = Object.fromEntries([...of("button"), ...of("item")].map((b) => [b.id, b.name]));
 export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.over && b.kind !== "button").map((b) => [b.kind === "toolbar" ? "bar" : b.id, b.over]));
 // the side of the pages a hidden part comes back on
 export const BACK = Object.fromEntries(of("part").filter((b) => b.back).map((b) => [b.id, b.back]));

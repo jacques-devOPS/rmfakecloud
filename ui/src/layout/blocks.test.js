@@ -2,7 +2,7 @@
 // them there. Run: node --test ui/src/layout/blocks.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BLOCKS, NAMES, PARTS, SIZES, ALLBTN, ITEMS, OVER, FIXED, WIDTHS, BACK } from "./blocks.js";
+import { BLOCKS, NAMES, PARTS, SIZES, ALLBTN, ITEMS, OVER, FIXED, WIDTHS, BACK, MENU, ALLIDS } from "./blocks.js";
 import { DEFTREE, DEF_LAYOUT } from "./schema.js";
 
 test("each block is listed once per kind", () => {
@@ -11,7 +11,7 @@ test("each block is listed once per kind", () => {
     const key = b.kind + ":" + b.id;
     assert.ok(!seen.has(key), key);
     seen.add(key);
-    assert.ok(["part", "toolbar", "button"].includes(b.kind), key);
+    assert.ok(["part", "toolbar", "button", "item"].includes(b.kind), key);
     assert.ok(b.name && b.page, key);
   }
 });
@@ -30,21 +30,23 @@ test("the default layout holds exactly the blocks of the list, each once", () =>
   };
   walk(DEFTREE);
   assert.deepEqual([...parts].sort(), [...PARTS].sort());
-  assert.deepEqual([...buttons].sort(), [...ALLBTN].sort());
-  assert.equal(bars, BLOCKS.filter((b) => b.kind === "toolbar").length);
+  assert.deepEqual([...buttons].sort(), [...ALLIDS].sort());
+  // two toolbars by default: the top menu (menu items) and the viewer's
+  assert.equal(bars, 2);
   assert.deepEqual(DEF_LAYOUT.size, WIDTHS);
 });
 
 // the values as they were written in schema.js and lab.js before the list (rebuild at
-// 82bebe1): moving them must change nothing
+// 82bebe1), but for the top menu: since LAB step 3 it is no part but menu items
 test("nothing changed by moving the blocks into the list", () => {
-  assert.deepEqual(NAMES, { nav: "Top menu", side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" });
-  assert.deepEqual(PARTS, ["nav", "side", "crumbs", "pages", "thumbs", "props"]);
+  assert.deepEqual(NAMES, { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" });
+  assert.deepEqual(PARTS, ["side", "crumbs", "pages", "thumbs", "props"]);
+  assert.deepEqual(MENU, ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
   assert.deepEqual(SIZES, { side: [160, 360], thumbs: [60, 180], props: [180, 400] });
   assert.deepEqual(ALLBTN, ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"]);
-  assert.deepEqual(ITEMS, { thumbs: "Thumbnails toggle", prev: "Previous page", next: "Next page", page: "Page number", count: "Page count (/ 288)", zminus: "Zoom out", zoom: "Zoom %", zplus: "Zoom in", rotate: "Rotate", fitbtn: "Fit button", layoutbtn: "Layout button", view: "View menu", props: "Properties toggle", export: "Export" });
+  assert.deepEqual(Object.fromEntries(ALLBTN.map((i) => [i, ITEMS[i]])), { thumbs: "Thumbnails toggle", prev: "Previous page", next: "Next page", page: "Page number", count: "Page count (/ 288)", zminus: "Zoom out", zoom: "Zoom %", zplus: "Zoom in", rotate: "Rotate", fitbtn: "Fit button", layoutbtn: "Layout button", view: "View menu", props: "Properties toggle", export: "Export" });
   assert.deepEqual(OVER, { side: { drawer: "Drawer over the pages" }, props: { card: "Card over the pages", cover: "Cover the pages" }, bar: { float: "Float over the pages" } });
-  assert.deepEqual([...FIXED].sort(), ["crumbs", "nav"]);
-  assert.deepEqual(BACK, { side: "left", thumbs: "left", props: "right", nav: "top", crumbs: "top" });
+  assert.deepEqual([...FIXED].sort(), ["crumbs"]);
+  assert.deepEqual(BACK, { side: "left", thumbs: "left", props: "right", crumbs: "top" });
   assert.deepEqual(DEF_LAYOUT.size, { side: 220, thumbs: 92, props: 240 });
 });

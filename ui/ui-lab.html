@@ -58,7 +58,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <div class="bench">
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
-  <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild"></span></p>
+  <p class="labver" id="labver" data-step="3">Step 3 (top menu) · build <span id="labbuild"></span></p>
   <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview: the app changes only when you press “Use in the app” (Result), in this browser.</p>
   <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
   <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview; Properties and the folder tree also have them under “Over the pages” in the Parts list below.</p>
@@ -70,7 +70,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
   <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
     <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
-  <details><summary>Toolbar buttons</summary><ul class="items" id="items"></ul>
+  <details><summary>Toolbar buttons and menu items</summary><ul class="items" id="items"></ul>
     <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
   <details><summary>Library</summary><div id="lib"></div></details>
   <details><summary>Theme</summary>
@@ -209,6 +209,9 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 /* a block fills the place its box gives it; what does not fit scrolls inside it */
 .box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
+.bar.topmenu{background:var(--nav);gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
+.mi{display:inline-flex;align-items:center;gap:5px;color:var(--f2);opacity:.85}.mi.on{color:var(--ac);opacity:1}.mi b{font-size:1.15em;font-weight:600;color:var(--f1)}.mi .ver{opacity:.55;margin-left:6px}
+.mi svg{display:none;width:1.3em;height:1.3em}.bar.v .mi{flex-direction:column;font-size:.75em}.bar.v .mi svg{display:block}
 .bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
 .bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
 .bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}

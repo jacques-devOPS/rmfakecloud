@@ -4,13 +4,14 @@
 //
 // A layout: { tree, size, groups, lib, align, theme }.
 // - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are parts
-//   ({p:'nav'|'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
-//   ({bar:[button ids], o?:'float'}).
+//   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
+//   ({bar:[button or menu item ids], o?:'float'}). The top menu is a toolbar of menu items
+//   (LAB step 3); a layout saved before it has a part {p:'nav'}, read as that toolbar.
 // - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS } from "./blocks.js";
+import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS } from "./blocks.js";
 
 // the blocks themselves are in blocks.js, the one list of them
 export { NAMES, PARTS, SIZES, ALLBTN, OVER };
@@ -27,18 +28,20 @@ export const PRESET = {
 };
 export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', inter: "Inter,system-ui,sans-serif", serif: '"Source Serif 4",Georgia,serif', mono: "ui-monospace,Menlo,monospace" };
 
-export const DEFTREE = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
+export const DEFTREE = { d: "col", c: [{ bar: [...MENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
 export const DEF_LAYOUT = {
   tree: DEFTREE,
   size: { ...WIDTHS },
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
   lib: { view: "list", bar: "top", card: 130, sel: "bar" },
-  align: { props: "right", export: "right" },
+  align: { props: "right", export: "right", account: "right" },
   theme: { ...PRESET.app },
 };
 
-// the file format of presets; /1 presets (lab step 1) carry no tree
-export const PRESET_FORMAT = "rmfakecloud-ui-lab/2";
+// the file format of presets; /1 presets (lab step 1) carry no tree; /2 presets (before
+// LAB step 3) have the top menu as one part
+export const PRESET_FORMAT = "rmfakecloud-ui-lab/3";
+const PRESET_V2 = "rmfakecloud-ui-lab/2";
 const PRESET_V1 = "rmfakecloud-ui-lab/1";
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -85,6 +88,7 @@ export function cleanTree(t) {
   const seenP = new Set(), seenB = new Set();
   const walk = (n, depth) => {
     n = obj(n);
+    if (n.p === "nav") return walk({ bar: MENU.filter((i) => !seenB.has(i)) }, depth); // before LAB step 3
     if (typeof n.p === "string") {
       if (!Object.hasOwn(NAMES, n.p) || seenP.has(n.p)) return null;
       seenP.add(n.p);
@@ -94,7 +98,7 @@ export function cleanTree(t) {
     }
     if (Array.isArray(n.bar)) {
       const ids = n.bar.filter((i) => {
-        if (typeof i !== "string" || !ALLBTN.includes(i) || seenB.has(i)) return false;
+        if (typeof i !== "string" || !ALLIDS.includes(i) || seenB.has(i)) return false;
         seenB.add(i);
         return true;
       });
@@ -115,8 +119,25 @@ export function cleanTree(t) {
   let r = walk(t, 0);
   if (!r || !seenP.has("pages")) return clone(DEFTREE);
   if (!r.d) r = { d: "col", c: [r] };
-  return tidy(r);
+  return tidy(keepMenu(r, MENU.filter((i) => !seenB.has(i))));
 }
+
+// every menu item is somewhere: one missing goes back into the toolbar holding the name,
+// or into a new toolbar at the top
+function keepMenu(r, missing) {
+  if (!missing.length) return r;
+  const bars = [];
+  const all = (n) => { if (n.bar) bars.push(n); (n.c || []).forEach(all); };
+  all(r);
+  const home = bars.find((b) => b.bar.includes("brand")) || bars.find((b) => b.bar.some((i) => MENU.includes(i)));
+  if (home) home.bar.push(...missing);
+  else r = r.d === "col" ? { ...r, c: [{ bar: missing }, ...r.c] } : { d: "col", c: [{ bar: missing }, r] };
+  return r;
+}
+
+// a tree saved before LAB step 3 (top menu as one part), or no tree: the account menu goes
+// right, as the top menu had it
+const beforeMenu = (t) => !t || JSON.stringify(t).includes('"p":"nav"');
 
 // a layout from outside (storage, a preset file): only known keys with allowed values are
 // taken; anything else keeps its default
@@ -133,7 +154,8 @@ export function cleanLayout(src) {
   if (intIn(l.card, 90, 220)) o.lib.card = l.card;
   if (src.align) {
     o.align = {};
-    for (const [i, v] of Object.entries(obj(src.align))) if (ALLBTN.includes(i) && (v === "center" || v === "right")) o.align[i] = v;
+    for (const [i, v] of Object.entries(obj(src.align))) if (ALLIDS.includes(i) && (v === "center" || v === "right")) o.align[i] = v;
+    if (beforeMenu(src.tree) && !Object.hasOwn(o.align, "account")) o.align.account = "right";
   }
   for (const [k, v] of Object.entries(obj(src.theme))) {
     if (["b1", "b2", "f1", "f2", "ac", "cv", "nav"].includes(k)) { if (typeof v === "string" && HEX.test(v)) o.theme[k] = v.toLowerCase(); }
@@ -144,13 +166,27 @@ export function cleanLayout(src) {
   return o;
 }
 
+// the app's top menu from a layout (LAB step 3): the menu items in their groups, left, centre
+// and right, in the order of the toolbar holding the name. A menu item put in another toolbar
+// shows here too, at the end of its group, until the app draws that toolbar (LAB step 5).
+export function menuGroups(layout) {
+  const bars = [];
+  const all = (n) => { if (n.bar) bars.push(n); (n.c || []).forEach(all); };
+  all(layout.tree);
+  const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
+  const ids = [...home.bar.filter((i) => MENU.includes(i)), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter((i) => MENU.includes(i)))];
+  const g = { left: [], center: [], right: [] };
+  for (const i of ids) g[layout.align[i] || "left"].push(i);
+  return g;
+}
+
 // a layout as a preset (the file the lab saves, and what the lab hands to the app)
 export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, theme: layout.theme });
 
 // a preset read from outside: { layout, v1 } when it is one, null when it is not
 export function fromPreset(p) {
   if (!p || typeof p !== "object" || !p.theme) return null;
-  if (p.format === PRESET_FORMAT) return { layout: cleanLayout(p), v1: false };
+  if (p.format === PRESET_FORMAT || p.format === PRESET_V2) return { layout: cleanLayout(p), v1: false };
   if (p.format === PRESET_V1) {
     // a step 1 preset: its theme, menus, sizes, library and toolbar groups; the default layout
     const zone = p.zone && typeof p.zone === "object" && !Array.isArray(p.zone) ? p.zone : undefined;

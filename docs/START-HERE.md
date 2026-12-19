@@ -142,6 +142,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons is a block too |
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
 | Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
+| Menu item | A block of the top menu: name and version, Documents, Integrations, Connect, Screen Share, Admin, account menu. It goes in any toolbar, like a button, but can never be hidden, so every page and signing out stay reachable |
 | Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
 | Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
 | Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |
@@ -203,7 +204,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
 | Use in the app, stage 1: the lab hands its layout to the app (#165 step 3) | Merged (#189) |
 | Use in the app, stage 2: the lab's theme in the app | Merged (#190) |
-| LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list: pull request open |
+| LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list, done (#214); step 3, the top menu splits: pull request open |
 | CI: artifact retention | Merged (#176) |
 | V2 Properties panel | **Open**: pull request #155 |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |

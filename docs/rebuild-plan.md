@@ -846,6 +846,20 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      app's pages with the default layout, compared by screenshots on the build before
      #190 and on this one: the same, but for a user's creation time and Connect's code,
      which change each time.
+   - As built (pull request of step 3): the top menu is a toolbar of seven menu items
+     (kind `item` in the block list); a toolbar may hold buttons and menu items alike, so
+     an item moves like a button, into any toolbar, and a toolbar goes anywhere (a strip,
+     the side, over the pages). The lab's list of buttons offers no "Hidden" for a menu
+     item; a layout that leaves one out (an old file, a hand-made one) gets it back in
+     the toolbar holding the name, or in a new toolbar at the top: nothing is refused,
+     nothing is lost. Layouts and presets of step 2 (top menu as one part) load as the
+     toolbar of the seven items, account menu on the right; presets are now
+     `rmfakecloud-ui-lab/3`, `/2` still read. In the app, this step does the order and
+     the left, centre or right group of the items, in the top menu; an item put in
+     another toolbar shows at the end of its group there until step 5. The name stays
+     outside the phone's folding menu when it comes first, as today. The default look:
+     the app's top menu, wide, phone, and phone menu open, compared by screenshots with
+     the build before: the same.
 4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
    person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
    blocks, and a way to switch between them. The app draws those pages from the layout.
