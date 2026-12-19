@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/display"
@@ -62,7 +63,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := display.PageList(src)
+	list, err := display.PageList(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 		t.Fatalf("page list: %+v", list)
 	}
 	for _, e := range list {
-		b, err := display.PageCopy(src, e.ID, e.Version)
+		b, err := display.PageCopy(src, nil, e.ID, e.Version)
 		if err != nil {
 			t.Fatalf("page %s: %v", e.ID, err)
 		}
@@ -92,7 +93,7 @@ func TestPageSourceFromTheLibrary(t *testing.T) {
 	if src.IsNotebook() {
 		t.Error("a PDF is taken for a notebook")
 	}
-	if _, err := display.PageList(src); !errors.Is(err, display.ErrNotByPage) {
+	if _, err := display.PageList(src, nil); !errors.Is(err, display.ErrNotByPage) {
 		t.Errorf("page list of a PDF: %v", err)
 	}
 	folder, err := fs.CreateBlobFolder(uid, "Folder", "")
@@ -124,7 +125,7 @@ func TestPageSourcesAtTheSameMoment(t *testing.T) {
 				err = errors.New("not a notebook")
 			}
 			if err == nil {
-				_, err = display.PageList(src)
+				_, err = display.PageList(src, nil)
 			}
 			errs <- err
 		}()
@@ -133,5 +134,63 @@ func TestPageSourcesAtTheSameMoment(t *testing.T) {
 		if err := <-errs; err != nil {
 			t.Errorf("request %d: %v", i, err)
 		}
+	}
+}
+
+// through the stored library: kept display copies stay while their document is in the
+// trash, and go once it is deleted for good (design DC, step DC3)
+func TestKeptCopiesFollowTheLibrary(t *testing.T) {
+	fs, uid := newLibrary(t)
+	if _, err := fs.CreateBlobDocument(uid, "Note.rmdoc", "", pagesRmdoc(t)); err != nil {
+		t.Fatal(err)
+	}
+	store := fs.DisplayCopies(uid)
+	src, err := fs.PageSource(uid, pagesDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := display.PageList(src, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := display.PageCopy(src, store, list[0].ID, list[0].Version); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(fs.Cfg.DataDir, "users", uid, "display-copies")
+	age := func() {
+		old := time.Now().Add(-2 * display.KeepAtLeast)
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			os.Chtimes(filepath.Join(dir, e.Name()), old, old)
+		}
+	}
+	removeUnused := func() {
+		t.Helper()
+		library, err := fs.PageSources(uid)
+		if err == nil {
+			err = display.RemoveUnused(store, library)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	age()
+	trash := storage.TrashID
+	if err := fs.UpdateBlobDocuments(uid, []string{pagesDoc}, nil, &trash); err != nil {
+		t.Fatal(err)
+	}
+	removeUnused()
+	if _, ok := store.Copy(list[0].Version); !ok {
+		t.Fatal("the copy of a document in the trash was removed")
+	}
+	if err := fs.DeleteBlobDocuments(uid, []string{pagesDoc}); err != nil {
+		t.Fatal(err)
+	}
+	removeUnused()
+	if _, ok := store.Copy(list[0].Version); ok {
+		t.Error("the copy of a document deleted for good was kept")
+	}
+	if _, _, ok := store.Size(list[0].Version); ok {
+		t.Error("the size of a document deleted for good was kept")
 	}
 }

@@ -63,7 +63,7 @@ func TestExportAndPageCopiesStayTheSame(t *testing.T) {
 		st   memStorage
 	}{{"first tablets", first, firstSt}, {"paper pro", pro, proSt}, {"pdf", paper, paperSt}} {
 		got[c.name+" export"] = drawn(t, export(t, c.d, c.st))
-		list, err := display.PageList(models.NewPageSource(c.d, c.st))
+		list, err := display.PageList(models.NewPageSource(c.d, c.st), nil)
 		if err != nil {
 			continue // not a notebook
 		}
@@ -73,7 +73,7 @@ func TestExportAndPageCopiesStayTheSame(t *testing.T) {
 				got[key] = "unreadable"
 				continue
 			}
-			b, err := display.PageCopy(models.NewPageSource(c.d, c.st), e.ID, e.Version)
+			b, err := display.PageCopy(models.NewPageSource(c.d, c.st), nil, e.ID, e.Version)
 			if err != nil {
 				t.Fatalf("%s: %v", key, err)
 			}

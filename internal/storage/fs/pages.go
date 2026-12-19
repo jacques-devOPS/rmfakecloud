@@ -24,3 +24,17 @@ func (fs *FileSystemStorage) PageSource(uid, docid string) (doorway.PageSource, 
 	}
 	return models.NewPageSource(doc, fs.BlobStorage(uid)), nil
 }
+
+// PageSources opens every document of the user's library, from one reading of it.
+func (fs *FileSystemStorage) PageSources(uid string) ([]doorway.PageSource, error) {
+	tree, err := fs.GetCachedTree(uid)
+	if err != nil {
+		return nil, err
+	}
+	rs := fs.BlobStorage(uid)
+	out := make([]doorway.PageSource, 0, len(tree.Docs))
+	for _, doc := range tree.Docs {
+		out = append(out, models.NewPageSource(doc, rs))
+	}
+	return out, nil
+}

@@ -40,9 +40,10 @@ func (app *ReactAppWrapper) getPageList(c *gin.Context) {
 		return
 	}
 	var list []display.PageEntry
-	src, err := store.PageSource(userID(c), c.Param(docIDParam))
+	uid := userID(c)
+	src, err := store.PageSource(uid, c.Param(docIDParam))
 	if err == nil {
-		list, err = display.PageList(src)
+		list, err = display.PageList(src, store.DisplayCopies(uid))
 	}
 	switch {
 	case errors.Is(err, display.ErrNotByPage):
@@ -74,9 +75,10 @@ func (app *ReactAppWrapper) getPageCopy(c *gin.Context) {
 		return
 	}
 	var pdf []byte
-	src, err := store.PageSource(userID(c), c.Param(docIDParam))
+	uid := userID(c)
+	src, err := store.PageSource(uid, c.Param(docIDParam))
 	if err == nil {
-		pdf, err = display.PageCopy(src, c.Param(pageIDParam), version)
+		pdf, err = display.PageCopy(src, store.DisplayCopies(uid), c.Param(pageIDParam), version)
 	}
 	var unreadable *display.PageUnreadableError
 	switch {

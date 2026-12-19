@@ -320,7 +320,7 @@ Rules:
 
 ## DC — Display copies, page by page (#192)
 
-**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 are still to settle, before DC3 and DC4. Built so far: DC1 (merged, #198) and DC2 (merged, #200).** It answers
+**Approved by the maintainer on 2026-12-17 as far as the four steps and their order (item 1 of "To approve or change"); items 2 to 8 approved on 2026-12-19, as proposed. Built so far: DC1 (merged, #198), DC2 (merged, #200), DC3a (pull request).** It answers
 issue #192 (opening a notebook with a lot of handwriting is slow). The project's own
 words (in ***bold italics*** where they first matter) each have a line in
 `docs/START-HERE.md`, "Words"; ordinary technical words (address, setting, status line,
@@ -639,6 +639,15 @@ Checked in the code on `rebuild`. The code places are for whoever builds the ste
   replaced by the test; turning the setting off deletes the copies. Test (browser): the
   setting in Admin.
 
+- As built, DC3 is two pull requests (approved 2026-12-19): DC3a keeps display copies,
+  always on; DC3b adds the setting in Admin and the file it is saved in.
+  - One build per version at a time is a few lines of this project's own (`once` in
+    `internal/display/kept.go`), not `golang.org/x/sync/singleflight` as approved: the
+    module's checksums cannot be fetched from the environment the pull request was
+    written in, and a dependency without its official checksums would fail the build.
+  - Removal runs at start-up and every 24 hours; "after each background pass" comes
+    with DC4.
+
 **DC4 — The background pass: display copies are made ahead.**
 
 - What a person gets: a notebook synced from the tablet opens quickly the first time
@@ -712,6 +721,8 @@ minute per 1,000 pages on one processor core. Memory is expected to be that of o
 at a time; not measured.
 
 ### To approve or change
+
+All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written below.
 
 1. The four steps and their order; notebooks of sync 1.5 users first, PDFs with
    handwriting later.
