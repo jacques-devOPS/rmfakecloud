@@ -875,6 +875,35 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      block later (Delete and Enter do the same by keyboard); a menu item dropped there
      goes back, since it is never hidden. Inspired by the smooth dragging of Open WebUI's
      sidebar, not its look.
+   - Third version, PROPOSED (2026-12-19, after the maintainer's test of the second:
+     blocks could only go beside another block, never inside; float and card hard to
+     find; Thumbnails had no over-the-pages choice). Not built until approved:
+     1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
+        can hold others: a block made with "+ New block", and a toolbar (a toolbar
+        dropped inside a toolbar gives it its items). A block dropped inside goes at
+        the end; its order inside is then changed by dragging.
+     2. The centre button on Pages offers the over-the-pages choices of the block being
+        moved (float, card, cover, drawer), as buttons around it, each with its words.
+        The bar above the preview that offers them today goes: one place to look.
+     3. Thumbnails get "Float over the pages" (a strip of pages along the bottom of the
+        pages), "Card over the pages" (a panel in a corner) and "Cover the pages" (all
+        thumbnails as a grid over the pages). In the lab now; in the app at step 5.
+     4. "+ New menu" (controls panel): a dropdown with its own name, like the account
+        menu. An item dragged onto a dropdown goes into its list, at the place under the
+        pointer; the list opens while the pointer is over it. The account menu takes
+        items the same way (for example Admin); its own entries (Profile, Appearance lab,
+        Layout, Log out) stay, in their order, under the items put in it. A dropdown
+        moves like an item. In the app, the top menu draws dropdowns and the items in
+        them (menu items only; toolbar buttons in a dropdown wait for step 5). A
+        dropdown removed while holding items gives them back to its toolbar. A menu item
+        in a dropdown is still never hidden.
+     5. "Put aside" is renamed "Hidden buttons": "Drag a button here to hide it. Drag it
+        back to show it."
+     Tests: centre button for each kind of block that holds others; each over choice of
+     Thumbnails drawn; an item into and out of a dropdown and Account, kept after a
+     reload and drawn by the app; Admin in Account still admin-only; old layouts still
+     load. Docs: this item marked as built; Words "Dropdown", "Hidden buttons" (in place
+     of "Put aside").
 4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
    person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
    blocks, and a way to switch between them. The app draws those pages from the layout.
