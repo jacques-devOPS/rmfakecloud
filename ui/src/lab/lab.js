@@ -1,8 +1,9 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -26,8 +27,6 @@ const ICON={
  docs:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>', plug:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
  link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>', screen:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>',
  cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
-const ITEMS={thumbs:'Thumbnails toggle',prev:'Previous page',next:'Next page',page:'Page number',count:'Page count (/ 288)',
- zminus:'Zoom out',zoom:'Zoom %',zplus:'Zoom in',rotate:'Rotate',fitbtn:'Fit button',layoutbtn:'Layout button',view:'View menu',props:'Properties toggle',export:'Export'};
 const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
 const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
 
@@ -172,7 +171,7 @@ function ovHTML(n){
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
 function leafHTML(n,dir,withPages,sized,ovCls){
   const p=n.p;if(!live(p))return '';
-  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls={nav:'nav',side:'side',crumbs:'crumbs',thumbs:'thumbs',props:'props',pages:''}[p];
+  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
   // share the column's width (the widest block's size, set on the column)
   let style='';
@@ -187,7 +186,8 @@ function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partW
 const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 // blocks whose size can be dragged: parts other than the top menu and the path, and
 // rows or columns holding such a part (toolbars keep their own size)
-function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!['nav','crumbs'].includes(k.p))}
+// a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
+function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!FIXED.has(k.p))}
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
@@ -202,7 +202,7 @@ function nodeHTML(n,dir,withPages,sized){
     if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
     const mine=useSz&&sizable(k);
     const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
-    const grow=mine||has(k,'pages')||(stripRow?['nav','crumbs'].includes(k.p):!narrow()&&!has(n,'pages')&&(k.c||['side','props','thumbs'].includes(k.p)));
+    const grow=mine||has(k,'pages')||(stripRow?FIXED.has(k.p):!narrow()&&!has(n,'pages')&&(k.c||Object.hasOwn(SIZES,k.p)));
     const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
     const st=mine?`flex:${Math.max(1,n.sz[i])} 1 0`:w?`width:${w}px`:'';
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
@@ -465,7 +465,7 @@ $app-focus-ring-width: ${t.ring}px;
 ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme})}`;
 }
 // where a part or button comes back when shown again
-function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,{side:'left',thumbs:'left',props:'right',nav:'top',crumbs:'top'}[p],{p})}
+function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;

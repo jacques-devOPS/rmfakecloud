@@ -10,14 +10,12 @@
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-export const NAMES = { nav: "Top menu", side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" };
-export const PARTS = Object.keys(NAMES);
-export const SIZES = { side: [160, 360], thumbs: [60, 180], props: [180, 400] };
-export const ALLBTN = ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"];
+import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS } from "./blocks.js";
+
+// the blocks themselves are in blocks.js, the one list of them
+export { NAMES, PARTS, SIZES, ALLBTN, OVER };
 export const GROUPS = { fit: "Fit", layout: "Layout", rotate: "Rotate", thumbs: "Thumbnails", props: "Properties" };
 export const WHERE = { view: "View menu", zoom: "Zoom %", count: "Page count", button: "Own button", hidden: "Hidden" };
-// over the pages instead of in the layout: which block may go how
-export const OVER = { side: { drawer: "Drawer over the pages" }, props: { card: "Card over the pages", cover: "Cover the pages" }, bar: { float: "Float over the pages" } };
 export const ALIGN = { left: "Left", center: "Centre", right: "Right" };
 export const GORD = { left: 0, center: 1, right: 2 };
 
@@ -32,7 +30,7 @@ export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-s
 export const DEFTREE = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
 export const DEF_LAYOUT = {
   tree: DEFTREE,
-  size: { side: 220, thumbs: 92, props: 240 },
+  size: { ...WIDTHS },
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
   lib: { view: "list", bar: "top", card: 130, sel: "bar" },
   align: { props: "right", export: "right" },

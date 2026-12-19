@@ -517,3 +517,43 @@ test("Use in the app: the lab's theme colours the app; Default takes it off (#16
   await page.getByRole("button", { name: "Default", exact: true }).click();
   await expect.poll(look).toEqual(before); // the app's own look, exactly
 });
+
+// every resize line of a layout moves the blocks beside it (LAB step 2). The second layout
+// is one the maintainer made (2026-12-19): folder tree and Properties stacked on the left,
+// the toolbar beside the top menu and the path. Its theme is the "paper" one.
+const STACKED = {
+  format: "rmfakecloud-ui-lab/2",
+  tree: { d: "col", c: [{ d: "row", c: [{ d: "col", c: [{ p: "nav" }, { p: "crumbs" }] }, { bar: ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"] }] }, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }], sz: [261, 559] }, { p: "thumbs" }, { p: "pages" }] }] },
+  size: { side: 220, thumbs: 92, props: 240 },
+  groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
+  lib: { view: "list", bar: "top", card: 130, sel: "bar" },
+  align: { props: "right", export: "right" },
+  theme: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
+};
+for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Resize Thumbnails and Pages", "Resize Pages and Properties"]], ["a stacked layout", ["Resize Folder tree and Properties", "Resize blocks and Thumbnails", "Resize Thumbnails and Pages"]]]) {
+  test(`${name}: each resize line moves the blocks beside it`, async ({ page }, info) => {
+    await page.goto("/ui-lab.html");
+    if (name !== "the default layout") {
+      const file = info.outputPath("stacked.json");
+      require("fs").writeFileSync(file, JSON.stringify(STACKED));
+      await page.locator("#presetfile").setInputFiles(file);
+    }
+    const found = await page.locator("#app .split").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    expect([...found].sort()).toEqual([...lines].sort());
+    for (const label of lines) {
+      const line = page.locator(`#app .split[aria-label="${label}"]`);
+      const b = await line.boundingBox();
+      const across = b.width < b.height; // a line between side-by-side blocks moves sideways
+      // the two blocks the line stands between: widths for side by side, heights for stacked
+      const sizes = () => line.evaluate((el, across) => [el.previousElementSibling, el.nextElementSibling].map((x) => Math.round(across ? x.getBoundingClientRect().width : x.getBoundingClientRect().height)), across);
+      const before = await sizes();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + (across ? 40 : 0), b.y + b.height / 2 + (across ? 0 : 40), { steps: 5 });
+      await page.mouse.up();
+      const after = await sizes();
+      expect(after[0], `${label}: the block before the line`).toBeGreaterThan(before[0]);
+      expect(after[1], `${label}: the block after the line`).toBeLessThan(before[1]);
+    }
+  });
+}
