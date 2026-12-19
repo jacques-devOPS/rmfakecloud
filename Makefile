@@ -9,7 +9,7 @@ GOFILES := $(shell find . -iname '*.go' ! -iname "*_test.go")
 GOFILES += $(ASSETS)
 UIFILES := $(shell find ui/src)
 UIFILES += $(shell find ui/public)
-UIFILES += ui/package.json
+UIFILES += ui/package.json ui/index.html ui/ui-lab.html ui/vite.config.ts
 TARGETS := $(addprefix $(OUT_DIR)/$(BINARY)-, x64 armv6 armv7 arm64 win64 docker)
 PNPM	= cd ui; pnpm
 

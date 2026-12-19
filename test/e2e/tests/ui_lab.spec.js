@@ -1,11 +1,22 @@
-// #165 step 1: the UI lab is served by the server, opened from the account menu, loads
-// nothing from outside, saves and loads presets, refuses unsafe values, and changes
-// nothing in the app
+// #165: the UI lab is served by the server, opened from the account menu, loads nothing
+// from outside, saves and loads presets, refuses unsafe values, and changes the app only
+// through "Use in the app" (step 3). No test may leave a script error on the page.
 const { test, expect } = require("@playwright/test");
 
 const { login, perTest } = require("./helpers");
 
 perTest();
+
+// any script error on a page fails the test that caused it
+const pageErrors = new WeakMap();
+test.beforeEach(({ page }) => {
+  const errors = [];
+  pageErrors.set(page, errors);
+  page.on("pageerror", (e) => errors.push(e.message));
+});
+test.afterEach(({ page }) => {
+  expect(pageErrors.get(page), "script errors on the page").toEqual([]);
+});
 
 // a block's arrows show when the pointer is over that block
 async function arrow(page, title) {
@@ -423,4 +434,86 @@ test("the over-the-pages choices are named in the help and grouped in the parts 
   await page.locator("#pt-props").selectOption("card");
   await expect(page.locator("#pt-props")).toHaveValue("card");
   await expect(page.locator('#pt-props optgroup option[value="card"]')).toHaveJSProperty("selected", true);
+});
+
+test("Use in the app: the app in this browser takes the lab's layout; the account menu switches back (#165 step 3)", async ({ page }) => {
+  await login(page);
+  await page.goto("/documents");
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  await page.locator("#userMenu").click();
+  await expect(page.getByRole("button", { name: "From the lab", exact: true })).toHaveCount(0); // nothing handed over yet
+  await page.keyboard.press("Escape");
+
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
+  expect(stored.use).toBe("lab");
+  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/2");
+  expect(stored.preset.theme.font).toBe("serif");
+
+  await page.goto("/documents");
+  await expect(page.getByTestId("layout-badge")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("lab");
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("default");
+  await page.reload();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0); // the choice is kept
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "From the lab", exact: true }).click();
+  await expect(page.getByTestId("layout-badge")).toBeVisible();
+});
+
+test("the app ignores a stored layout that is not a lab preset", async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: { format: "other", theme: {} } })));
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe("default");
+  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", "{not json"));
+  await page.reload();
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect(page.getByTestId("layout-badge")).toHaveCount(0);
+});
+
+test("picking a theme colour updates the preview live, without errors", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await page.locator("#t-b1").fill("#123456");
+  expect(await page.locator("#app").evaluate((el) => el.style.getPropertyValue("--b1").trim())).toBe("#123456");
+});
+
+test("Use in the app: the lab's theme colours the app; Default takes it off (#165 step 3, stage 2)", async ({ page }) => {
+  await login(page);
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  const look = () => page.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    nav: getComputedStyle(document.querySelector(".navbar")).backgroundColor,
+    scheme: document.documentElement.dataset.bsTheme,
+    font: getComputedStyle(document.body).fontFamily,
+  }));
+  const before = await look();
+  expect(before.scheme).toBe("dark");
+
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await page.goto("/documents");
+  await expect(page.locator(".navbar")).toBeVisible();
+  await expect.poll(async () => (await look()).bg).toBe("rgb(250, 248, 243)"); // Paper's background
+  const paper = await look();
+  expect(paper.nav).toBe("rgb(241, 236, 225)"); // Paper's top menu
+  expect(paper.scheme).toBe("light");
+  expect(paper.font).toContain("Georgia");
+
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect.poll(look).toEqual(before); // the app's own look, exactly
 });

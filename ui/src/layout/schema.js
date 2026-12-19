@@ -1,0 +1,162 @@
+// The layout (#165): what a layout is, its defaults, and the checks that every layout from
+// outside goes through. Shared by the UI lab (src/lab/lab.js) and the app (store.js), so a
+// preset means the same in both and is checked the same way. Pure: no DOM, no storage.
+//
+// A layout: { tree, size, groups, lib, align, theme }.
+// - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are parts
+//   ({p:'nav'|'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
+//   ({bar:[button ids], o?:'float'}).
+// - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
+//   align: each button's group in its toolbar (left by default); theme: colours and sizes.
+// Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
+
+export const NAMES = { nav: "Top menu", side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" };
+export const PARTS = Object.keys(NAMES);
+export const SIZES = { side: [160, 360], thumbs: [60, 180], props: [180, 400] };
+export const ALLBTN = ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"];
+export const GROUPS = { fit: "Fit", layout: "Layout", rotate: "Rotate", thumbs: "Thumbnails", props: "Properties" };
+export const WHERE = { view: "View menu", zoom: "Zoom %", count: "Page count", button: "Own button", hidden: "Hidden" };
+// over the pages instead of in the layout: which block may go how
+export const OVER = { side: { drawer: "Drawer over the pages" }, props: { card: "Card over the pages", cover: "Cover the pages" }, bar: { float: "Float over the pages" } };
+export const ALIGN = { left: "Left", center: "Centre", right: "Right" };
+export const GORD = { left: 0, center: 1, right: 2 };
+
+export const PRESET = {
+  app: { b1: "#212529", b2: "#0f0f0f", f1: "#f8f7f6", f2: "#e8e3d9", ac: "#ee7b30", cv: "#212529", nav: "#212529", hov: 12, ring: 2, rad: 4, h: 32, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  light: { b1: "#ffffff", b2: "#f1efea", f1: "#1d1f22", f2: "#4a4e55", ac: "#d9621a", cv: "#eceae5", nav: "#ffffff", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "inter", lines: 1, shadow: 1 },
+  eink: { b1: "#ecebe6", b2: "#d6d4cc", f1: "#111111", f2: "#333333", ac: "#111111", cv: "#d9d7d0", nav: "#ecebe6", hov: 10, ring: 3, rad: 2, h: 36, fs: 15, style: "filled", font: "system", lines: 1, shadow: 0 },
+  paper: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
+};
+export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', inter: "Inter,system-ui,sans-serif", serif: '"Source Serif 4",Georgia,serif', mono: "ui-monospace,Menlo,monospace" };
+
+export const DEFTREE = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
+export const DEF_LAYOUT = {
+  tree: DEFTREE,
+  size: { side: 220, thumbs: 92, props: 240 },
+  groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
+  lib: { view: "list", bar: "top", card: 130, sel: "bar" },
+  align: { props: "right", export: "right" },
+  theme: { ...PRESET.app },
+};
+
+// the file format of presets; /1 presets (lab step 1) carry no tree
+export const PRESET_FORMAT = "rmfakecloud-ui-lab/2";
+const PRESET_V1 = "rmfakecloud-ui-lab/1";
+
+export const clone = (o) => JSON.parse(JSON.stringify(o));
+const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+export const HEX = /^#[0-9a-fA-F]{6}$/; // a colour: #rrggbb
+const THEME_NUM = { hov: [0, 40], ring: [1, 5], rad: [0, 18], h: [24, 48], fs: [12, 18] };
+const THEME_SET = { style: ["outline", "filled", "ghost"], font: Object.keys(FONTS), lines: [0, 1], shadow: [0, 1] };
+
+export function findPart(n, p) {
+  if (n.p === p) return n;
+  for (const k of n.c || []) {
+    const f = findPart(k, p);
+    if (f) return f;
+  }
+  return null;
+}
+
+// no empty boxes, no box of one, no row inside a row (or column in a column); sizes go when
+// a box's children change
+export function tidy(n) {
+  if (!n.c) return n;
+  const c = [];
+  let same = true;
+  for (let k of n.c) {
+    k = tidy(k);
+    if ((k.c && !k.c.length) || (k.bar && !k.bar.length)) { same = false; continue; }
+    if (k.c && k.c.length === 1) k = k.c[0];
+    if (k.d && k.d === n.d) { c.push(...k.c); same = false; } else c.push(k);
+  }
+  n.c = c;
+  if (!same || (n.sz && n.sz.length !== c.length)) delete n.sz;
+  return n;
+}
+
+// a toolbar's list follows its drawn order: left group, centre, right
+export function sortBars(n, align) {
+  const g = (id) => GORD[align[id] || "left"];
+  if (n.bar) n.bar.sort((a, b) => g(a) - g(b));
+  (n.c || []).forEach((k) => sortBars(k, align));
+}
+
+export function cleanTree(t) {
+  const seenP = new Set(), seenB = new Set();
+  const walk = (n, depth) => {
+    n = obj(n);
+    if (typeof n.p === "string") {
+      if (!Object.hasOwn(NAMES, n.p) || seenP.has(n.p)) return null;
+      seenP.add(n.p);
+      const o = { p: n.p };
+      if (OVER[n.p] && typeof n.o === "string" && Object.hasOwn(OVER[n.p], n.o)) o.o = n.o;
+      return o;
+    }
+    if (Array.isArray(n.bar)) {
+      const ids = n.bar.filter((i) => {
+        if (typeof i !== "string" || !ALLBTN.includes(i) || seenB.has(i)) return false;
+        seenB.add(i);
+        return true;
+      });
+      if (!ids.length) return null;
+      const o = { bar: ids };
+      if (n.o === "float") o.o = "float";
+      return o;
+    }
+    if ((n.d === "row" || n.d === "col") && Array.isArray(n.c) && depth < 8) {
+      const c = n.c.slice(0, 16).map((k) => walk(k, depth + 1)).filter(Boolean);
+      if (!c.length) return null;
+      const o = { d: n.d, c };
+      if (Array.isArray(n.sz) && n.sz.length === c.length && c.length === n.c.length && n.sz.every((v) => intIn(v, 0, 100000))) o.sz = [...n.sz];
+      return o;
+    }
+    return null;
+  };
+  let r = walk(t, 0);
+  if (!r || !seenP.has("pages")) return clone(DEFTREE);
+  if (!r.d) r = { d: "col", c: [r] };
+  return tidy(r);
+}
+
+// a layout from outside (storage, a preset file): only known keys with allowed values are
+// taken; anything else keeps its default
+export function cleanLayout(src) {
+  const o = clone(DEF_LAYOUT);
+  if (!src || typeof src !== "object") return o;
+  if (src.tree) o.tree = cleanTree(src.tree);
+  for (const [r, v] of Object.entries(obj(src.size))) if (Object.hasOwn(SIZES, r) && intIn(v, ...SIZES[r])) o.size[r] = v;
+  for (const [g, v] of Object.entries(obj(src.groups))) if (Object.hasOwn(GROUPS, g) && Object.hasOwn(WHERE, v)) o.groups[g] = v;
+  const l = obj(src.lib);
+  if (["list", "grid"].includes(l.view)) o.lib.view = l.view;
+  if (["top", "bottom", "float"].includes(l.bar)) o.lib.bar = l.bar;
+  if (["bar", "none"].includes(l.sel)) o.lib.sel = l.sel;
+  if (intIn(l.card, 90, 220)) o.lib.card = l.card;
+  if (src.align) {
+    o.align = {};
+    for (const [i, v] of Object.entries(obj(src.align))) if (ALLBTN.includes(i) && (v === "center" || v === "right")) o.align[i] = v;
+  }
+  for (const [k, v] of Object.entries(obj(src.theme))) {
+    if (["b1", "b2", "f1", "f2", "ac", "cv", "nav"].includes(k)) { if (typeof v === "string" && HEX.test(v)) o.theme[k] = v.toLowerCase(); }
+    else if (THEME_NUM[k]) { if (intIn(v, ...THEME_NUM[k])) o.theme[k] = v; }
+    else if (THEME_SET[k]) { if (THEME_SET[k].includes(v)) o.theme[k] = v; }
+  }
+  sortBars(o.tree, o.align);
+  return o;
+}
+
+// a layout as a preset (the file the lab saves, and what the lab hands to the app)
+export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, theme: layout.theme });
+
+// a preset read from outside: { layout, v1 } when it is one, null when it is not
+export function fromPreset(p) {
+  if (!p || typeof p !== "object" || !p.theme) return null;
+  if (p.format === PRESET_FORMAT) return { layout: cleanLayout(p), v1: false };
+  if (p.format === PRESET_V1) {
+    // a step 1 preset: its theme, menus, sizes, library and toolbar groups; the default layout
+    const zone = p.zone && typeof p.zone === "object" && !Array.isArray(p.zone) ? p.zone : undefined;
+    return { layout: cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone }), v1: true };
+  }
+  return null;
+}

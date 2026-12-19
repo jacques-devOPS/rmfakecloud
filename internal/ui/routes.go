@@ -8,9 +8,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-// uiLabCSP limits the UI lab page (#165) to its own inline code: no requests, no outside
+// uiLabCSP limits the UI lab page (#165) to its own code from this server: no requests, no outside
 // fonts, styles, images or frames; downloads of preset files (blob:) stay possible
-const uiLabCSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+const uiLabCSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 // RegisterRoutes the apps routes
 func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {

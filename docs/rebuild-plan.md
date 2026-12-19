@@ -42,7 +42,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
-| 9 | LAB Every part of the interface is a block of the lab (#165) | Design for approval (2026-12-19). Before DC3b, so that its setting is built as a block from the start |
+| 9 | LAB Every part of the interface is a block of the lab (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190). Before DC3b, so that its setting is built as a block from the start |
 
 
 ---
@@ -774,7 +774,7 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
 
 ## LAB — Every part of the interface is a block of the lab (#165)
 
-**Design for approval, 2026-12-19.** It widens the design approved on 2026-12-14 on
+**Approved by the maintainer on 2026-12-19 (#212). Step 1 done: #189 and #190 merged.** It widens the design approved on 2026-12-14 on
 #165 ("Use in the app", stages 1 to 5), which covered only the documents page.
 
 ### In plain words

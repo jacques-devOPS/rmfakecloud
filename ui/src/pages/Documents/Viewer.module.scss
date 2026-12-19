@@ -85,7 +85,7 @@
 // One control size for the whole toolbar: every button, the page box and "/ n" are the
 // same height, set here only. Groups join their controls edge to edge.
 .toolbar {
-  --control-height: 2rem;
+  --control-height: var(--app-control-height, 2rem);
 
   :global(.btn),
   :global(.form-control),
@@ -133,7 +133,7 @@
 }
 
 .pages {
-  color: $foreground2;
+  color: var(--app-f2);
 
   .pagesgroup & {
     padding-left: .375rem;
@@ -167,7 +167,7 @@
 // the loading and error text, in the page area
 .status {
   margin: 1rem;
-  color: $foreground2;
+  color: var(--app-f2);
 }
 
 // export at the end of the toolbar
@@ -189,7 +189,7 @@
   overflow-y: auto;
   padding-right: .5rem;
   margin-right: .5rem;
-  border-right: 1px solid var(--bs-border-color);
+  border-right: var(--app-line) solid var(--bs-border-color);
 }
 
 .thumb {
@@ -232,6 +232,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   outline: none;
+  background-color: var(--app-canvas); // behind the pages (a theme's; none by default)
 }
 
 // one page or two side by side
@@ -256,7 +257,8 @@
 .pageslot {
   flex: none;
   margin: 0 auto;
-  background-color: $background2;
+  background-color: var(--app-b2);
+  box-shadow: var(--app-page-shadow);
 }
 
 // page by page (design DC): each page is its own PDF inside its slot; react-pdf's wrapper

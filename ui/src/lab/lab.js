@@ -1,259 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rmfakecloud UI lab</title>
-<!-- Part of rmfakecloud (#165): a stand-alone layout and theme lab. It loads nothing
-     from outside the server and changes nothing in the app; its settings stay in this
-     browser, or in a preset file the user saves. Fonts are the device's own. -->
-<style>
-/* VOICE: a workbench, quiet; the preview is the loud part.
-   IDEA: a test bench beside the device under test: knobs on the left, the app live on the right, every part movable by hand.
-   PICTURE: the rmfakecloud web app itself, working, in its own theme; parts carry drag handles in edit mode.
-   COLOUR and TYPE: neutral bench (#f4f3f0 / #16181b); the app's orange only inside the preview. Inter.
-   LAYOUT: controls column 340px, preview fills the rest; stacked under 900px. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#16181b);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1b1d20,#ecebe8);--ink2:light-dark(#5d6168,#a3a7ad);--line:light-dark(#dcd9d2,#33373d);--hi:light-dark(#1b1d20,#ecebe8)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
-button,select,input{font:inherit}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
-.bench{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:100vh}
-@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}.ctl{order:2}}
-.ctl{background:var(--panel);border-right:1px solid var(--line);padding:16px 18px 40px;overflow-y:auto;max-height:100vh;position:sticky;top:0}
-@media(max-width:900px){.ctl{position:static;max-height:none;border-right:0;border-top:1px solid var(--line)}}
-.ctl h1{font-size:20px;line-height:1.1;margin:0 0 4px}
-.labver{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--ink)}#labbuild{font-family:ui-monospace,monospace}
-.ctl .sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
-.ctl details{border-top:1px solid var(--line);padding:4px 0}
-.ctl summary{font-weight:600;cursor:pointer;padding:10px 0;list-style-position:inside}
-.ctl h3{font-size:12px;font-weight:600;color:var(--ink2);margin:12px 0 4px}
-.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0}
-.seg button{flex:1;border:0;background:none;color:var(--ink);padding:8px 6px;cursor:pointer;min-height:38px;white-space:nowrap}
-.seg button[aria-pressed=true]{background:var(--hi);color:var(--panel)}
-.row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:4px 0}
-.row select,.row input[type=number]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;min-height:36px;max-width:150px}
-.row input[type=number]{width:84px}
-.row input[type=color]{width:48px;height:32px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
-.row.sel{background:color-mix(in srgb,#EE7B30 14%,transparent);border-radius:6px;padding-inline:6px;margin-inline:-6px}
-.items{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}
-.items li{display:grid;grid-template-columns:1fr auto auto auto;gap:4px;align-items:center;padding:3px 6px 3px 10px;border-top:1px solid var(--line)}
-.items li:first-child{border-top:0}.items li.off{color:var(--ink2)}
-.items button,.items select{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;min-width:32px;min-height:32px;cursor:pointer}
-.items select{font-size:13px;padding:0 4px}
-.note{font-size:12px;color:var(--ink2);margin:6px 0 0}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.acts button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
-.acts button.main{background:var(--hi);color:var(--panel);border-color:var(--hi)}
-pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,monospace;overflow:auto;max-height:240px}
-:focus-visible{outline:2px solid #EE7B30;outline-offset:2px}
-</style>
+// The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
+// its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
+import {useInApp} from '../layout/store.js';
 
-<div class="bench">
-<aside class="ctl" aria-label="Controls">
-  <h1>rmfakecloud UI lab</h1>
-  <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild">%LAB_BUILD%</span></p>
-  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview only: nothing here changes the app yet.</p>
-  <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
-  <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview; Properties and the folder tree also have them under “Over the pages” in the Parts list below.</p>
-  <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
-  <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
-  <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
-
-  <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
-    <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
-  <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
-    <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
-  <details><summary>Toolbar buttons</summary><ul class="items" id="items"></ul>
-    <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
-  <details><summary>Library</summary><div id="lib"></div></details>
-  <details><summary>Theme</summary>
-    <div class="seg" id="presets"><button data-p="app">Current app</button><button data-p="light">Light</button><button data-p="eink">E-ink</button><button data-p="paper">Paper</button></div>
-    <div id="theme"></div></details>
-  <details open><summary>Result</summary>
-    <div class="acts"><button class="main" id="copy">Copy settings</button><button id="undo">Undo</button><button id="reset">Reset all</button></div>
-    <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
-    <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
-    <p class="note" id="pmsg" role="status"></p>
-    <pre class="out" id="out"></pre></details>
-</aside>
-
-<style>
-.stage{padding:20px;display:flex;justify-content:center;align-items:flex-start;overflow:auto}
-.stage>div{width:100%;display:flex;flex-direction:column;align-items:center}
-.frame{width:100%;height:calc(100vh - 56px);min-height:560px;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.25);position:relative;transition:width .25s}
-.frame.tablet{width:1024px;max-width:100%}.frame.phone{width:396px;height:780px}
-@media(max-width:900px){.frame{height:640px;min-height:0}}
-.samp{font-size:11px;color:var(--ink2);margin:6px 0 0}
-/* the app, in its own theme */
-.app{--b1:#212529;--b2:#0f0f0f;--f1:#f8f7f6;--f2:#e8e3d9;--ac:#EE7B30;--cv:#2b3035;--hov:rgba(255,255,255,.12);--ring:2px;--rad:4px;--h:32px;--fs:14px;--ln:1px;--sh:none;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  height:100%;display:flex;flex-direction:column;background:var(--b1);color:var(--f1);font-size:var(--fs);font-family:var(--font);position:relative}
-.app svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.bd{border-color:color-mix(in srgb,var(--f2) 25%,transparent)!important;border-width:0;border-style:solid}
-.r{position:relative}
-.nav{display:flex;gap:16px;align-items:center;padding:8px 14px;border-bottom-width:var(--ln);white-space:nowrap;overflow:hidden;background:var(--nav)}
-.nav b{font-size:1.15em;font-weight:600}.nav span{color:var(--f2);opacity:.85}.nav span.on{color:var(--ac);opacity:1}.nav .ver{opacity:.55}.nav .me{margin-left:auto}
-.rail{width:58px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 0;border-right-width:var(--ln);background:var(--nav)}
-.rail span{display:flex;flex-direction:column;align-items:center;font-size:.7em;color:var(--f2);gap:3px}.rail span.on{color:var(--ac)}.rail svg{width:1.4em;height:1.4em}
-.mid{flex:1;display:flex;min-height:0}
-.side{flex:none;padding:10px 12px;overflow:auto;background:var(--b1)}
-.side.left{border-right-width:var(--ln)}.side.right{border-left-width:var(--ln)}
-.side.cover{position:absolute;z-index:15;top:0;bottom:0;left:0;box-shadow:0 0 30px rgba(0,0,0,.5)}
-.side div{padding:5px 4px;display:flex;gap:8px;align-items:center;white-space:nowrap;cursor:pointer;border-radius:var(--rad)}.side .in{padding-left:22px}.side div:hover{background:var(--hov)}
-.work{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 10px;position:relative}
-.crumbs{display:flex;gap:10px;align-items:center;padding:4px 0 10px;white-space:nowrap;overflow:hidden}.crumbs i{opacity:.5;font-style:normal}
-.crumbs .ic{cursor:pointer;display:inline-flex}
-.tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 0 8px;position:relative}
-.tb.bottom{padding:8px 0 0}
-.tb.float{position:absolute;z-index:12;left:50%;bottom:16px;transform:translateX(-50%);background:var(--b1);padding:6px 8px;border-radius:calc(var(--rad) + 8px);box-shadow:0 8px 24px rgba(0,0,0,.45);flex-wrap:nowrap;max-width:calc(100% - 24px);overflow-x:auto}
-.tb.inline{padding:0;flex:1}
-.hrow{display:flex;gap:10px;align-items:center;padding-bottom:8px}.hrow .crumbs{padding:0;flex:none;max-width:40%}
-.zone{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:var(--h);min-width:20px}
-.tb.float .zone{flex-wrap:nowrap}
-.narrow .tb.float,.narrow .tb.float .zone{flex-wrap:wrap;justify-content:center}.narrow .tb.float{left:8px;right:8px;transform:none;max-width:none}
-.zone.center{margin-inline:auto}.zone.right{margin-left:auto}.zone.center+.zone.right{margin-left:0}
-.edit .zone{outline:1px dashed color-mix(in srgb,var(--f2) 35%,transparent);outline-offset:3px;border-radius:4px}
-.app:not(.edit) .zone:empty{display:none}
-.grp{display:inline-flex}
-.btn{height:var(--h);min-width:var(--h);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 9px;background:transparent;color:var(--f2);border:1px solid var(--f2);border-radius:var(--rad);cursor:pointer;font:inherit;position:relative;white-space:nowrap}
-.app.filled .btn{background:color-mix(in srgb,var(--f2) 14%,transparent);border-color:transparent}
-.app.ghost .btn{border-color:transparent}
-.btn:hover{background:var(--hov);border-color:var(--ac);z-index:1}
-.btn:focus-visible{outline:none;box-shadow:0 0 0 var(--ring) var(--ac);z-index:1}
-.btn[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--b2)}
-.btn.anchor::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:4px}
-.btn.lbl{cursor:default}.btn.lbl:hover{background:transparent;border-color:var(--f2)}
-.grp .btn{border-radius:0;margin-left:-1px}.grp>:first-child .btn{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>:last-child .btn{border-radius:0 var(--rad) var(--rad) 0}
-.grp>.btn:first-child{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>.btn:last-child{border-radius:0 var(--rad) var(--rad) 0}
-.pin{width:3.2em;height:var(--h);text-align:center;background:var(--b1);color:var(--f1);border:1px solid var(--f2);margin-left:-1px;font:inherit}
-.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}
-/* in edit mode a field inside a toolbar item takes no input: a press drags the item, like a button */
-.edit .it input{pointer-events:none}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
-.menu{position:absolute;z-index:30;min-width:200px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 40%,transparent);border-radius:6px;padding:6px 0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.menu h6{margin:6px 14px 2px;font-size:.8em;font-weight:500;color:var(--f2);opacity:.7}
-.menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:var(--f1);padding:7px 14px;font:inherit;cursor:pointer;text-align:left}
-.menu button:hover{background:var(--hov)}.menu hr{border:0;border-top:1px solid color-mix(in srgb,var(--f2) 25%,transparent);margin:5px 0}
-.body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
-.brow{flex:1;display:flex;min-height:0;gap:10px}
-.thumbs{flex:none;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:2px 6px 2px 2px}
-.thumbs.bottom{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln)}
-.thumbs>div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.8em;color:var(--f2);cursor:pointer;flex:none}
-.thumbs .cur .pg{box-shadow:0 0 0 2px var(--ac)}
-.pages{flex:1;overflow:auto;scrollbar-gutter:stable;/* room kept for a scroll bar, as in the app: the page does not move when one appears */display:flex;gap:10px;align-items:flex-start;justify-content:center;min-width:0;background:var(--cv);border-radius:var(--rad);padding:8px}
-.pages.cont{flex-direction:column;align-items:center}
-.pg{background:#fff;color:#222;aspect-ratio:178/254;position:relative;overflow:hidden;flex:none;transition:transform .2s;box-shadow:var(--sh)}
-.pg .ln{position:absolute;left:12%;right:12%;height:3.5%;background:#d9d9d9;border-radius:2px}
-.pg .tt{position:absolute;left:12%;right:20%;top:12%;height:7%;background:#333;border-radius:2px}
-.pg .no{position:absolute;bottom:3%;right:6%;font-size:10px;color:#999}
-.props{flex:none;overflow-y:auto;padding:0 4px 0 12px;background:var(--b1)}
-.props.right{border-left-width:var(--ln)}.props.left{border-right-width:var(--ln);padding:0 12px 0 4px}
-.props.bottom{border-top-width:var(--ln);padding:6px 4px 0}
-.props.bottom dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
-.props.float{position:absolute;z-index:11;top:10px;right:10px;max-height:calc(100% - 20px);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:calc(var(--rad) + 4px);padding:4px 12px 10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.props.cover{position:absolute;z-index:11;inset:0;padding:0 8px}
-.props header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--b1);z-index:1}
-.props h3{font-size:1em;margin:4px 0}.props h4{font-size:.75em;margin:12px 0 2px;color:var(--f2);opacity:.8;text-transform:uppercase}
-.props dl{margin:0}.props dt{color:var(--f2);opacity:.8;font-size:.9em;margin-top:6px}.props dd{margin:0}
-.props .x{background:none;border:0;color:var(--f2);cursor:pointer;font-size:1.1em;padding:4px}
-/* library */
-.lib{flex:1;overflow:auto;min-height:0}
-.lrow{display:grid;grid-template-columns:28px minmax(0,1fr) 90px 150px;gap:8px;align-items:center;padding:calc(var(--h) / 5) 6px;border-bottom-width:var(--ln);cursor:pointer;border-radius:var(--rad)}
-.lrow:hover{background:var(--hov)}.lrow.sel{background:color-mix(in srgb,var(--ac) 22%,transparent)}
-.lrow .m{color:var(--f2);opacity:.8;font-size:.9em;white-space:nowrap}.lrow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lhead{font-size:.8em;color:var(--f2);opacity:.7;cursor:default}.lhead:hover{background:none}
-.narrow .lrow{grid-template-columns:28px minmax(0,1fr) 70px}.narrow .lrow .d{display:none}
-.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card),1fr));gap:14px;padding:4px}
-.card{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:calc(var(--rad) + 2px);cursor:pointer;font-size:.9em}
-.card:hover{background:var(--hov)}.card.sel{box-shadow:0 0 0 2px var(--ac)}
-.card .pg{width:100%!important}.card .fold{aspect-ratio:178/254;display:grid;place-items:center;background:color-mix(in srgb,var(--f2) 10%,transparent);border-radius:var(--rad)}.card .fold svg{width:40%;height:40%;color:var(--f2)}
-.card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* edit handles and drop targets */
-
-/* ---------- above the preview: Edit or Try, full screen ---------- */
-.stagebar{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 8px;width:100%}
-.stagebar .seg{margin:0;min-width:180px}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
-body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)}body.full .stage{padding:8px}body.full .frame:not(.phone):not(.tablet){height:calc(100vh - 70px)}
-/* ---------- blocks: the layout is a tree of rows and columns ---------- */
-.split{flex:none;position:relative;z-index:6;background:transparent;touch-action:none}
-.split.s-row{width:8px;margin:0 -4px;cursor:col-resize}.split.s-col{height:8px;margin:-4px 0;cursor:row-resize}
-.split::after{content:"";position:absolute;inset:3px;border-radius:2px;background:transparent;transition:background .1s}
-.split:hover::after,.split:focus-visible::after,.split.drag::after{background:var(--ac)}
-.split:focus-visible{outline:none}
-.box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
-.b-grow{flex:1 1 0;min-width:0;min-height:0}.b-fix{flex:none}
-.leaf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
-.leaf.pagesleaf{padding:8px 12px 10px;position:relative}
-/* toolbar groups: left (top), centre, right (bottom) */
-.bz{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bar.v .bz{flex-direction:column}
-.bz-center{margin-inline:auto}.bz-right{margin-left:auto}.bz-center+.bz-right{margin-left:0}
-.bar.v .bz-center{margin:auto 0}.bar.v .bz-right{margin:auto 0 0}.bar.v .bz-center+.bz-right{margin-top:0}
-/* blocks over the pages */
-.ov{position:absolute;z-index:11;background:var(--b1);box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.ov.ov-float{left:50%;bottom:16px;transform:translateX(-50%);padding:6px 10px;border-radius:calc(var(--rad) + 8px);flex-wrap:nowrap;max-width:calc(100% - 24px);overflow-x:auto}
-.ov.ov-float .bz{flex-wrap:nowrap;margin:0}.ov.ov-float{gap:14px}.narrow .ov.ov-float{left:8px;right:8px;transform:none;max-width:none;flex-wrap:wrap;justify-content:center}
-.ov.ov-card{top:10px;right:10px;max-height:calc(100% - 20px);overflow-y:auto;border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:calc(var(--rad) + 4px);padding:4px 12px 10px}
-.ov.ov-cover{inset:0;overflow-y:auto;padding:0 8px;box-shadow:none}
-.ov.ov-drawer{z-index:15;top:0;bottom:0;left:0;overflow:auto;max-width:85%}
-.ov-tog,.ov-tog:hover,.ov-tog:focus-visible{position:absolute;z-index:16;top:8px;left:8px}.leaf.pagesleaf.has-tog{padding-left:52px}.has-tog>.ov-drawer{padding-top:48px}
-.ovpick{display:flex;gap:8px;align-items:center}.ovpick:empty{display:none}
-.ovpick .ovb{background:#EE7B30;color:#111;border-color:#111;font-weight:600}.ovpick .ovb[aria-pressed=true]{background:#fff}
-.ovpick span{font-size:12px;color:var(--ink)}
-.leaf.nav,.leaf.crumbs{flex-direction:row}
-/* a block fills the place its box gives it; what does not fit scrolls inside it */
-.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
-.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
-.bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
-.bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
-.bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
-.bar.v .pin{margin-left:0;margin-top:-1px;width:var(--h)}
-.edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
-.side.l-strip{width:auto!important;max-height:200px;border-bottom-width:var(--ln)}
-.side.l-col{border-right-width:var(--ln)}
-.thumbs.l-col{flex-direction:column}.thumbs.l-strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
-.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
-.props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
-.edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
-.leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
-.hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
-.app:not(.edit) .hd{display:none}
-.edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
-@media (hover:none){.edit .hd{opacity:1}}
-.zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.12)}
-/* one dock compass per block: arrows at its centre; the shade shows where the block lands */
-.cmp{position:absolute;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:2px;transform:translate(-50%,-50%);z-index:2}
-.cmp.flat{grid-template-columns:repeat(5,30px);grid-template-rows:30px}
-.zn{width:30px;height:30px;padding:0;cursor:pointer;display:grid;place-items:center;font:700 15px/1 system-ui,sans-serif;color:#111;background:#EE7B30;border:1px solid #111;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-.zn.into{font-size:12px}
-.zn:hover,.zn:focus-visible,.zn.over{background:#fff;outline:2px solid #EE7B30;outline-offset:1px}
-.cmp:not(.flat) .zn[data-e=top]{grid-area:1/2}.cmp:not(.flat) .zn[data-e=left]{grid-area:2/1}.cmp:not(.flat) .zn[data-e=into]{grid-area:2/2}.cmp:not(.flat) .zn[data-e=right]{grid-area:2/3}.cmp:not(.flat) .zn[data-e=bottom]{grid-area:3/2}
-.shade{position:absolute;z-index:1;background:color-mix(in srgb,#EE7B30 35%,transparent);border:2px solid #EE7B30;border-radius:6px;pointer-events:none;display:none;place-items:center;color:#fff;font:600 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
-.shade.on{display:grid}
-.tgt{position:absolute;border:1px dashed rgba(255,255,255,.25);border-radius:4px}
-.tgt .cmp{left:50%;top:50%;opacity:0;pointer-events:none;transition:opacity .1s}
-.tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
-.tgt:hover,.tgt.show{border-color:#EE7B30}
-/* moving a button: a mark between every two buttons of every toolbar */
-.slot{position:absolute;z-index:3;padding:0;border:0;background:transparent;cursor:pointer}
-.slot::after{content:"";position:absolute;inset:2px 3px;border-radius:3px;background:#EE7B30;opacity:.55}
-.slot:hover::after,.slot:focus-visible::after,.slot.over::after{opacity:1;box-shadow:0 0 0 2px #fff}
-.zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
-</style>
-<main class="stage">
-  <div>
-    <div class="stagebar"><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button><span id="ovpick" class="ovpick"></span></div>
-    <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div></div>
-    <p class="samp">Sample library and document, for layout only.</p>
-  </div>
-</main>
-</div>
-
-<script>
-{
+// the build this lab came with (#186): the version the app's top bar shows
+const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
 const ICON={
  thumbs:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="16" rx="1"/><path d="M13 4h8M13 9h8M13 14h8M13 19h8"/></svg>',
  prev:'<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>', next:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
@@ -276,95 +28,30 @@ const ICON={
  cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
 const ITEMS={thumbs:'Thumbnails toggle',prev:'Previous page',next:'Next page',page:'Page number',count:'Page count (/ 288)',
  zminus:'Zoom out',zoom:'Zoom %',zplus:'Zoom in',rotate:'Rotate',fitbtn:'Fit button',layoutbtn:'Layout button',view:'View menu',props:'Properties toggle',export:'Export'};
-const GROUPS={fit:'Fit',layout:'Layout',rotate:'Rotate',thumbs:'Thumbnails',props:'Properties'};
-const WHERE={view:'View menu',zoom:'Zoom %',count:'Page count',button:'Own button',hidden:'Hidden'};
 const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
 const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
-// each part: where it may go, and its size setting
-const PRESET={
- app:{b1:'#212529',b2:'#0f0f0f',f1:'#f8f7f6',f2:'#e8e3d9',ac:'#ee7b30',cv:'#212529',nav:'#212529',hov:12,ring:2,rad:4,h:32,fs:14,style:'outline',font:'system',lines:1,shadow:0},
- light:{b1:'#ffffff',b2:'#f1efea',f1:'#1d1f22',f2:'#4a4e55',ac:'#d9621a',cv:'#eceae5',nav:'#ffffff',hov:8,ring:2,rad:6,h:34,fs:14,style:'outline',font:'inter',lines:1,shadow:1},
- eink:{b1:'#ecebe6',b2:'#d6d4cc',f1:'#111111',f2:'#333333',ac:'#111111',cv:'#d9d7d0',nav:'#ecebe6',hov:10,ring:3,rad:2,h:36,fs:15,style:'filled',font:'system',lines:1,shadow:0},
- paper:{b1:'#faf8f3',b2:'#efe9dc',f1:'#2a2723',f2:'#6b645a',ac:'#2f6f8f',cv:'#e9e4d8',nav:'#f1ece1',hov:8,ring:2,rad:10,h:36,fs:15,style:'ghost',font:'serif',lines:0,shadow:1}};
-const FONTS={system:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',inter:'Inter,system-ui,sans-serif',serif:'"Source Serif 4",Georgia,serif',mono:'ui-monospace,Menlo,monospace'};
 
-const NAMES={nav:'Top menu',side:'Folder tree',crumbs:'Path',pages:'Pages',thumbs:'Thumbnails',props:'Properties'};
-const PARTS=Object.keys(NAMES);
-const SIZES={side:[160,360],thumbs:[60,180],props:[180,400]};
-const ALLBTN=['thumbs','prev','next','page','count','zminus','zoom','zplus','rotate','fitbtn','layoutbtn','view','props','export'];
-const DEFTREE={d:'col',c:[{p:'nav'},{d:'row',c:[{p:'side'},{d:'col',c:[{p:'crumbs'},{bar:[...ALLBTN]},{d:'row',c:[{p:'thumbs'},{p:'pages'},{p:'props'}]}]}]}]};
-const DEF={screen:'viewer',vp:'desktop',edit:true,tree:DEFTREE,size:{side:220,thumbs:92,props:240},
- groups:{fit:'zoom',layout:'count',rotate:'button',thumbs:'button',props:'button'},
- lib:{view:'list',bar:'top',card:130,sel:'bar'},align:{props:'right',export:'right'},theme:{...PRESET.app}};
+// the lab's own view of the mock, around the layout
+const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
 const UI={fit:'page',layout:'two',rot:0,thumbs:true,props:true,page:1,side:false,sel:[]};
-// over the pages instead of in the layout: which block may go how
-const OVER={side:{drawer:'Drawer over the pages'},props:{card:'Card over the pages',cover:'Cover the pages'},bar:{float:'Float over the pages'}};
-const ALIGN={left:'Left',center:'Centre',right:'Right'};
 const KEY='rmf-ui-lab-3';
-const clone=o=>JSON.parse(JSON.stringify(o));
-const $=id=>document.getElementById(id);
-// text into HTML strings
-const esc=t=>String(t).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
-// the build this lab came with (#186): the same version the app's top bar shows, also shown
-// in the mock's top menu; "dev" when the page is served without a build
-const BUILD=(t=>t.startsWith('%')?'dev':t)($('labbuild').textContent);
-const app=$('app');
-const narrow=()=>S.vp==='phone';
-
-/* ---------- checking what comes from outside (storage, preset files) ----------
-   Values reach HTML and CSS on the app's origin: nothing unchecked may pass. */
-const THEME_NUM={hov:[0,40],ring:[1,5],rad:[0,18],h:[24,48],fs:[12,18]};
-const THEME_SET={style:['outline','filled','ghost'],font:Object.keys(FONTS),lines:[0,1],shadow:[0,1]};
-const HEX=/^#[0-9a-fA-F]{6}$/;
-const intIn=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
-
-const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
-function cleanTree(t){
-  const seenP=new Set(),seenB=new Set();
-  const walk=(n,depth)=>{
-    n=obj(n);
-    if(typeof n.p==='string'){if(!Object.hasOwn(NAMES,n.p)||seenP.has(n.p))return null;seenP.add(n.p);const o={p:n.p};if(OVER[n.p]&&typeof n.o==='string'&&Object.hasOwn(OVER[n.p],n.o))o.o=n.o;return o}
-    if(Array.isArray(n.bar)){const ids=n.bar.filter(i=>{if(typeof i!=='string'||!ALLBTN.includes(i)||seenB.has(i))return false;seenB.add(i);return true});if(!ids.length)return null;const o={bar:ids};if(n.o==='float')o.o='float';return o}
-    if((n.d==='row'||n.d==='col')&&Array.isArray(n.c)&&depth<8){const c=n.c.slice(0,16).map(k=>walk(k,depth+1)).filter(Boolean);if(!c.length)return null;const o={d:n.d,c};if(Array.isArray(n.sz)&&n.sz.length===c.length&&c.length===n.c.length&&n.sz.every(v=>Number.isInteger(v)&&v>=0&&v<=100000))o.sz=[...n.sz];return o}
-    return null;
-  };
-  let r=walk(t,0);
-  if(!r||!seenP.has('pages'))return clone(DEFTREE);
-  if(!r.d)r={d:'col',c:[r]};
-  return tidy(r);
-}
+// a lab state from outside (storage): its view settings, then the layout, checked
 function clean(src){
-  const o=clone(DEF);if(!src||typeof src!=='object')return o;
+  const o={...clone(DEF),...cleanLayout(src)};if(!src||typeof src!=='object')return o;
   if(['viewer','library'].includes(src.screen))o.screen=src.screen;
   if(['desktop','tablet','phone'].includes(src.vp))o.vp=src.vp;
   if(typeof src.edit==='boolean')o.edit=src.edit;
-  if(src.tree)o.tree=cleanTree(src.tree);
-  for(const [r,v] of Object.entries(obj(src.size)))if(Object.hasOwn(SIZES,r)&&intIn(v,...SIZES[r]))o.size[r]=v;
-  for(const [g,v] of Object.entries(obj(src.groups)))if(Object.hasOwn(GROUPS,g)&&Object.hasOwn(WHERE,v))o.groups[g]=v;
-  const l=obj(src.lib);
-  if(['list','grid'].includes(l.view))o.lib.view=l.view;
-  if(['top','bottom','float'].includes(l.bar))o.lib.bar=l.bar;
-  if(['bar','none'].includes(l.sel))o.lib.sel=l.sel;
-  if(intIn(l.card,90,220))o.lib.card=l.card;
-  if(src.align){o.align={};for(const [i,v] of Object.entries(obj(src.align)))if(ALLBTN.includes(i)&&(v==='center'||v==='right'))o.align[i]=v}
-  for(const [k,v] of Object.entries(obj(src.theme))){
-    if(['b1','b2','f1','f2','ac','cv','nav'].includes(k)){if(typeof v==='string'&&HEX.test(v))o.theme[k]=v.toLowerCase()}
-    else if(THEME_NUM[k]){if(intIn(v,...THEME_NUM[k]))o.theme[k]=v}
-    else if(THEME_SET[k]){if(THEME_SET[k].includes(v))o.theme[k]=v}
-  }
   return o;
 }
+const $=id=>document.getElementById(id);
+// text into HTML strings
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
+const app=$('app');
+const narrow=()=>S.vp==='phone';
 
 /* ---------- the tree: find, take out, put in ---------- */
 const has=(n,p)=>n.p===p||(n.c||[]).some(k=>has(k,p));
 function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root.c[i];if(k===node)return [root,i];const f=parentOf(k,node);if(f)return f}return null}
-// no empty boxes, no box of one, no row inside a row (or column in a column)
-function tidy(n){
-  if(!n.c)return n;
-  let c=[],same=true;
-  for(let k of n.c){k=tidy(k);if(k.c&&!k.c.length){same=false;continue}if(k.bar&&!k.bar.length){same=false;continue}if(k.c&&k.c.length===1)k=k.c[0];if(k.d&&k.d===n.d){c.push(...k.c);same=false}else c.push(k)}
-  n.c=c;if(!same||(n.sz&&n.sz.length!==c.length))delete n.sz;return n;
-}
 function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
 function putAt(target,edge,node){
   const f=parentOf(S.tree,target);if(!f)return;
@@ -372,12 +59,8 @@ function putAt(target,edge,node){
   if(P.d===dir)P.c.splice(before?i:i+1,0,node);else P.c[i]={d:dir,c:before?[node,target]:[target,node]};
   delete P.sz;
 }
-const GORD={left:0,center:1,right:2};
-// a toolbar's list follows its drawn order: left group, centre, right
-function sortBars(n){if(n.bar)n.bar.sort((a,b)=>GORD[alignOf(a)]-GORD[alignOf(b)]);(n.c||[]).forEach(sortBars)}
-function finish(){S.tree=tidy(S.tree);if(!S.tree.d)S.tree={d:'col',c:[S.tree]};sortBars(S.tree)}
+function finish(){S.tree=tidy(S.tree);if(!S.tree.d)S.tree={d:'col',c:[S.tree]};sortBars(S.tree,S.align)}
 function allBars(n,out=[]){if(n.bar)out.push(n);(n.c||[]).forEach(k=>allBars(k,out));return out}
-function findPart(n,p){if(n.p===p)return n;for(const k of n.c||[]){const f=findPart(k,p);if(f)return f}return null}
 function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 
 /* ---------- state ---------- */
@@ -849,32 +532,30 @@ ctl.addEventListener('click',e=>{
 });
 
 /* ---------- presets as files ---------- */
-const PRESET_FORMAT='rmfakecloud-ui-lab/2';
-const presetOf=()=>({format:PRESET_FORMAT,tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme});
 const pmsg=t=>{$('pmsg').textContent=t};
 $('savep').addEventListener('click',()=>{
   const name=$('pname').value.trim().replace(/[^A-Za-z0-9 ._-]/g,'')||'preset';
-  const url=URL.createObjectURL(new Blob([JSON.stringify(presetOf(),null,2)],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify(presetOf(S),null,2)],{type:'application/json'}));
   const a=Object.assign(document.createElement('a'),{href:url,download:name+'.json'});
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
   pmsg('Saved as '+name+'.json');
 });
 $('loadp').addEventListener('click',()=>$('presetfile').click());
+// the app in this browser uses this layout (#165 step 3); the account menu switches back
+$('useapp').addEventListener('click',()=>{
+  pmsg(useInApp(S)?'The app in this browser now uses this layout: open or reload it. Account menu → Layout switches back to the default.':'Could not save in this browser (storage refused).');
+});
 $('presetfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let p;try{p=JSON.parse(await f.text())}catch(err){return pmsg('Not a preset: the file is not JSON.')}
-  const v1=p&&p.format==='rmfakecloud-ui-lab/1';
-  if(!p||!(p.format===PRESET_FORMAT||v1)||!p.theme)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
-  // only known keys with allowed values are taken (clean); anything else keeps its default
-  change(()=>{const vp=S.vp,sc=S.screen,ed=S.edit;S=clean(v1?{size:p.size,groups:p.groups,lib:p.lib,theme:p.theme,align:p.zone&&typeof p.zone==='object'?p.zone:undefined}:p);S.vp=vp;S.screen=sc;S.edit=ed});
-  pmsg('Loaded '+f.name+(v1?' (an older preset: its theme and menus; the layout is the default)':''));
+  // only known keys with allowed values are taken (schema.js); anything else keeps its default
+  const r=fromPreset(p);
+  if(!r)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
+  change(()=>{S={...S,...r.layout}});
+  pmsg('Loaded '+f.name+(r.v1?' (an older preset: its theme and menus; the layout is the default)':''));
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
 $('labbuild').textContent=BUILD;
 ro.observe($('frame'));
-sortBars(S.tree);render();
-}
-</script>
-</body>
-</html>
+sortBars(S.tree,S.align);render();
