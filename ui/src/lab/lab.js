@@ -3,6 +3,7 @@
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
+import {ITEMS,FIXED} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -26,8 +27,6 @@ const ICON={
  docs:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>', plug:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
  link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>', screen:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>',
  cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
-const ITEMS={thumbs:'Thumbnails toggle',prev:'Previous page',next:'Next page',page:'Page number',count:'Page count (/ 288)',
- zminus:'Zoom out',zoom:'Zoom %',zplus:'Zoom in',rotate:'Rotate',fitbtn:'Fit button',layoutbtn:'Layout button',view:'View menu',props:'Properties toggle',export:'Export'};
 const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
 const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
 
@@ -187,7 +186,8 @@ function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partW
 const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 // blocks whose size can be dragged: parts other than the top menu and the path, and
 // rows or columns holding such a part (toolbars keep their own size)
-function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!['nav','crumbs'].includes(k.p))}
+// a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
+function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!FIXED.has(k.p))}
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}

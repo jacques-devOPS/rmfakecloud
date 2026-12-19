@@ -837,6 +837,15 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
    - On a phone, the phone rules of the lab apply to them as to any block (strips and
      drawers).
    - Admin shows only to admin accounts, wherever it is placed, as today.
+   - As built (pull request of step 2): the lab's icons stay in `lab.js`, since they draw
+     the mock and most are not blocks; each button's icon is still chosen there. The
+     default place of each block stays the default tree in `schema.js`, checked against
+     the list by a test, since a place is a position in a tree. The resize report: not
+     reproduced with the maintainer's preset (all three lines move); a browser test now
+     drags every line of the default layout and of that preset. The default look: the
+     app's pages with the default layout, compared by screenshots on the build before
+     #190 and on this one: the same, but for a user's creation time and Connect's code,
+     which change each time.
 4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
    person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
    blocks, and a way to switch between them. The app draws those pages from the layout.
