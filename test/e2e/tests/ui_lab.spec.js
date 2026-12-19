@@ -155,12 +155,12 @@ test("any block docks on any edge of another: Properties under the folder tree",
   // a toolbar button goes into a block made in the lab
   await page.locator("#nbname").fill("Tools");
   await page.locator("#newblock").click();
-  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .bar[data-name="Tools"] .bz-left'));
-  await expect(page.locator("#out")).toContainText("Tools(Export)");
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .nbox[data-name="Tools"]'));
+  await expect(page.locator("#out")).toContainText("Tools{ Toolbar(Export) }");
 
   // undo brings the button back; the layout is kept after a reload
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("#out")).toContainText("Tools()");
+  await expect(page.locator("#out")).toContainText("Tools{  }");
   await page.reload();
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 });
@@ -169,13 +169,13 @@ test("a block made in the lab stays when emptied, and goes with its ×; a pick e
   await page.goto("/ui-lab.html");
   await page.locator("#nbname").fill("Tools");
   await page.locator("#nbname").press("Enter");
-  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .bar[data-name="Tools"] .bz-left'));
-  await expect(page.locator("#out")).toContainText("Tools(Export)");
+  await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .nbox[data-name="Tools"]'));
+  await expect(page.locator("#out")).toContainText("Tools{ Toolbar(Export) }");
   // its only button back after Properties: the block stays, empty, with its ×
   await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .it[data-id="props"]', "end"));
-  await expect(page.locator("#out")).toContainText("Tools()");
+  await expect(page.locator("#out")).toContainText("Tools{  }");
   await page.getByRole("button", { name: "Remove Tools" }).click();
-  await expect(page.locator("#out")).not.toContainText("Tools(");
+  await expect(page.locator("#out")).not.toContainText("Tools{");
   // a toolbar without a name still goes when emptied
   await expect(page.locator("#out")).not.toContainText("Toolbar()");
 
@@ -185,6 +185,86 @@ test("a block made in the lab stays when emptied, and goes with its ×; a pick e
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator("#zones")).not.toHaveClass(/(^|\s)on(\s|$)/);
   await expect(page.locator('#app [data-part="props"]')).toHaveCount(1);
+});
+
+// LAB step 3, third version: inside a block, Thumbnails over the pages, dropdowns
+test("the centre button puts a block inside: a block made in the lab, a toolbar's items into a toolbar", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#nbname").fill("Side");
+  await page.locator("#newblock").click();
+  await page.locator('#app [data-part="side"] .hd').click();
+  await (await arrow(page, "Inside Side")).click();
+  await expect(page.locator("#out")).toContainText("Side{ Folder tree }");
+  await expect(page.locator('#app .nbox[data-name="Side"] [data-part="side"]')).toHaveCount(1);
+  // the block made in the lab moves with what it holds
+  await page.locator('#app .nbox[data-name="Side"] > .hd').click();
+  await (await arrow(page, "Right of Pages")).click();
+  await expect(page.locator("#out")).toContainText("Side{ Folder tree }");
+  // a parts block (not one made in the lab) has no centre button
+  await page.locator('#app [data-part="props"] .hd').click();
+  await expect(page.locator('#zones .zn[title="Inside Pages"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // the viewer's toolbar inside the top menu: its buttons join it, the toolbar goes
+  await page.locator("#app .bar:not(.topmenu) .hd").first().click();
+  await (await arrow(page, "Inside Top menu")).click();
+  await expect(page.locator("#app .bar")).toHaveCount(1);
+  await expect(page.locator('#app .bar.topmenu .it[data-id="export"]')).toHaveCount(1);
+});
+
+test("Thumbnails float over the pages, as a card or covering them", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator('#app [data-part="thumbs"] .hd').click();
+  await expect(page.locator("#zones .zn.ovz")).toHaveText(["Float over the pages", "Card over the pages", "Cover the pages"]);
+  await (await arrow(page, "Float over the pages")).click();
+  const t = page.locator("#app .leaf.thumbs.ov-float"), p = await page.locator('#app [data-part="pages"]').boundingBox();
+  await expect(t).toHaveCount(1);
+  const b = await t.boundingBox();
+  expect(b.width).toBeGreaterThan(p.width / 2); // a strip along the bottom of the pages
+  expect(b.y + b.height).toBeGreaterThan(p.y + p.height - 40);
+  await page.locator("#pt-thumbs").selectOption("card");
+  await expect(page.locator("#app .leaf.thumbs.ov-card")).toHaveCount(1);
+  await page.locator("#pt-thumbs").selectOption("cover");
+  const c = await page.locator("#app .leaf.thumbs.ov-cover").boundingBox();
+  expect(c.width).toBeGreaterThan(p.width - 20);
+  await expect(page.locator("#out")).toContainText("Thumbnails (cover the pages)");
+});
+
+test("dropdowns: a new menu and the account menu take items; the app draws them", async ({ page }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  await page.locator("#nbname").fill("Go");
+  await page.locator("#newmenu").click();
+  const go = page.locator('#app .bar.topmenu .it[data-id="dd1"]');
+  await expect(go).toContainText("Go ▾");
+  // dropped on its name: in its list; the list opens while an item is over it
+  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, '#app .it[data-id="dd1"]'));
+  await dragItem(page, page.locator('#app .it[data-id="integrations"]'), at(page, '#app .it[data-id="dd1"]'));
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations]");
+  // Admin into the account menu
+  await dragItem(page, page.locator('#app .it[data-id="admin"]'), at(page, '#app .it[data-id="account"]'));
+  await expect(page.locator("#out")).toContainText("Account menu ▾[Admin]");
+  await page.reload(); // kept
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations]");
+  // a click opens the list; the items in it are dragged like any other
+  await page.locator('#app [data-dd="dd1"]').click();
+  await expect(page.locator('#app .ddl[data-menu="dd1"] .it')).toHaveCount(2);
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+
+  await page.goto("/documents");
+  await page.locator("#menu-dd1").click();
+  await expect(page.locator('[aria-labelledby="menu-dd1"] .dropdown-item')).toHaveText(["Connect", "Integrations"]);
+  await page.locator("#userMenu").click();
+  await expect(page.locator('[aria-labelledby="userMenu"] .dropdown-item').first()).toHaveText("Admin");
+  await expect(page.locator("#topbar-menu > .navbar-nav > .nav-item .nav-link", { hasText: "Admin" })).toHaveCount(0);
+
+  // the dropdown removed: its items back in the top menu
+  await page.goto("/ui-lab.html");
+  await page.getByRole("button", { name: "Remove Go" }).click();
+  await expect(page.locator('#app .bar.topmenu .it[data-id="connect"]')).toHaveCount(1);
+  await expect(page.locator("#out")).not.toContainText("Go ▾");
 });
 
 test("the drop places work from the keyboard", async ({ page }) => {
@@ -386,7 +466,8 @@ test("a toolbar floats over the pages, stays after a reload, and docks again on 
   await page.goto("/ui-lab.html");
   const bar = page.locator("#app .bar").first();
   await bar.locator(".hd").click();
-  await page.locator("#ovpick .ovb", { hasText: "Float over the pages" }).click();
+  // the choice is on the compass of Pages, under its arrows
+  await (await arrow(page, "Float over the pages")).click();
   const float = page.locator('#app [data-part="pages"] .bar.ov-float');
   await expect(float).toHaveCount(1);
   const [f, p] = [await float.boundingBox(), await page.locator('#app [data-part="pages"]').boundingBox()];
@@ -469,9 +550,9 @@ test("the drawer closes with the path hidden; choices do not cover the arrows; a
 
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
   await page.locator("#app .bar:not(.topmenu) .hd").first().click();
-  await expect(page.locator("#ovpick .ovb")).toHaveText("Float over the pages");
+  await expect(page.locator("#zones .zn.ovz")).toHaveText(["Float over the pages"]); // the toolbar's only choice
   await (await arrow(page, "Below Top menu")).click();
-  await expect(page.locator("#ovpick .ovb")).toHaveCount(0);
+  await expect(page.locator("#zones .zn")).toHaveCount(0);
 
   // the empty centre group shows while dragging, so a button goes into it
   await dragItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#app .bar:not(.topmenu) .bz-center"));
@@ -498,12 +579,11 @@ test("a block over the pages takes no room in the layout", async ({ page }) => {
 test("the over-the-pages choices are named in the help and grouped in the parts list; the mock shows the lab's build", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await expect(page.locator(".ctl")).toContainText("Over the pages");
-  for (const [part, values] of [["props", ["card", "cover"]], ["side", ["drawer"]]]) {
+  for (const [part, values] of [["props", ["card", "cover"]], ["side", ["drawer"]], ["thumbs", ["float", "card", "cover"]]]) {
     const group = page.locator(`#pt-${part} optgroup[label="Over the pages"] option`);
     await expect(group).toHaveCount(values.length);
     for (const [i, v] of values.entries()) await expect(group.nth(i)).toHaveAttribute("value", v);
   }
-  await expect(page.locator("#pt-thumbs optgroup")).toHaveCount(0);
   // the build is filled in (the real one on the server, "dev" without a build), the same in the mock
   const build = await page.locator("#labbuild").textContent();
   expect(build).not.toContain("%");

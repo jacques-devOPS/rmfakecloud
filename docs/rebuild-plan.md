@@ -875,9 +875,15 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      block later (Delete and Enter do the same by keyboard); a menu item dropped there
      goes back, since it is never hidden. Inspired by the smooth dragging of Open WebUI's
      sidebar, not its look.
-   - Third version, PROPOSED (2026-12-19, after the maintainer's test of the second:
-     blocks could only go beside another block, never inside; float and card hard to
-     find; Thumbnails had no over-the-pages choice). Not built until approved:
+   - Third version, approved and built 2026-12-19 (after the maintainer's test of the
+     second: blocks could only go beside another block, never inside; float and card
+     hard to find; Thumbnails had no over-the-pages choice). As built: a block made with
+     "+ New block" is a named row or column (`{d, c, name}`), kept when empty or of one
+     block; a named toolbar of the second version loads as one holding it. Dropdowns
+     made in the lab are "dd1" to "dd20" in toolbars, their names and items, and the
+     account menu's items, in `layout.menus`; the name and version cannot go in a
+     dropdown. An item dragged over a toolbar the preview made inside a new block lands
+     in that block.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at

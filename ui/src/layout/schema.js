@@ -5,7 +5,10 @@
 // A layout: { tree, size, groups, lib, align, theme }.
 // - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are parts
 //   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
-//   ({bar:[button or menu item ids], o?:'float', name?: a block made in the lab}). The top menu is a toolbar of menu items
+//   ({bar:[button or menu item ids, or dropdown ids], o?:'float'}). A block made in the lab
+//   is a row or column with its own name ({d, c, name}): it holds blocks and stays when
+//   empty. Dropdowns (menus): the account menu and ones made in the lab ("dd1".."dd20"),
+//   with their items in layout.menus ({account:{items}, dd1:{name, items}}). The top menu is a toolbar of menu items
 //   (LAB step 3); a layout saved before it has a part {p:'nav'}, read as that toolbar.
 // - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
@@ -35,8 +38,14 @@ export const DEF_LAYOUT = {
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
   lib: { view: "list", bar: "top", card: 130, sel: "bar" },
   align: { props: "right", export: "right", account: "right" },
+  menus: {},
   theme: { ...PRESET.app },
 };
+
+// a dropdown made in the lab: dd1 to dd20
+export const isDropdown = (id) => typeof id === "string" && /^dd([1-9]|1[0-9]|20)$/.test(id);
+// a name given in the lab: text only, short
+const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "");
 
 // the file format of presets; /1 presets (lab step 1) carry no tree; /2 presets (before
 // LAB step 3) have the top menu as one part
@@ -75,9 +84,10 @@ export function tidy(n) {
   let same = true;
   for (let k of n.c) {
     k = tidy(k);
-    if ((k.c && !k.c.length) || (k.bar && !k.bar.length && !k.name)) { same = false; continue; } // a named block stays, empty
-    if (k.c && k.c.length === 1) k = k.c[0];
-    if (k.d && k.d === n.d) { c.push(...k.c); same = false; } else c.push(k);
+    // a block made in the lab (named) stays as it is: empty, of one block, beside its parent
+    if ((k.c && !k.c.length && !k.name) || (k.bar && !k.bar.length)) { same = false; continue; }
+    if (k.c && k.c.length === 1 && !k.name) k = k.c[0];
+    if (k.d && k.d === n.d && !k.name) { c.push(...k.c); same = false; } else c.push(k);
   }
   n.c = c;
   if (!same || (n.sz && n.sz.length !== c.length)) delete n.sz;
@@ -91,12 +101,13 @@ export function sortBars(n, align) {
   (n.c || []).forEach((k) => sortBars(k, align));
 }
 
-export const cleanTree = (t) => cleanTreeAdding(t).tree;
+export const cleanTree = (t) => cleanTreeAdding(t, {}).tree;
 
 // the tree, and the menu items it had to add (none placed, or a tree that fell back to the
 // default): cleanLayout puts an added account menu on the right, as the top menu had it
-function cleanTreeAdding(t) {
+function cleanTreeAdding(t, menus) {
   const seenP = new Set(), seenB = new Set(), fromNav = new Set();
+  const src = obj(menus), dds = new Set(Object.keys(src).filter(isDropdown));
   const walk = (n, depth) => {
     n = obj(n);
     if (n.p === "nav") { // before LAB step 3: the top menu as one part
@@ -113,32 +124,51 @@ function cleanTreeAdding(t) {
     }
     if (Array.isArray(n.bar)) {
       const ids = n.bar.filter((i) => {
-        if (typeof i !== "string" || !ALLIDS.includes(i) || seenB.has(i)) return false;
+        if (typeof i !== "string" || !(ALLIDS.includes(i) || dds.has(i)) || seenB.has(i)) return false;
         seenB.add(i);
         return true;
       });
-      // a block made in the lab has its own name: text only, short; it stays even when empty
-      const name = typeof n.name === "string" ? n.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "";
-      if (!ids.length && !name) return null;
+      // a named toolbar (second version of LAB step 3): a named block holding it
+      const name = cleanName(n.name);
       const o = { bar: ids };
-      if (name) o.name = name;
       if (n.o === "float") o.o = "float";
+      if (name) return { d: "col", name, c: ids.length ? [o] : [] };
+      if (!ids.length) return null;
       return o;
     }
     if ((n.d === "row" || n.d === "col") && Array.isArray(n.c) && depth < 8) {
       const c = n.c.slice(0, 16).map((k) => walk(k, depth + 1)).filter(Boolean);
-      if (!c.length) return null;
+      const name = cleanName(n.name); // a block made in the lab: kept when empty
+      if (!c.length && !name) return null;
       const o = { d: n.d, c };
+      if (name) o.name = name;
       if (Array.isArray(n.sz) && n.sz.length === c.length && c.length === n.c.length && n.sz.every((v) => intIn(v, 0, 100000))) o.sz = [...n.sz];
       return o;
     }
     return null;
   };
   let r = walk(t, 0);
-  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU] };
+  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU], menus: {} };
   if (!r.d) r = { d: "col", c: [r] };
+  // the dropdowns in the tree, and what they hold: items not placed elsewhere
+  const out = {};
+  for (const id of ["account", ...dds]) {
+    if (!seenB.has(id)) continue;
+    const m = obj(src[id]), items = [];
+    for (const i of Array.isArray(m.items) ? m.items : []) {
+      if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;
+      seenB.add(i);
+      items.push(i);
+    }
+    const name = cleanName(m.name);
+    if (id === "account") { if (items.length) out.account = { items }; }
+    else out[id] = { name: name || "Menu", items };
+  }
+  // a dropdown id in a toolbar without its entry: no dropdown
+  const gone = (n) => { if (n.bar) n.bar = n.bar.filter((i) => !isDropdown(i) || out[i]); (n.c || []).forEach(gone); };
+  gone(r);
   const missing = MENU.filter((i) => !seenB.has(i));
-  return { tree: tidy(keepMenu(r, missing)), added: [...missing, ...fromNav] };
+  return { tree: tidy(keepMenu(r, missing)), added: [...missing, ...fromNav], menus: out };
 }
 
 // every menu item is somewhere: one missing goes back into the toolbar holding the name,
@@ -159,7 +189,7 @@ export function cleanLayout(src) {
   const o = clone(DEF_LAYOUT);
   if (!src || typeof src !== "object") return o;
   let added = [...MENU]; // no tree: the default one, every menu item added
-  if (src.tree) ({ tree: o.tree, added } = cleanTreeAdding(src.tree));
+  if (src.tree) ({ tree: o.tree, added, menus: o.menus } = cleanTreeAdding(src.tree, src.menus));
   for (const [r, v] of Object.entries(obj(src.size))) if (Object.hasOwn(SIZES, r) && intIn(v, ...SIZES[r])) o.size[r] = v;
   for (const [g, v] of Object.entries(obj(src.groups))) if (Object.hasOwn(GROUPS, g) && Object.hasOwn(WHERE, v)) o.groups[g] = v;
   const l = obj(src.lib);
@@ -169,7 +199,7 @@ export function cleanLayout(src) {
   if (intIn(l.card, 90, 220)) o.lib.card = l.card;
   if (src.align) {
     o.align = {};
-    for (const [i, v] of Object.entries(obj(src.align))) if (ALLIDS.includes(i) && (v === "center" || v === "right")) o.align[i] = v;
+    for (const [i, v] of Object.entries(obj(src.align))) if ((ALLIDS.includes(i) || Object.hasOwn(o.menus, i)) && (v === "center" || v === "right")) o.align[i] = v;
     if (added.includes("account") && !Object.hasOwn(o.align, "account")) o.align.account = "right";
   }
   for (const [k, v] of Object.entries(obj(src.theme))) {
@@ -187,14 +217,15 @@ export function cleanLayout(src) {
 export function menuGroups(layout) {
   const bars = allBars(layout.tree);
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
-  const ids = [...home.bar.filter((i) => MENU.includes(i)), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter((i) => MENU.includes(i)))];
+  const menu = (i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
+  const ids = [...home.bar.filter(menu), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter(menu))];
   const g = { left: [], center: [], right: [] };
   for (const i of ids) g[layout.align[i] || "left"].push(i);
   return g;
 }
 
 // a layout as a preset (the file the lab saves, and what the lab hands to the app)
-export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, theme: layout.theme });
+export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, menus: layout.menus, theme: layout.theme });
 
 // a preset read from outside: { layout, v1 } when it is one, null when it is not
 export function fromPreset(p) {

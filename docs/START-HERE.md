@@ -143,7 +143,8 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
 | Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
 | Menu item | A block of the top menu: name and version, Documents, Integrations, Connect, Screen Share, Admin, account menu. It goes in any toolbar, like a button, but can never be hidden, so every page and signing out stay reachable |
-| Put aside | The lab's tray, in its controls panel, for toolbar buttons taken out of the preview: they wait there and are dragged back into any toolbar or block later. Menu items cannot be put aside |
+| Hidden buttons | The lab's tray, in its controls panel, for toolbar buttons taken out of the preview: they wait there and are dragged back into any toolbar or block later. Menu items cannot be hidden |
+| Dropdown | A menu that opens a list: the account menu, or one made in the lab with "+ New menu". Menu items and buttons are dragged into it; a menu item in a dropdown still counts as shown |
 | Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
 | Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
 | Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |

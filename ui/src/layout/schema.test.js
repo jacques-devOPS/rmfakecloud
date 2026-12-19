@@ -103,11 +103,33 @@ test("cleanLayout: a broken tree falls back with the account menu right; a /2 pr
   assert.deepEqual(menuGroups(r.layout).right, ["account"]);
 });
 
-// a block made in the lab: its own name, text only and short; it stays when empty
-test("cleanTree: a named block stays empty; its name is cleaned; an empty toolbar without one goes", () => {
-  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
-  assert.deepEqual(t.c[1], { bar: [], name: "Tools<b>" }); // drawn as text by the lab
+// a block made in the lab: a row or column with its own name, text only and short; it
+// holds blocks and stays when empty; a named toolbar (second version) is read as one
+test("cleanTree: a named block holds blocks, stays empty; its name is cleaned", () => {
+  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
+  assert.deepEqual(t.c[1], { d: "col", c: [], name: "Tools<b>" }); // drawn as text by the lab
   assert.equal(t.c.length, 3);
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: [], name: 7 }, { p: "pages" }] }).c.length, 2);
+  // of one block, beside a parent of the same direction: kept as it is
+  const u = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", name: "Side", c: [{ p: "side" }] }, { p: "pages" }] });
+  assert.deepEqual(u.c[1], { d: "col", name: "Side", c: [{ p: "side" }] });
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: 7 }, { p: "pages" }] }).c.length, 2);
+  assert.deepEqual(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: ["export"], name: "Tools" }, { p: "pages" }] }).c[1], { d: "col", name: "Tools", c: [{ bar: ["export"] }] });
+});
+
+// dropdowns: the account menu and ones made in the lab hold items; a menu item in one is
+// placed, so it is not added again; nothing goes in twice
+test("cleanLayout: dropdowns and what they hold", () => {
+  const o = cleanLayout({
+    tree: { d: "col", c: [{ bar: ["brand", "documents", "dd1", "account", "zz", "dd9"] }, { p: "pages" }] },
+    menus: { dd1: { name: "Go", items: ["integrations", "connect", "documents", "brand", "account", "<x>"] }, account: { items: ["admin"] }, dd9: { name: "None" }, dd99: { items: ["screenshare"] } },
+  });
+  assert.deepEqual(o.tree.c[0].bar, ["brand", "documents", "dd1", "dd9", "screenshare", "account"]); // account: right group
+  assert.deepEqual(o.menus, { account: { items: ["admin"] }, dd1: { name: "Go", items: ["integrations", "connect"] }, dd9: { name: "None", items: [] } });
+  // a dropdown not in the tree: gone, its menu items back in the top menu
+  const p = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand"] }, { p: "pages" }] }, menus: { dd1: { items: ["connect"] } } });
+  assert.deepEqual(p.menus, {});
+  assert.ok(p.tree.c[0].bar.includes("connect"));
+  // menuGroups: dropdowns are entries of the top menu
+  assert.deepEqual(menuGroups(o), { left: ["brand", "documents", "dd1", "dd9", "screenshare"], center: [], right: ["account"] });
 });

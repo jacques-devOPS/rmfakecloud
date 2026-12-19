@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,isDropdown,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -60,18 +60,27 @@ function putAt(target,edge,node){
 }
 function finish(){S.tree=tidy(S.tree);if(!S.tree.d)S.tree={d:'col',c:[S.tree]};sortBars(S.tree,S.align)}
 function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
+// dropdowns: the account menu and ones made in the lab (dd1..dd20), their items in S.menus
+const isMenu=id=>id==='account'||isDropdown(id);
+const menuOf=id=>Object.keys(S.menus).find(m=>S.menus[m].items.includes(id));
+const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||id;
+// an item out of wherever it is: a toolbar or a dropdown
+function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const m=menuOf(id);if(m){S.menus[m].items=S.menus[m].items.filter(x=>x!==id);if(m==='account'&&!S.menus.account.items.length)delete S.menus.account}}
+// every block made in the lab (a named row or column), in drawing order
+function allNamed(n,out=[]){if(n.name&&n.c)out.push(n);(n.c||[]).forEach(k=>allNamed(k,out));return out}
+const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
 
 /* ---------- state ---------- */
 let S=clone(DEF),hist=[],picked=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML=''}};
+const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML=''}};
 const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
 
 /* ---------- buttons ---------- */
 function shown(id){
   const g=S.groups;
-  if(MENU.includes(id))return true; // menu items: on every screen, never hidden
+  if(MENU.includes(id)||isMenu(id))return true; // menu items and dropdowns: on every screen, never hidden
   if(S.screen==='library')return false; // the viewer's buttons: in the viewer only
   if(id==='thumbs')return g.thumbs==='button'&&!!findPart(S.tree,'thumbs');
   if(id==='props')return g.props==='button'&&!!findPart(S.tree,'props');
@@ -101,8 +110,9 @@ function item(id){
    case 'export':return b('menu:export','anchor','Export')+ICON.dl+'</button>';
    // the menu items (LAB step 3): text in a row, icon and short name when stacked
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
-   case 'account':return `<span class="mi me">Account ▾</span>`;
-   default:{const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
+   case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
+   default:{if(isDropdown(id)&&S.menus[id])return `<span class="mi dd" data-dd="${id}">${esc(S.menus[id].name)} ▾</span>${S.edit?`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:''}`;
+    const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
 const MENUICON={documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
@@ -110,25 +120,36 @@ const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
+const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
+// a dropdown's list, when open (a click, or an item dragged over it): its items, then the
+// account menu's own entries
+let openDD=null;
+function listHTML(id){
+  const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
+  if(openDD!==id&&!hover)return '';
+  const items=((S.menus[id]||{}).items||[]).map(itHTML).join('');
+  const own=id==='account'?'<span class="own">Profile</span><span class="own">Appearance lab</span><span class="own">Layout</span><span class="own">Log out</span>':'';
+  return `<span class="ddl" data-menu="${id}">${items||(own?'':'<span class="note">Drag items here</span>')}${items&&own?'<hr>':''}${own}</span>`;
+}
 function runsHTML(ids){
   let h='',i=0;
   while(i<ids.length){
     const set=JOIN.find(j=>j.includes(ids[i]));let run=[ids[i]];
     if(set)while(i+run.length<ids.length&&set.includes(ids[i+run.length]))run.push(ids[i+run.length]);
-    const inner=run.map(r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${ITEMS[r]}: drag, or arrow keys to move"`:''}>${item(r)}</span>`).join('');
+    const inner=run.map(r=>isMenu(r)?`<span class="ddw">${itHTML(r)}${listHTML(r)}</span>`:itHTML(r)).join('');
     h+=run.length>1?`<span class="grp">${inner}</span>`:inner;i+=run.length;
   }
   return h;
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
 // a toolbar's name: its own (a block made in the lab), or what it holds
-const barName=n=>n.name||(n.bar.includes('brand')?'Top menu':'Toolbar');
+const barName=n=>n.bar.includes('brand')?'Top menu':'Toolbar';
 function barHTML(n,vertical,cls){
   const ids=n.bar.filter(shown);if(!ids.length&&n.bar.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
-  const name=esc(barName(n)),rm=S.edit&&n.name&&!n.bar.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
+  const name=esc(barName(n)),rm='';
   return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${h}</div>`;
 }
 
@@ -174,7 +195,7 @@ function ovHTML(n){
   if(n.bar)return barHTML(n,false,'ov ov-float');
   if(o==='drawer'&&!UI.side)return '';
   if(!live(n.p))return '';
-  return leafHTML(n,'ov',false,false,'ov ov-'+o);
+  return leafHTML(n,n.p==='thumbs'&&o==='float'?'strip':'ov',false,false,'ov ov-'+o);
 }
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
 function leafHTML(n,dir,withPages,sized,ovCls){
@@ -184,7 +205,7 @@ function leafHTML(n,dir,withPages,sized,ovCls){
   // share the column's width (the widest block's size, set on the column)
   let style='';
   if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
-  if(ovCls&&p!=='props'||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`;
+  if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
   return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
 }
 const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
@@ -196,8 +217,13 @@ const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!FIXED.has(k.p))}
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
-function nodeHTML(n,dir,withPages,sized){
+function nodeHTML(n,dir,withPages,sized,framed){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
+  if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
+    const k=LEAF.push(n)-1,name=esc(n.name),rm=S.edit&&!n.c.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
+    const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
+    return `<div class="nbox nb-${dirOf(n)}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${inner}</div>`;
+  }
   if(n.p)return leafHTML(n,dir,withPages,sized);
   if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
@@ -293,6 +319,8 @@ app.addEventListener('click',e=>{
   if(zonesOn())return;
   const hd=e.target.closest('.hd');if(hd){pick({node:LEAF[+hd.dataset.hd]});return}
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
+  const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);delete S.menus[id]});return} // its items back into its toolbar
+  const dd=e.target.closest('[data-dd]');if(dd){openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;
@@ -316,18 +344,21 @@ const zonesOn=()=>zones.classList.contains('on');
 function pick(what){
   picked=what;render();
   const fr=$('frame').getBoundingClientRect(),moving=what.node;
-  const movingName=moving.p?NAMES[moving.p]:barName(moving);
+  const movingName=moving.p?NAMES[moving.p]:moving.name||barName(moving);
   let h='';
   // a compass per block, shown on the block under the pointer (or tapped, or focused)
   app.querySelectorAll('[data-leaf]').forEach(el=>{
-    const n=LEAF[+el.dataset.leaf];if(n===moving||ovOf(n))return;
+    const n=LEAF[+el.dataset.leaf];if(inside(moving,n)||ovOf(n))return; // not on itself or what is in it
     const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name,k=+el.dataset.leaf;
     const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
     const flat=hh<100||w<100;
-    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div></div>`;
+    // inside: a block made in the lab takes any block; a toolbar takes a toolbar's items
+    const into=n.name&&n.c||n.bar&&moving.bar?b('into','◎','Inside '+name):'';
+    // over the pages: the choices of the block being moved, each with its words
+    const ovs=n.p==='pages'&&S.screen==='viewer'?OVER[moving.bar?'bar':moving.p]:null;
+    const ovb=ovs?`<div class="ovs">${Object.entries(ovs).map(([o,l])=>`<button type="button" class="zn ovz" data-e="into" data-to="ov:${o}" data-box="${x},${y},${w},${hh}" title="${l}" aria-label="${l}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')}</div>`:'';
+    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${into}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div>${ovb}</div>`;
   });
-  const ovs=OVER[moving.bar?'bar':moving.p];
-  $('ovpick').innerHTML=ovs?Object.entries(ovs).map(([o,l])=>`<button type="button" class="sb ovb" data-ov="${o}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')+(ovOf(moving)?'<span>or an arrow docks it again</span>':''):'';
   zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow. Esc or a click outside the blocks cancels.</div>`;
   zones.classList.add('on');
   const first=zones.querySelector('.zn');if(first)first.focus({preventScroll:true});
@@ -344,18 +375,20 @@ function shadeFor(btn){
 zones.addEventListener('pointerover',e=>shadeFor(e.target.closest('.zn')));
 zones.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('.zn'))shadeFor(null)});
 zones.addEventListener('focusin',e=>shadeFor(e.target.closest('.zn')));
-function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML='';render()}
+function endPick(){picked=null;zones.classList.remove('on');zones.innerHTML='';render()}
 function dropOn(to){
   const [k,edge]=to.split(':'),target=LEAF[+k],what=picked;
-  if(k==='ov'&&what&&what.node){picked=null;change(()=>{what.node.o=edge;if(edge==='drawer')UI.side=true;if(what.node.p==='props')UI.props=true});return}
+  if(k==='ov'&&what&&what.node){picked=null;zones.classList.remove('on');zones.innerHTML='';change(()=>{what.node.o=edge;if(edge==='drawer')UI.side=true;if(what.node.p==='props')UI.props=true;if(what.node.p==='thumbs')UI.thumbs=true});return}
   if(!target||!what)return endPick();
   picked=null;
   change(()=>{
     const node=what.node;
+    if(edge==='into'&&target.bar&&node.bar){takeOut(node);target.bar.push(...node.bar);return} // its items join the toolbar
     takeOut(node);delete node.o;
+    if(edge==='into'&&target.c){target.c.push(node);return} // at the end of a block made in the lab
     putAt(target,edge,node);
   });
-  picked=null;zones.classList.remove('on');zones.innerHTML='';$('ovpick').innerHTML='';render();
+  picked=null;zones.classList.remove('on');zones.innerHTML='';render();
 }
 zones.addEventListener('click',e=>{
   const d=e.target.closest('.zn');if(d)return dropOn(d.dataset.to);
@@ -391,33 +424,51 @@ function slide(f){
 }
 // the item into a toolbar: group g, place i among that group's items shown
 function placeItem(id,bar,g,i){
-  const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);
+  takeItem(id);
   const on=bar.bar.filter(shown),off=bar.bar.filter(x=>!shown(x)),grp=a=>on.filter(x=>alignOf(x)===a);
   if(g==='left')delete S.align[id];else S.align[id]=g;
   bar.bar=Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).concat(off);
 }
 // where the item would go under the pointer: a toolbar, a group, a place; null outside toolbars
 function placeAt(x,y){
-  const el=document.elementFromPoint(x,y);
-  if(el&&el.closest('#tray'))return MENU.includes(drag.id)?null:{tray:true}; // menu items are never put aside
-  const bar=el&&el.closest('#app .bar[data-leaf]');if(!bar)return null;
+  const el=document.elementFromPoint(x,y);if(!el)return null;
+  if(el.closest('#tray'))return MENU.includes(drag.id)||isMenu(drag.id)?null:{tray:true}; // menu items are never hidden
+  // into a dropdown: on its list, at the place under the pointer; on its name, at the end
+  const intoMenu=!isMenu(drag.id)&&drag.id!=='brand';
+  const list=el.closest('#app .ddl');
+  if(list&&intoMenu){const its=[...list.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id);let i=its.findIndex(e=>{const r=e.getBoundingClientRect();return y<(r.top+r.bottom)/2});if(i<0)i=its.length;return {menu:list.dataset.menu,i}}
+  const on=el.closest('#app .it');
+  if(on&&intoMenu&&isMenu(on.dataset.id)&&!on.closest('.ddl'))return {menu:on.dataset.id,i:((S.menus[on.dataset.id]||{}).items||[]).filter(x=>x!==drag.id).length};
+  const bar=el.closest('#app .bar[data-leaf]');
+  if(!bar){const nb=el.closest('#app .nbox');return nb?{box:allNamed(S.tree).indexOf(LEAF[+nb.dataset.leaf])}:null} // into a block made in the lab
   const v=bar.classList.contains('v'),mid=r=>v?(r.top+r.bottom)/2:(r.left+r.right)/2,p=v?y:x;
   let bz=el.closest('.bz');
   if(!bz){let best=Infinity;bar.querySelectorAll('.bz').forEach(z=>{const d=Math.abs(p-mid(z.getBoundingClientRect()));if(d<best){best=d;bz=z}})}
   if(!bz)return null;
-  const its=[...bz.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id);
+  const its=[...bz.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id&&!e.closest('.ddl'));
   let i=its.findIndex(e=>p<mid(e.getBoundingClientRect()));if(i<0)i=its.length;
   // the toolbar by its place among all toolbars: the preview is rebuilt from a copy on each move
-  return {n:allBars(S.tree).indexOf(LEAF[+bar.dataset.leaf]),g:bz.dataset.g,i};
+  // inBox: the block made in the lab holding it (its toolbar may exist only in the preview)
+  const nb=bar.closest('#app .nbox');
+  return {n:allBars(S.tree).indexOf(LEAF[+bar.dataset.leaf]),g:bz.dataset.g,i,...(nb?{inBox:allNamed(S.tree).indexOf(LEAF[+nb.dataset.leaf])}:{})};
 }
-const back=()=>{S.tree=clone(drag.snap.tree);S.align=clone(drag.snap.align)};
+const back=()=>{S.tree=clone(drag.snap.tree);S.align=clone(drag.snap.align);S.menus=clone(drag.snap.menus)};
+// the dragged item where the pointer says
+function dropItem(id,at){
+  if(at.tray)return takeItem(id);
+  if(at.menu){takeItem(id);const m=S.menus[at.menu]||(S.menus[at.menu]={items:[]});m.items.splice(Math.min(at.i,m.items.length),0,id);return}
+  if(at.box!==undefined){const nb=allNamed(S.tree)[at.box];if(!nb)return;let b=nb.c.find(k=>k.bar);if(!b){b={bar:[]};nb.c.push(b)}takeItem(id);delete S.align[id];b.bar.push(id);return}
+  const bar=allBars(S.tree)[at.n];
+  if(bar&&(at.inBox===undefined||inside(allNamed(S.tree)[at.inBox]||{},bar)))return placeItem(id,bar,at.g,at.i);
+  if(at.inBox!==undefined)dropItem(id,{box:at.inBox}); // a toolbar made by the preview: the block holding it
+}
 function endDrag(keep){
   if(!drag)return;
   const d=drag;drag=null;if(d.ghost)d.ghost.remove();
   if(!d.on)return;
-  const out={tree:S.tree,align:S.align};
-  S.tree=d.snap.tree;S.align=d.snap.align;
-  if(keep&&d.at)change(()=>{S.tree=out.tree;S.align=out.align});else render();
+  const out={tree:S.tree,align:S.align,menus:S.menus};
+  S.tree=d.snap.tree;S.align=d.snap.align;S.menus=d.snap.menus;
+  if(keep&&d.at)change(()=>{S.tree=out.tree;S.align=out.align;S.menus=out.menus});else render();
   const it=app.querySelector(`.it[data-id="${d.id}"]`);if(it)it.focus({preventScroll:true});
 }
 document.addEventListener('pointerdown',e=>{
@@ -432,27 +483,27 @@ document.addEventListener('pointermove',e=>{
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
     const it=document.querySelector(`#app .it[data-id="${drag.id}"],#tray .it[data-id="${drag.id}"]`);if(!it){drag=null;return}
     const r=it.getBoundingClientRect();
-    drag.on=true;drag.snap={tree:clone(S.tree),align:clone(S.align)};drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;
+    drag.on=true;drag.snap={tree:clone(S.tree),align:clone(S.align),menus:clone(S.menus)};drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;
     drag.ghost=document.createElement('div');drag.ghost.className='dragcopy';drag.ghost.setAttribute('style',app.getAttribute('style')||'');drag.ghost.innerHTML=it.outerHTML;document.body.appendChild(drag.ghost);
     drag.at=placeAt(drag.x,drag.y);slide(()=>{});
   }
   Object.assign(drag.ghost.style,{position:'fixed',left:e.clientX-drag.dx+'px',top:e.clientY-drag.dy+'px'});
-  const at=placeAt(e.clientX,e.clientY),same=(a,b)=>a===b||(a&&b&&a.tray===b.tray&&a.n===b.n&&a.g===b.g&&a.i===b.i);
+  const at=placeAt(e.clientX,e.clientY),same=(a,b)=>a===b||(a&&b&&JSON.stringify(a)===JSON.stringify(b));
   if(same(at,drag.at))return;
   drag.at=at;
-  slide(()=>{back();if(at&&at.tray){const b=barOf(drag.id);if(b)b.bar=b.bar.filter(x=>x!==drag.id)}else if(at)placeItem(drag.id,allBars(S.tree)[at.n],at.g,at.i)});
+  slide(()=>{back();if(at)dropItem(drag.id,at)});
   $('tray').classList.toggle('over',!!(at&&at.tray));
 });
 document.addEventListener('pointerup',()=>endDrag(true));
 document.addEventListener('pointercancel',()=>endDrag(false));
 // the keyboard way: arrow keys move the focused item one place, across its toolbar's groups;
-// Delete puts a button aside; Enter on a button put aside brings it back
+// Delete hides a button (Hidden buttons); Enter on a hidden button shows it again
 document.addEventListener('keydown',e=>{
   if(e.target.id==='nbname'&&e.key==='Enter'){e.preventDefault();newBlock();return}
   const t=e.target.closest&&e.target.closest('#tray .it');
   if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
   if(!S.edit||drag)return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
-  if(e.key==='Delete'&&!MENU.includes(it.dataset.id)){e.preventDefault();const id=it.dataset.id;change(()=>{const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id)});return}
+  if(e.key==='Delete'&&!MENU.includes(it.dataset.id)&&!isMenu(it.dataset.id)){e.preventDefault();const id=it.dataset.id;change(()=>takeItem(id));return}
   const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;
   e.preventDefault();
   const id=it.dataset.id,bar=barOf(id);if(!bar)return;
@@ -486,8 +537,8 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
-  $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: put aside, drag into a toolbar">${ITEMS[id]}</span>`).join('')||'<span class="note">Nothing put aside.</span>';
-  $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
+  $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)&&!menuOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: hidden, drag into a toolbar to show">${ITEMS[id]}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
+  $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&(barOf(id)||menuOf(id))?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>
@@ -501,7 +552,9 @@ function controls(){
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
 }
-function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;if(n.bar)return barName(n)+'('+n.bar.map(i=>ITEMS[i]).join(', ')+')'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
+function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;
+  const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(nameOf).join(', ')}]`:nameOf(i);
+  if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }';return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
   const t=S.theme;
   return `Layout: ${treeText(S.tree)}
@@ -526,13 +579,19 @@ ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.alig
 // where a part or button comes back when shown again
 function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
 // a new block: an empty toolbar with its own name, above the pages; items are dragged into it
-function newBlock(){const name=($('nbname').value||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||'Block';$('nbname').value='';change(()=>putAt(findPart(S.tree,'pages'),'top',{bar:[],name}))}
+const newName=(dflt)=>{const v=($('nbname').value||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||dflt;$('nbname').value='';return v};
+function newBlock(){const name=newName('Block');change(()=>putAt(findPart(S.tree,'pages'),'top',{d:'col',name,c:[]}))}
+// a dropdown in the top menu (the toolbar holding the name), at the end of its left group
+function newMenu(){
+  let k=1;while(S.menus['dd'+k])k++;if(k>20)return;
+  const id='dd'+k,name=newName('Menu');
+  change(()=>{S.menus[id]={name,items:[]};const b=barOf('brand')||allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})});
+}
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.m)return change(()=>{S.edit=b.dataset.m==='edit'});
   if(b.id==='full'){document.body.classList.toggle('full');render()}
-  if(b.dataset.ov&&picked&&picked.node)return dropOn('ov:'+b.dataset.ov);
 });
 /* ---------- resizing: the line between two blocks ---------- */
 // sizes of a row's or column's blocks, in pixels as drawn now (sizable blocks only)
@@ -574,7 +633,7 @@ ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
-  if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){if(b)b.bar=b.bar.filter(i=>i!==d.b);return}if(!b)showButton(d.b);if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
+  if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
   // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
   if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
   if(d.g)return change(()=>S.groups[d.g]=el.value);
@@ -589,6 +648,7 @@ ctl.addEventListener('click',e=>{
   if(b.dataset.p)return change(()=>S.theme={...PRESET[b.dataset.p]});
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
   if(b.id==='newblock')return newBlock();
+  if(b.id==='newmenu')return newMenu();
   if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
 });

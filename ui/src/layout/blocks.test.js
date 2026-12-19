@@ -45,7 +45,8 @@ test("nothing changed by moving the blocks into the list", () => {
   assert.deepEqual(SIZES, { side: [160, 360], thumbs: [60, 180], props: [180, 400] });
   assert.deepEqual(ALLBTN, ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"]);
   assert.deepEqual(Object.fromEntries(ALLBTN.map((i) => [i, ITEMS[i]])), { thumbs: "Thumbnails toggle", prev: "Previous page", next: "Next page", page: "Page number", count: "Page count (/ 288)", zminus: "Zoom out", zoom: "Zoom %", zplus: "Zoom in", rotate: "Rotate", fitbtn: "Fit button", layoutbtn: "Layout button", view: "View menu", props: "Properties toggle", export: "Export" });
-  assert.deepEqual(OVER, { side: { drawer: "Drawer over the pages" }, props: { card: "Card over the pages", cover: "Cover the pages" }, bar: { float: "Float over the pages" } });
+  // Thumbnails' choices added by LAB step 3 (third version)
+  assert.deepEqual(OVER, { side: { drawer: "Drawer over the pages" }, thumbs: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" }, props: { card: "Card over the pages", cover: "Cover the pages" }, bar: { float: "Float over the pages" } });
   assert.deepEqual([...FIXED].sort(), ["crumbs"]);
   assert.deepEqual(BACK, { side: "left", thumbs: "left", props: "right", crumbs: "top" });
   assert.deepEqual(DEF_LAYOUT.size, { side: 220, thumbs: 92, props: 240 });

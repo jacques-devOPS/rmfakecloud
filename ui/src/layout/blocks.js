@@ -18,7 +18,7 @@ export const BLOCKS = [
   { id: "side", kind: "part", page: "documents", name: "Folder tree", resize: [160, 360], width: 220, back: "left", over: { drawer: "Drawer over the pages" } },
   { id: "crumbs", kind: "part", page: "documents", name: "Path", resize: "fixed", back: "top" },
   { id: "pages", kind: "part", page: "documents", name: "Pages", resize: "fill" },
-  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, back: "left" },
+  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, back: "left", over: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" } },
   { id: "props", kind: "part", page: "documents", name: "Properties", resize: [180, 400], width: 240, back: "right", over: { card: "Card over the pages", cover: "Cover the pages" } },
   { id: "bar", kind: "toolbar", page: "documents", name: "Toolbar", resize: "fixed", over: { float: "Float over the pages" } },
   { id: "thumbs", kind: "button", page: "documents", name: "Thumbnails toggle" },
