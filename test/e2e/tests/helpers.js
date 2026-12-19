@@ -40,10 +40,11 @@ function pdfPages(count, width = 300, height = 400) {
 
 // one user per browser and spec file (see serve.sh): tests running at the same time
 // never share a library
-async function login(page) {
+// admin: false signs in as the file's user who is not an admin (serve.sh)
+async function login(page, { admin = true } = {}) {
   const info = test.info();
   const file = require("path").basename(info.file).replace(/\.spec\.js$/, "");
-  const user = `e2e_${info.project.name}_${file}`;
+  const user = `e2e_${info.project.name}_${file}` + (admin ? "" : "_user");
   await page.goto("/");
   await page.getByPlaceholder("Username").fill(user);
   await page.getByPlaceholder("Password").fill("e2e-password");

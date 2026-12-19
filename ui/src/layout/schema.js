@@ -60,6 +60,13 @@ export function findPart(n, p) {
   return null;
 }
 
+// every toolbar of a tree, in drawing order
+export function allBars(n, out = []) {
+  if (n.bar) out.push(n);
+  (n.c || []).forEach((k) => allBars(k, out));
+  return out;
+}
+
 // no empty boxes, no box of one, no row inside a row (or column in a column); sizes go when
 // a box's children change
 export function tidy(n) {
@@ -84,11 +91,19 @@ export function sortBars(n, align) {
   (n.c || []).forEach((k) => sortBars(k, align));
 }
 
-export function cleanTree(t) {
-  const seenP = new Set(), seenB = new Set();
+export const cleanTree = (t) => cleanTreeAdding(t).tree;
+
+// the tree, and the menu items it had to add (none placed, or a tree that fell back to the
+// default): cleanLayout puts an added account menu on the right, as the top menu had it
+function cleanTreeAdding(t) {
+  const seenP = new Set(), seenB = new Set(), fromNav = new Set();
   const walk = (n, depth) => {
     n = obj(n);
-    if (n.p === "nav") return walk({ bar: MENU.filter((i) => !seenB.has(i)) }, depth); // before LAB step 3
+    if (n.p === "nav") { // before LAB step 3: the top menu as one part
+      const ids = MENU.filter((i) => !seenB.has(i));
+      ids.forEach((i) => fromNav.add(i));
+      return walk({ bar: ids }, depth);
+    }
     if (typeof n.p === "string") {
       if (!Object.hasOwn(NAMES, n.p) || seenP.has(n.p)) return null;
       seenP.add(n.p);
@@ -117,34 +132,31 @@ export function cleanTree(t) {
     return null;
   };
   let r = walk(t, 0);
-  if (!r || !seenP.has("pages")) return clone(DEFTREE);
+  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU] };
   if (!r.d) r = { d: "col", c: [r] };
-  return tidy(keepMenu(r, MENU.filter((i) => !seenB.has(i))));
+  const missing = MENU.filter((i) => !seenB.has(i));
+  return { tree: tidy(keepMenu(r, missing)), added: [...missing, ...fromNav] };
 }
 
 // every menu item is somewhere: one missing goes back into the toolbar holding the name,
 // or into a new toolbar at the top
 function keepMenu(r, missing) {
   if (!missing.length) return r;
-  const bars = [];
-  const all = (n) => { if (n.bar) bars.push(n); (n.c || []).forEach(all); };
-  all(r);
+  const bars = allBars(r);
   const home = bars.find((b) => b.bar.includes("brand")) || bars.find((b) => b.bar.some((i) => MENU.includes(i)));
   if (home) home.bar.push(...missing);
   else r = r.d === "col" ? { ...r, c: [{ bar: missing }, ...r.c] } : { d: "col", c: [{ bar: missing }, r] };
   return r;
 }
 
-// a tree saved before LAB step 3 (top menu as one part), or no tree: the account menu goes
-// right, as the top menu had it
-const beforeMenu = (t) => !t || JSON.stringify(t).includes('"p":"nav"');
 
 // a layout from outside (storage, a preset file): only known keys with allowed values are
 // taken; anything else keeps its default
 export function cleanLayout(src) {
   const o = clone(DEF_LAYOUT);
   if (!src || typeof src !== "object") return o;
-  if (src.tree) o.tree = cleanTree(src.tree);
+  let added = [...MENU]; // no tree: the default one, every menu item added
+  if (src.tree) ({ tree: o.tree, added } = cleanTreeAdding(src.tree));
   for (const [r, v] of Object.entries(obj(src.size))) if (Object.hasOwn(SIZES, r) && intIn(v, ...SIZES[r])) o.size[r] = v;
   for (const [g, v] of Object.entries(obj(src.groups))) if (Object.hasOwn(GROUPS, g) && Object.hasOwn(WHERE, v)) o.groups[g] = v;
   const l = obj(src.lib);
@@ -155,7 +167,7 @@ export function cleanLayout(src) {
   if (src.align) {
     o.align = {};
     for (const [i, v] of Object.entries(obj(src.align))) if (ALLIDS.includes(i) && (v === "center" || v === "right")) o.align[i] = v;
-    if (beforeMenu(src.tree) && !Object.hasOwn(o.align, "account")) o.align.account = "right";
+    if (added.includes("account") && !Object.hasOwn(o.align, "account")) o.align.account = "right";
   }
   for (const [k, v] of Object.entries(obj(src.theme))) {
     if (["b1", "b2", "f1", "f2", "ac", "cv", "nav"].includes(k)) { if (typeof v === "string" && HEX.test(v)) o.theme[k] = v.toLowerCase(); }
@@ -170,9 +182,7 @@ export function cleanLayout(src) {
 // and right, in the order of the toolbar holding the name. A menu item put in another toolbar
 // shows here too, at the end of its group, until the app draws that toolbar (LAB step 5).
 export function menuGroups(layout) {
-  const bars = [];
-  const all = (n) => { if (n.bar) bars.push(n); (n.c || []).forEach(all); };
-  all(layout.tree);
+  const bars = allBars(layout.tree);
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
   const ids = [...home.bar.filter((i) => MENU.includes(i)), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter((i) => MENU.includes(i)))];
   const g = { left: [], center: [], right: [] };

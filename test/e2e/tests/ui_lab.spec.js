@@ -523,6 +523,23 @@ test("the top menu's items move, are never hidden, and the app follows their ord
   await expect(links).toHaveText(["Documents", "Integrations", "Connect", "Screen Share", "Admin", /^e2e/]);
 });
 
+// review of #216: Admin alone in a group, for someone who is not an admin: no Admin and no
+// empty group; the account menu stays on the right
+test("Admin placed alone in a group stays hidden from someone who is not an admin", async ({ page }) => {
+  await login(page, { admin: false });
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
+  await page.locator('#items select[data-b="admin"]').selectOption("center");
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+  await page.goto("/documents");
+  await expect(page.getByTestId("layout-badge")).toBeVisible();
+  await expect(page.locator("#topbar-menu .nav-link")).toHaveText(["Documents", "Integrations", "Connect", "Screen Share", /_user$/]);
+  await expect(page.locator("#topbar-menu .navbar-nav")).toHaveCount(2); // left and right only
+  const bar = await page.locator("nav.navbar").boundingBox(), me = await page.locator("#userMenu").boundingBox();
+  expect(bar.x + bar.width - (me.x + me.width)).toBeLessThan(40);
+});
+
 test("Use in the app: the lab's theme colours the app; Default takes it off (#165 step 3, stage 2)", async ({ page }) => {
   await login(page);
   await page.goto("/documents");

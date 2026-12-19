@@ -1,9 +1,9 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -59,7 +59,6 @@ function putAt(target,edge,node){
   delete P.sz;
 }
 function finish(){S.tree=tidy(S.tree);if(!S.tree.d)S.tree={d:'col',c:[S.tree]};sortBars(S.tree,S.align)}
-function allBars(n,out=[]){if(n.bar)out.push(n);(n.c||[]).forEach(k=>allBars(k,out));return out}
 function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 
 /* ---------- state ---------- */
@@ -123,7 +122,7 @@ function runsHTML(ids){
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
 function barHTML(n,vertical,cls){
-  const ids=n.bar.filter(shown);if(!ids.length)return '';
+  const ids=n.bar.filter(shown);if(!ids.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length?`<span class="bz bz-${a}">${runsHTML(g)}</span>`:''}).join('');
@@ -433,7 +432,7 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
-  $('items').innerHTML=[...MENU,...ALLBTN].map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
+  $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&barOf(id)?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>

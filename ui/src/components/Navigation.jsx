@@ -45,7 +45,7 @@ const NavigationBar = () => {
     integrations: () => page("/integrations", "Integrations"),
     connect: () => page("/connect", "Connect"),
     screenshare: () => page("/screenshare", "Screen Share"),
-    admin: () => isAdmin() && page("/admin", "Admin"),
+    admin: () => page("/admin", "Admin"), // only for admins: left out by group()
     brand: () => brand,
     account: () => (
       <NavDropdown key="account" id="userMenu" title={user.UserID} align="end">
@@ -67,10 +67,10 @@ const NavigationBar = () => {
   };
   // the name stays outside the folding menu when it comes first, as it always did
   const brandFirst = groups.left[0] === "brand";
-  const group = (ids, className) => {
-    ids = ids.filter((i) => !(brandFirst && i === "brand"));
-    return ids.length > 0 && <Nav className={className}>{ids.map((i) => items[i]())}</Nav>;
-  };
+  // what each group draws: Admin only for admins; the name, when first, is drawn before
+  const [left, center, right] = ["left", "center", "right"].map((g) =>
+    groups[g].filter((i) => !(brandFirst && i === "brand") && (i !== "admin" || isAdmin())));
+  const group = (ids, className) => ids.length > 0 && <Nav className={className}>{ids.map((i) => items[i]())}</Nav>;
   return (
     // below the breakpoint (md, 800 px) the links fold into a menu button; a pick closes it
     <Navbar expand="md" collapseOnSelect className={styles.topbar}>
@@ -81,9 +81,9 @@ const NavigationBar = () => {
           <>
             <Navbar.Toggle aria-controls="topbar-menu" label="Menu" />
             <Navbar.Collapse id="topbar-menu">
-              {group(groups.left)}
-              {group(groups.center, "mx-auto")}
-              {group(groups.right, groups.center.length ? undefined : "ms-auto")}
+              {group(left)}
+              {group(center, "mx-auto")}
+              {group(right, center.length ? undefined : "ms-auto")}
             </Navbar.Collapse>
           </>
         )}

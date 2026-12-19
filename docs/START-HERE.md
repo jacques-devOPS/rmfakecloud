@@ -139,7 +139,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | **The lab and the layout** | |
 | Lab (UI lab) | A page of the server where the maintainer arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165) |
 | Mock | The working copy of the app inside the lab: the same parts, with sample documents, so that layouts can be tried without touching the real library |
-| Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons is a block too |
+| Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons and menu items is a block too; a menu item cannot be hidden |
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
 | Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
 | Menu item | A block of the top menu: name and version, Documents, Integrations, Connect, Screen Share, Admin, account menu. It goes in any toolbar, like a button, but can never be hidden, so every page and signing out stay reachable |
@@ -204,7 +204,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
 | Use in the app, stage 1: the lab hands its layout to the app (#165 step 3) | Merged (#189) |
 | Use in the app, stage 2: the lab's theme in the app | Merged (#190) |
-| LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list, done (#214); step 3, the top menu splits: pull request open |
+| LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list, done (#214); step 3, the top menu splits: pull request open ([#216, top menu items](https://github.com/jacques-devOPS/rmfakecloud/pull/216)) |
 | CI: artifact retention | Merged (#176) |
 | V2 Properties panel | **Open**: pull request #155 |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |

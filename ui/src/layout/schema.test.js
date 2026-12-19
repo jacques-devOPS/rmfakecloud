@@ -92,3 +92,13 @@ test("menuGroups: the default is today's top menu; moved items keep their order 
   const o = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand", "account", "connect", "documents", "integrations", "screenshare"] }, { bar: ["prev", "admin"] }, { p: "pages" }] }, align: { connect: "center", documents: "right" } });
   assert.deepEqual(menuGroups(o), { left: ["brand", "account", "integrations", "screenshare", "admin"], center: ["connect"], right: ["documents"] });
 });
+
+// review of #216: a tree that falls back to the default keeps the account menu on the right;
+// a step 2 preset file (/2, top menu as one part) loads as the toolbar of menu items
+test("cleanLayout: a broken tree falls back with the account menu right; a /2 preset reads", () => {
+  assert.equal(cleanLayout({ tree: { d: "row", c: [{ p: "side" }] }, align: { rotate: "center" } }).align.account, "right");
+  const r = fromPreset({ format: "rmfakecloud-ui-lab/2", tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] }, align: { export: "right" }, theme: {} });
+  assert.deepEqual(r.layout.tree.c[0], { bar: [...MENU] });
+  assert.equal(r.layout.align.account, "right");
+  assert.deepEqual(menuGroups(r.layout).right, ["account"]);
+});

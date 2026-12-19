@@ -55,7 +55,7 @@ export const ALLBTN = of("button").map((b) => b.id);
 // the menu items, in the default order of the top menu
 export const MENU = of("item").map((b) => b.id);
 // what a toolbar may hold: the viewer's buttons and the menu items
-export const ALLIDS = [...ALLBTN, ...MENU];
+export const ALLIDS = [...MENU, ...ALLBTN];
 export const ITEMS = Object.fromEntries([...of("button"), ...of("item")].map((b) => [b.id, b.name]));
 export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.over && b.kind !== "button").map((b) => [b.kind === "toolbar" ? "bar" : b.id, b.over]));
 // the side of the pages a hidden part comes back on

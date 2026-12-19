@@ -98,10 +98,6 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .app svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .bd{border-color:color-mix(in srgb,var(--f2) 25%,transparent)!important;border-width:0;border-style:solid}
 .r{position:relative}
-.nav{display:flex;gap:16px;align-items:center;padding:8px 14px;border-bottom-width:var(--ln);white-space:nowrap;overflow:hidden;background:var(--nav)}
-.nav b{font-size:1.15em;font-weight:600}.nav span{color:var(--f2);opacity:.85}.nav span.on{color:var(--ac);opacity:1}.nav .ver{opacity:.55}.nav .me{margin-left:auto}
-.rail{width:58px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 0;border-right-width:var(--ln);background:var(--nav)}
-.rail span{display:flex;flex-direction:column;align-items:center;font-size:.7em;color:var(--f2);gap:3px}.rail span.on{color:var(--ac)}.rail svg{width:1.4em;height:1.4em}
 .mid{flex:1;display:flex;min-height:0}
 .side{flex:none;padding:10px 12px;overflow:auto;background:var(--b1)}
 .side.left{border-right-width:var(--ln)}.side.right{border-left-width:var(--ln)}
@@ -205,9 +201,9 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .ovpick{display:flex;gap:8px;align-items:center}.ovpick:empty{display:none}
 .ovpick .ovb{background:#EE7B30;color:#111;border-color:#111;font-weight:600}.ovpick .ovb[aria-pressed=true]{background:#fff}
 .ovpick span{font-size:12px;color:var(--ink)}
-.leaf.nav,.leaf.crumbs{flex-direction:row}
+.leaf.crumbs{flex-direction:row}
 /* a block fills the place its box gives it; what does not fit scrolls inside it */
-.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
+.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
 .bar.topmenu{background:var(--nav);gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
 .mi{display:inline-flex;align-items:center;gap:5px;color:var(--f2);opacity:.85}.mi.on{color:var(--ac);opacity:1}.mi b{font-size:1.15em;font-weight:600;color:var(--f1)}.mi .ver{opacity:.55;margin-left:6px}
