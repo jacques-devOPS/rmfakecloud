@@ -896,7 +896,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      test: "Menu" at the right edge opened past the window). Tests: an account entry
      moved into another dropdown and drawn by the app; Log out reachable; the default
      account menu unchanged; the right-hand dropdown inside the window.
-   - Floating, PROPOSED 2026-12-20 (the maintainer's test: a floating toolbar of two
+   - Floating, approved and built 2026-12-20 (as below; floating blocks drawn in one
+     stack per place, `at` kept only when not bottom centre; a "Floating" list in the
+     controls panel; in a stack shared with Thumbnails only Thumbnails stretch) (the maintainer's test: a floating toolbar of two
      arrows, set to the centre, showed at the left; asked to choose where a floating
      block sits). Found in the lab with the maintainer's layout: a floating toolbar keeps
      a fixed width (612 px), so its buttons are not in the middle; the floating
@@ -917,6 +919,12 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: two-arrow toolbar centred and two arrows wide; each of the nine places;
      two floats at one place both visible; a block of floats takes no room; kept after
      a reload.
+   - Items list, PROPOSED 2026-12-20 (the maintainer's test: "Next page" seemed lost; it
+     had gone into the top menu, and the list only said "Toolbar, centre", not which
+     toolbar): each row of "Toolbar buttons and menu items" says where the item is
+     (which toolbar or dropdown, which group, or Hidden) and can be dragged into the
+     preview with the same dragging as the Hidden buttons; clicking a row's name shows
+     the item in the preview (outline for a moment). The left/centre/right choice stays.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at

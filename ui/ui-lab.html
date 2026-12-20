@@ -71,6 +71,8 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
+  <details open><summary>Floating: where each sits over the pages</summary><div id="floats"></div>
+    <p class="note">Or drag a floating block by its handle: it snaps to the nearest of nine places. Arrow keys on its handle move it one place.</p></details>
   <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
     <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
   <details><summary>Toolbar buttons and menu items</summary><ul class="items" id="items"></ul>
@@ -250,7 +252,15 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .bz-right .ddl{left:auto;right:0}.ddl .it{padding:4px 6px}.ddl .mi svg{display:none}.ddl .own{padding:4px 6px;opacity:.6}.ddl hr{width:100%;border:0;border-top:1px solid color-mix(in srgb,var(--f2) 30%,transparent);margin:3px 0}
 .ovs{position:absolute;left:50%;top:calc(50% + 52px);transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;z-index:2;opacity:0;pointer-events:none}.tgt:hover .ovs,.tgt:focus-within .ovs,.tgt.show .ovs{opacity:1;pointer-events:auto}
 .zn.ovz{width:auto;height:auto;padding:5px 10px;font:600 12px system-ui,sans-serif;white-space:nowrap}.zn.ovz[aria-pressed=true]{background:#fff}
-.leaf.thumbs.ov.ov-float{left:16px;right:16px;bottom:16px;transform:none;max-width:none;height:auto;max-height:45%;border-radius:calc(var(--rad) + 8px)}
+.fl{position:absolute;z-index:11;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;max-width:calc(100% - 24px);transform:translate(var(--tx,0),var(--ty,0))}
+.fl.v-top{top:12px;flex-direction:column}.fl.v-bottom{bottom:12px}.fl.v-middle{top:50%;--ty:-50%}
+.fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
+.fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
+.fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
+.fl .leaf.thumbs.ov.ov-float{height:auto;max-height:45vh;border-radius:calc(var(--rad) + 8px)}
+.flgrid{position:absolute;inset:0;z-index:10;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);pointer-events:none}
+.flgrid span{border:1px dashed color-mix(in srgb,var(--ac) 45%,transparent)}.flgrid span.on{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.nbox.nb-floats{flex:0 0 auto;min-height:0;padding-top:0}.edit .nbox.nb-floats{min-height:20px}.app:not(.edit) .nbox.nb-floats{display:none}
 .leaf.thumbs.ov.ov-card{right:auto;left:10px}
 .leaf.thumbs.ov.ov-cover{flex-direction:row;flex-wrap:wrap;align-content:flex-start;padding:12px}
 .tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}

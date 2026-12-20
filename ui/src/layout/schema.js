@@ -42,6 +42,10 @@ export const DEF_LAYOUT = {
   theme: { ...PRESET.app },
 };
 
+// where a floating block sits over the pages: nine places; bottom centre by default
+export const PLACES = ["top-left", "top-center", "top-right", "middle-left", "middle-center", "middle-right", "bottom-left", "bottom-center", "bottom-right"];
+export const placeOf = (n) => (PLACES.includes(n.at) ? n.at : "bottom-center");
+
 // a dropdown made in the lab: dd1 to dd20
 export const isDropdown = (id) => typeof id === "string" && /^dd([1-9]|1[0-9]|20)$/.test(id);
 // a name given in the lab: text only, short
@@ -120,6 +124,7 @@ function cleanTreeAdding(t, menus) {
       seenP.add(n.p);
       const o = { p: n.p };
       if (OVER[n.p] && typeof n.o === "string" && Object.hasOwn(OVER[n.p], n.o)) o.o = n.o;
+      if (o.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
       return o;
     }
     if (Array.isArray(n.bar)) {
@@ -132,6 +137,7 @@ function cleanTreeAdding(t, menus) {
       const name = cleanName(n.name);
       const o = { bar: ids };
       if (n.o === "float") o.o = "float";
+      if (n.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
       if (name) return { d: "col", name, c: ids.length ? [o] : [] };
       if (!ids.length) return null;
       return o;

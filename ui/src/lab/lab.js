@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,isDropdown,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -189,6 +189,7 @@ function live(p){
 // over the pages: chosen for the block, or, on the phone, as the app does there
 function ovOf(n){if(narrow()&&n.p==='side')return 'drawer';if(narrow()&&n.p==='props')return 'cover';return n.o||null}
 let OVL=[]; // blocks drawn over the pages, collected on every render
+let FLOATS=[]; // the floating blocks, as listed in the controls
 function ovHTML(n){
   const o=ovOf(n);
   if(n.bar)return barHTML(n,false,'ov ov-float');
@@ -221,7 +222,8 @@ function nodeHTML(n,dir,withPages,sized,framed){
   if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
     const k=LEAF.push(n)-1,name=esc(n.name),rm=S.edit&&!n.c.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
     const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
-    return `<div class="nbox nb-${dirOf(n)}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${inner}</div>`;
+    const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
+    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${inner}</div>`;
   }
   if(n.p)return leafHTML(n,dir,withPages,sized);
   if(n.bar)return barHTML(n,dir==='row');
@@ -280,7 +282,11 @@ function render(){
   if(pl){
     const tog=drawerOn()&&!(findPart(S.tree,'crumbs')&&!ovOf(findPart(S.tree,'crumbs')))?`<button class="btn ov-tog" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</button>`:'';
     pl.classList.toggle('has-tog',!!tog);
-    pl.insertAdjacentHTML('beforeend',tog+OVL.map(ovHTML).join(''));
+    // floating blocks: in one stack per place (later ones above), as wide as what they hold
+    const st={};OVL.filter(n=>ovOf(n)==='float').forEach(n=>(st[placeOf(n)]=st[placeOf(n)]||[]).push(n));
+    const fl=Object.entries(st).map(([a,ns])=>{const [v,h]=a.split('-');return `<div class="fl v-${v} h-${h}${ns.some(n=>n.p==='thumbs')?' wide':''}" data-at="${a}">${ns.map(ovHTML).join('')}</div>`}).join('');
+    const grid=fdrag&&fdrag.on?`<div class="flgrid">${PLACES.map(a=>`<span class="${a===placeOf(fdrag.node)?'on':''}" data-at="${a}"></span>`).join('')}</div>`:'';
+    pl.insertAdjacentHTML('beforeend',tog+OVL.filter(n=>ovOf(n)!=='float').map(ovHTML).join('')+fl+grid);
   }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
   controls();
@@ -316,7 +322,7 @@ function closeMenu(){if(open){open.remove();open=null}}
 
 app.addEventListener('click',e=>{
   if(zonesOn())return;
-  const hd=e.target.closest('.hd');if(hd){pick({node:LEAF[+hd.dataset.hd]});return}
+  const hd=e.target.closest('.hd');if(hd){if(fdragged)return;pick({node:LEAF[+hd.dataset.hd]});return}
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
   const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);delete S.menus[id]});return} // its items back into its toolbar
   const dd=e.target.closest('[data-dd]');if(dd){openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
@@ -402,10 +408,38 @@ zones.addEventListener('dragover',e=>{
 zones.addEventListener('drop',e=>{const d=e.target.closest('.zn');if(!d)return;e.preventDefault();dropOn(d.dataset.to)});
 app.addEventListener('dragstart',e=>{
   const hd=e.target.closest('.hd');if(!hd)return;
+  if(hd.closest('.fl')){e.preventDefault();return} // a floating block moves over the pages (fdrag)
   e.dataTransfer.setData('text/plain','block');e.dataTransfer.effectAllowed='move';
   const what={node:LEAF[+hd.dataset.hd]};
   setTimeout(()=>pick(what),0);
 });
+
+/* ---------- placing a floating block: drag its handle, it snaps to one of nine places ---------- */
+let fdrag=null,fdragged=false; // {node, x, y, on, was}
+const placeAtPoint=(x,y)=>{const r=app.querySelector('[data-part="pages"]').getBoundingClientRect(),t=v=>v<1/3?0:v<2/3?1:2;return PLACES[t((y-r.top)/r.height)*3+t((x-r.left)/r.width)]};
+app.addEventListener('pointerdown',e=>{
+  if(!S.edit||e.button!==0)return;const hd=e.target.closest('.fl .hd');if(!hd)return;
+  fdrag={node:LEAF[+hd.dataset.hd],x:e.clientX,y:e.clientY,on:false};fdrag.was=fdrag.node.at;
+});
+document.addEventListener('pointermove',e=>{
+  if(!fdrag)return;
+  if(!fdrag.on){if(Math.hypot(e.clientX-fdrag.x,e.clientY-fdrag.y)<4)return;fdrag.on=true}
+  const a=placeAtPoint(e.clientX,e.clientY),now=placeOf(fdrag.node);
+  if(a!==now||!app.querySelector('.flgrid')){if(a==='bottom-center')delete fdrag.node.at;else fdrag.node.at=a;render()}
+});
+document.addEventListener('pointerup',()=>{
+  if(!fdrag)return;const d=fdrag;fdrag=null;if(!d.on)return;
+  fdragged=true;setTimeout(()=>{fdragged=false},0); // no click on the handle after a drag
+  const a=d.node.at;if(d.was===undefined)delete d.node.at;else d.node.at=d.was;
+  change(()=>{if(a===undefined)delete d.node.at;else d.node.at=a});
+});
+// arrow keys on a floating block's handle: one place over
+function stepPlace(node,key){
+  const i=PLACES.indexOf(placeOf(node)),r=Math.floor(i/3),c=i%3;
+  const [nr,nc]={ArrowUp:[r-1,c],ArrowDown:[r+1,c],ArrowLeft:[r,c-1],ArrowRight:[r,c+1]}[key]||[r,c];
+  if(nr<0||nr>2||nc<0||nc>2)return;const a=PLACES[nr*3+nc];
+  change(()=>{if(a==='bottom-center')delete node.at;else node.at=a});
+}
 
 /* ---------- moving a button or menu item: drag it, the others make room ---------- */
 // drag: {id, x, y, on, snap (tree and groups before), at (where it is shown now), ghost}
@@ -515,7 +549,9 @@ document.addEventListener('keydown',e=>{
   const now=app.querySelector(`.it[data-id="${id}"]`);if(now)now.focus({preventScroll:true});
 });
 document.addEventListener('dragend',()=>{if(zonesOn()&&!zones.querySelector('.over'))return});
-app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(hd&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hd.click()}});
+app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(!hd)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();hd.click();return}
+  if(hd.closest('.fl')&&e.key.startsWith('Arrow')&&!zonesOn()){e.preventDefault();const node=LEAF[+hd.dataset.hd];stepPlace(node,e.key);const k=LEAF.indexOf(node),h=app.querySelector(`.hd[data-hd="${k}"]`);if(h)h.focus()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){back();endDrag(false);return}if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
 
 /* ---------- the controls column ---------- */
@@ -536,6 +572,8 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
+  const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
+  $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${n.p?NAMES[n.p]:esc(barName(n))+' ('+n.bar.slice(0,3).map(nameOf).join(', ')+(n.bar.length>3?'…':'')+')'}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
   $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)&&!menuOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: hidden, drag into a toolbar to show">${ITEMS[id]}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&(barOf(id)||menuOf(id))?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
@@ -551,7 +589,8 @@ function controls(){
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
 }
-function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+')':'';if(n.p)return NAMES[n.p]+o;
+const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
+function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
   const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(nameOf).join(', ')}]`:nameOf(i);
   if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }';return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
@@ -632,6 +671,7 @@ ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
+  if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
   // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
   if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});

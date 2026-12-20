@@ -278,6 +278,61 @@ test("dropdowns: a new menu and the account menu take items; the app draws them"
   await expect(page.locator("#out")).not.toContainText("Go ▾");
 });
 
+// floating blocks: as wide as what they hold, nine places, stacked, a block of floats takes no room
+const FLOATING = {
+  format: "rmfakecloud-ui-lab/3",
+  tree: { d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "thumbs", "props", "export"] }, { d: "col", name: "navi", c: [{ bar: ["next", "prev"], o: "float" }] }, { p: "pages" }, { p: "thumbs", o: "float" }] }] }] },
+  align: { props: "right", export: "right", account: "right", prev: "center", next: "center" },
+  theme: {},
+};
+test("a floating toolbar is as wide as its buttons, centred, above floating Thumbnails; its block takes no room", async ({ page }, info) => {
+  await page.goto("/ui-lab.html");
+  const file = info.outputPath("floating.json");
+  require("fs").writeFileSync(file, JSON.stringify(FLOATING));
+  await page.locator("#presetfile").setInputFiles(file);
+  const bar = page.locator("#app .fl .bar.ov-float"), pages = await page.locator('#app [data-part="pages"]').boundingBox();
+  const b = await bar.boundingBox(), its = await bar.locator(".it").evaluateAll((e) => e.reduce((w, x) => w + x.getBoundingClientRect().width, 0));
+  expect(b.width).toBeLessThan(its + 120); // two arrows wide, with its handle and padding
+  expect(Math.abs(b.x + b.width / 2 - (pages.x + pages.width / 2))).toBeLessThan(12);
+  // not covered by the Thumbnails floating at the same place
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest(".bar.ov-float"), [b.x + b.width / 2, b.y + b.height / 2])).toBe(true);
+  await expect(page.locator("#app .fl .leaf.thumbs")).toBeVisible();
+  // its block: a handle in Edit only, no strip
+  expect((await page.locator('#app .nbox[data-name="navi"]').boundingBox()).height).toBeLessThan(26);
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await expect(page.locator('#app .nbox[data-name="navi"]')).toBeHidden();
+});
+
+test("a floating block goes to any of nine places: dragged by its handle, from the list, by arrow keys", async ({ page }, info) => {
+  await page.goto("/ui-lab.html");
+  const file = info.outputPath("floating.json");
+  require("fs").writeFileSync(file, JSON.stringify(FLOATING));
+  await page.locator("#presetfile").setInputFiles(file);
+  const hd = page.locator("#app .fl .bar.ov-float .hd"), pages = await page.locator('#app [data-part="pages"]').boundingBox();
+  const h = await hd.boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pages.x + 40, pages.y + 40, { steps: 10 });
+  await expect(page.locator("#app .flgrid span.on")).toHaveAttribute("data-at", "top-left"); // shown while dragging
+  await page.mouse.up();
+  await expect(page.locator('#app .fl[data-at="top-left"] .bar.ov-float')).toHaveCount(1);
+  await expect(page.locator("#zones")).not.toHaveClass(/(^|\s)on(\s|$)/); // a drag does not pick the block
+  const b = await page.locator("#app .fl .bar.ov-float").boundingBox();
+  expect(b.x).toBeLessThan(pages.x + 30);
+  expect(b.y).toBeLessThan(pages.y + 30);
+  await page.reload(); // kept
+  await expect(page.locator('#app .fl[data-at="top-left"] .bar.ov-float')).toHaveCount(1);
+  await expect(page.locator("#out")).toContainText("(float over the pages, top left)");
+  // from the list
+  await page.locator("#floats select").first().selectOption("middle-right");
+  await expect(page.locator('#app .fl[data-at="middle-right"] .bar.ov-float')).toHaveCount(1);
+  // by arrow keys on its handle
+  await page.locator("#app .fl .bar.ov-float .hd").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('#app .fl[data-at="bottom-right"] .bar.ov-float')).toHaveCount(1);
+  await expect(page.locator("#app .fl .bar.ov-float .hd")).toBeFocused();
+});
+
 test("the drop places work from the keyboard", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.locator('#app [data-part="props"] .hd').focus();

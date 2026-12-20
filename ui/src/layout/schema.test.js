@@ -147,3 +147,14 @@ test("cleanLayout: account entries move anywhere and are never lost", () => {
   // a layout from before: the account menu holds its four entries, in today's order
   assert.deepEqual(cleanLayout({ tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] } }).menus.account.items, ["profile", "lab", "layout", "logout"]);
 });
+
+// a floating block's place: one of nine, bottom centre by default (not written)
+test("cleanTree: a floating block keeps its place; nothing else does", () => {
+  const t = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { bar: ["next"], o: "float", at: "top-left" }, { p: "thumbs", o: "float", at: "middle-right" }, { p: "pages" }, { p: "props", o: "card", at: "top-left" }, { bar: ["prev"], o: "float", at: "<x>" }, { bar: ["rotate"], at: "top-left" }, { bar: ["zoom"], o: "float", at: "bottom-center" }] });
+  assert.deepEqual(t.c[1], { bar: ["next"], o: "float", at: "top-left" });
+  assert.deepEqual(t.c[2], { p: "thumbs", o: "float", at: "middle-right" });
+  assert.deepEqual(t.c[4], { p: "props", o: "card" });
+  assert.deepEqual(t.c[5], { bar: ["prev"], o: "float" });
+  assert.deepEqual(t.c[6], { bar: ["rotate"] });
+  assert.deepEqual(t.c[7], { bar: ["zoom"], o: "float" });
+});
