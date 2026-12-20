@@ -73,6 +73,29 @@ function locOf(id){
   const name=nb?nb.name:barName(b)==='Toolbar'&&plain.length>1?'Toolbar '+(plain.indexOf(b)+1):barName(b);
   return name+(ovOf(b)==='float'?' (floating)':'')+', '+{left:'left',center:'centre',right:'right'}[alignOf(id)];
 }
+/* ---------- renaming a dropdown or a block made in the lab, in place ---------- */
+let renaming=null; // a dropdown id, or a named block
+const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)}" aria-label="New name; Enter keeps it, Esc cancels">`;
+function startRename(what){renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
+function endRename(keep){
+  const i=app.querySelector('.rename'),what=renaming;renaming=null;if(!what)return;
+  const v=keep&&i?i.value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40):'';
+  if(!v){render();return} // empty or cancelled: the old name
+  change(()=>{if(typeof what==='string')S.menus[what].name=v;else what.name=v});
+  const back=typeof what==='string'?app.querySelector(`.it[data-id="${what}"]`):null;if(back)back.focus();
+}
+// a double click: two clicks on the same name within 400 ms (each click draws the preview
+// again, so the browser's own double click never reaches the same element)
+let lastClick={what:null,t:0};
+function twice(what){const now=Date.now(),hit=lastClick.what===what&&now-lastClick.t<400;lastClick={what:hit?null:what,t:now};return hit}
+app.addEventListener('keydown',e=>{
+  const rn=e.target.closest('[data-rn]');
+  if(rn){if(e.key==='Enter'){e.preventDefault();endRename(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endRename(false)}return}
+  if(e.key!=='F2'||!S.edit)return;
+  const it=e.target.closest('.it');if(it&&isDropdown(it.dataset.id)){e.preventDefault();return startRename(it.dataset.id)}
+  const hd=e.target.closest('.nbox>.hd');if(hd){e.preventDefault();startRename(LEAF[+hd.dataset.hd])}
+},true);
+app.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('[data-rn]')&&renaming)endRename(true)});
 // shows an item in the preview for a moment: its dropdown opened, or its Hidden chip
 function flash(id){
   const m=menuOf(id);if(m&&openDD!==m){openDD=m;render()}
@@ -126,7 +149,8 @@ function item(id){
    // the menu items (LAB step 3): text in a row, icon and short name when stacked
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
-   default:{if(isDropdown(id)&&S.menus[id])return `<span class="mi dd" data-dd="${id}">${esc(S.menus[id].name)} ▾</span>${S.edit?`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:''}`;
+   default:{if(isDropdown(id)&&S.menus[id]&&renaming===id)return renameBox(S.menus[id].name);
+    if(isDropdown(id)&&S.menus[id])return `<span class="mi dd" data-dd="${id}">${esc(S.menus[id].name)} ▾</span>${S.edit?`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:''}`;
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
@@ -238,7 +262,7 @@ function nodeHTML(n,dir,withPages,sized,framed){
     const k=LEAF.push(n)-1,name=esc(n.name),rm=S.edit&&!n.c.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
     const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
-    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${inner}</div>`;
+    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${rm}${inner}</div>`;
   }
   if(n.p)return leafHTML(n,dir,withPages,sized);
   if(n.bar)return barHTML(n,dir==='row');
@@ -337,10 +361,10 @@ function closeMenu(){if(open){open.remove();open=null}}
 
 app.addEventListener('click',e=>{
   if(zonesOn())return;
-  const hd=e.target.closest('.hd');if(hd){if(fdragged)return;pick({node:LEAF[+hd.dataset.hd]});return}
+  const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
   const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);delete S.menus[id]});return} // its items back into its toolbar
-  const dd=e.target.closest('[data-dd]');if(dd){openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
+  const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;
@@ -411,6 +435,10 @@ function dropOn(to){
   picked=null;zones.classList.remove('on');zones.innerHTML='';render();
 }
 zones.addEventListener('click',e=>{
+  // the second click of a double click on a named block's handle (the drop places cover it)
+  const pn=picked&&picked.node;
+  if(pn&&pn.name&&pn.c){const h=app.querySelector(`.hd[data-hd="${LEAF.indexOf(pn)}"]`),r=h&&h.getBoundingClientRect();
+    if(r&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&twice(pn)){dropPick();return startRename(pn)}}
   const d=e.target.closest('.zn');if(d)return dropOn(d.dataset.to);
   const t=e.target.closest('.tgt');
   if(t){zones.querySelectorAll('.tgt.show').forEach(x=>x.classList.remove('show'));t.classList.add('show');return} // a tap shows that block's arrows
@@ -521,6 +549,7 @@ function endDrag(keep){
 }
 document.addEventListener('pointerdown',e=>{
   if(!S.edit||e.button!==0||zonesOn())return;
+  if(e.target.closest('.rename'))return; // typing a name
   const it=e.target.closest('#app .it,#tray .it,#items .it');if(!it||e.target.closest('.menu'))return;
   e.preventDefault();it.focus({preventScroll:true});
   drag={id:it.dataset.id,x:e.clientX,y:e.clientY,on:false,el:it};

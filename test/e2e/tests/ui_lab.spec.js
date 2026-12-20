@@ -358,6 +358,36 @@ test("the items list: where each item is, a click shows it, a row drags into the
   await expect(loc("rotate")).toHaveText("Toolbar, left");
 });
 
+test("a dropdown or a block made in the lab is renamed in place", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#nbname").fill("Go");
+  await page.locator("#newmenu").click();
+  await page.locator('#app [data-dd="dd1"]').dblclick();
+  await page.locator("#app .rename").fill("Pages to read");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Pages to read ▾");
+  // F2 on it, then Esc: the name stays
+  await page.locator('#app .it[data-id="dd1"]').focus();
+  await page.keyboard.press("F2");
+  await page.locator("#app .rename").fill("Other");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Pages to read ▾");
+  // a block: double-click its handle; an empty name keeps the old one
+  await page.locator("#nbname").fill("Side");
+  await page.locator("#newblock").click();
+  await page.locator('#app .nbox[data-name="Side"] > .hd').dblclick();
+  await page.locator("#app .rename").fill("Tools");
+  await page.locator("#app .rename").press("Enter");
+  await expect(page.locator('#app .nbox[data-name="Tools"]')).toHaveCount(1);
+  await page.locator('#app .nbox[data-name="Tools"] > .hd').dblclick();
+  await page.locator("#app .rename").fill("  ");
+  await page.locator("#app .rename").press("Enter");
+  await expect(page.locator('#app .nbox[data-name="Tools"]')).toHaveCount(1);
+  await page.reload(); // kept
+  await expect(page.locator("#out")).toContainText("Pages to read ▾");
+  await expect(page.locator("#out")).toContainText("Tools{");
+});
+
 test("the drop places work from the keyboard", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.locator('#app [data-part="props"] .hd').focus();
