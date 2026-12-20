@@ -1,9 +1,9 @@
 // LAB step 5b: with the lab's layout in use, the viewer's toolbars follow it: its toolbars
 // and their buttons in order and groups, floating toolbars over the pages, the Menus
-// choices; without it, the toolbar of today.
+// choices; without it, the toolbar of today. Steps 5c and 5d: the parts and the library.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, slot } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, slot, showGrid } = require("./helpers");
 
 perTest();
 
@@ -118,4 +118,32 @@ test("with the lab's layout: the Path beside the toolbar, Thumbnails right of th
   await page.reload();
   await expect(slot(page, 1).locator("canvas")).toBeVisible();
   expect((await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
+});
+
+// LAB step 5d: the library from the layout
+test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })),
+    { ...PARTS, lib: { view: "list", bar: "bottom", card: 200, sel: "bar" } });
+  await page.reload();
+  await inFolder(page, n("5d"));
+  await uploadPdf(page, n("5d-doc"), pdfPages(1));
+  await expect(page.getByTestId("layout-tree")).toHaveCount(1);
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0); // the viewer's toolbars: not here
+  // the action bar below the items, with the selection actions; the folder tree left of them
+  const bar = page.getByTestId("library-bar");
+  const list = await page.getByTestId("list-scroll").boundingBox();
+  expect((await bar.boundingBox()).y).toBeGreaterThanOrEqual(list.y + list.height - 1);
+  await expect(bar.getByTestId("action-bar")).toHaveCount(1);
+  const tree = await page.locator("#folders").boundingBox();
+  expect(tree.x + tree.width).toBeLessThanOrEqual(list.x);
+  // Grid: cards at least the layout's width; kept in the layout after a reload
+  await showGrid(page);
+  const card = page.locator(".filegrid-file-item").first();
+  await expect(card).toBeVisible();
+  expect((await card.boundingBox()).width).toBeGreaterThanOrEqual(199);
+  await page.reload();
+  await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
+  await expect(page.locator(".filelist-item")).toHaveCount(0);
 });

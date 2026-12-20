@@ -43,9 +43,10 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 // The folder's content as a list or a grid. `top` (the folder's top bars) comes first;
 // `head` (the action bar) and the list's column headers form the head, pinned while the
 // items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
-// the page scrolls and `top` goes away. Column places and widths are in FileList.scss: on
+// the page scrolls and `top` goes away. `foot` (the lab's action bar at the bottom or
+// floating, LAB step 5d) comes after the items; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
 // a phone a row is the name, then size and date on a small line below.
-export default function FileListViewer({ top, head, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+export default function FileListViewer({ top, head, foot, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
   // (below the head, pinned over the top of the items)
@@ -248,16 +249,17 @@ export default function FileListViewer({ top, head, listStyle, files, onSelect, 
         )}
 
         {files && (listStyle === "grid") && (
-          <>
+          <div style={card ? { "--card": `${card}px` } : undefined} className={card ? "filegrid-sized" : undefined}>
             <div className="filegrid">
               {gridFolderItems}
             </div>
             <div className="filegrid">
               {gridFileItems}
             </div>
-          </>
+          </div>
         )}
       </div>
+      {foot}
     </>
   );
 }

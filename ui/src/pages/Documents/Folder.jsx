@@ -15,6 +15,9 @@ import { dropTarget } from "./dnd";
 import { ACCEPTED } from "./upload";
 import NameTag from "./NameTag"
 import { toast } from "react-toastify";
+import useAppLayout from "../../layout/useAppLayout";
+import { useInApp } from "../../layout/store";
+import LayoutTree from "./LayoutTree";
 
 // true for the Trash and any folder inside it
 const isInTrash = (node) => {
@@ -22,8 +25,13 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, lead, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
+export default function Folder({ selection, lead, side, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
+  // with the lab's layout in use (LAB step 5d): its library settings (`lib`) and its tree
+  const { use, layout } = useAppLayout();
+  const lab = use === "lab" ? layout : null;
+  const view = lab ? lab.lib.view : listStyle;
+  const setView = (v) => (lab ? useInApp({ ...lab, lib: { ...lab.lib, view: v } }) : setListStyle(v));
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -90,34 +98,34 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
   if (!folder) {
     return "nothing selected"
   }
-  // The folder's bars. `top`: the top line (sidebar button, breadcrumb) and the folder's
-  // buttons, pinned in the wide layout only. `selection`: the action bar, pinned at every
-  // width with the list's column headers (FileList.jsx).
-  const top = (
-    <>
-      <div className={styles.topline}>
-        {lead}
-        <div className={styles.backslot} /> {/* the viewer's back arrow sits here: the breadcrumb never moves */}
-        <NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} />
-      </div>
-
-      <div className={styles.folderbar}>
-        {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
-        {!inTrash && <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInput.current.click()}>
-          {uploading ? <><Spinner animation="border" size="sm" /> Uploading…</> : "Upload"}
-        </Button>}
-        <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
-        {folder.id === "trash" && <Button size="sm" variant="outline-danger" onClick={onEmptyTrash} disabled={children.length === 0}>Empty Trash</Button>}
-        <ToggleButtonGroup className={styles.viewswitch} value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
-          <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
-            <BsFillGridFill />
-          </ToggleButton>
-          <ToggleButton id="list" name="list" size="sm" value="list" variant="outline">
-            <FaList />
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </div>
-    </>
+  // The folder's bars. `topline`: the sidebar button and the breadcrumb (the Path).
+  // `folderbar`: the folder's buttons. `selectionBar`: the action bar. Without the lab's
+  // layout, the top line and the buttons are pinned above the list in the wide layout only;
+  // the action bar is pinned at every width with the list's column headers (FileList.jsx).
+  const topline = (
+    <div className={styles.topline}>
+      {lead}
+      <div className={styles.backslot} /> {/* the viewer's back arrow sits here: the breadcrumb never moves */}
+      <NameTag key={folder.id} node={folder} onSelect={onSelect} onRenamed={onUpdate} />
+    </div>
+  );
+  const folderbar = (
+    <div className={styles.folderbar}>
+      {!inTrash && <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>}
+      {!inTrash && <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInput.current.click()}>
+        {uploading ? <><Spinner animation="border" size="sm" /> Uploading…</> : "Upload"}
+      </Button>}
+      <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
+      {folder.id === "trash" && <Button size="sm" variant="outline-danger" onClick={onEmptyTrash} disabled={children.length === 0}>Empty Trash</Button>}
+      <ToggleButtonGroup className={styles.viewswitch} value={view} onChange={setView} name="abc">
+        <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
+          <BsFillGridFill />
+        </ToggleButton>
+        <ToggleButton id="list" name="list" size="sm" value="list" variant="outline">
+          <FaList />
+        </ToggleButton>
+      </ToggleButtonGroup>
+    </div>
   );
   const selectionBar = (
     <ActionBar
@@ -132,24 +140,36 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
     />
   );
 
+  // where the bars go: the lab's action bar at the top, the bottom or floating over the
+  // items; its selection actions shown or hidden (as in the lab)
+  const at = lab ? lab.lib.bar : "top";
+  const showSel = !lab || lab.lib.sel === "bar";
+  const list = (
+    <FileList
+      top={lab ? (at === "top" ? folderbar : null) : <>{topline}{folderbar}</>}
+      head={showSel && at === "top" ? selectionBar : null}
+      foot={at === "top" ? null : (
+        <div className={`${styles.libfoot} ${at === "float" ? styles.libfloat : ""}`} data-testid="library-bar">
+          {folderbar}{showSel && selectionBar}
+        </div>
+      )}
+      card={lab ? lab.lib.card : null}
+      listStyle={view}
+      files={children}
+      onSelect={onSelect}
+      selectedIds={selectedIds}
+      onSelectItem={handleSelectItem}
+      onDrop={onDrop}
+      renamingId={renamingId}
+      lastViewed={lastViewed}
+      onRename={inTrash ? undefined : setRenamingId}
+      onRenamed={onUpdate}
+    />
+  );
   // the whole folder page takes drops into this folder
-  return (
-    <div className={styles.folderpage} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
-      <FileList
-        top={top}
-        head={selectionBar}
-        listStyle={listStyle}
-        files={children}
-        onSelect={onSelect}
-        selectedIds={selectedIds}
-        onSelectItem={handleSelectItem}
-        onDrop={onDrop}
-        renamingId={renamingId}
-        lastViewed={lastViewed}
-        onRename={inTrash ? undefined : setRenamingId}
-        onRenamed={onUpdate}
-      />
-
+  const page = (
+    <div className={`${styles.folderpage} ${lab ? styles.inlib : ""}`} data-testid="folder-page" {...dropTarget(folder.id, onDrop)}>
+      {list}
       <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
         <Modal.Header closeButton>
           Create a new folder
@@ -166,4 +186,7 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
       </Modal>
     </div>
   );
+  // with the lab's layout: the folder tree and the Path where the layout puts them, the
+  // folder in the pages' place, no toolbars (they are the viewer's), as in the lab
+  return lab ? <LayoutTree layout={lab} slots={{ side, crumbs: topline, pages: page }} /> : page;
 }

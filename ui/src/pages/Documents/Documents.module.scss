@@ -39,6 +39,33 @@
     }
 }
 
+// the folder page in the lab's layout (LAB step 5d): it fills its place at every width,
+// only the items scroll; the action bar below the items, or floating over them
+.inlib {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    position: relative;
+    :global(.filelist-scroll) { flex: 1 1 auto; min-height: 0; overflow: auto; }
+}
+.libfoot {
+    flex: none;
+    border-top: 1px solid var(--bs-border-color);
+}
+.libfloat {
+    position: absolute;
+    left: 50%;
+    bottom: .75rem;
+    transform: translateX(-50%);
+    max-width: calc(100% - 1.5rem);
+    padding: 0 .5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background-color: var(--bs-body-bg);
+    box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .3);
+    z-index: 2;
+}
+
 // a folder (row, grid item, sidebar folder or the folder page) a drag is over
 :global(.drop-over) {
     outline: 2px dashed var(--app-accent);

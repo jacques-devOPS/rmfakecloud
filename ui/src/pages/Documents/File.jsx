@@ -8,7 +8,6 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { DockedBars, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { useInApp } from "../../layout/store";
 import { allOf } from "../../layout/schema";
 import LayoutTree from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
@@ -433,16 +432,9 @@ export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
   if (lab) {
     const thumbsPart = allOf(lab.tree, (k) => k.p === "thumbs")[0];
     const overThumbs = thumbsPart && thumbsPart.o;
-    // a resize line let go: the new shares kept in the layout in use
-    const onSizes = (path, sz) => {
-      const next = JSON.parse(JSON.stringify(lab));
-      const box = path.reduce((n, i) => n.c[i], next.tree);
-      box.sz = sz;
-      useInApp(next);
-    };
     // the tree, with what the pages area shows now (loading, the pages, or the error)
     const tree = (shows) => (
-      <LayoutTree layout={lab} v={bar} onSizes={onSizes} slots={{
+      <LayoutTree layout={lab} v={bar} slots={{
         side,
         crumbs: topline,
         thumbs: !overThumbs && thumbsEl ? <div className={viewer.lthumbs}>{thumbsEl}</div> : null,
