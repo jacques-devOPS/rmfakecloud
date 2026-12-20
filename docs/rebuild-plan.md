@@ -972,7 +972,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
 5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
    2026-12-14).
    Moved before step 4 by the maintainer (2026-12-20): the app does what the lab does.
-   PROPOSED (2026-12-20), not built until approved. Facts (`lab/top-menu-blocks` at
+   Approved 2026-12-20. Facts (`lab/top-menu-blocks` at
    `5f58c98`): the app's viewer is fixed code (`FileViewer`, `ui/src/pages/Documents/File.jsx`
    line 157; `ViewerToolbar`, `ViewerToolbar.jsx` line 58; `Thumbnails`, `File.jsx` line
    134; `Sidebar`, `Sidebar.jsx` line 81, with its own width store, line 17); only the top
