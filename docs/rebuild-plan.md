@@ -1011,7 +1011,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
      placed by the same tree as in the viewer.
    - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.
-   - 5f (proposed 2026-12-20, not approved). Fixes of the review of 5b and 5c
+   - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
      [#220](https://github.com/jacques-devOPS/rmfakecloud/issues/220),
@@ -1021,7 +1021,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      folder tree and Thumbnails takes the width of what is in it and changes when Thumbnails
      open. The lab and the app each hold their own copy of the rule "which block grows,
      which keeps a width"; they already disagree. Four pull requests, in this order:
-     - **A. One sizing rule.** A pure function in `ui/src/layout/schema.js` says, for each
+     - **A. One sizing rule** (built 2026-12-20, its pull request). A pure function in `ui/src/layout/schema.js` says, for each
        block of a row or column: grows, keeps a width (the widest of its parts, as the
        lab), or keeps its share; and the weights of blocks not drawn now (the lab's
        `measure` fallback, never 0). The lab and `LayoutTree` both use it; their own copies

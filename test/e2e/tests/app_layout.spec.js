@@ -120,6 +120,56 @@ test("with the lab's layout: the Path beside the toolbar, Thumbnails right of th
   expect((await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
 });
 
+// LAB step 5f A: one sizing rule, shared with the lab
+const STACKED = {
+  ...PRESET,
+  tree: { d: "col", c: [
+    { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
+    { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [
+      { p: "crumbs" },
+      { bar: ["thumbs", "zminus", "zoom", "zplus", "export"] },
+      { p: "pages" },
+    ] }] },
+  ] },
+};
+
+test("one sizing rule: the folder tree and Thumbnails stacked keep the folder tree's width; opening Thumbnails moves nothing (#233)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await openWith(page, STACKED);
+  const pagesX = async () => (await slot(page, 1).boundingBox()).x;
+  const x0 = await pagesX(), tree = await page.locator("#folders").boundingBox();
+  expect(Math.abs(tree.width - 220)).toBeLessThan(4);
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+  expect(Math.abs((await pagesX()) - x0)).toBeLessThan(2);
+  expect(Math.abs((await page.locator("#folders").boundingBox()).width - tree.width)).toBeLessThan(2);
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
+  expect(Math.abs((await pagesX()) - x0)).toBeLessThan(2);
+});
+
+test("one sizing rule: Thumbnails closed during a resize come back at their size; a box with nothing drawn takes no room; arrow keys resize (#234)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await openWith(page, { ...PRESET, tree: { d: "col", c: [
+    { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
+    { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "zoom"] }, { p: "pages" }] }, { p: "thumbs" }, { d: "col", c: [{ p: "props" }] }] },
+  ] } });
+  // the column holding only Properties (not drawn) takes no room: the column of the pages
+  // (its toolbar as wide as it) reaches the edge
+  const view = page.viewportSize(), col = await page.getByTestId("layout-toolbar").boundingBox();
+  expect(col.x + col.width).toBeGreaterThan(view.width - 30);
+  // the line beside the folder tree, by the keyboard
+  const line = page.getByRole("separator", { name: "Resize Folder tree and blocks" });
+  const w0 = (await page.locator("#folders").boundingBox()).width;
+  await line.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 60);
+  // Thumbnails, closed while the line moved, open at their size (not squeezed)
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+  expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeGreaterThan(80);
+});
+
 // LAB step 5d: the library from the layout
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });

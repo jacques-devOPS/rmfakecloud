@@ -308,6 +308,52 @@ export function moveShare(sz, a, b, delta) {
   return out;
 }
 
+// The one sizing rule of a row or column (LAB step 5f A), shared by the lab and the app.
+// `ctx`: { size: the layout's sizes, over(n): drawn over the pages, shown(p): the part is
+// drawn now, narrow: the lab's phone screen (rows stacked as columns) }.
+export const hasPart = (n, p) => n.p === p || (n.c || []).some((k) => hasPart(k, p));
+// a row turns into a column on the phone screen
+export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
+// the width a part takes beside others (the thumbnail column has room for its padding)
+export const partWidth = (size, p) => (p === "thumbs" ? size.thumbs + 18 : size[p] || 0);
+// a block's width beside others: its widest part drawn now, not over the pages
+export function widest(n, ctx) {
+  if (ctx.over(n)) return 0;
+  if (n.p) return SIZES[n.p] && ctx.shown(n.p) ? partWidth(ctx.size, n.p) : 0;
+  return Math.max(0, ...(n.c || []).map((k) => widest(k, ctx)));
+}
+// a row of strips only (the Path, toolbars, menus): it sets no height of its own
+export const stripRow = (n, ctx) => dirOf(n, ctx) === "row" && !sizable(n, ctx.over);
+// a block whose share of its box a resize line changes: a sizable one, or any block of a
+// row of strips beside another
+export const resizes = (n, k, ctx) => !ctx.over(k) && (sizable(k, ctx.over) || stripRow(n, ctx));
+// how block `k` (index `i`) sits in its row or column `n`: `share`, the weight a resize
+// line gave it; else `width`, its own width beside others (a part's size, or a box's
+// widest part; never for a box holding the pages); `grow`, it takes the room left (the
+// pages; in a box without the pages, boxes and parts with a size); none: its content's size
+export function cellOf(n, k, i, ctx) {
+  const row = dirOf(n, ctx) === "row", strip = stripRow(n, ctx);
+  const share = Array.isArray(n.sz) && n.sz.length === n.c.length && !ctx.narrow && resizes(n, k, ctx) ? Math.max(1, n.sz[i] || 0) : 0;
+  const width = share || !row || strip ? 0
+    : k.c ? (hasPart(k, "pages") ? 0 : widest(k, ctx))
+    : k.p && ctx.shown(k.p) ? partWidth(ctx.size, k.p) : 0;
+  const grow = !!share || hasPart(k, "pages")
+    || (strip ? FIXED.has(k.p) : !ctx.narrow && !hasPart(n, "pages") && (!!k.c || Object.hasOwn(SIZES, k.p || "")));
+  return { share, width, grow, strip };
+}
+// the weights of a row's or column's blocks when a resize line is taken: as drawn now
+// (`measured`, px, 0 when not drawn); a block not drawn now keeps its weight, or gets its
+// usual width, so it never comes back squeezed to nothing (never 0 for a block that resizes)
+export function weightsOf(n, measured, ctx) {
+  return n.c.map((k, i) => {
+    if (!resizes(n, k, ctx)) return 0;
+    if (measured[i] > 0) return measured[i];
+    if (Array.isArray(n.sz) && n.sz[i] > 0) return n.sz[i];
+    const w = dirOf(n, ctx) === "row" && k.p ? partWidth(ctx.size, k.p) : 0;
+    return w || 200;
+  });
+}
+
 // a viewer button of a layout: whether it is drawn (LAB step 5b, shared by the lab and the
 // app). The Menus choices decide: a choice with its own button shows that button; the View
 // menu shows when a choice opens from it; the Thumbnails and Properties toggles need their
