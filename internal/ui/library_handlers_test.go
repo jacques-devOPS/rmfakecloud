@@ -10,6 +10,7 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/gin-gonic/gin"
 )
@@ -21,16 +22,19 @@ type fakeLibrary struct {
 	parent *string
 	synced int
 	err    error
+	info   *models.DocInfo
 	tree   *viewmodel.DocumentTree
 }
+
+func (f *fakeLibrary) DocumentInfo(string, string) (*models.DocInfo, error) { return f.info, f.err }
 
 func (f *fakeLibrary) UpdateDocuments(uid string, ids []string, name, parent *string) error {
 	f.ids, f.name, f.parent = ids, name, parent
 	return f.err
 }
 func (f *fakeLibrary) DeleteDocuments(uid string, ids []string) error { f.ids = ids; return f.err }
-func (f *fakeLibrary) EmptyTrash(uid string) error                   { return f.err }
-func (f *fakeLibrary) Sync(uid string)                               { f.synced++ }
+func (f *fakeLibrary) EmptyTrash(uid string) error                    { return f.err }
+func (f *fakeLibrary) Sync(uid string)                                { f.synced++ }
 func (f *fakeLibrary) GetDocumentTree(string) (*viewmodel.DocumentTree, error) {
 	return f.tree, nil
 }
@@ -56,6 +60,7 @@ func call(f *fakeLibrary, method, url, body string) *httptest.ResponseRecorder {
 	g.POST("documents/delete", app.deleteDocuments)
 	g.DELETE("documents/:docid", app.deleteDocument)
 	g.DELETE("trash", app.emptyTrash)
+	g.GET("documents/:docid/metadata", app.getDocumentMetadata)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(method, url, strings.NewReader(body)))
 	return w
@@ -108,6 +113,22 @@ func TestLibraryErrorCodes(t *testing.T) {
 		}
 		if f.synced != 0 {
 			t.Error("no sync after a failed change")
+		}
+	}
+}
+
+func TestDocumentMetadata(t *testing.T) {
+	f := &fakeLibrary{info: &models.DocInfo{FileType: "pdf", Pages: 3}}
+	w := call(f, "GET", "/documents/a/metadata", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"fileType":"pdf"`) || !strings.Contains(w.Body.String(), `"pages":3`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+	for err, code := range map[error]int{
+		fmt.Errorf("%w: a", storage.ErrNotFound): http.StatusNotFound,
+		fmt.Errorf("disk full"):                  http.StatusInternalServerError,
+	} {
+		if w := call(&fakeLibrary{err: err}, "GET", "/documents/a/metadata", ""); w.Code != code {
+			t.Errorf("%v: want %d, got %d", err, code, w.Code)
 		}
 	}
 }

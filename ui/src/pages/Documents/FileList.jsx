@@ -9,18 +9,11 @@ import moment from "moment";
 import { dragItems, dragEnd, dropTarget } from "./dnd";
 import { loadSort, saveSort, sortItems } from "./sort";
 import RenameInput from "./Rename";
+import { formatBytes } from "../../common/size";
 import "./FileList.scss";
 
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
-
-function formatBytes(bytes) {
-  if(bytes === 0) return '0 Bytes';
-  let k = 1024,
-    sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'],
-    i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}
 
 // The name of an item: one line, cut with "…" (the full name on hover); a right-click
 // renames it in place, where renaming is offered (onRename; not in the Trash).

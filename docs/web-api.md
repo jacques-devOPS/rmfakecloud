@@ -71,7 +71,7 @@ Every route below except `login`, `logout` and `register` needs the web token. *
 |---|---|---|
 | `GET /ui/api/documents` | — | `200` with the document tree (3.1); `500` |
 | `GET /ui/api/documents/:docid` | query `type`: `pdf` (default) or `rmdoc` | `200`, the file as `application/octet-stream` (3.2); `500` |
-| `GET /ui/api/documents/:docid/metadata` | — | `200` with the JSON string `"TODO"` (**(this server)** not implemented) |
+| `GET /ui/api/documents/:docid/metadata` | — | `200` with the document's properties (3.8); `404` unknown document; `500` |
 | `GET /ui/api/documents/:docid/position` | — | `200 {"page": n}`: the web viewer's last page in the document, `0` when none is kept (3.6); `500` |
 | `GET /ui/api/documents/:docid/pages` | — | `200 {"byPage", "pages"?}`: whether the viewer may ask for the document's pages one at a time, and if so its page list (3.7); `404 {"error"}` unknown document (sync 1.5 only: a sync 1.0 user always gets `200` with `byPage` false); `500 {"error"}` |
 | `GET /ui/api/documents/:docid/pages/:pageid` | query `v`: the page's version, required | `200`, the display copy of that page as `application/pdf` (3.7); `400` no `v`; `404` unknown document or page, or a document not shown page by page; `409` the page has changed; `422` the page file cannot be read; `500` the page could not be loaded; each of these with `{"error"}` |
@@ -174,6 +174,17 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 - Each of these error answers is `{"error": "<reason>"}` with `Cache-Control: no-store`. (`401`, not signed in, comes from the sign-in check before the route, section 2.)
 - In the code the two kinds of failure are apart: `display.PageUnreadableError` (the page's fault; its `Retry` is true when reading only ran out of time) and `display.ErrPageNotLoaded` (the server's fault). DC3 needs that difference.
 - A browser keeps a successful answer for up to a year, also after signing out; reading one from the browser's cache needs the document id, the page id and the version. If a tablet ever stored other content under a hash it used before (`docs/protocol.md` section 4.3: the server does not check), that browser would keep showing the old page; the design accepts this (`docs/rebuild-plan.md`, DC, fact 1).
+
+### 3.8 Document properties
+
+`GET /ui/api/documents/:docid/metadata`, for the viewer's properties panel (V2). `200` with one JSON object; a field with no value is left out. Read only; nothing is written. **[code]** `handlers.go` (`getDocumentMetadata`), `internal/storage/models/docinfo.go` (`DocInfo`, `DocumentInfo`)
+
+- Document: `fileType` (`pdf`, `epub`, `notebook`), `size` (all files, bytes), `payloadSize` (the PDF or EPUB alone), `pages`, `pagesWithInk` (live pages with their own `.rm` file; strokes are not read, so an erased page still counts; with no page list, every `.rm` file), `created`, `modified`, `lastOpened` (RFC 3339, from `.metadata`), `lastOpenedPage` (1-based), `pinned`, `tags`, `pageTags` (names).
+- Content: `orientation` (as written in `.content`; this server writes `portrait` on upload), `templates` (used by the live pages, `Blank` left out), `typedText` (on a live page), `linesFormat` (the `.rm` versions found, from the header of each file, e.g. `6` or `5, 6`); typed text is looked for in at most 300 version 6+ files.
+- Book: `title`, `authors`, `publisher`, `published`, `language`: from `.content` `documentMetadata`, else from the EPUB's package file.
+- `pdf`: read from the PDF itself: `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `created`, `modified`, `version`, `pages`, `pageSize` (first page's media box, in mm), `encrypted`.
+- Only what the files say: nothing is guessed or named from another value (no tablet model from a page size, no paper name, no type when `.content` has none and there is no PDF or EPUB). A part that is missing or does not parse leaves its fields out; a damaged PDF still answers `200` with the rest.
+- Sync 1.0: `modified`, `lastOpenedPage` and `pinned` only, from the document's metadata. **[code]** `backend10.go` (`DocumentInfo`)
 
 ## 4. Connecting a tablet
 

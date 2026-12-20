@@ -6,6 +6,7 @@ import constants from "../../common/constants";
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
+import Properties from "./Properties";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -310,6 +311,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const [zoom, setZoom] = useState(null); // the zoom in use, 1 = real size (PageView reports it)
   const [rotation, setRotation] = useState(0);
   const [thumbnails, setThumbnails] = useState(false);
+  const [properties, setProperties] = useState(false);
 
   const prev = () => goto(step(view.layout, page, pages, -1));
   const next = () => goto(step(view.layout, page, pages, 1));
@@ -377,10 +379,12 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       {thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
       <PageView source={source} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
         rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
+      {properties && <Properties file={file} onClose={() => setProperties(false)} />}
     </>
   );
 
-  // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
+  // The viewer: the top line, the toolbar, then the thumbnails (when shown), the pages and
+  // the properties (when shown).
   return (
     <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
       <div className={`${styles.topline} ${viewer.bar}`}>
@@ -402,6 +406,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         layout={view.layout} onLayout={(layout) => { changeView({ layout }); setManual(null); goto(page); }}
         onRotate={() => setRotation((r) => (r + 90) % 360)}
         thumbnails={thumbnails} onThumbnails={() => setThumbnails((t) => !t)}
+        properties={properties} onProperties={() => setProperties((p) => !p)}
         onDownloadPdf={onDownloadPdf} onDownloadRmdoc={onDownloadRmdoc}
       />
 

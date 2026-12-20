@@ -205,7 +205,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Use in the app, stage 2: the lab's theme in the app | Merged (#190) |
 | LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list: pull request open |
 | CI: artifact retention | Merged (#176) |
-| V2 Properties panel | **Open**: pull request #155 |
+| V2 Properties panel | **Open**: pull request #155, brought up to date with `rebuild` 2026-12-20 (LAB step 5a) |
 | V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
 Known open points: viewer freeze on a large notebook (#171); typed text looks different at each zoom, notebooks only (#174); upload row sometimes missing in CI (#164); test pass checklist (#167); the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
