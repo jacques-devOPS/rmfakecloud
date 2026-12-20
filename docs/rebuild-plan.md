@@ -1006,7 +1006,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      is the existing component: folder tree `Sidebar`, Path (taken out of `index.jsx`),
      Pages `PageView`, Thumbnails, Properties (5a). The sidebar's own width store goes:
      its width comes from the layout (default 220 px).
-   - 5d. Library from the layout: list or grid, action bar at the top or bottom, card
+   - 5d (built 2026-12-20, its pull request: the floating action bar may cover the last
+     items, as in the lab). Library from the layout: list or grid, action bar at the top or bottom, card
      size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
      placed by the same tree as in the viewer.
    - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.

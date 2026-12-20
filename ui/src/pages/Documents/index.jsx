@@ -192,15 +192,18 @@ export default function DocumentList() {
   // starts its top line with the sidebar's button, so the sidebar can be folded or hidden
   // and every folder is still reached through the breadcrumb and the list.
   const lead = <SidebarButton sidebar={sidebar} />;
-  // with the lab's layout in use, the viewer places the folder tree itself (LAB step 5c)
+  // with the lab's layout in use, the viewer (LAB step 5c) and the folder (5d) place the
+  // folder tree themselves
   const { use } = useAppLayout();
-  const inLayout = use === "lab" && selected && selected.isLeaf;
+  const inLayout = use === "lab" && selected;
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
     return (
       <div className={`${styles.documents} ${styles.inlayout}`}>
         <div className={styles.content} data-testid="content">
-          <File key={selected.id} file={selected} lead={lead} side={side} onSelect={onSelect} onUpdate={onUpdate} />
+          {selected.isLeaf
+            ? <File key={selected.id} file={selected} lead={lead} side={side} onSelect={onSelect} onUpdate={onUpdate} />
+            : <Folder selection={selected} lead={lead} side={side} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
         </div>
       </div>
     );
