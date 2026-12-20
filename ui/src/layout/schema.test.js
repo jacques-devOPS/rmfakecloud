@@ -1,8 +1,9 @@
 // node --test ui/src/layout/schema.test.js: the checks every layout from outside goes through
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT } from "./schema.js";
+import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES } from "./schema.js";
 import { TOPMENU } from "./blocks.js";
+import { contrast } from "./theme.js";
 
 test("cleanLayout: nothing, or not an object, gives the default", () => {
   assert.deepEqual(cleanLayout(undefined), DEF_LAYOUT);
@@ -85,6 +86,23 @@ test("fromPreset: a preset round-trips; a /1 preset keeps its theme with the def
   assert.equal(fromPreset({ format: "other", theme: {} }), null);
   assert.equal(fromPreset({ format: PRESET_FORMAT }), null);
   assert.equal(fromPreset(null), null);
+});
+
+// theme presets: every one named, complete, readable (WCAG contrast): text 7:1 on its
+// background; text and secondary text 4.5:1 on the background, the panels and the top menu;
+// the accent 3:1 on each of them
+test("theme presets: named, complete, readable", () => {
+  assert.equal(Object.keys(PRESET).length, 34);
+  assert.deepEqual(Object.keys(PRESET_NAMES), Object.keys(PRESET));
+  for (const [k, t] of Object.entries(PRESET)) {
+    assert.deepEqual(Object.keys(t).sort(), Object.keys(PRESET.app).sort(), k);
+    assert.deepEqual(cleanLayout({ theme: t }).theme, t, k); // every value allowed
+    assert.ok(contrast(t.f1, t.b1) >= 7, `${k}: text`);
+    for (const bg of ["b1", "b2", "nav"]) {
+      assert.ok(contrast(t.f1, t[bg]) >= 4.5 && contrast(t.f2, t[bg]) >= 4.5, `${k}: text on ${bg}`);
+      assert.ok(contrast(t.ac, t[bg]) >= 3, `${k}: accent on ${bg}`);
+    }
+  }
 });
 
 test("menuGroups: the default is today's top menu; moved items keep their order and group", () => {

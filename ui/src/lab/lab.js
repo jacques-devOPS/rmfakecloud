@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -629,7 +629,15 @@ function partChoices(p){
   const n=findPart(S.tree,p),v=n?ovOf(n)||'on':'off';
   return opt({on:'Shown'},v)+(OVER[p]?`<optgroup label="Over the pages">${opt(OVER[p],v)}</optgroup>`:'')+opt({off:'Hidden'},v);
 }
+// the theme presets: a card each, its name and colours, dark ones then light ones; the one
+// in use is marked
+function presetsHTML(){
+  const same=k=>Object.keys(PRESET[k]).every(x=>S.theme[x]===PRESET[k][x]);
+  const card=k=>{const t=PRESET[k];return `<button type="button" data-p="${k}" aria-pressed="${same(k)}" title="${PRESET_NAMES[k][0]}"><span class="sw">${[t.b1,t.b2,t.f1,t.ac,t.nav].map(c=>`<i style="background:${c}"></i>`).join('')}</span>${PRESET_NAMES[k][0]}${same(k)?' ✓':''}</button>`};
+  return ['dark','light'].map(kind=>`<h3>${kind==='dark'?'Dark':'Light'}</h3><div class="grid">${Object.keys(PRESET_NAMES).filter(k=>PRESET_NAMES[k][1]===kind).map(card).join('')}</div>`).join('');
+}
 function controls(){
+  $('presets').innerHTML=presetsHTML();
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
   $('editmode').checked=S.edit;
@@ -757,7 +765,7 @@ ctl.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
   if(b.dataset.v)return change(()=>S.vp=b.dataset.v);
-  if(b.dataset.p)return change(()=>S.theme={...PRESET[b.dataset.p]});
+  if(b.dataset.p){const p=b.dataset.p;change(()=>S.theme={...PRESET[p]});const c=$('presets').querySelector(`[data-p="${p}"]`);if(c)c.focus();return} // the cards are drawn again: focus back on the one picked
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
   if(b.id==='newblock')return newBlock();
   if(b.id==='newmenu')return newMenu();

@@ -141,7 +141,7 @@ test("the lab writes nothing of the app's own in the browser", async ({ page }) 
   const before = await keys();
   await page.goto("/ui-lab.html");
   await theme(page);
-  await page.locator("#presets").getByRole("button", { name: "Light" }).click();
+  await page.locator("#presets").getByRole("button", { name: "Light", exact: true }).click();
   await page.getByRole("button", { name: "Reset all" }).click();
   expect(await keys()).toEqual(before);
   await page.goto("/documents");
@@ -994,3 +994,24 @@ for (const [name, lines] of [["the default layout", ["Resize Folder tree and blo
     }
   });
 }
+
+// 30 theme presets: a card each, dark then light; a card sets the whole theme and is marked
+test("theme presets: a card each, grouped dark and light; a card sets the theme", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await theme(page);
+  await expect(page.locator("#presets button")).toHaveCount(34);
+  await expect(page.locator("#presets h3")).toHaveText(["Dark", "Light"]);
+  await page.locator("#presets").getByRole("button", { name: "Harvest", exact: true }).click();
+  await expect(page.locator('#presets button[data-p="harvest"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#presets button[aria-pressed="true"]')).toHaveCount(1);
+  expect(await page.locator("#app").evaluate((el) => getComputedStyle(el).getPropertyValue("--b1").trim())).toBe("#282828");
+  await page.reload(); // kept
+  await expect(page.locator('#presets button[data-p="harvest"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#presets button[data-p="harvest"]')).toContainText("✓"); // marked in words too
+  // from the keyboard: the focus stays on the card picked (the section opened again after the reload)
+  await theme(page);
+  await page.locator('#presets button[data-p="latte"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#presets button[data-p="latte"]')).toBeFocused();
+  await expect(page.locator('#presets button[data-p="latte"]')).toHaveAttribute("aria-pressed", "true");
+});

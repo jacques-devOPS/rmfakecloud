@@ -6,13 +6,19 @@ import { FONTS } from "./schema.js";
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // relative luminance (WCAG), 0 black to 1 white
-function luminance(hex) {
+export function luminance(hex) {
   const [r, g, b] = rgb(hex).map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+// contrast of two colours (WCAG), 1 to 21
+export const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => p - q);
+  return (y + 0.05) / (x + 0.05);
+};
 
 // Bootstrap's own colours (menus, fields, the close button) follow a light or dark scheme
 // (0.179: where black and white text have the same contrast on the background)

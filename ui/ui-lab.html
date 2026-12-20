@@ -20,6 +20,10 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.themes{display:flex;flex-direction:column;gap:6px}.themes h3{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.themes .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.themes button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
+.themes button[aria-pressed=true]{outline:2px solid #EE7B30}.themes .sw{display:flex;height:14px;border-radius:4px;overflow:hidden}.themes .sw i{flex:1}
 .out{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
 </style>
 </head>
@@ -78,7 +82,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
     <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
   <details><summary>Library</summary><div id="lib"></div></details>
   <details><summary>Theme</summary>
-    <div class="seg" id="presets"><button data-p="app">Current app</button><button data-p="light">Light</button><button data-p="eink">E-ink</button><button data-p="paper">Paper</button></div>
+    <div id="presets" class="themes" role="group" aria-label="Theme presets"></div>
     <div id="theme"></div></details>
   <details open><summary>Result</summary>
     <div class="acts"><button id="undo">Undo</button><button id="reset">Reset all</button></div>
