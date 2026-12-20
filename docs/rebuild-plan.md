@@ -940,6 +940,13 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      between them, with the same code as the other lines (`measure`, `moveSplit`), its
      share kept in `sz`; a toolbar is never narrower than its buttons, the Path never under
      120 px. The app's thumbnail column: step 5.
+   - Remove any block, approved 2026-12-20 (the maintainer: a toolbar holding only a menu
+     item, or a floating toolbar, could not be deleted): in Edit every block has a ×
+     (one remove code, `removeBlock`): a toolbar's buttons go to Hidden buttons, its menu
+     items and dropdowns back into the top menu (never hidden); a part is hidden (as
+     "Hidden" in the Parts list); a block made in the lab is undone, what it holds
+     staying in place. No × on the top menu (it holds the name and the account menu) nor
+     on Pages. Undo brings it back.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at
