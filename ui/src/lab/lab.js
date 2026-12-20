@@ -75,6 +75,8 @@ function locOf(id){
 }
 /* ---------- renaming a dropdown or a block made in the lab, in place ---------- */
 let renaming=null; // a dropdown id, or a named block
+// the ✎ beside a name: a dropdown's id, or a named block's place in LEAF
+const renameBtn=(what,name)=>`<button type="button" class="rmb rnb" data-rnm="${what}" title="Rename ${esc(name)}" aria-label="Rename ${esc(name)}">✎</button>`;
 const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)}" aria-label="New name; Enter keeps it, Esc cancels">`;
 function startRename(what){renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
 function endRename(keep){
@@ -148,7 +150,7 @@ function item(id){
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
    default:{if(isDropdown(id)&&S.menus[id]&&renaming===id)return renameBox(S.menus[id].name);
-    if(isDropdown(id)&&S.menus[id])return `<span class="mi dd" data-dd="${id}">${esc(S.menus[id].name)} ▾</span>${S.edit?`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:''}`;
+    if(isDropdown(id)&&S.menus[id])return `<span class="mi dd" data-dd="${id}">${esc(S.menus[id].name)} ▾</span>${S.edit?renameBtn(id,S.menus[id].name)+`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:''}`;
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
@@ -253,6 +255,11 @@ const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 // rows or columns holding such a part (toolbars keep their own size)
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!FIXED.has(k.p))}
+// a row of strips only (Path, toolbars, menus): it sets no height of its own
+const stripRowOf=n=>dirOf(n)==='row'&&!sizable(n);
+// a block whose share of its box a resize line changes: a sizable one, or any block of a row
+// of strips (the Path, a toolbar) beside another
+const resizes=(n,k)=>!ovOf(k)&&(sizable(k)||stripRowOf(n));
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized,framed){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
@@ -260,28 +267,29 @@ function nodeHTML(n,dir,withPages,sized,framed){
     const k=LEAF.push(n)-1,name=esc(n.name),rm=S.edit&&!n.c.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
     const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
-    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${rm}${inner}</div>`;
+    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
   }
   if(n.p)return leafHTML(n,dir,withPages,sized);
   if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
   // a row of only toolbars, the top menu and the path sets no height of its own: it stays
   // one strip (nothing turns vertical), the top menu and the path fill what is left
-  const stripRow=d==='row'&&!sizable(n),cd=stripRow?'strip':d;
+  const stripRow=stripRowOf(n),cd=stripRow?'strip':d;
   const out=[];
   n.c.forEach((k,i)=>{
     if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
-    const mine=useSz&&sizable(k);
+    const mine=useSz&&resizes(n,k);
     const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
     const grow=mine||has(k,'pages')||(stripRow?FIXED.has(k.p):!narrow()&&!has(n,'pages')&&(k.c||Object.hasOwn(SIZES,k.p)));
     const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
-    const st=mine?`flex:${Math.max(1,n.sz[i])} 1 0`:w?`width:${w}px`:'';
+    // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
+    const st=(mine?`flex:${Math.max(1,n.sz[i])} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:${k.p?'120px':'max-content'};`:'');
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
   });
-  const name=k=>k.p?NAMES[k.p]:'blocks';
+  const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
   return out.map((o,j)=>{
     const prev=out[j-1];
-    const split=prev&&!narrow()&&sizable(prev.k)&&sizable(o.k)
+    const split=prev&&!narrow()&&resizes(n,prev.k)&&resizes(n,o.k)
       ?`<div class="split s-${d}" data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}" aria-label="Resize ${name(prev.k)} and ${name(o.k)}" title="Drag to resize"></div>`:'';
     return split+o.html;
   }).join('');
@@ -361,6 +369,7 @@ app.addEventListener('click',e=>{
   if(zonesOn())return;
   const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
+  const rb=e.target.closest('[data-rnm]');if(rb){const w=rb.dataset.rnm;return startRename(isDropdown(w)?w:LEAF[+w])}
   const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);else{const t=barOf('brand')||allBars(S.tree)[0];if(t)t.bar.push(...items)}delete S.menus[id];delete S.align[id]});return} // its items back into its toolbar
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
@@ -575,7 +584,6 @@ document.addEventListener('pointercancel',()=>endDrag(false));
 // the keyboard way: arrow keys move the focused item one place, across its toolbar's groups;
 // Delete hides a button (Hidden buttons); Enter on a hidden button shows it again
 document.addEventListener('keydown',e=>{
-  if(e.target.id==='nbname'&&e.key==='Enter'){e.preventDefault();newBlock();return}
   const li=e.target.closest&&e.target.closest('#items .it');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flash(li.dataset.id);return}
   const t=e.target.closest&&e.target.closest('#tray .it');
   if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
@@ -663,13 +671,14 @@ ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.alig
 // where a part or button comes back when shown again
 function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
 // a new block: an empty toolbar with its own name, above the pages; items are dragged into it
-const newName=(dflt)=>{const v=cleanName($('nbname').value)||dflt;$('nbname').value='';return v};
-function newBlock(){const name=newName('Block');change(()=>putAt(findPart(S.tree,'pages'),'top',{d:'col',name,c:[]}))}
+// a new block or menu: made with a plain name, its name box open at once (Esc keeps it)
+function newBlock(){change(()=>putAt(findPart(S.tree,'pages'),'top',{d:'col',name:'Block',c:[]}));startRename(allNamed(S.tree).filter(n=>n.name==='Block'&&!n.c.length).pop())}
 // a dropdown in the top menu (the toolbar holding the name), at the end of its left group
 function newMenu(){
   let k=1;while(S.menus['dd'+k])k++;if(k>20)return;
-  const id='dd'+k,name=newName('Menu');
+  const id='dd'+k,name='Menu';
   change(()=>{S.menus[id]={name,items:[]};const b=barOf('brand')||allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})});
+  startRename(id);
 }
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
@@ -682,10 +691,10 @@ document.querySelector('.stagebar').addEventListener('click',e=>{
 function measure(split){
   const box=BOX[+split.dataset.box],axis=split.classList.contains('s-row')?'width':'height';
   const sz=box.c.map(()=>0);
-  [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sizable(box.c[+el.dataset.ci]))sz[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
+  [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&resizes(box,box.c[+el.dataset.ci]))sz[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
   // a block not drawn now (closed, or not on this screen) keeps its weight, or gets its usual
   // width, so it does not come back squeezed to nothing
-  box.c.forEach((k,i)=>{if(!sz[i]&&sizable(k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
+  box.c.forEach((k,i)=>{if(!sz[i]&&resizes(box,k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
   return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
 }
 function moveSplit(m,delta){

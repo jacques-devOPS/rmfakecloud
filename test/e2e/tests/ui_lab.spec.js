@@ -41,6 +41,13 @@ const at = (page, sel, where = "mid") => async () => {
   return [where === "start" ? b.x + 3 : where === "end" ? b.x + b.width - 3 : b.x + b.width / 2, b.y + b.height / 2];
 };
 
+// a new block or menu, named in the box that opens at once
+async function make(page, button, name) {
+  await page.locator(button).click();
+  await page.locator("#app .rename").fill(name);
+  await page.locator("#app .rename").press("Enter");
+}
+
 async function theme(page) {
   const d = page.locator("details", { has: page.locator("#presets") });
   if (!(await d.evaluate((el) => el.open))) await d.locator("summary").click();
@@ -153,8 +160,7 @@ test("any block docks on any edge of another: Properties under the folder tree",
   await expect(page.locator("#out")).toContainText("column[ Folder tree, Properties ]");
 
   // a toolbar button goes into a block made in the lab
-  await page.locator("#nbname").fill("Tools");
-  await page.locator("#newblock").click();
+  await make(page, "#newblock", "Tools");
   await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .nbox[data-name="Tools"]'));
   await expect(page.locator("#out")).toContainText("Tools{ Toolbar(Export) }");
 
@@ -167,8 +173,7 @@ test("any block docks on any edge of another: Properties under the folder tree",
 
 test("a block made in the lab stays when emptied, and goes with its ×; a pick ends on undo", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await page.locator("#nbname").fill("Tools");
-  await page.locator("#nbname").press("Enter");
+  await make(page, "#newblock", "Tools");
   await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .nbox[data-name="Tools"]'));
   await expect(page.locator("#out")).toContainText("Tools{ Toolbar(Export) }");
   // its only button back after Properties: the block stays, empty, with its ×
@@ -190,8 +195,7 @@ test("a block made in the lab stays when emptied, and goes with its ×; a pick e
 // LAB step 3, third version: inside a block, Thumbnails over the pages, dropdowns
 test("the centre button puts a block inside: a block made in the lab, a toolbar's items into a toolbar", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await page.locator("#nbname").fill("Side");
-  await page.locator("#newblock").click();
+  await make(page, "#newblock", "Side");
   await page.locator('#app [data-part="side"] .hd').click();
   await (await arrow(page, "Inside Side")).click();
   await expect(page.locator("#out")).toContainText("Side{ Folder tree }");
@@ -233,8 +237,7 @@ test("dropdowns: a new menu and the account menu take items; the app draws them"
   await login(page);
   await page.goto("/ui-lab.html");
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
-  await page.locator("#nbname").fill("Go");
-  await page.locator("#newmenu").click();
+  await make(page, "#newmenu", "Go");
   const go = page.locator('#app .bar.topmenu .it[data-id="dd1"]');
   await expect(go).toContainText("Go ▾");
   // dropped on its name: in its list; the list opens while an item is over it
@@ -366,8 +369,7 @@ test("the items list: where each item is, a click shows it, a row drags into the
 
 test("a dropdown or a block made in the lab is renamed in place", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await page.locator("#nbname").fill("Go");
-  await page.locator("#newmenu").click();
+  await make(page, "#newmenu", "Go");
   await page.locator('#app [data-dd="dd1"]').dblclick();
   await page.locator("#app .rename").fill("Pages to read");
   // arrow keys move the caret, not the dropdown
@@ -383,8 +385,7 @@ test("a dropdown or a block made in the lab is renamed in place", async ({ page 
   await page.keyboard.press("Escape");
   await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Pages to read ▾");
   // a block: double-click its handle; an empty name keeps the old one
-  await page.locator("#nbname").fill("Side");
-  await page.locator("#newblock").click();
+  await make(page, "#newblock", "Side");
   await page.locator('#app .nbox[data-name="Side"] > .hd').dblclick();
   await page.locator("#app .rename").fill("Tools");
   await page.locator("#app .rename").press("Enter");
@@ -408,6 +409,54 @@ test("a dropdown or a block made in the lab is renamed in place", async ({ page 
   await page.locator('#app .nbox > .hd').first().click(); // the hint names the moving block
   await expect(page.locator("#zones .hint")).toContainText('<i id="x">T</i> & "q"');
   await expect(page.locator("#x")).toHaveCount(0);
+});
+
+test("a new menu or block is named at once; Esc keeps its plain name; ✎ renames it", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#newmenu").click();
+  await expect(page.locator("#app .rename")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Menu ▾");
+  await page.getByRole("button", { name: "Rename Menu" }).click();
+  await page.locator("#app .rename").fill("Reading");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Reading ▾");
+  await page.locator("#newblock").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('#app .nbox[data-name="Block"]')).toHaveCount(1);
+  await page.getByRole("button", { name: "Rename Block" }).click();
+  await page.locator("#app .rename").fill("Tools");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app .nbox[data-name="Tools"]')).toHaveCount(1);
+  await expect(page.locator("#nbname")).toHaveCount(0); // no separate name box
+});
+
+test("a row of strips has resize lines: the Path and a toolbar share the row; a toolbar keeps its buttons", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  // the viewer's toolbar right of the Path: one row of strips
+  await page.locator("#app .bar:not(.topmenu) .hd").first().click();
+  await (await arrow(page, "Right of Path")).click();
+  const line = page.locator('#app .split[aria-label="Resize Path and Toolbar"]');
+  await expect(line).toHaveCount(1);
+  const path = page.locator('#app [data-part="crumbs"]'), w0 = (await path.boundingBox()).width;
+  const b = await line.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - 80, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+  expect((await path.boundingBox()).width).toBeLessThan(w0 - 40);
+  // as far as it goes: the toolbar's buttons all stay in one line, inside the row
+  const c = await line.boundingBox();
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(c.x - 2000, c.y + c.height / 2, { steps: 6 });
+  await page.mouse.up();
+  expect((await path.boundingBox()).width).toBeGreaterThanOrEqual(119);
+  const bar = await page.locator("#app .bar:not(.topmenu)").boundingBox(), its = page.locator("#app .bar:not(.topmenu) .it");
+  const tops = await its.evaluateAll((e) => [...new Set(e.map((x) => Math.round(x.getBoundingClientRect().top)))]);
+  expect(tops.length).toBe(1);
+  await page.reload(); // kept
+  await expect(page.locator("#out")).toContainText("row[ Path, Toolbar(");
 });
 
 test("the drop places work from the keyboard", async ({ page }) => {
@@ -887,7 +936,7 @@ const STACKED = {
   align: { props: "right", export: "right" },
   theme: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
 };
-for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Resize Thumbnails and Pages", "Resize Pages and Properties"]], ["a stacked layout", ["Resize Folder tree and Properties", "Resize blocks and Thumbnails", "Resize Thumbnails and Pages"]]]) {
+for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Resize Thumbnails and Pages", "Resize Pages and Properties"]], ["a stacked layout", ["Resize blocks and Toolbar", "Resize Folder tree and Properties", "Resize blocks and Thumbnails", "Resize Thumbnails and Pages"]]]) {
   test(`${name}: each resize line moves the blocks beside it`, async ({ page }, info) => {
     await page.goto("/ui-lab.html");
     if (name !== "the default layout") {
@@ -897,7 +946,9 @@ for (const [name, lines] of [["the default layout", ["Resize Folder tree and blo
     }
     const found = await page.locator("#app .split").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     expect([...found].sort()).toEqual([...lines].sort());
-    for (const label of lines) {
+    // the line between the top menu and path column and the toolbar starts at its limit (the
+    // toolbar as narrow as its buttons): it moves the other way, tested in "a row of strips"
+    for (const label of lines.filter((l) => l !== "Resize blocks and Toolbar")) {
       const line = page.locator(`#app .split[aria-label="${label}"]`);
       const b = await line.boundingBox();
       const across = b.width < b.height; // a line between side-by-side blocks moves sideways

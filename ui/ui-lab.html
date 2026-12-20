@@ -67,7 +67,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
   <section class="tray" aria-labelledby="tray-h"><h2 id="tray-h">Hidden buttons</h2><div id="tray"></div>
     <p class="note">Drag a button here to hide it. Drag it back to show it.</p></section>
-  <div class="row"><input id="nbname" maxlength="40" placeholder="Name" aria-label="Name of the new block or menu"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button></div>
+  <div class="row"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button></div>
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
@@ -249,7 +249,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
 .rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
 .nbox{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:44px;min-width:0}.nbox.nb-row{flex-direction:row}
-.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}
+.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}.nbox>.rnb{right:26px}
 .nb-empty{margin:auto;padding:8px;opacity:.6}
 .ddw{position:relative;display:inline-flex}.mi[data-dd]{cursor:pointer}.ddl{position:absolute;top:100%;left:0;z-index:20;min-width:170px;display:flex;flex-direction:column;gap:2px;padding:6px;margin-top:4px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:var(--rad);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .bz-right .ddl{left:auto;right:0}.ddl .it{padding:4px 6px}.ddl .mi svg{display:none}.ddl .own{padding:4px 6px;opacity:.6}.ddl hr{width:100%;border:0;border-top:1px solid color-mix(in srgb,var(--f2) 30%,transparent);margin:3px 0}
