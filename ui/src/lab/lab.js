@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK} from '../layout/blocks.js';
@@ -417,7 +417,15 @@ function partChoices(p){
   const n=findPart(S.tree,p),v=n?ovOf(n)||'on':'off';
   return opt({on:'Shown'},v)+(OVER[p]?`<optgroup label="Over the pages">${opt(OVER[p],v)}</optgroup>`:'')+opt({off:'Hidden'},v);
 }
+// the theme presets: a card each, its name and colours, dark ones then light ones; the one
+// in use is marked
+function presetsHTML(){
+  const same=k=>Object.keys(PRESET[k]).every(x=>S.theme[x]===PRESET[k][x]);
+  const card=k=>{const t=PRESET[k];return `<button type="button" data-p="${k}" aria-pressed="${same(k)}" title="${PRESET_NAMES[k][0]}"><span class="sw">${[t.b1,t.b2,t.f1,t.ac,t.nav].map(c=>`<i style="background:${c}"></i>`).join('')}</span>${PRESET_NAMES[k][0]}</button>`};
+  return ['dark','light'].map(kind=>`<h3>${kind==='dark'?'Dark':'Light'}</h3><div class="grid">${Object.keys(PRESET_NAMES).filter(k=>PRESET_NAMES[k][1]===kind).map(card).join('')}</div>`).join('');
+}
 function controls(){
+  $('presets').innerHTML=presetsHTML();
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
   $('editmode').checked=S.edit;
