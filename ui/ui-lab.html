@@ -20,6 +20,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -80,12 +81,13 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
     <div class="seg" id="presets"><button data-p="app">Current app</button><button data-p="light">Light</button><button data-p="eink">E-ink</button><button data-p="paper">Paper</button></div>
     <div id="theme"></div></details>
   <details open><summary>Result</summary>
-    <div class="acts"><button class="main" id="copy">Copy settings</button><button id="undo">Undo</button><button id="reset">Reset all</button></div>
+    <div class="acts"><button id="undo">Undo</button><button id="reset">Reset all</button></div>
     <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
     <div class="acts"><button id="useapp">Use in the app</button></div>
     <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
     <p class="note" id="pmsg" role="status"></p>
-    <pre class="out" id="out"></pre></details>
+    <pre class="out" id="out"></pre>
+    <div class="acts"><button class="main" id="copy">Copy settings</button></div></details>
 </aside>
 
 <style>
