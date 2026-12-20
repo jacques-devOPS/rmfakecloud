@@ -326,6 +326,12 @@ test("a floating block goes to any of nine places: dragged by its handle, from t
   // from the list
   await page.locator("#floats select").first().selectOption("middle-right");
   await expect(page.locator('#app .fl[data-at="middle-right"] .bar.ov-float')).toHaveCount(1);
+  // each of the nine places
+  for (const p of ["top-left", "top-center", "top-right", "middle-left", "middle-center", "middle-right", "bottom-left", "bottom-center", "bottom-right"]) {
+    await page.locator("#floats select").first().selectOption(p);
+    await expect(page.locator(`#app .fl[data-at="${p}"] .bar.ov-float`)).toHaveCount(1);
+  }
+  await page.locator("#floats select").first().selectOption("middle-right");
   // by arrow keys on its handle
   await page.locator("#app .fl .bar.ov-float .hd").focus();
   await page.keyboard.press("ArrowDown");
@@ -364,8 +370,12 @@ test("a dropdown or a block made in the lab is renamed in place", async ({ page 
   await page.locator("#newmenu").click();
   await page.locator('#app [data-dd="dd1"]').dblclick();
   await page.locator("#app .rename").fill("Pages to read");
+  // arrow keys move the caret, not the dropdown
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(page.locator('#app [data-dd="dd1"]')).toContainText("Pages to read ▾");
+  await expect(page.locator('#app .bar.topmenu .bz-left > .ddw > .it, #app .bar.topmenu .bz-left > .it').last()).toHaveAttribute("data-id", "dd1"); // not moved: still last of the left group
   // F2 on it, then Esc: the name stays
   await page.locator('#app .it[data-id="dd1"]').focus();
   await page.keyboard.press("F2");
@@ -386,6 +396,18 @@ test("a dropdown or a block made in the lab is renamed in place", async ({ page 
   await page.reload(); // kept
   await expect(page.locator("#out")).toContainText("Pages to read ▾");
   await expect(page.locator("#out")).toContainText("Tools{");
+
+  // names are text: drawn as text in the preview, the drop places, their hint and the lists
+  await page.locator('#app .nbox[data-name="Tools"] > .hd').dblclick();
+  await page.locator("#app .rename").fill('<i id="x">T</i> & "q"');
+  await page.locator("#app .rename").press("Enter");
+  await page.locator("#app .bar:not(.topmenu) .hd").first().click(); // drop places, with the names
+  await expect(page.locator('#zones .zn[title^="Inside <i"]')).toHaveCount(1);
+  await expect(page.locator("#x")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator('#app .nbox > .hd').first().click(); // the hint names the moving block
+  await expect(page.locator("#zones .hint")).toContainText('<i id="x">T</i> & "q"');
+  await expect(page.locator("#x")).toHaveCount(0);
 });
 
 test("the drop places work from the keyboard", async ({ page }) => {
@@ -491,6 +513,12 @@ test("the keyboard moves an item: arrows, Delete puts a button aside, Enter brin
   await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(1);
   await page.locator('#tray .it[data-id="rotate"]').press("Enter");
   await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(1);
+  // Esc after pressing, before moving: nothing happens, no error
+  const e0 = await page.locator('#app .it[data-id="export"]').boundingBox();
+  await page.mouse.move(e0.x + 5, e0.y + 5);
+  await page.mouse.down();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
   // Esc during a drag: back where it was
   const before = await page.locator("#out").textContent();
   const a = await page.locator('#app .it[data-id="export"]').boundingBox();

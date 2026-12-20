@@ -49,7 +49,7 @@ export const placeOf = (n) => (PLACES.includes(n.at) ? n.at : "bottom-center");
 // a dropdown made in the lab: dd1 to dd20
 export const isDropdown = (id) => typeof id === "string" && /^dd([1-9]|1[0-9]|20)$/.test(id);
 // a name given in the lab: text only, short
-const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "");
+export const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "");
 
 // the file format of presets; /1 presets (lab step 1) carry no tree; /2 presets (before
 // LAB step 3) have the top menu as one part
@@ -73,12 +73,15 @@ export function findPart(n, p) {
   return null;
 }
 
-// every toolbar of a tree, in drawing order
-export function allBars(n, out = []) {
-  if (n.bar) out.push(n);
-  (n.c || []).forEach((k) => allBars(k, out));
+// every node of a tree that passes test, in drawing order
+export function allOf(n, test, out = []) {
+  if (test(n)) out.push(n);
+  (n.c || []).forEach((k) => allOf(k, test, out));
   return out;
 }
+// every toolbar; every block made in the lab (a named row or column)
+export const allBars = (n) => allOf(n, (k) => !!k.bar);
+export const allNamed = (n) => allOf(n, (k) => !!(k.name && k.c));
 
 // no empty boxes, no box of one, no row inside a row (or column in a column); sizes go when
 // a box's children change

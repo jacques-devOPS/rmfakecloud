@@ -903,7 +903,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      block sits). Found in the lab with the maintainer's layout: a floating toolbar keeps
      a fixed width (612 px), so its buttons are not in the middle; the floating
      Thumbnails strip covers it (same place); a block made in the lab that holds only
-     floating blocks still takes a strip. Not built until approved:
+     floating blocks still takes a strip. As proposed (and built):
      1. A floating block is as wide as what it holds (a toolbar of two arrows is two
         arrows wide), never wider than the pages.
      2. Its place over the pages: one of nine (top, middle, bottom × left, centre,

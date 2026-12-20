@@ -6,6 +6,7 @@ import { NavLink } from "react-router-dom";
 import useAppLayout from "../layout/useAppLayout";
 import { setUse } from "../layout/store";
 import { menuGroups, DEF_LAYOUT, isDropdown } from "../layout/schema";
+import { ITEMS } from "../layout/blocks";
 
 import styles from "./Navigation.module.scss";
 
@@ -28,7 +29,8 @@ const NavigationBar = () => {
   const shownLayout = use === "lab" && layout ? layout : DEF_LAYOUT;
   const menus = shownLayout.menus || {};
   const groups = menuGroups(shownLayout);
-  const PAGES = { documents: ["/documents", "Documents"], integrations: ["/integrations", "Integrations"], connect: ["/connect", "Connect"], screenshare: ["/screenshare", "Screen Share"], admin: ["/admin", "Admin"], profile: ["/profile", "Profile"] };
+  // the menu items that open a page: their routes; their names come from the block list
+  const PAGES = Object.fromEntries(Object.entries({ documents: "/documents", integrations: "/integrations", connect: "/connect", screenshare: "/screenshare", admin: "/admin", profile: "/profile" }).map(([i, to]) => [i, [to, ITEMS[i]]]));
   const CHOICES = [["lab", "From the lab"], ["default", "Default"]];
   const choice = ([value, label]) => (
     <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined}
@@ -72,12 +74,7 @@ const NavigationBar = () => {
   );
   // the menu items placed in the top menu itself
   const items = {
-    documents: () => page("/documents", "Documents"),
-    integrations: () => page("/integrations", "Integrations"),
-    connect: () => page("/connect", "Connect"),
-    screenshare: () => page("/screenshare", "Screen Share"),
-    admin: () => page("/admin", "Admin"), // only for admins: left out by group()
-    profile: () => page("/profile", "Profile"),
+    ...Object.fromEntries(Object.entries(PAGES).map(([i, p]) => [i, () => page(...p)])), // Admin only for admins: left out by group()
     brand: () => brand,
     lab: () => <Nav.Item key="lab"><Nav.Link href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</Nav.Link></Nav.Item>,
     layout: (g) => layout && <NavDropdown key="layout" id="menu-layout" title="Layout" align={g === "right" ? "end" : undefined}>{CHOICES.map(choice)}</NavDropdown>,

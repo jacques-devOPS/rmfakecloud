@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,FONTS,GORD,PRESET_FORMAT,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -79,7 +79,7 @@ const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)
 function startRename(what){renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
 function endRename(keep){
   const i=app.querySelector('.rename'),what=renaming;renaming=null;if(!what)return;
-  const v=keep&&i?i.value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40):'';
+  const v=keep&&i?cleanName(i.value):'';
   if(!v){render();return} // empty or cancelled: the old name
   change(()=>{if(typeof what==='string')S.menus[what].name=v;else what.name=v});
   const back=typeof what==='string'?app.querySelector(`.it[data-id="${what}"]`):null;if(back)back.focus();
@@ -104,8 +104,6 @@ function flash(id){
 }
 // an item out of wherever it is: a toolbar or a dropdown
 function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const m=menuOf(id);if(m)S.menus[m].items=S.menus[m].items.filter(x=>x!==id)}
-// every block made in the lab (a named row or column), in drawing order
-function allNamed(n,out=[]){if(n.name&&n.c)out.push(n);(n.c||[]).forEach(k=>allNamed(k,out));return out}
 const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
 
 /* ---------- state ---------- */
@@ -363,7 +361,7 @@ app.addEventListener('click',e=>{
   if(zonesOn())return;
   const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
-  const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);delete S.menus[id]});return} // its items back into its toolbar
+  const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);else{const t=barOf('brand')||allBars(S.tree)[0];if(t)t.bar.push(...items)}delete S.menus[id];delete S.align[id]});return} // its items back into its toolbar
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
@@ -388,12 +386,12 @@ const zonesOn=()=>zones.classList.contains('on');
 function pick(what){
   picked=what;render();
   const fr=$('frame').getBoundingClientRect(),moving=what.node;
-  const movingName=moving.p?NAMES[moving.p]:moving.name||barName(moving);
+  const movingName=esc(moving.p?NAMES[moving.p]:moving.name||barName(moving));
   let h='';
   // a compass per block, shown on the block under the pointer (or tapped, or focused)
   app.querySelectorAll('[data-leaf]').forEach(el=>{
     const n=LEAF[+el.dataset.leaf];if(inside(moving,n)||ovOf(n))return; // not on itself or what is in it
-    const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=el.dataset.name,k=+el.dataset.leaf;
+    const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=esc(el.dataset.name),k=+el.dataset.leaf; // dataset gives the text back unescaped
     const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
     const flat=hh<100||w<100;
     // inside: a block made in the lab takes any block; a toolbar takes a toolbar's items
@@ -428,7 +426,7 @@ function dropOn(to){
   change(()=>{
     const node=what.node;
     if(edge==='into'&&target.bar&&node.bar){takeOut(node);target.bar.push(...node.bar);return} // its items join the toolbar
-    takeOut(node);delete node.o;
+    takeOut(node);delete node.o;delete node.at;
     if(edge==='into'&&target.c){target.c.push(node);return} // at the end of a block made in the lab
     putAt(target,edge,node);
   });
@@ -476,6 +474,7 @@ document.addEventListener('pointerup',()=>{
   const a=d.node.at;if(d.was===undefined)delete d.node.at;else d.node.at=d.was;
   change(()=>{if(a===undefined)delete d.node.at;else d.node.at=a});
 });
+document.addEventListener('pointercancel',()=>{if(!fdrag)return;const d=fdrag;fdrag=null;if(d.was===undefined)delete d.node.at;else d.node.at=d.was;render()});
 // arrow keys on a floating block's handle: one place over
 function stepPlace(node,key){
   const i=PLACES.indexOf(placeOf(node)),r=Math.floor(i/3),c=i%3;
@@ -580,7 +579,7 @@ document.addEventListener('keydown',e=>{
   const li=e.target.closest&&e.target.closest('#items .it');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flash(li.dataset.id);return}
   const t=e.target.closest&&e.target.closest('#tray .it');
   if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
-  if(!S.edit||drag)return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
+  if(!S.edit||drag||(e.target.closest&&e.target.closest('.rename')))return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
   if(e.key==='Delete'&&!MENU.includes(it.dataset.id)&&!isMenu(it.dataset.id)){e.preventDefault();const id=it.dataset.id;change(()=>takeItem(id));return}
   const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;
   e.preventDefault();
@@ -597,7 +596,7 @@ document.addEventListener('dragend',()=>{if(zonesOn()&&!zones.querySelector('.ov
 app.addEventListener('keydown',e=>{const hd=e.target.closest('.hd');if(!hd)return;
   if(e.key==='Enter'||e.key===' '){e.preventDefault();hd.click();return}
   if(hd.closest('.fl')&&e.key.startsWith('Arrow')&&!zonesOn()){e.preventDefault();const node=LEAF[+hd.dataset.hd];stepPlace(node,e.key);const k=LEAF.indexOf(node),h=app.querySelector(`.hd[data-hd="${k}"]`);if(h)h.focus()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){back();endDrag(false);return}if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){if(drag.on)back();endDrag(false);return}if(e.key==='Escape'){closeMenu();if(zonesOn())endPick();else if(UI.side&&drawerOn()){UI.side=false;render()}else if(document.body.classList.contains('full')){document.body.classList.remove('full');render()}}});
 
 /* ---------- the controls column ---------- */
 const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)===k?' selected':''}>${l}</option>`).join('');
@@ -618,7 +617,7 @@ function controls(){
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
   const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
-  $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${n.p?NAMES[n.p]:esc(barName(n))+' ('+n.bar.slice(0,3).map(nameOf).join(', ')+(n.bar.length>3?'…':'')+')'}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
+  $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${n.p?NAMES[n.p]:esc(barName(n))+' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')'}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
   $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)&&!menuOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: hidden, drag into a toolbar to show">${ITEMS[id]}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   // each item: where it is, dragged from here into the preview, its name shows it there
   $('items').innerHTML=ALLIDS.map(id=>{const m=menuOf(id),where=m?{in:'In '+nameOf(m)+' ▾'}:{};
@@ -664,7 +663,7 @@ ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.alig
 // where a part or button comes back when shown again
 function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p})}
 // a new block: an empty toolbar with its own name, above the pages; items are dragged into it
-const newName=(dflt)=>{const v=($('nbname').value||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||dflt;$('nbname').value='';return v};
+const newName=(dflt)=>{const v=cleanName($('nbname').value)||dflt;$('nbname').value='';return v};
 function newBlock(){const name=newName('Block');change(()=>putAt(findPart(S.tree,'pages'),'top',{d:'col',name,c:[]}))}
 // a dropdown in the top menu (the toolbar holding the name), at the end of its left group
 function newMenu(){

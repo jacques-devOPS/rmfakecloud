@@ -142,7 +142,8 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons and menu items is a block too; a menu item cannot be hidden |
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
 | Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
-| Menu item | A block of the top menu: name and version, Documents, Integrations, Connect, Screen Share, Admin, account menu. It goes in any toolbar, like a button, but can never be hidden, so every page and signing out stay reachable |
+| Menu item | A block of the menus: name and version, Documents, Integrations, Connect, Screen Share, Admin, account menu, and the account menu's own entries (Profile, Appearance lab, Layout, Log out). It goes in any toolbar or dropdown, like a button, but can never be hidden, so every page and signing out stay reachable |
+| Floating | A toolbar or Thumbnails drawn over the pages instead of beside them, at one of nine places (top, middle, bottom × left, centre, right), as wide as what it holds |
 | Hidden buttons | The lab's tray, in its controls panel, for toolbar buttons taken out of the preview: they wait there and are dragged back into any toolbar or block later. Menu items cannot be hidden |
 | Dropdown | A menu that opens a list: the account menu, or one made in the lab with "+ New menu". Menu items and buttons are dragged into it; a menu item in a dropdown still counts as shown |
 | Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
