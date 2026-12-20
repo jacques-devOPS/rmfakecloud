@@ -182,6 +182,34 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeLessThan(120);
 });
 
+// LAB step 5f B: one page, one tree
+test("one page, one tree: the folder tree is not rebuilt when a document opens and loads; folded, it leaves no empty column (#234)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.reload();
+  await inFolder(page, n("5fb"));
+  const name = n("5fb-doc");
+  await uploadPdf(page, name, pdfPages(3));
+  // a search typed in the folder tree, and a mark on its element
+  await page.getByRole("button", { name: "Search folders" }).click();
+  await page.getByRole("textbox", { name: "Folder name" }).fill("5fb");
+  await page.locator("#folders").evaluate((el) => { el.dataset.mark = "kept"; });
+  await row(page, name).getByText(name).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible(); // the PDF has loaded
+  await expect(page.locator("#folders")).toHaveAttribute("data-mark", "kept");
+  await expect(page.getByRole("textbox", { name: "Folder name" })).toHaveValue("5fb");
+  // back to the folder: still the same folder tree
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await expect(page.locator("#folders")).toHaveAttribute("data-mark", "kept");
+  // folded: no folder tree, no empty column; the pages' column starts at the left edge
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  await expect(page.locator("#folders")).toHaveCount(0);
+  expect((await page.getByTestId("folder-page").boundingBox()).x).toBeLessThan(20);
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  await expect(page.locator("#folders")).toBeVisible();
+});
+
 // LAB step 5d: the library from the layout
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });

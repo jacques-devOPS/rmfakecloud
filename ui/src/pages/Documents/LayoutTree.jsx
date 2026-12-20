@@ -1,13 +1,14 @@
-import { useRef } from "react";
+import { createContext, useContext, useRef } from "react";
+import { createPortal } from "react-dom";
 
 import { cellOf, drawnIn, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
 import { useInApp } from "../../layout/store";
-import { Bar, viewerIds } from "./LayoutBars";
+import { viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 
 // The documents page drawn from the lab's layout (LAB step 5c), when "Use in the app" is
-// on: the layout's rows and columns, each part where the lab puts it; the toolbars (Bar;
-// none when `v` is not given: the library, LAB step 5d, as in the lab); resize lines
+// on: the layout's rows and columns, each part where the lab puts it; the toolbars (`bars`
+// draws one; none when not given: the library, LAB step 5d, as in the lab); resize lines
 // between blocks that resize, by mouse or arrow keys, as in the lab; a line let go keeps
 // the new shares in the layout in use. Sizes, what grows and the weights of a resize line
 // come from the sizing rule shared with the lab (`cellOf`, `weightsOf`, schema.js, LAB step
@@ -19,7 +20,7 @@ const isTop = (n) => n.bar && n.bar.includes("brand");
 
 // what is drawn (drawnIn, schema.js): a part with its element; a toolbar with buttons, in
 // the viewer only; a box with something drawn in it
-const drawn = (k, slots, layout, v) => drawnIn(k, (p) => slots[p], (b) => !!v && viewerIds(layout, b).length > 0);
+const drawn = (k, slots, layout, bars) => drawnIn(k, (p) => slots[p], (b) => !!bars && viewerIds(layout, b).length > 0);
 
 // the sizing rule's context in the app: the layout's sizes, a block over the pages has
 // `o`, a part is shown when it has an element; no phone screen yet (LAB step 5e)
@@ -65,13 +66,13 @@ function Split({ box, dir, label, ctx, onMove }) {
     aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
 }
 
-function Node({ n, path, layout, slots, v, onSizes }) {
+function Node({ n, path, layout, slots, bars, onSizes }) {
   if (isTop(n) || n.o) return null; // the app's top menu; drawn over the pages
-  if (n.bar) return drawn(n, slots, layout, v) ? <Bar layout={layout} bar={n} v={v} /> : null;
+  if (n.bar) return drawn(n, slots, layout, bars) ? bars(n, path) : null;
   if (n.p) return slots[n.p] ?? null;
   const ctx = ctxOf(layout, slots);
   const dir = n.d === "row" ? "row" : "col";
-  const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, v));
+  const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars));
   if (!kids.length) return null;
   const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
   const name = (k) => (k.p ? { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" }[k.p] : k.bar ? "Toolbar" : "blocks");
@@ -91,20 +92,54 @@ function Node({ n, path, layout, slots, v, onSizes }) {
     out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
       {c.mode === "grow" && o.k.p && c.width
         // a part that grows keeps its own width inside, as the lab draws it
-        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} /></div>
-        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} />}
+        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} /></div>
+        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} />}
     </div>);
   });
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;
 }
 
-// the whole tree but the top menu
-export default function LayoutTree({ layout, slots, v }) {
+// the whole tree but the top menu; `bars(node, path)` draws a toolbar (none: no toolbars)
+export default function LayoutTree({ layout, slots, bars }) {
   // a resize line let go: the box's new shares kept in the layout in use
   const onSizes = (path, sz) => {
     const next = JSON.parse(JSON.stringify(layout));
     path.reduce((n, i) => n.c[i], next.tree).sz = sz;
     useInApp(next);
   };
-  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} v={v} onSizes={onSizes} /></div>;
+  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} /></div>;
+}
+
+// One page, one tree (LAB step 5f B). The documents page (index.jsx) draws the tree once,
+// with an empty place (`Slot`) for each part the folder or the viewer fills and for each
+// toolbar; the folder (Folder.jsx) and the viewer (File.jsx) put their parts there
+// (`Fill`, a React portal). The tree, the folder tree and every part the page owns are not
+// rebuilt when a document finishes loading or a folder or a document opens. `host`:
+// `targets` (the places, by name), `refFor(name)`, `setShown` (what the content shows now:
+// Thumbnails, Properties).
+export const LayoutHost = createContext(null);
+export const useLayoutHost = () => useContext(LayoutHost);
+// the place of a toolbar, by its path in the tree
+export const barKey = (path) => `bar:${path.join(".")}`;
+// an empty place of the tree, filled by the folder or the viewer
+export function Slot({ name, className }) {
+  const host = useLayoutHost();
+  return <div ref={host.refFor(name)} className={`${viewer.slot} ${className || ""}`} data-slot={name} />;
+}
+// what the folder or the viewer puts in a place (nothing until the place exists)
+export function Fill({ name, children }) {
+  const host = useLayoutHost();
+  const el = host && host.targets[name];
+  return el ? createPortal(children, el) : null;
+}
+// the docked toolbars of a layout with their paths (floating ones are drawn over the pages)
+export function dockedBars(layout) {
+  const out = [];
+  const walk = (n, path) => {
+    if (n.o || isTop(n)) return;
+    if (n.bar) out.push({ bar: n, key: barKey(path) });
+    (n.c || []).forEach((k, i) => walk(k, [...path, i]));
+  };
+  walk(layout.tree, []);
+  return out;
 }

@@ -1,9 +1,10 @@
 import apiservice from "../../services/api.service"
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import File from "./File";
 import Folder from "./Folder";
 import useAppLayout from "../../layout/useAppLayout";
+import LayoutTree, { LayoutHost, Slot, barKey } from "./LayoutTree";
 import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
@@ -192,18 +193,31 @@ export default function DocumentList() {
   // starts its top line with the sidebar's button, so the sidebar can be folded or hidden
   // and every folder is still reached through the breadcrumb and the list.
   const lead = <SidebarButton sidebar={sidebar} />;
-  // with the lab's layout in use, the viewer (LAB step 5c) and the folder (5d) place the
-  // folder tree themselves
-  const { use } = useAppLayout();
+  // with the lab's layout in use: the page drawn once from it (LAB step 5f B); the folder
+  // (5d) or the viewer (5c) fills its places
+  const { use, layout: lab } = useAppLayout();
   const inLayout = use === "lab" && selected;
+  const host = useLayoutHostState();
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
+    const viewing = selected.isLeaf;
     return (
       <div className={`${styles.documents} ${styles.inlayout}`}>
         <div className={styles.content} data-testid="content">
-          {selected.isLeaf
-            ? <File key={selected.id} file={selected} lead={lead} side={side} onSelect={onSelect} onUpdate={onUpdate} />
-            : <Folder selection={selected} lead={lead} side={side} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
+          <LayoutHost.Provider value={host}>
+            <LayoutTree layout={lab}
+              slots={{
+                side: sidebar.folded ? null : side, // folded: its part not drawn (no empty column)
+                crumbs: <Slot name="crumbs" />,
+                pages: <Slot name="pages" />,
+                thumbs: viewing && host.shown.thumbs ? <Slot name="thumbs" /> : null,
+                props: viewing && host.shown.props ? <Slot name="props" /> : null,
+              }}
+              bars={viewing ? (n, path) => <Slot name={barKey(path)} /> : null} />
+            {viewing
+              ? <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />
+              : <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
+          </LayoutHost.Provider>
         </div>
       </div>
     );
@@ -217,4 +231,20 @@ export default function DocumentList() {
       </div>
     </div>
   );
+}
+
+// the places of the page drawn from the layout (LAB step 5f B): each place's element, once
+// drawn, by name; one ref callback per name, so a place is not dropped on every render;
+// what the content shows now (Thumbnails, Properties: a part drawn or not)
+function useLayoutHostState() {
+  const [targets, setTargets] = useState({});
+  const [shown, setShown] = useState({ thumbs: false, props: false });
+  const refs = useRef({});
+  const refFor = (name) => {
+    if (!refs.current[name]) {
+      refs.current[name] = (el) => setTargets((t) => (t[name] === (el || undefined) ? t : { ...t, [name]: el || undefined }));
+    }
+    return refs.current[name];
+  };
+  return { targets, refFor, shown, setShown };
 }

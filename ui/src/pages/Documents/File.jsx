@@ -6,10 +6,10 @@ import constants from "../../common/constants";
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
-import { DockedBars, FloatingBars } from "./LayoutBars";
+import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
 import { allOf } from "../../layout/schema";
-import LayoutTree from "./LayoutTree";
+import { Fill, dockedBars, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -158,7 +158,7 @@ function Thumbnails({ source, pages, shownPages, rotation, onPage }) {
   );
 }
 
-export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
+export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
@@ -380,6 +380,16 @@ export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
   // with the lab's layout, the thumbnails are a part of their own (LAB step 5c)
   const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />;
+  // with the lab's layout: the page drawn once (LAB step 5f B) draws the Thumbnails part
+  // only while it is shown here (not over the pages)
+  const host = useLayoutHost();
+  const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
+  const overThumbs = thumbsPart && thumbsPart.o;
+  const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
+  useEffect(() => {
+    if (host) host.setShown((s) => (s.thumbs === thumbsInPart ? s : { ...s, thumbs: thumbsInPart }));
+  }, [host, thumbsInPart]);
+  useEffect(() => () => { if (host) host.setShown((s) => ({ ...s, thumbs: false })); }, [host]);
   const body = source && (
     <>
       {!lab && thumbsEl}
@@ -426,40 +436,33 @@ export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
     </div>
   );
 
-  // With the lab's layout in use ("Use in the app"): the page drawn from it (LAB step 5c):
-  // every part where the lab puts it, its toolbars (5b), floating toolbars and parts over
-  // the pages in the pages' place.
+  // With the lab's layout in use ("Use in the app"): the page is drawn once by the
+  // documents page (LAB step 5f B); the viewer fills its places (Fill): the Path, each
+  // docked toolbar (5b), Thumbnails as a part, and the pages with the floating toolbars and
+  // Thumbnails over them (5c). A PDF's pages and thumbnails need react-pdf's document around
+  // them: the document holds the fills (portals keep it around them), and draws nothing of
+  // its own in the page.
   if (lab) {
-    const thumbsPart = allOf(lab.tree, (k) => k.p === "thumbs")[0];
-    const overThumbs = thumbsPart && thumbsPart.o;
-    // the tree, with what the pages area shows now (loading, the pages, or the error)
-    const tree = (shows) => (
-      <LayoutTree layout={lab} v={bar} slots={{
-        side,
-        crumbs: topline,
-        thumbs: !overThumbs && thumbsEl ? <div className={viewer.lthumbs}>{thumbsEl}</div> : null,
-        props: null, // Properties comes with #155
-        pages: (
-          <div className={viewer.stage}>
+    const fills = (shows) => (
+      <>
+        <Fill name="crumbs">{topline}</Fill>
+        {dockedBars(lab).map(({ bar: b, key }) => <Fill key={key} name={key}><Bar layout={lab} bar={b} v={bar} /></Fill>)}
+        {!overThumbs && thumbsEl && <Fill name="thumbs"><div className={viewer.lthumbs}>{thumbsEl}</div></Fill>}
+        <Fill name="pages">
+          <div ref={viewerRef} className={viewer.stage} data-bars={barsHidden ? "hidden" : "shown"}>
             <div className={viewer.body}>{shows}</div>
             {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`}>{thumbsEl}</div>}
             <FloatingBars layout={lab} v={bar} />
           </div>
-        ),
-      }} />
+        </Fill>
+      </>
     );
-    // a PDF: its pages and thumbnails need the document around them (react-pdf), so the
-    // document wraps the whole tree
-    return (
-      <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
-        {mode === "whole" ? (
-          <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.ldoc}
-            loading={tree(loading)} error={tree(<p className={viewer.status}>The {kind} could not be loaded.</p>)}>
-            {tree(body)}
-          </Document>
-        ) : tree(<>{!source && loading}{body}</>)}
-      </div>
-    );
+    return mode === "whole" ? (
+      <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.ldoc}
+        loading={fills(loading)} error={fills(<p className={viewer.status}>The {kind} could not be loaded.</p>)}>
+        {fills(body)}
+      </Document>
+    ) : fills(<>{!source && loading}{body}</>);
   }
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
@@ -467,10 +470,9 @@ export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
     <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
       {topline}
 
-      {lab ? <DockedBars layout={lab} v={bar} /> : <ViewerToolbar {...bar} />}
+      <ViewerToolbar {...bar} />
 
-      {/* with the lab's layout: the pages with the floating toolbars over them */}
-      {lab ? <div className={viewer.stage}>{pagesArea}<FloatingBars layout={lab} v={bar} /></div> : pagesArea}
+      {pagesArea}
     </div>
   );
 }

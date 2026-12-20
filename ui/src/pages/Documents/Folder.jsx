@@ -17,7 +17,7 @@ import NameTag from "./NameTag"
 import { toast } from "react-toastify";
 import useAppLayout from "../../layout/useAppLayout";
 import { useInApp } from "../../layout/store";
-import LayoutTree from "./LayoutTree";
+import { Fill } from "./LayoutTree";
 
 // true for the Trash and any folder inside it
 const isInTrash = (node) => {
@@ -25,7 +25,7 @@ const isInTrash = (node) => {
   return false;
 };
 
-export default function Folder({ selection, lead, side, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
+export default function Folder({ selection, lead, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
   // with the lab's layout in use (LAB step 5d): its library settings (`lib`) and its tree
   const { use, layout } = useAppLayout();
@@ -186,7 +186,8 @@ export default function Folder({ selection, lead, side, entries, onSelect, onUpd
       </Modal>
     </div>
   );
-  // with the lab's layout: the folder tree and the Path where the layout puts them, the
-  // folder in the pages' place, no toolbars (they are the viewer's), as in the lab
-  return lab ? <LayoutTree layout={lab} slots={{ side, crumbs: topline, pages: page }} /> : page;
+  // with the lab's layout: the page is drawn once by the documents page (LAB step 5f B); the
+  // folder fills the Path's place and the pages' place; no toolbars (the viewer's, as in
+  // the lab)
+  return lab ? <><Fill name="crumbs">{topline}</Fill><Fill name="pages">{page}</Fill></> : page;
 }
