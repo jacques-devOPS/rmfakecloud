@@ -2,7 +2,7 @@
 // them there. Run: node --test ui/src/layout/blocks.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BLOCKS, NAMES, PARTS, SIZES, ALLBTN, ITEMS, OVER, FIXED, WIDTHS, BACK, MENU, ALLIDS } from "./blocks.js";
+import { BLOCKS, NAMES, PARTS, SIZES, ALLBTN, ITEMS, OVER, FIXED, WIDTHS, BACK, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN } from "./blocks.js";
 import { DEFTREE, DEF_LAYOUT } from "./schema.js";
 
 test("each block is listed once per kind", () => {
@@ -29,6 +29,7 @@ test("the default layout holds exactly the blocks of the list, each once", () =>
     (n.c || []).forEach(walk);
   };
   walk(DEFTREE);
+  buttons.push(...DEF_LAYOUT.menus.account.items); // the account menu's own entries
   assert.deepEqual([...parts].sort(), [...PARTS].sort());
   assert.deepEqual([...buttons].sort(), [...ALLIDS].sort());
   // two toolbars by default: the top menu (menu items) and the viewer's
@@ -41,7 +42,9 @@ test("the default layout holds exactly the blocks of the list, each once", () =>
 test("nothing changed by moving the blocks into the list", () => {
   assert.deepEqual(NAMES, { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" });
   assert.deepEqual(PARTS, ["side", "crumbs", "pages", "thumbs", "props"]);
-  assert.deepEqual(MENU, ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
+  assert.deepEqual(TOPMENU, ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
+  assert.deepEqual(ACCOUNT_OWN, ["profile", "lab", "layout", "logout"]); // in the account menu, in this order
+  assert.deepEqual(MENU, [...TOPMENU, ...ACCOUNT_OWN]);
   assert.deepEqual(SIZES, { side: [160, 360], thumbs: [60, 180], props: [180, 400] });
   assert.deepEqual(ALLBTN, ["thumbs", "prev", "next", "page", "count", "zminus", "zoom", "zplus", "rotate", "fitbtn", "layoutbtn", "view", "props", "export"]);
   assert.deepEqual(Object.fromEntries(ALLBTN.map((i) => [i, ITEMS[i]])), { thumbs: "Thumbnails toggle", prev: "Previous page", next: "Next page", page: "Page number", count: "Page count (/ 288)", zminus: "Zoom out", zoom: "Zoom %", zplus: "Zoom in", rotate: "Rotate", fitbtn: "Fit button", layoutbtn: "Layout button", view: "View menu", props: "Properties toggle", export: "Export" });

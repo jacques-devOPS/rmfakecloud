@@ -243,21 +243,32 @@ test("dropdowns: a new menu and the account menu take items; the app draws them"
   await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations]");
   // Admin into the account menu
   await dragItem(page, page.locator('#app .it[data-id="admin"]'), at(page, '#app .it[data-id="account"]'));
-  await expect(page.locator("#out")).toContainText("Account menu ▾[Admin]");
+  await expect(page.locator("#out")).toContainText("Account menu ▾[Profile, Appearance lab, Layout, Log out, Admin]"); // dropped on the name: at the end
+  // an account entry moves like any item: Log out from the account menu into Go
+  await page.locator('#app [data-dd="account"]').click();
+  await dragItem(page, page.locator('#app .ddl[data-menu="account"] .it[data-id="logout"]'), at(page, '#app .it[data-id="dd1"]'));
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations, Log out]");
+  // a dropdown at the right: after the account menu
+  await dragItem(page, page.locator('#app .it[data-id="dd1"]'), at(page, '#app .it[data-id="account"]', "end"));
+  await expect(page.locator('#app .bar.topmenu .bz-right .it[data-id="dd1"]')).toHaveCount(1);
   await page.reload(); // kept
-  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations]");
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations, Log out]");
   // a click opens the list; the items in it are dragged like any other
   await page.locator('#app [data-dd="dd1"]').click();
-  await expect(page.locator('#app .ddl[data-menu="dd1"] .it')).toHaveCount(2);
+  await expect(page.locator('#app .ddl[data-menu="dd1"] .it')).toHaveCount(3);
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Use in the app" }).click();
   await expect(page.locator("#pmsg")).toContainText("now uses this layout");
 
   await page.goto("/documents");
   await page.locator("#menu-dd1").click();
-  await expect(page.locator('[aria-labelledby="menu-dd1"] .dropdown-item')).toHaveText(["Connect", "Integrations"]);
+  await expect(page.locator('[aria-labelledby="menu-dd1"] .dropdown-item')).toHaveText(["Connect", "Integrations", "Log out"]);
+  // at the right edge it opens towards the left, inside the window
+  const list = await page.locator('[aria-labelledby="menu-dd1"]').boundingBox();
+  expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize().width);
+  await page.keyboard.press("Escape");
   await page.locator("#userMenu").click();
-  await expect(page.locator('[aria-labelledby="userMenu"] .dropdown-item').first()).toHaveText("Admin");
+  await expect(page.locator('[aria-labelledby="userMenu"] .dropdown-item')).toHaveText(["Profile", "Appearance lab", "From the lab", "Default", "Admin"]); // Log out moved to Go
   await expect(page.locator("#topbar-menu > .navbar-nav > .nav-item .nav-link", { hasText: "Admin" })).toHaveCount(0);
 
   // the dropdown removed: its items back in the top menu

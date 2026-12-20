@@ -65,7 +65,7 @@ const isMenu=id=>id==='account'||isDropdown(id);
 const menuOf=id=>Object.keys(S.menus).find(m=>S.menus[m].items.includes(id));
 const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||id;
 // an item out of wherever it is: a toolbar or a dropdown
-function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const m=menuOf(id);if(m){S.menus[m].items=S.menus[m].items.filter(x=>x!==id);if(m==='account'&&!S.menus.account.items.length)delete S.menus.account}}
+function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const m=menuOf(id);if(m)S.menus[m].items=S.menus[m].items.filter(x=>x!==id)}
 // every block made in the lab (a named row or column), in drawing order
 function allNamed(n,out=[]){if(n.name&&n.c)out.push(n);(n.c||[]).forEach(k=>allNamed(k,out));return out}
 const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
@@ -115,21 +115,20 @@ function item(id){
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
-const MENUICON={documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
+const MENUICON={profile:[ICON.info,'Profile'],lab:[ICON.grid,'Appearance lab'],layout:[ICON.lay,'Layout'],logout:[ICON.back,'Log out'],documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
 const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
 const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
-// a dropdown's list, when open (a click, or an item dragged over it): its items, then the
-// account menu's own entries
+// a dropdown's list, when open (a click, or an item dragged over it): its items (the account
+// menu's own entries are items too)
 let openDD=null;
 function listHTML(id){
   const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
   if(openDD!==id&&!hover)return '';
   const items=((S.menus[id]||{}).items||[]).map(itHTML).join('');
-  const own=id==='account'?'<span class="own">Profile</span><span class="own">Appearance lab</span><span class="own">Layout</span><span class="own">Log out</span>':'';
-  return `<span class="ddl" data-menu="${id}">${items||(own?'':'<span class="note">Drag items here</span>')}${items&&own?'<hr>':''}${own}</span>`;
+  return `<span class="ddl" data-menu="${id}">${items||'<span class="note">Drag items here</span>'}</span>`;
 }
 function runsHTML(ids){
   let h='',i=0;

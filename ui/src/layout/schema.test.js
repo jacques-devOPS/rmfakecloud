@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT } from "./schema.js";
-import { MENU } from "./blocks.js";
+import { TOPMENU } from "./blocks.js";
 
 test("cleanLayout: nothing, or not an object, gives the default", () => {
   assert.deepEqual(cleanLayout(undefined), DEF_LAYOUT);
@@ -33,14 +33,14 @@ test("cleanLayout: unknown keys and bad values keep the default", () => {
 });
 
 test("cleanTree: unknown parts, repeated parts and buttons go; a tree without pages is the default", () => {
-  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { p: "pages" }, { p: "pages" }, { p: "evil" }, { bar: ["next", "next", "<x>"], o: "float" }, { p: "props", o: "evil" }] });
-  assert.deepEqual(t, { d: "col", c: [{ bar: [...MENU] }, { p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
+  const t = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { p: "pages" }, { p: "pages" }, { p: "evil" }, { bar: ["next", "next", "<x>"], o: "float" }, { p: "props", o: "evil" }] });
+  assert.deepEqual(t, { d: "col", c: [{ bar: [...TOPMENU] }, { p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
   assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }] }), DEFTREE);
   assert.deepEqual(cleanTree("x"), DEFTREE);
 });
 
 test("cleanTree: sizes kept only when whole and in range; a lone part becomes a column", () => {
-  const menu = { bar: [...MENU] };
+  const menu = { bar: [...TOPMENU] };
   assert.deepEqual(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1, 2] }] }).c[1].sz, [1, 2]);
   assert.equal(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1.5, 2] }] }).c[1].sz, undefined);
   assert.deepEqual(cleanTree({ p: "pages" }), { d: "col", c: [menu, { p: "pages" }] });
@@ -49,24 +49,24 @@ test("cleanTree: sizes kept only when whole and in range; a lone part becomes a 
 // LAB step 3: the top menu is a toolbar of menu items
 test("cleanTree: a layout from before step 3 reads its top menu as the toolbar of menu items", () => {
   const old = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { p: "pages" }] }] };
-  assert.deepEqual(cleanTree(old).c[0], { bar: [...MENU] });
+  assert.deepEqual(cleanTree(old).c[0], { bar: [...TOPMENU] });
   const o = cleanLayout({ tree: old, align: { props: "right" } });
   assert.equal(o.align.account, "right");
   // a layout of this step keeps the account menu where it was put (left: no entry)
-  const now = cleanLayout({ tree: { d: "col", c: [{ bar: [...MENU] }, { p: "pages" }] }, align: {} });
+  const now = cleanLayout({ tree: { d: "col", c: [{ bar: [...TOPMENU] }, { p: "pages" }] }, align: {} });
   assert.equal(now.align.account, undefined);
 });
 
 test("cleanTree: a menu item is never lost; one may sit in any toolbar", () => {
   // two items left out: back into the toolbar holding the name
   const t = cleanTree({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare"] }, { p: "pages" }] });
-  assert.deepEqual(t.c[0].bar, [...MENU]);
+  assert.deepEqual(t.c[0].bar, [...TOPMENU]);
   // Admin beside the viewer's buttons: kept there
-  const u = cleanTree({ d: "col", c: [{ bar: MENU.filter((i) => i !== "admin") }, { bar: ["prev", "admin"] }, { p: "pages" }] });
+  const u = cleanTree({ d: "col", c: [{ bar: TOPMENU.filter((i) => i !== "admin") }, { bar: ["prev", "admin"] }, { p: "pages" }] });
   assert.deepEqual(u.c[1].bar, ["prev", "admin"]);
   assert.ok(!u.c[0].bar.includes("admin"));
   // no menu item at all: a top menu is added at the top
-  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }] }).c[0], { bar: [...MENU] });
+  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }] }).c[0], { bar: [...TOPMENU] });
 });
 
 test("cleanLayout: toolbars follow their groups' order", () => {
@@ -98,7 +98,7 @@ test("menuGroups: the default is today's top menu; moved items keep their order 
 test("cleanLayout: a broken tree falls back with the account menu right; a /2 preset reads", () => {
   assert.equal(cleanLayout({ tree: { d: "row", c: [{ p: "side" }] }, align: { rotate: "center" } }).align.account, "right");
   const r = fromPreset({ format: "rmfakecloud-ui-lab/2", tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] }, align: { export: "right" }, theme: {} });
-  assert.deepEqual(r.layout.tree.c[0], { bar: [...MENU] });
+  assert.deepEqual(r.layout.tree.c[0], { bar: [...TOPMENU] });
   assert.equal(r.layout.align.account, "right");
   assert.deepEqual(menuGroups(r.layout).right, ["account"]);
 });
@@ -106,15 +106,15 @@ test("cleanLayout: a broken tree falls back with the account menu right; a /2 pr
 // a block made in the lab: a row or column with its own name, text only and short; it
 // holds blocks and stays when empty; a named toolbar (second version) is read as one
 test("cleanTree: a named block holds blocks, stays empty; its name is cleaned", () => {
-  const t = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
+  const t = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
   assert.deepEqual(t.c[1], { d: "col", c: [], name: "Tools<b>" }); // drawn as text by the lab
   assert.equal(t.c.length, 3);
   // of one block, beside a parent of the same direction: kept as it is
-  const u = cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", name: "Side", c: [{ p: "side" }] }, { p: "pages" }] });
+  const u = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", name: "Side", c: [{ p: "side" }] }, { p: "pages" }] });
   assert.deepEqual(u.c[1], { d: "col", name: "Side", c: [{ p: "side" }] });
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { d: "col", c: [], name: 7 }, { p: "pages" }] }).c.length, 2);
-  assert.deepEqual(cleanTree({ d: "col", c: [{ bar: [...MENU] }, { bar: ["export"], name: "Tools" }, { p: "pages" }] }).c[1], { d: "col", name: "Tools", c: [{ bar: ["export"] }] });
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
+  assert.equal(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: 7 }, { p: "pages" }] }).c.length, 2);
+  assert.deepEqual(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { bar: ["export"], name: "Tools" }, { p: "pages" }] }).c[1], { d: "col", name: "Tools", c: [{ bar: ["export"] }] });
 });
 
 // dropdowns: the account menu and ones made in the lab hold items; a menu item in one is
@@ -125,11 +125,25 @@ test("cleanLayout: dropdowns and what they hold", () => {
     menus: { dd1: { name: "Go", items: ["integrations", "connect", "documents", "brand", "account", "<x>"] }, account: { items: ["admin"] }, dd9: { name: "None" }, dd99: { items: ["screenshare"] } },
   });
   assert.deepEqual(o.tree.c[0].bar, ["brand", "documents", "dd1", "dd9", "screenshare", "account"]); // account: right group
-  assert.deepEqual(o.menus, { account: { items: ["admin"] }, dd1: { name: "Go", items: ["integrations", "connect"] }, dd9: { name: "None", items: [] } });
+  assert.deepEqual(o.menus, { account: { items: ["admin", "profile", "lab", "layout", "logout"] }, dd1: { name: "Go", items: ["integrations", "connect"] }, dd9: { name: "None", items: [] } });
   // a dropdown not in the tree: gone, its menu items back in the top menu
   const p = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand"] }, { p: "pages" }] }, menus: { dd1: { items: ["connect"] } } });
-  assert.deepEqual(p.menus, {});
+  assert.deepEqual(p.menus, { account: { items: ["profile", "lab", "layout", "logout"] } });
   assert.ok(p.tree.c[0].bar.includes("connect"));
   // menuGroups: dropdowns are entries of the top menu
   assert.deepEqual(menuGroups(o), { left: ["brand", "documents", "dd1", "dd9", "screenshare"], center: [], right: ["account"] });
+});
+
+// the account menu's own entries are menu items: they move, never get lost, and go back
+// into the account menu when left out
+test("cleanLayout: account entries move anywhere and are never lost", () => {
+  const o = cleanLayout({
+    tree: { d: "col", c: [{ bar: [...TOPMENU, "dd1", "logout"] }, { p: "pages" }] },
+    menus: { dd1: { name: "Me", items: ["profile", "lab"] }, account: { items: ["admin"] } },
+  });
+  assert.deepEqual(o.menus.dd1.items, ["profile", "lab"]);
+  assert.deepEqual(o.menus.account.items, ["layout"]); // Admin is in the top menu already; Layout comes back
+  assert.ok(o.tree.c[0].bar.includes("logout"));
+  // a layout from before: the account menu holds its four entries, in today's order
+  assert.deepEqual(cleanLayout({ tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] } }).menus.account.items, ["profile", "lab", "layout", "logout"]);
 });

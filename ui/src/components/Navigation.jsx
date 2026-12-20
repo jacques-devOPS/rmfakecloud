@@ -28,15 +28,32 @@ const NavigationBar = () => {
   const shownLayout = use === "lab" && layout ? layout : DEF_LAYOUT;
   const menus = shownLayout.menus || {};
   const groups = menuGroups(shownLayout);
-  const PAGES = { documents: ["/documents", "Documents"], integrations: ["/integrations", "Integrations"], connect: ["/connect", "Connect"], screenshare: ["/screenshare", "Screen Share"], admin: ["/admin", "Admin"] };
-  // a dropdown's entries: the pages put in it (Admin for admins only); the viewer's buttons
-  // put in one are drawn with the viewer, at LAB step 5
-  const entries = (id) => ((menus[id] || {}).items || [])
-    .filter((i) => PAGES[i] && (i !== "admin" || isAdmin()))
-    .map((i) => <NavDropdown.Item key={i} as={NavLink} to={PAGES[i][0]} eventKey={PAGES[i][0]}>{PAGES[i][1]}</NavDropdown.Item>);
-  const dropdown = (id) => {
+  const PAGES = { documents: ["/documents", "Documents"], integrations: ["/integrations", "Integrations"], connect: ["/connect", "Connect"], screenshare: ["/screenshare", "Screen Share"], admin: ["/admin", "Admin"], profile: ["/profile", "Profile"] };
+  const CHOICES = [["lab", "From the lab"], ["default", "Default"]];
+  const choice = ([value, label]) => (
+    <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined}
+      onClick={() => setUse(value)}>{label}</NavDropdown.Item>
+  );
+  // one entry of a dropdown: a page, the lab, the layout choice (a header and its two
+  // choices, only once a lab layout is kept), log out (a line above it unless first).
+  // Admin for admins only. The viewer's buttons put in a dropdown are drawn at LAB step 5.
+  const entry = (i, first) => {
+    if (PAGES[i]) return (i !== "admin" || isAdmin()) && [<NavDropdown.Item key={i} as={NavLink} to={PAGES[i][0]} eventKey={PAGES[i][0]}>{PAGES[i][1]}</NavDropdown.Item>];
+    if (i === "lab") return [<NavDropdown.Item key={i} href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</NavDropdown.Item>];
+    if (i === "layout") return layout && [<NavDropdown.Header key={i}>Layout</NavDropdown.Header>, ...CHOICES.map(choice)];
+    if (i === "logout") return [!first && <NavDropdown.Divider key="logout-line" />, <NavDropdown.Item key={i} as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>];
+    return false;
+  };
+  const entries = (id) => {
+    const out = [];
+    for (const i of (menus[id] || {}).items || []) out.push(...(entry(i, out.length === 0) || []));
+    return out.filter(Boolean);
+  };
+  // a dropdown; in the right group it opens towards the left, so it stays in the window
+  const dropdown = (id, g) => {
     const list = entries(id);
-    return list.length > 0 && <NavDropdown key={id} id={`menu-${id}`} title={menus[id].name}>{list}</NavDropdown>;
+    if (id === "account") return <NavDropdown key="account" id="userMenu" title={user.UserID} align={g === "right" ? "end" : undefined}>{list}</NavDropdown>;
+    return list.length > 0 && <NavDropdown key={id} id={`menu-${id}`} title={menus[id].name} align={g === "right" ? "end" : undefined}>{list}</NavDropdown>;
   };
   const page = (to, label) => (
     <Nav.Item key={to}>
@@ -53,39 +70,26 @@ const NavigationBar = () => {
       </Nav.Link>
     </Navbar.Brand>
   );
+  // the menu items placed in the top menu itself
   const items = {
     documents: () => page("/documents", "Documents"),
     integrations: () => page("/integrations", "Integrations"),
     connect: () => page("/connect", "Connect"),
     screenshare: () => page("/screenshare", "Screen Share"),
     admin: () => page("/admin", "Admin"), // only for admins: left out by group()
+    profile: () => page("/profile", "Profile"),
     brand: () => brand,
-    account: () => (
-      <NavDropdown key="account" id="userMenu" title={user.UserID} align="end">
-        {entries("account").length > 0 && <>{entries("account")}<NavDropdown.Divider /></>}
-        <NavDropdown.Item as={NavLink} to="/profile" eventKey="/profile">Profile</NavDropdown.Item>
-        <NavDropdown.Item href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</NavDropdown.Item>
-        {layout && (
-          <>
-            <NavDropdown.Header>Layout</NavDropdown.Header>
-            {[["lab", "From the lab"], ["default", "Default"]].map(([value, label]) => (
-              <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined}
-                onClick={() => setUse(value)}>{label}</NavDropdown.Item>
-            ))}
-          </>
-        )}
-        <NavDropdown.Divider />
-        <NavDropdown.Item as={Button} eventKey="logout" onClick={handleLogout}>Log out</NavDropdown.Item>
-      </NavDropdown>
-    ),
+    lab: () => <Nav.Item key="lab"><Nav.Link href="/ui-lab.html" target="_blank" rel="noopener">Appearance lab</Nav.Link></Nav.Item>,
+    layout: (g) => layout && <NavDropdown key="layout" id="menu-layout" title="Layout" align={g === "right" ? "end" : undefined}>{CHOICES.map(choice)}</NavDropdown>,
+    logout: () => <Nav.Item key="logout"><Nav.Link as="button" type="button" onClick={handleLogout}>Log out</Nav.Link></Nav.Item>,
   };
   // the name stays outside the folding menu when it comes first, as it always did
   const brandFirst = groups.left[0] === "brand";
   // what each group draws: Admin only for admins; the name, when first, is drawn before
   const [left, center, right] = ["left", "center", "right"].map((g) =>
-    groups[g].filter((i) => !(brandFirst && i === "brand") && (i !== "admin" || isAdmin()) && (!isDropdown(i) || entries(i).length)));
+    groups[g].filter((i) => !(brandFirst && i === "brand") && (i !== "admin" || isAdmin()) && (!isDropdown(i) || entries(i).length) && (i !== "layout" || layout)));
   // a dropdown with nothing to show (empty, or Admin only for someone who is not) is left out
-  const group = (ids, className) => ids.length > 0 && <Nav className={className}>{ids.map((i) => (isDropdown(i) ? dropdown(i) : items[i]()))}</Nav>;
+  const group = (ids, g, className) => ids.length > 0 && <Nav className={className}>{ids.map((i) => (isDropdown(i) || i === "account" ? dropdown(i, g) : items[i](g)))}</Nav>;
   return (
     // below the breakpoint (md, 800 px) the links fold into a menu button; a pick closes it
     <Navbar expand="md" collapseOnSelect className={styles.topbar}>
@@ -96,9 +100,9 @@ const NavigationBar = () => {
           <>
             <Navbar.Toggle aria-controls="topbar-menu" label="Menu" />
             <Navbar.Collapse id="topbar-menu">
-              {group(left)}
-              {group(center, "mx-auto")}
-              {group(right, center.length ? undefined : "ms-auto")}
+              {group(left, "left")}
+              {group(center, "center", "mx-auto")}
+              {group(right, "right", center.length ? undefined : "ms-auto")}
             </Navbar.Collapse>
           </>
         )}

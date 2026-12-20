@@ -14,7 +14,7 @@
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS } from "./blocks.js";
+import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN } from "./blocks.js";
 
 // the blocks themselves are in blocks.js, the one list of them
 export { NAMES, PARTS, SIZES, ALLBTN, OVER };
@@ -31,14 +31,14 @@ export const PRESET = {
 };
 export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', inter: "Inter,system-ui,sans-serif", serif: '"Source Serif 4",Georgia,serif', mono: "ui-monospace,Menlo,monospace" };
 
-export const DEFTREE = { d: "col", c: [{ bar: [...MENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
+export const DEFTREE = { d: "col", c: [{ bar: [...TOPMENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
 export const DEF_LAYOUT = {
   tree: DEFTREE,
   size: { ...WIDTHS },
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
   lib: { view: "list", bar: "top", card: 130, sel: "bar" },
   align: { props: "right", export: "right", account: "right" },
-  menus: {},
+  menus: { account: { items: [...ACCOUNT_OWN] } },
   theme: { ...PRESET.app },
 };
 
@@ -111,7 +111,7 @@ function cleanTreeAdding(t, menus) {
   const walk = (n, depth) => {
     n = obj(n);
     if (n.p === "nav") { // before LAB step 3: the top menu as one part
-      const ids = MENU.filter((i) => !seenB.has(i));
+      const ids = TOPMENU.filter((i) => !seenB.has(i));
       ids.forEach((i) => fromNav.add(i));
       return walk({ bar: ids }, depth);
     }
@@ -148,12 +148,12 @@ function cleanTreeAdding(t, menus) {
     return null;
   };
   let r = walk(t, 0);
-  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU], menus: {} };
+  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU], menus: clone(DEF_LAYOUT.menus) };
   if (!r.d) r = { d: "col", c: [r] };
   // the dropdowns in the tree, and what they hold: items not placed elsewhere
   const out = {};
   for (const id of ["account", ...dds]) {
-    if (!seenB.has(id)) continue;
+    if (id !== "account" && !seenB.has(id)) continue; // the account menu is never lost
     const m = obj(src[id]), items = [];
     for (const i of Array.isArray(m.items) ? m.items : []) {
       if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;
@@ -161,9 +161,11 @@ function cleanTreeAdding(t, menus) {
       items.push(i);
     }
     const name = cleanName(m.name);
-    if (id === "account") { if (items.length) out.account = { items }; }
+    if (id === "account") out.account = { items };
     else out[id] = { name: name || "Menu", items };
   }
+  // an account entry left out goes back into the account menu, in its place by default
+  for (const i of ACCOUNT_OWN) if (!seenB.has(i)) { seenB.add(i); out.account.items.push(i); }
   // a dropdown id in a toolbar without its entry: no dropdown
   const gone = (n) => { if (n.bar) n.bar = n.bar.filter((i) => !isDropdown(i) || out[i]); (n.c || []).forEach(gone); };
   gone(r);

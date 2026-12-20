@@ -42,6 +42,11 @@ export const BLOCKS = [
   { id: "screenshare", kind: "item", page: "all", name: "Screen Share" },
   { id: "admin", kind: "item", page: "all", name: "Admin", admin: true },
   { id: "account", kind: "item", page: "all", name: "Account menu" },
+  // the account menu's own entries: menu items too, in the account menu by default
+  { id: "profile", kind: "item", page: "all", name: "Profile", home: "account" },
+  { id: "lab", kind: "item", page: "all", name: "Appearance lab", home: "account" },
+  { id: "layout", kind: "item", page: "all", name: "Layout", home: "account" },
+  { id: "logout", kind: "item", page: "all", name: "Log out", home: "account" },
 ];
 
 const of = (kind) => BLOCKS.filter((b) => b.kind === kind);
@@ -52,8 +57,10 @@ export const PARTS = Object.keys(NAMES);
 export const SIZES = Object.fromEntries(of("part").filter((b) => Array.isArray(b.resize)).map((b) => [b.id, b.resize]));
 export const WIDTHS = Object.fromEntries(of("part").filter((b) => b.width).map((b) => [b.id, b.width]));
 export const ALLBTN = of("button").map((b) => b.id);
-// the menu items, in the default order of the top menu
+// the menu items (never hidden); those of the top menu and of the account menu by default
 export const MENU = of("item").map((b) => b.id);
+export const TOPMENU = of("item").filter((b) => !b.home).map((b) => b.id);
+export const ACCOUNT_OWN = of("item").filter((b) => b.home === "account").map((b) => b.id);
 // what a toolbar may hold: the viewer's buttons and the menu items
 export const ALLIDS = [...MENU, ...ALLBTN];
 export const ITEMS = Object.fromEntries([...of("button"), ...of("item")].map((b) => [b.id, b.name]));
