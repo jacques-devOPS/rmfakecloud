@@ -144,7 +144,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
 | Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
 | Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
-| Theme preset | A set of all the theme's values (colours, rounding, font, button style) with a name, chosen from the lab's cards: the lab's first four and 30 more (2026-12-20), each checked for readable text |
+| Theme preset | A named theme built into the lab (not a file): every theme value (colours, rounding, font, button style), picked from the lab's cards. The lab's first four (Current app, Light, E-ink, Paper) and 30 more; a unit test checks that each keeps text and accent readable on its background, panels and top menu. Not to be confused with a Preset, the file of a whole layout |
 | Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |
 | Path | The line above a folder or document showing where it is: My Files › folder › document (breadcrumb) |
 | **In the code** | |

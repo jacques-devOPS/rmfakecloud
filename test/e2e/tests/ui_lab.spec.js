@@ -570,4 +570,11 @@ test("theme presets: a card each, grouped dark and light; a card sets the theme"
   expect(await page.locator("#app").evaluate((el) => getComputedStyle(el).getPropertyValue("--b1").trim())).toBe("#282828");
   await page.reload(); // kept
   await expect(page.locator('#presets button[data-p="harvest"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#presets button[data-p="harvest"]')).toContainText("✓"); // marked in words too
+  // from the keyboard: the focus stays on the card picked (the section opened again after the reload)
+  await theme(page);
+  await page.locator('#presets button[data-p="latte"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#presets button[data-p="latte"]')).toBeFocused();
+  await expect(page.locator('#presets button[data-p="latte"]')).toHaveAttribute("aria-pressed", "true");
 });

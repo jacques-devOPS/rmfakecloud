@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanLayout, cleanTree, fromPreset, presetOf, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES } from "./schema.js";
+import { contrast } from "./theme.js";
 
 test("cleanLayout: nothing, or not an object, gives the default", () => {
   assert.deepEqual(cleanLayout(undefined), DEF_LAYOUT);
@@ -61,23 +62,19 @@ test("fromPreset: a preset round-trips; a /1 preset keeps its theme with the def
   assert.equal(fromPreset(null), null);
 });
 
-// theme presets: every one named, complete, readable (WCAG contrast: text 7:1 on its
-// background, secondary text 4.5:1, accent 3:1; text 4.5:1 on the panels and top menu)
+// theme presets: every one named, complete, readable (WCAG contrast): text 7:1 on its
+// background; text and secondary text 4.5:1 on the background, the panels and the top menu;
+// the accent 3:1 on each of them
 test("theme presets: named, complete, readable", () => {
-  const lum = (h) => {
-    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  };
-  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => p - q); return (y + 0.05) / (x + 0.05); };
   assert.equal(Object.keys(PRESET).length, 34);
   assert.deepEqual(Object.keys(PRESET_NAMES), Object.keys(PRESET));
   for (const [k, t] of Object.entries(PRESET)) {
     assert.deepEqual(Object.keys(t).sort(), Object.keys(PRESET.app).sort(), k);
     assert.deepEqual(cleanLayout({ theme: t }).theme, t, k); // every value allowed
-    if (["app", "light", "eink", "paper"].includes(k)) continue; // the lab's first four, as they were
     assert.ok(contrast(t.f1, t.b1) >= 7, `${k}: text`);
-    assert.ok(contrast(t.f2, t.b1) >= 4.5, `${k}: secondary text`);
-    assert.ok(contrast(t.ac, t.b1) >= 3, `${k}: accent`);
-    assert.ok(contrast(t.f1, t.b2) >= 4.5 && contrast(t.f1, t.nav) >= 4.5, `${k}: text on panels and top menu`);
+    for (const bg of ["b1", "b2", "nav"]) {
+      assert.ok(contrast(t.f1, t[bg]) >= 4.5 && contrast(t.f2, t[bg]) >= 4.5, `${k}: text on ${bg}`);
+      assert.ok(contrast(t.ac, t[bg]) >= 3, `${k}: accent on ${bg}`);
+    }
   }
 });
