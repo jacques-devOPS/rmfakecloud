@@ -459,6 +459,33 @@ test("a row of strips has resize lines: the Path and a toolbar share the row; a 
   await expect(page.locator("#out")).toContainText("row[ Path, Toolbar(");
 });
 
+// every block can be removed in Edit, but the top menu and Pages; nothing is lost
+test("removing blocks: a toolbar's buttons are hidden, its menu items go back; a part is hidden; undo", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await expect(page.getByRole("button", { name: "Remove Top menu", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove Pages", exact: true })).toHaveCount(0);
+  // Documents into the viewer's toolbar, then that toolbar removed
+  await dragItem(page, page.locator('#app .it[data-id="documents"]'), at(page, '#app .it[data-id="export"]', "end"));
+  await page.locator('#app .bar[data-name="Toolbar"] > .hd > .rmx').click(); // (a toolbar holding a menu item is drawn like the top menu)
+  await expect(page.locator("#app .bar")).toHaveCount(1);
+  await expect(page.locator('#app .bar.topmenu .it[data-id="documents"]')).toHaveCount(1); // back in the top menu
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(1); // the buttons: hidden
+  // a part: hidden, as in the Parts list
+  await page.getByRole("button", { name: "Remove Properties", exact: true }).click();
+  await expect(page.locator('#app [data-part="props"]')).toHaveCount(0);
+  await expect(page.locator("#pt-props")).toHaveValue("off");
+  // a block made in the lab: undone, the folder tree in it stays
+  await make(page, "#newblock", "Side");
+  await page.locator('#app [data-part="side"] .hd').click();
+  await (await arrow(page, "Inside Side")).click();
+  await page.getByRole("button", { name: "Remove Side", exact: true }).click();
+  await expect(page.locator('#app .nbox[data-name="Side"]')).toHaveCount(0);
+  await expect(page.locator('#app [data-part="side"]')).toHaveCount(1);
+  // undo brings the block back
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('#app .nbox[data-name="Side"] [data-part="side"]')).toHaveCount(1);
+});
+
 test("the drop places work from the keyboard", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.locator('#app [data-part="props"] .hd').focus();

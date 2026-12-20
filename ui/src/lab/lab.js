@@ -75,6 +75,22 @@ function locOf(id){
 }
 /* ---------- renaming a dropdown or a block made in the lab, in place ---------- */
 let renaming=null; // a dropdown id, or a named block
+// the × of a block, in Edit, inside its handle (a part's own buttons stay free): its place in LEAF
+const removeBtn=(k,name)=>S.edit?`<button type="button" class="rmb rmx" data-rm="${k}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">×</button>`:'';
+// removing a block: a toolbar's buttons go to Hidden buttons, its menu items and dropdowns
+// back into the top menu (never hidden); a part is hidden; a block made in the lab is
+// undone, what it holds staying in place. Not the top menu, not Pages.
+function removeBlock(n){
+  if(n.p){if(n.p!=='pages')takeOut(n);return}
+  if(n.bar){
+    if(n.bar.includes('brand'))return;
+    const keep=n.bar.filter(i=>MENU.includes(i)||isMenu(i));
+    takeOut(n);
+    const top=barOf('brand');if(top)top.bar.push(...keep);
+    return;
+  }
+  if(n.name&&n.c)delete n.name; // tidy then merges or drops the plain row or column
+}
 // the ✎ beside a name: a dropdown's id, or a named block's place in LEAF
 const renameBtn=(what,name)=>`<button type="button" class="rmb rnb" data-rnm="${what}" title="Rename ${esc(name)}" aria-label="Rename ${esc(name)}">✎</button>`;
 const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)}" aria-label="New name; Enter keeps it, Esc cancels">`;
@@ -187,8 +203,8 @@ function barHTML(n,vertical,cls){
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
-  const name=esc(barName(n)),rm='';
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}</span>${rm}${h}</div>`;
+  const name=esc(barName(n)),rm=n.bar.includes('brand')?'':removeBtn(k,barName(n));
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -245,7 +261,7 @@ function leafHTML(n,dir,withPages,sized,ovCls){
   let style='';
   if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}</span>${partInner(p,dir,withPages)}</div>`;
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
 }
 const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
 function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partWidth(n.p):0;return Math.max(0,...(n.c||[]).map(widest))}
@@ -264,7 +280,7 @@ let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized,framed){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
   if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
-    const k=LEAF.push(n)-1,name=esc(n.name),rm=S.edit&&!n.c.length?`<button type="button" class="rmb" data-rm="${k}" title="Remove ${name}" aria-label="Remove ${name}">×</button>`:'';
+    const k=LEAF.push(n)-1,name=esc(n.name),rm=removeBtn(k,n.name);
     const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
     return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
@@ -367,8 +383,8 @@ function closeMenu(){if(open){open.remove();open=null}}
 
 app.addEventListener('click',e=>{
   if(zonesOn())return;
+  const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>removeBlock(n));return} // first: the × sits in the handle
   const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
-  const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>takeOut(n));return}
   const rb=e.target.closest('[data-rnm]');if(rb){const w=rb.dataset.rnm;return startRename(isDropdown(w)?w:LEAF[+w])}
   const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items;if(b)b.bar.splice(b.bar.indexOf(id),1,...items);else{const t=barOf('brand')||allBars(S.tree)[0];if(t)t.bar.push(...items)}delete S.menus[id];delete S.align[id]});return} // its items back into its toolbar
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
