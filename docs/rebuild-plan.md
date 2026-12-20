@@ -925,6 +925,11 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      (which toolbar or dropdown, which group, or Hidden) and can be dragged into the
      preview with the same dragging as the Hidden buttons; clicking a row's name shows
      the item in the preview (outline for a moment). The left/centre/right choice stays.
+   - Rename, approved 2026-12-20: a dropdown or a block made in the lab is renamed in
+     place: double-click its name in Edit, or F2 on it (Enter on a handle already picks
+     the block, so F2, the usual key for renaming); Enter or leaving the box keeps the
+     name, Esc keeps the old one; an empty name keeps the old one. Same rules as at
+     creation (text only, 40 characters).
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at
