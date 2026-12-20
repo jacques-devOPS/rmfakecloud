@@ -896,6 +896,27 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      test: "Menu" at the right edge opened past the window). Tests: an account entry
      moved into another dropdown and drawn by the app; Log out reachable; the default
      account menu unchanged; the right-hand dropdown inside the window.
+   - Floating, PROPOSED 2026-12-20 (the maintainer's test: a floating toolbar of two
+     arrows, set to the centre, showed at the left; asked to choose where a floating
+     block sits). Found in the lab with the maintainer's layout: a floating toolbar keeps
+     a fixed width (612 px), so its buttons are not in the middle; the floating
+     Thumbnails strip covers it (same place); a block made in the lab that holds only
+     floating blocks still takes a strip. Not built until approved:
+     1. A floating block is as wide as what it holds (a toolbar of two arrows is two
+        arrows wide), never wider than the pages.
+     2. Its place over the pages: one of nine (top, middle, bottom × left, centre,
+        right); default bottom centre (Thumbnails: bottom, the whole width). Chosen by
+        dragging it by its handle over the pages: it snaps to the nearest place, shown
+        while dragging; also a "Place" list beside it in the Parts list, and arrow keys
+        on its handle. Kept in the layout (`at`, e.g. "bottom-center").
+     3. Two floating blocks at the same place stack (the later one above), never
+        cover each other.
+     4. A block made in the lab whose blocks all float takes no room; its handle shows
+        in Edit only.
+     5. In the app, at step 5 with the viewer (the lab only now).
+     Tests: two-arrow toolbar centred and two arrows wide; each of the nine places;
+     two floats at one place both visible; a block of floats takes no room; kept after
+     a reload.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at
