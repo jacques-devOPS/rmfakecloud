@@ -930,6 +930,16 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      the block, so F2, the usual key for renaming); Enter or leaving the box keeps the
      name, Esc keeps the old one; an empty name keeps the old one. Same rules as at
      creation (text only, 40 characters).
+   - Named at once and a visible rename, approved 2026-12-20 (the maintainer's test: no
+     rename to be seen; a new menu always "Menu"): "+ New menu" and "+ New block" open the
+     name box on the new menu or block at once (Enter keeps the name, Esc keeps "Menu" or
+     "Block"); the separate "Name" box goes; in Edit a ✎ beside each dropdown's name and
+     each new block's handle opens the same box. One rename code for all (`startRename`).
+   - Resize line between strips, approved 2026-12-20 (the maintainer: a toolbar beside the
+     Path could not be resized): a row of strips (Path, toolbars, menus) gets resize lines
+     between them, with the same code as the other lines (`measure`, `moveSplit`), its
+     share kept in `sz`; a toolbar is never narrower than its buttons, the Path never under
+     120 px. The app's thumbnail column: step 5.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at
