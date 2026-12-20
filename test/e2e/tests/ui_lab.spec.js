@@ -801,9 +801,9 @@ test("a block over the pages takes no room in the layout", async ({ page }) => {
   await expect(page.locator("#app .split")).toHaveCount(0);
 });
 
-test("the over-the-pages choices are named in the help and grouped in the parts list; the mock shows the lab's build", async ({ page }) => {
+test("the over-the-pages choices are grouped in the parts list; no help paragraphs; the mock shows the lab's build", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await expect(page.locator(".ctl")).toContainText("Over the pages");
+  await expect(page.locator(".ctl p.sub")).toHaveCount(1); // only the way back to the app (the maintainer: no help text)
   for (const [part, values] of [["props", ["card", "cover"]], ["side", ["drawer"]], ["thumbs", ["float", "card", "cover"]]]) {
     const group = page.locator(`#pt-${part} optgroup[label="Over the pages"] option`);
     await expect(group).toHaveCount(values.length);
