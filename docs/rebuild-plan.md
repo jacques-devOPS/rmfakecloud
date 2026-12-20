@@ -1048,7 +1048,12 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Points discussed (maintainer, 2026-12-20): (1) the thumbnail box is an A4 page
      (210 wide by 297 tall), scaled to the thumbnails' width, for every document: decided;
      (2) viewer buttons put in the top menu strip in the lab (#234 8): drawn in the app's
-     top menu, or the lab no longer offers it: open; (3) the Path hidden (#234 8): left as
+     top menu: decided (freedom). How, in pull request D: the viewer (`File.jsx`) hands its
+     buttons' state and handlers (`v`, today a local object) to one small shared context
+     while a document is open and takes them back when it closes; the top menu
+     (`Navigation.jsx`) draws a viewer button where the layout puts it with the same
+     `ViewerButton` as the toolbars (no second copy), and hides it while no document is
+     open, as the lab does in the library; (3) the Path hidden (#234 8): left as
      it is now (the back arrow and rename belong to the Path and go with it), no new code;
      to look at again later.
    For all: the default layout gives today's app (screenshots compared, wide and phone);
