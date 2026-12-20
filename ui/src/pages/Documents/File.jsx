@@ -6,6 +6,8 @@ import constants from "../../common/constants";
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
+import { DockedBars, FloatingBars } from "./LayoutBars";
+import useAppLayout from "../../layout/useAppLayout";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -367,6 +369,8 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  const { use, layout: labLayout } = useAppLayout();
+  const lab = use === "lab" ? labLayout : null;
   const viewerRef = useRef(null);
   const barsHidden = useHidingBars(viewerRef);
 
@@ -380,7 +384,36 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     </>
   );
 
+  // the toolbar's values and handlers, for the toolbar of today and the layout's toolbars
+  const bar = {
+    loaded: !!source, page, pages, onPage: goto, onPrev: prev, onNext: next,
+    canPrev: hasPrev(view.layout, page), canNext: hasNext(view.layout, page, pages),
+    zoom, onZoomIn: actions.current.zoomIn, onZoomOut: actions.current.zoomOut, onRefit: refit,
+    canZoomIn: !!zoom && zoom < MAX - 1e-6, canZoomOut: !!zoom && zoom > MIN + 1e-6,
+    fit: view.fit, onFit: (fit) => { changeView({ fit }); setManual(null); },
+    margin: view.margin ?? defaultMargin(), onMargin: (margin) => { changeView({ margin }); if (view.fit === "width") setManual(null); },
+    layout: view.layout, onLayout: (layout) => { changeView({ layout }); setManual(null); goto(page); },
+    onRotate: () => setRotation((r) => (r + 90) % 360),
+    thumbnails, onThumbnails: () => setThumbnails((t) => !t),
+    onDownloadPdf, onDownloadRmdoc,
+  };
+  // the pages area
+  const pagesArea = mode === "whole" ? (
+    <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
+      loading={loading}
+      error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
+      {body}
+    </Document>
+  ) : (
+    <div className={viewer.body}>
+      {!source && loading}
+      {body}
+    </div>
+  );
+
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
+  // With the lab's layout in use ("Use in the app"), its toolbars in place of the toolbar,
+  // floating ones over the pages (LAB step 5b).
   return (
     <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
       <div className={`${styles.topline} ${viewer.bar}`}>
@@ -392,31 +425,10 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} />
       </div>
 
-      <ViewerToolbar
-        loaded={!!source} page={page} pages={pages} onPage={goto} onPrev={prev} onNext={next}
-        canPrev={hasPrev(view.layout, page)} canNext={hasNext(view.layout, page, pages)}
-        zoom={zoom} onZoomIn={actions.current.zoomIn} onZoomOut={actions.current.zoomOut} onRefit={refit}
-        canZoomIn={!!zoom && zoom < MAX - 1e-6} canZoomOut={!!zoom && zoom > MIN + 1e-6}
-        fit={view.fit} onFit={(fit) => { changeView({ fit }); setManual(null); }}
-        margin={view.margin ?? defaultMargin()} onMargin={(margin) => { changeView({ margin }); if (view.fit === "width") setManual(null); }}
-        layout={view.layout} onLayout={(layout) => { changeView({ layout }); setManual(null); goto(page); }}
-        onRotate={() => setRotation((r) => (r + 90) % 360)}
-        thumbnails={thumbnails} onThumbnails={() => setThumbnails((t) => !t)}
-        onDownloadPdf={onDownloadPdf} onDownloadRmdoc={onDownloadRmdoc}
-      />
+      {lab ? <DockedBars layout={lab} v={bar} /> : <ViewerToolbar {...bar} />}
 
-      {mode === "whole" ? (
-        <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
-          loading={loading}
-          error={<p className={viewer.status}>The {kind} could not be loaded.</p>}>
-          {body}
-        </Document>
-      ) : (
-        <div className={viewer.body}>
-          {!source && loading}
-          {body}
-        </div>
-      )}
+      {/* with the lab's layout: the pages with the floating toolbars over them */}
+      {lab ? <div className={viewer.stage}>{pagesArea}<FloatingBars layout={lab} v={bar} /></div> : pagesArea}
     </div>
   );
 }

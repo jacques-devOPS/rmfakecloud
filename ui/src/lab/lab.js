@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -136,13 +136,7 @@ function shown(id){
   const g=S.groups;
   if(MENU.includes(id)||isMenu(id))return true; // menu items and dropdowns: on every screen, never hidden
   if(S.screen==='library')return false; // the viewer's buttons: in the viewer only
-  if(id==='thumbs')return g.thumbs==='button'&&!!findPart(S.tree,'thumbs');
-  if(id==='props')return g.props==='button'&&!!findPart(S.tree,'props');
-  if(id==='rotate')return g.rotate==='button';
-  if(id==='fitbtn')return g.fit==='button';
-  if(id==='layoutbtn')return g.layout==='button';
-  if(id==='view')return Object.values(g).includes('view');
-  return true;
+  return buttonShown(S,id); // the rules shared with the app (schema.js)
 }
 const zoomPct=()=>({page:78,width:112,height:78,tablet:100}[UI.fit]);
 function item(id){
@@ -360,15 +354,12 @@ function menuFor(anchor){
   const fit=()=>'<h6>Fit</h6>'+Object.entries(FITS).map(([k,v])=>`<button data-a="fit:${k}">${v}<span>${UI.fit===k?'✓':''}</span></button>`).join('');
   const lay=()=>'<h6>Layout</h6>'+Object.entries(LAYS).map(([k,v])=>`<button data-a="layout:${k}">${v}<span>${UI.layout===k?'✓':''}</span></button>`).join('');
   if(anchor==='export')return '<button>PDF</button><button>PDF pages…</button><button>reMarkable file (.rmdoc)</button>';
-  if(anchor==='fitbtn')return fit();
-  if(anchor==='layoutbtn')return lay();
-  if(g.fit===anchor)sec.push(fit());
-  if(g.layout===anchor)sec.push(lay());
-  const extra=[];
-  if(g.rotate===anchor)extra.push('<button data-a="rotate">Rotate</button>');
-  if(g.thumbs===anchor)extra.push(`<button data-a="thumbs">Thumbnails<span>${UI.thumbs?'✓':''}</span></button>`);
-  if(g.props===anchor)extra.push(`<button data-a="props">Properties<span>${UI.props?'✓':''}</span></button>`);
-  if(extra.length)sec.push(extra.join(''));
+  // what it holds: the rules shared with the app (schema.js)
+  const one={rotate:'<button data-a="rotate">Rotate</button>',thumbs:`<button data-a="thumbs">Thumbnails<span>${UI.thumbs?'✓':''}</span></button>`,props:`<button data-a="props">Properties<span>${UI.props?'✓':''}</span></button>`};
+  const ks=menuSections(g,anchor),extra=ks.filter(k=>one[k]).map(k=>one[k]).join('');
+  if(ks.includes('fit'))sec.push(fit());
+  if(ks.includes('layout'))sec.push(lay());
+  if(extra)sec.push(extra);
   return sec.join('<hr>');
 }
 function showMenu(btn,anchor){

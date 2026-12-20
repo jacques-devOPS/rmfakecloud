@@ -1,0 +1,80 @@
+// LAB step 5b: with the lab's layout in use, the viewer's toolbars follow it: its toolbars
+// and their buttons in order and groups, floating toolbars over the pages, the Menus
+// choices; without it, the toolbar of today.
+const { test, expect } = require("@playwright/test");
+
+const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, slot } = require("./helpers");
+
+perTest();
+
+const PRESET = {
+  format: "rmfakecloud-ui-lab/3",
+  tree: { d: "col", c: [
+    { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
+    { d: "row", c: [{ p: "side" }, { d: "col", c: [
+      { p: "crumbs" },
+      { bar: ["thumbs", "zminus", "zoom", "zplus", "rotate", "view", "export"] },
+      { bar: ["page", "count", "prev", "next"], o: "float" },
+      { d: "row", c: [{ p: "pages" }, { p: "thumbs" }] },
+    ] }] },
+  ] },
+  groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "view" },
+  align: { account: "right", rotate: "right", view: "right", export: "right", thumbs: "left", zminus: "center", zoom: "center", zplus: "center" },
+  theme: {},
+};
+
+async function openWith(page, preset) {
+  await login(page);
+  if (preset) {
+    await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), preset);
+    await page.reload();
+  }
+  await inFolder(page, n("5b"));
+  const name = n("5b-doc");
+  await uploadPdf(page, name, pdfPages(6));
+  await row(page, name).getByText(name).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+}
+
+test("without the lab's layout: the toolbar of today", async ({ page }) => {
+  await openWith(page, null);
+  await expect(page.getByTestId("viewer-toolbar")).toHaveCount(1);
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0);
+});
+
+test("with the lab's layout: its toolbars, order and groups; the page turn floats over the pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await openWith(page, PRESET);
+  await expect(page.getByTestId("viewer-toolbar")).toHaveCount(0);
+  const tb = page.getByTestId("layout-toolbar");
+  await expect(tb).toHaveCount(1);
+  // the buttons in the layout's order, by group
+  const labels = (g) => tb.locator(`[data-group="${g}"]`).locator("button, input").evaluateAll((e) => e.map((x) => x.getAttribute("aria-label")));
+  expect(await labels("left")).toEqual(["Thumbnails"]);
+  expect(await labels("center")).toEqual(["Zoom out", "Fit", "Zoom in"]);
+  expect(await labels("right")).toEqual(["Rotate", "View", "Download"]);
+  // centre group in the middle of the toolbar
+  const t = await tb.boundingBox(), c = await tb.locator('[data-group="center"]').boundingBox();
+  expect(Math.abs(c.x + c.width / 2 - (t.x + t.width / 2))).toBeLessThan(t.width / 6);
+  // the floating page turn: over the pages, at the bottom, in the middle, as wide as it holds
+  const fl = page.getByTestId("layout-float"), f = await fl.boundingBox();
+  expect(f.width).toBeLessThan(400);
+  const stage = await fl.locator("xpath=../..").boundingBox();
+  expect(Math.abs(f.x + f.width / 2 - (stage.x + stage.width / 2))).toBeLessThan(12);
+  expect(stage.y + stage.height - (f.y + f.height)).toBeLessThan(40);
+  // it works: next page
+  await fl.getByRole("button", { name: "Next page" }).click();
+  await expect(fl.getByRole("textbox", { name: "Page" })).toHaveValue("2");
+  // the Menus choices: Fit opens from the zoom %, Layout from the page count, Properties
+  // in the View menu (not drawn yet: Properties comes with #155), Rotate its own button
+  await tb.getByRole("button", { name: "Fit" }).click();
+  await expect(page.getByRole("menu", { name: "Fit" })).toContainText("Whole page");
+  await page.keyboard.press("Escape");
+  await fl.getByRole("button", { name: "Layout" }).click();
+  await expect(page.getByRole("menu", { name: "Layout" })).toContainText("Two pages");
+  await page.getByRole("menuitemradio", { name: "Two pages" }).click();
+  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  // Thumbnails toggle
+  await tb.getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+});

@@ -1,0 +1,128 @@
+import { Button, ButtonGroup, Dropdown, InputGroup } from "react-bootstrap";
+import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus } from "react-icons/fa6";
+import { AiOutlineDownload } from "react-icons/ai";
+import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
+
+import { ALLBTN } from "../../layout/blocks";
+import { allBars, barGroups, buttonShown, menuSections, placeOf } from "../../layout/schema";
+import { percent } from "./zoom";
+import { PageBox, Choices } from "./ViewerToolbar";
+import viewer from "./Viewer.module.scss";
+
+// The viewer's toolbars drawn from the lab's layout (LAB step 5b), when "Use in the app" is
+// on: every toolbar of the layout but the top menu, its buttons in its order and in its
+// left, centre and right groups; a floating toolbar over the pages at its place. The
+// buttons are the viewer's own (ViewerToolbar's pieces and handlers); which ones show and
+// what each menu holds follow the rules shared with the lab (buttonShown, menuSections).
+// Not yet: the Properties button (Properties comes with #155), buttons in a dropdown of the
+// top menu, the parts' places (LAB step 5c).
+
+// runs of buttons drawn joined, as in the lab
+const JOIN = [["prev", "next", "page", "count"], ["zminus", "zoom", "zplus"]];
+
+// a button that opens a menu
+function MenuButton({ id, label, title, sections, v, children, className }) {
+  return (
+    <Dropdown as={ButtonGroup} className={className}>
+      <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label={label} title={title || label} disabled={!v.loaded}>{children}</Dropdown.Toggle>
+      <Dropdown.Menu role="menu" aria-label={label}><Choices sections={sections} v={v} idp={`m-${id}`} /></Dropdown.Menu>
+    </Dropdown>
+  );
+}
+
+// one button of the layout, by its id in the block list
+function ViewerButton({ id, layout, v }) {
+  const g = layout.groups;
+  const btn = (label, title, onClick, disabled, icon, extra = {}) => (
+    <Button key={id} size="sm" variant="outline-secondary" aria-label={label} title={title} onClick={onClick} disabled={!v.loaded || disabled} {...extra}>{icon}</Button>
+  );
+  switch (id) {
+    case "prev": return btn("Previous page", "Previous page (←)", v.onPrev, !v.canPrev, <FaChevronLeft />);
+    case "next": return btn("Next page", "Next page (→)", v.onNext, !v.canNext, <FaChevronRight />);
+    case "page": return <PageBox key={id} page={v.page} pages={v.pages} onPage={v.onPage} disabled={!v.loaded} />;
+    case "count": {
+      const text = `/ ${v.loaded ? v.pages : "–"}`;
+      return g.layout === "count"
+        ? <MenuButton key={id} id={id} label="Layout" title="Layout" sections={menuSections(g, "count")} v={v} className={viewer.pages}>{text}</MenuButton>
+        : <InputGroup.Text key={id} className={viewer.pages}>{text}</InputGroup.Text>;
+    }
+    case "zminus": return btn("Zoom out", "Zoom out (Ctrl −)", v.onZoomOut, !v.canZoomOut, <FaMinus />);
+    case "zplus": return btn("Zoom in", "Zoom in (Ctrl +)", v.onZoomIn, !v.canZoomIn, <FaPlus />);
+    case "zoom": {
+      const text = v.loaded && v.zoom ? percent(v.zoom) : "–";
+      return g.fit === "zoom"
+        ? <MenuButton key={id} id={id} label="Fit" title="Fit" sections={menuSections(g, "zoom")} v={v} className={viewer.percent}>{text}</MenuButton>
+        : btn(`Zoom ${v.zoom ? percent(v.zoom) : ""}, back to the fit`, "Back to the fit (Ctrl 0)", v.onRefit, false, text, { className: viewer.percent });
+    }
+    case "rotate": return btn("Rotate", "Rotate", v.onRotate, false, <BsArrowClockwise />);
+    case "thumbs": return btn("Thumbnails", "Thumbnails", v.onThumbnails, false, <BsLayoutSidebar />, { "aria-pressed": v.thumbnails, active: v.thumbnails });
+    case "fitbtn": return <MenuButton key={id} id={id} label="Fit" sections={menuSections(g, "fitbtn")} v={v}><BsArrowsAngleExpand /></MenuButton>;
+    case "layoutbtn": return <MenuButton key={id} id={id} label="Layout" sections={menuSections(g, "layoutbtn")} v={v}><BsLayoutSplit /></MenuButton>;
+    case "view": return <MenuButton key={id} id={id} label="View" sections={menuSections(g, "view")} v={v}><BsEye /> <span className={viewer.label}>View</span></MenuButton>;
+    case "export":
+      return (
+        <Dropdown key={id} as={ButtonGroup}>
+          <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="Download" title="Download"><AiOutlineDownload /></Dropdown.Toggle>
+          <Dropdown.Menu>
+            <Dropdown.Item onClick={v.onDownloadPdf}>Download PDF</Dropdown.Item>
+            <Dropdown.Item onClick={v.onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown>
+      );
+    default: return null;
+  }
+}
+
+// a group's ids drawn, runs of joined buttons together
+function Runs({ ids, layout, v }) {
+  const out = [];
+  for (let i = 0; i < ids.length;) {
+    const set = JOIN.find((j) => j.includes(ids[i]));
+    let n = 1;
+    while (set && i + n < ids.length && set.includes(ids[i + n])) n++;
+    const run = ids.slice(i, i + n).map((id) => <ViewerButton key={id} id={id} layout={layout} v={v} />);
+    if (n > 1 && set === JOIN[0]) out.push(<InputGroup key={ids[i]} size="sm" className={viewer.pagesgroup} role="group" aria-label="Pages">{run}</InputGroup>);
+    else if (n > 1) out.push(<ButtonGroup key={ids[i]} aria-label="Zoom">{run}</ButtonGroup>);
+    else out.push(...run);
+    i += n;
+  }
+  return out;
+}
+
+// the viewer buttons of a toolbar that show (menu items belong to the top menu)
+const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i));
+
+// one toolbar of the layout
+function Bar({ layout, bar, v, floating }) {
+  const g = barGroups(layout, viewerIds(layout, bar));
+  return (
+    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : viewer.bar}`} data-testid={floating ? "layout-float" : "layout-toolbar"}>
+      {["left", "center", "right"].map((k) => g[k].length > 0 && (
+        <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} /></div>
+      ))}
+    </div>
+  );
+}
+
+// the layout's toolbars that sit in the viewer (above the pages), in the tree's order
+export function DockedBars({ layout, v }) {
+  return allBars(layout.tree)
+    .filter((b) => !b.bar.includes("brand") && b.o !== "float" && viewerIds(layout, b).length)
+    .map((b, i) => <Bar key={i} layout={layout} bar={b} v={v} />);
+}
+
+// the floating toolbars: one stack per place over the pages (as in the lab)
+export function FloatingBars({ layout, v }) {
+  const stacks = {};
+  allBars(layout.tree)
+    .filter((b) => b.o === "float" && viewerIds(layout, b).length)
+    .forEach((b) => (stacks[placeOf(b)] = stacks[placeOf(b)] || []).push(b));
+  return Object.entries(stacks).map(([at, bars]) => {
+    const [vt, h] = at.split("-");
+    return (
+      <div key={at} className={`${viewer.fl} ${viewer["v_" + vt]} ${viewer["h_" + h]}`} data-at={at}>
+        {bars.map((b, i) => <Bar key={i} layout={layout} bar={b} v={v} floating />)}
+      </div>
+    );
+  });
+}

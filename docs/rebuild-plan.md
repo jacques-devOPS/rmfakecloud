@@ -988,7 +988,10 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
    behind). In five pull requests, each with its review and tests:
    - 5a. Properties: #155 brought up to date with `rebuild` (its server answer and panel),
      reviewed again, merged. The lab's Properties block needs it in the app.
-   - 5b. Toolbars from the layout: one component per button (the ids of the block list),
+   - 5b (built 2026-12-20, its pull request: the viewer's toolbars and floating ones; the
+     top menu was already drawn from the layout by `menuGroups`, now on `barGroups`;
+     buttons in a dropdown of the top menu and the Properties button wait). Toolbars from
+     the layout: one component per button (the ids of the block list),
      taken out of `ViewerToolbar` with their handlers unchanged; one toolbar drawer for
      every toolbar of the layout, the top menu included (`Navigation.jsx` moves onto it;
      `menuGroups` becomes the groups of any toolbar): order, left/centre/right, hidden

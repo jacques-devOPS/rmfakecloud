@@ -286,3 +286,67 @@
 .pageslot :global(.textLayer) br::selection {
   background: transparent;
 }
+
+// The layout's toolbars (LayoutBars.jsx, LAB step 5b): groups left, centre and right as in
+// the lab; floating toolbars in one stack per place over the pages (.stage), as wide as
+// what they hold.
+.lbar {
+  gap: .375rem;
+}
+
+.lgroup {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.lcenter {
+  margin-inline: auto;
+}
+
+.lright {
+  margin-left: auto;
+}
+
+.lcenter + .lright {
+  margin-left: 0;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  > :first-child {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+.fl {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: .5rem;
+  max-width: calc(100% - 1.5rem);
+  transform: translate(var(--tx, 0), var(--ty, 0));
+}
+
+.v_top { top: .75rem; flex-direction: column; }
+.v_bottom { bottom: .75rem; }
+.v_middle { top: 50%; --ty: -50%; }
+.h_left { left: .75rem; align-items: flex-start; }
+.h_right { right: .75rem; align-items: flex-end; }
+.h_center { left: 50%; --tx: -50%; }
+
+.lfloat {
+  padding: .375rem .5rem;
+  background: var(--app-b1, #{$body-bg});
+  border: 1px solid var(--app-line, rgba(127, 127, 127, .35));
+  border-radius: calc(var(--app-radius, .375rem) + .25rem);
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
+}

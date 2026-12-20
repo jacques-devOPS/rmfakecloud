@@ -291,6 +291,37 @@ export function cleanLayout(src) {
   return o;
 }
 
+// a viewer button of a layout: whether it is drawn (LAB step 5b, shared by the lab and the
+// app). The Menus choices decide: a choice with its own button shows that button; the View
+// menu shows when a choice opens from it; the Thumbnails and Properties toggles need their
+// part in the tree.
+export function buttonShown(layout, id) {
+  const g = layout.groups, has = (p) => allOf(layout.tree, (k) => k.p === p).length > 0;
+  if (id === "thumbs") return g.thumbs === "button" && has("thumbs");
+  if (id === "props") return g.props === "button" && has("props");
+  if (id === "rotate") return g.rotate === "button";
+  if (id === "fitbtn") return g.fit === "button";
+  if (id === "layoutbtn") return g.layout === "button";
+  if (id === "view") return Object.values(g).includes("view");
+  return true;
+}
+
+// what a viewer menu holds, in order (LAB step 5b, shared): for the menu that opens from
+// `anchor` ("view", "zoom", "count", "fitbtn", "layoutbtn"): "fit", "layout", then the
+// one-line choices "rotate", "thumbs", "props"
+export function menuSections(groups, anchor) {
+  if (anchor === "fitbtn") return ["fit"];
+  if (anchor === "layoutbtn") return ["layout"];
+  return ["fit", "layout", "rotate", "thumbs", "props"].filter((k) => groups[k] === anchor);
+}
+
+// the groups of one toolbar: its ids that `keep` allows, left, centre and right, in order
+export function barGroups(layout, ids, keep = () => true) {
+  const g = { left: [], center: [], right: [] };
+  for (const i of ids) if (keep(i)) g[layout.align[i] || "left"].push(i);
+  return g;
+}
+
 // the app's top menu from a layout (LAB step 3): the menu items in their groups, left, centre
 // and right, in the order of the toolbar holding the name. A menu item put in another toolbar
 // shows here too, at the end of its group, until the app draws that toolbar (LAB step 5).
@@ -299,9 +330,7 @@ export function menuGroups(layout) {
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
   const menu = (i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
   const ids = [...home.bar.filter(menu), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter(menu))];
-  const g = { left: [], center: [], right: [] };
-  for (const i of ids) g[layout.align[i] || "left"].push(i);
-  return g;
+  return barGroups(layout, ids);
 }
 
 // a layout as a preset (the file the lab saves, and what the lab hands to the app)
