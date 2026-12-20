@@ -8,6 +8,31 @@
   height: 100%;
 }
 
+// Phone sizes, while reading (#180, File.jsx useHidingBars): the path line and the toolbar
+// fold up and fade out over 200 ms, and come back the same way; the top menu too
+// (Frame.module.scss, html[data-viewer-bars]). Once folded they are not visible, so a
+// hidden button cannot take the focus. No motion when the system asks for less.
+.bar {
+  max-height: 8rem;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s;
+}
+
+.viewer[data-bars="hidden"] > .bar {
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s .2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .viewer[data-bars="hidden"] > .bar {
+    transition: none;
+  }
+}
+
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
 // sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
 // visible scroll bar: the page never moves. The View and export menus sit outside it.
@@ -60,7 +85,7 @@
 // One control size for the whole toolbar: every button, the page box and "/ n" are the
 // same height, set here only. Groups join their controls edge to edge.
 .toolbar {
-  --control-height: 2rem;
+  --control-height: var(--app-control-height, 2rem);
 
   :global(.btn),
   :global(.form-control),
@@ -89,19 +114,26 @@
   width: auto;
 
   // the page number box: as wide as three digits (Bootstrap would stretch a field in a
-  // group); 16 px text, or iPhones zoom the whole page when it gets the focus
+  // group); the toolbar's small text, like "/ n" next to it (#177), but 16 px when any
+  // pointer is a finger (phones, tablets, touch laptops), or iPhones and iPads zoom the
+  // whole page when it gets the focus
   .pagebox_input {
     flex: none;
-    width: 2.75em;
+    width: 3.25em;
     text-align: center;
-    font-size: 1rem;
+    font-size: .875rem;
     padding-left: .25rem;
     padding-right: .25rem;
+
+    @media (any-pointer: coarse) {
+      font-size: 1rem;
+      width: 2.75em;
+    }
   }
 }
 
 .pages {
-  color: $foreground2;
+  color: var(--app-f2);
 
   .pagesgroup & {
     padding-left: .375rem;
@@ -135,7 +167,7 @@
 // the loading and error text, in the page area
 .status {
   margin: 1rem;
-  color: $foreground2;
+  color: var(--app-f2);
 }
 
 // export at the end of the toolbar
@@ -158,7 +190,7 @@
   overflow-y: auto;
   padding-right: .5rem;
   margin-right: .5rem;
-  border-right: 1px solid var(--bs-border-color);
+  border-right: var(--app-line) solid var(--bs-border-color);
 }
 
 .thumb {
@@ -201,6 +233,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   outline: none;
+  background-color: var(--app-canvas); // behind the pages (a theme's; none by default)
 }
 
 // one page or two side by side
@@ -225,7 +258,34 @@
 .pageslot {
   flex: none;
   margin: 0 auto;
-  background-color: $background2;
+  background-color: var(--app-b2);
+  box-shadow: var(--app-page-shadow);
+}
+
+// page by page (design DC): each page is its own PDF inside its slot; react-pdf's wrapper
+// takes no room of its own
+.pagedoc {
+  display: contents;
+}
+// a page that could not be shown: a line in its place
+.pagefail {
+  margin: 0;
+  padding: 1rem;
+  color: $foreground2;
+  text-align: center;
+}
+
+// the text layer's text stays invisible when selected: only the selection's colour
+// shows, over the drawn page (react-pdf's TextLayer.css makes the text transparent but
+// leaves selected text to the browser, which paints it in its own font and colour, #168)
+.pageslot :global(.textLayer) ::selection {
+  color: transparent;
+  background: rgba(0, 110, 255, 0.3);
+}
+// a line break is never tinted (pdf.js's fix for stray blocks in Chrome, which the rule
+// above would otherwise override)
+.pageslot :global(.textLayer) br::selection {
+  background: transparent;
 }
 
 // The properties (Properties.jsx): a column at the right, mirror of the thumbnails; on a

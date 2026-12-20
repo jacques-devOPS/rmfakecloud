@@ -31,7 +31,7 @@ jobs:
       - name: Web build
         run: cd ui && pnpm install --frozen-lockfile && VITE_APP_VERSION=$VERSION pnpm build
       - name: Web unit tests
-        run: node --test ui/src/pages/Documents/zoom.test.js
+        run: node --test ui/src/pages/Documents/zoom.test.js ui/src/layout/schema.test.js ui/src/layout/theme.test.js ui/src/layout/blocks.test.js
       - name: Go build
         run: go build -ldflags "-X main.version=$VERSION" -o rmfakecloud ./cmd/rmfakecloud
       - name: Go test
@@ -44,6 +44,9 @@ jobs:
         with:
           name: rmfakecloud
           path: rmfakecloud
+          # only the browser jobs of the same run need it; the account's artifact
+          # storage is limited (it ran full on 2026-12-13)
+          retention-days: 1
       - name: Lines added (excluding tests and docs)
         if: github.event_name == 'pull_request'
         run: |
@@ -86,3 +89,4 @@ jobs:
         with:
           name: report-${{ matrix.project }}
           path: test/e2e/test-results
+          retention-days: 7

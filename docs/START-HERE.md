@@ -17,17 +17,17 @@ A copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud), the self-host
 |---|---|
 | `rebuild` | The current line. Every pull request targets it |
 | `main` | The earlier line, kept for reference only. Its features are being rebuilt; do not base work on it |
-| one branch per step or issue | e.g. `l1/selection-actions`; deleted after merge |
+| one branch per step or issue | e.g. `l1/selection-actions`; deleted after merge (an AI agent cannot delete branches here: the maintainer does) |
 
 ## How work is done
 
-The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short:
+The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short (when two documents disagree, this file wins; fix the other in the same change):
 
 1. **Design first.** A change starts as a design in the plan or an issue: what the user sees, the approach, files, what is removed, tests. The maintainer approves it.
 2. **One change, one purpose**, one pull request. Commit messages state cause, fix and tests.
-3. **Independent review.** An agent that did not write the change reviews it and posts findings on the pull request; each finding gets an answer.
+3. **Independent review.** An agent that did not write the change reviews it and posts findings on the pull request; each finding gets an answer. A change that adds or changes words or rules also gets a clarity review: an agent given only this file and the pull request's text explains back what changes and what each word means; anything it gets wrong is a finding.
 4. **Tests on GitHub** (Go, and browser tests in Chrome, Firefox, WebKit) must pass.
-5. **The maintainer tests** on the test server with a real tablet, then **merges**. The assistant never merges without being asked.
+5. **The maintainer tests** on the test server with a real tablet, then **merges**. An AI agent never merges without being asked.
 6. **No workarounds** (special cases, `!important`, timing delays): revise the design. **Replace, do not stack** on upstream code.
 7. **Keep the docs true:** a change to a protocol, an endpoint or a file format updates [`docs/protocol.md`](protocol.md); a module read or changed updates [`docs/architecture.md`](architecture.md); a web route added or changed updates [`docs/web-api.md`](web-api.md). The issue and pull-request templates ask for it.
 8. **No personal data** in the repository, issues or pull requests: no hostnames, IP addresses, domains, names, emails or document titles.
@@ -48,10 +48,120 @@ Rules gathered while working; they apply to every agent.
 - **Order:** deploy the branch, the maintainer tests, then merges and deletes the branch, then `deploy.sh` with no branch to run `rebuild` (expected version: the merge commit).
 - **Do not rush fixes found while testing:** if a fix belongs to a later step, record it there and leave it.
 
+## Storing and display
+
+Decided by the maintainer (2026-12-17). It holds for every change.
+
+- **Storing is the core.** The server is a sync tool first: it receives the tablet's files and keeps them exactly. The rule: storing code knows nothing about showing documents.
+- **Display is built on top.** The web viewer, display copies, page lists, thumbnails and everything else this project adds for looking at documents read what was stored. They never write to it, and nothing made for display is ever read back into a stored file.
+- **One way only.** Display depends on storing; storing never depends on display. If the way tablets sync changes, the storing code changes, and the viewer and the web interface must not need to.
+
+How the code keeps it:
+
+- **The doorway.** `internal/doorway` holds one interface, `PageSource`: is the document a notebook, its `.content` file, a page file by page id, a fingerprint of a page file. It is all that display code may ask about a stored document. The package imports nothing.
+- **Display code** is `internal/display`. Of this repository it may depend, directly or through other packages, only on the doorway, the page file formats (`internal/rmformat`, `internal/rmscene`) and the drawing code (`internal/storage/exporter`).
+- **Each way of syncing answers the doorway in its own way.** Sync 1.5: `internal/storage/models/pagesource.go`, `internal/storage/fs/pages.go`. Sync 1.0 has none yet.
+- **On the web side, which way of syncing a user is on is known in one place:** the per-sync backends of `internal/ui` (`backend15`, `backend10`). A backend that can open documents for display has a `PageSource` method (`internal/ui/backend_pages.go`). The page routes ask the user's backend for it and know nothing else.
+- **Tests that fail when the rule is broken** (`internal/display/imports_test.go`; they ask Go for every dependency, direct or not): display depends on a package not on its list; a storing package, or the doorway, depends on display or on the web interface; the doorway imports anything; a file with the tablet's routes imports display. **A new package that knows how documents are synced must not be added to display's list.**
+- **Tests that need both sides** live in `internal/pagetests`, so that no storing package needs display code even to build its tests.
+
+For a new feature, ask: does it only read what was stored? Does it reach the stored files through the doorway? Would it still work if tablets synced differently? If one answer is no, the design is not ready.
+
+Not yet in line (older code, each a known breach of the rule, to be brought in line in its own change):
+
+- **The export** (Download PDF, and what the viewer loads for PDFs and EPUBs). Storing packages call the drawing code directly, in three places, one path per way of syncing: `internal/storage/fs/blobstore.go` and `internal/storage/models/archive.go` (sync 1.5; the latter also reads the page files itself), `internal/storage/fs/documents.go` (sync 1.0). That is storing code depending on display code.
+- **Where the drawing code lives.** `internal/storage/exporter` is display code in a folder named for storing (upstream's place for it). Whether code is storing or display cannot be read from its folder.
+- **`internal/app`** is upstream's package for two things: the tablet's sync routes, and putting the server together (`app.go`), where the web interface is wired in. So the package as a whole depends on the web interface; its files with the tablet's routes do not.
+
+## Words
+
+Not everyone understands a word the same way. These are the meanings used in this project: in the docs, the issues, the pull requests and when talking with the maintainer. Where two words mean the same thing, both are listed. **A new word gets a line here before it is used** in a design, an issue or a pull request.
+
+| Word | Meaning |
+|---|---|
+| **People, devices, places** | |
+| Tablet | A reMarkable e-ink tablet. It holds the user's library and syncs it with this server |
+| Maintainer | The person who owns this repository, approves designs and merges pull requests |
+| Upstream | The project this one is a copy of, ddvk/rmfakecloud. An "upstream file" is a file that also exists there; changes to such files are kept small |
+| `rebuild` | The branch that holds the current code. "Checked on `rebuild`" means checked against that code |
+| The build (a version) | The version of the server that is running, shown in the navigation bar, as in "the build 5052987". Not the same as "to build", below |
+| Web viewer, viewer | The part of the web page that shows a document's pages in the browser |
+| Admin | The web page for administrators (today: the list of users). Only users marked as administrators can open it |
+| Data folder | The folder on the server's disk where the server stores everything. It holds one folder per user (the "user's folder") |
+| **Storing and display** | |
+| Storing | The core of the server: receiving the tablet's files in a sync and keeping them exactly. See "Storing and display" above |
+| Display | Everything built on top to look at documents in a browser: the web viewer, display copies, page lists, thumbnails. It only reads what was stored |
+| Doorway (page source) | The one small set of questions display code may ask the storing code about a document (`doorway.PageSource`): is it a notebook, its `.content` file, a page file, a fingerprint of a page file |
+| Fingerprint (of a page file) | A short text the storing code gives for a page file: different whenever the file is different. For sync 1.5 it is the file's hash. The word is kept for this one thing |
+| **Sync** | |
+| Sync | The tablet and the server exchanging files so both hold the same library. The server's first job |
+| Sync 1.5, sync 1.0 | Two ways tablets sync. Sync 1.5 is used by tablets with firmware 2.10 and later: every file is stored on its own, under its hash. Sync 1.0 is the older way: one packed file per document. A user is on one or the other (`docs/protocol.md` sections 4 and 5) |
+| Firmware 2.x, firmware 3.x | Versions of the tablet's software. They write page files differently: a page written by firmware 3.x can be larger than the screen, a page written by firmware 2.x has one fixed size (445 × 594 pt; near the reMarkable 1 and 2 screen at 72 points an inch, but not that number) |
+| Hash | The name the server stores a synced file under, worked out from its content. The tablet works it out and sends it; for a file uploaded from the web, the server works it out. A changed file has another hash, an unchanged file keeps its hash (`docs/protocol.md` section 4) |
+| Root update | The last step of a sync, and of any change made from the web (upload, rename, move, delete): the list of everything in the library is replaced by a new one. By comparing the new list with the old, the server knows which files are new |
+| **Documents and pages** | |
+| Library | Everything a user has on the tablet: documents and folders |
+| Library list | The list of every document and folder in a user's library, as the server reads it from the stored files. The server keeps a copy of it in the file `.tree`, so it need not read every stored file on each request |
+| Document | One item of the library that has pages: a notebook, a PDF or an EPUB |
+| Notebook | A document with no document file: every page is the tablet's own page |
+| Document file | The original PDF or EPUB of a document. Stored as is |
+| Page id | The name the tablet gives a page when it is created. It stays the same when the page is written on again, and when pages are reordered |
+| Page file | The tablet's own file for one page (`.rm`). Holds that page's handwriting data. Synced and stored as is (`docs/protocol.md` section 7.3). A page with nothing written on it has no page file |
+| Handwriting data | What was written on the tablet: pen strokes, highlights and typed text. It lives in the page files. It is the original. Rule: the server never changes it |
+| Document's details | Two small files the tablet keeps with each document: `.metadata` (name, folder, dates) and `.content` (the order of the pages, and the screen) |
+| Screen | The size and sharpness of the tablet's screen that a notebook was written on, recorded in the document's details. It differs between tablet models, and it sets how large a page is drawn |
+| `.rmdoc` | One document packed for download or upload: its page files, its document file if it has one, and its details. A download holds exact copies; on upload the server sets three keys of `.metadata` (`docs/protocol.md` section 7.5) |
+| **Showing pages** | |
+| Point (pt) | The unit page sizes are given in: 1/72 of an inch |
+| View | How the viewer lays pages out: **One page**, **Two pages** (two pages side by side), or **Continuous** (all pages one under the other, scrolled) |
+| Fit | How the viewer picks the zoom: so that the whole page, its width or its height fills the page area, or so that the page shows as large as on the tablet |
+| Text layer | The invisible text the viewer puts over a page so that typed text can be selected and copied |
+| Export | The whole document as one PDF. It is what Download PDF gives, and what the viewer loads to show a document (for notebooks of sync 1.5 users, design DC step DC2 replaces that: the viewer asks for the pages one at a time). For a PDF with nothing written on it, the export is the document file itself, unchanged |
+| Display copy | A PDF of one single page, made by the server only so that a browser can show that page. Made from the page file and the screen; for a page with nothing written, from the screen alone. A copy for viewing: it can be deleted and made again at any time. Rule: nothing is ever read back from it into a page file |
+| Built page | Same as display copy |
+| Build, render | To make a display copy, or the export, from the page files. Both words mean the same |
+| Compile | To put all the pages of a document together into one PDF: how the export is made. "The server compiles the export" |
+| Built on open | A display copy made at the moment someone asks for the page |
+| Handwriting layer | A display copy that holds only the handwriting of a PDF page, without the PDF page behind it; the viewer would draw it over the page taken from the document file. An idea only; no code exists for it |
+| Page list | For one document: a short list with one line per page, in reading order. Each line holds the page's id, its size (width and height in points) and its version. It is not a table of contents (no titles, no chapters). It also gives the page count: the number of lines |
+| Version (of a page) | A short name that changes whenever the page would look different: when its page file changes, when the screen recorded for the notebook changes, or when the server's way of drawing changes. Same version, same picture |
+| Drawing version | A number in the server's code, raised by hand whenever a change makes pages look different. It is one part of a page's version |
+| Last page read | The page the viewer remembers for each document and opens it at (#162, keep the page after a reload). Stored by the server; not a cache, it cannot be made again |
+| Library thumbnail | A small picture of page 1, shown in the library |
+| Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
+| **Keeping and making ahead** | |
+| Cache | Anything stored so that it need not be made again: display copies, page lists, thumbnails. Either on the server (for every device) or in one browser (for that browser only); say which |
+| Kept | In a cache. Said without more, it means on the server ("a kept display copy"); for a browser, say "kept by the browser" |
+| Background pass | The server making display copies ahead, without a reader waiting for them. It starts a few seconds after a root update, at start-up, and when the feature is turned on; the last two are how the library already stored is covered |
+| Queue | The pages waiting to be built by the background pass |
+| Worker | The part of the server that takes pages from the queue and builds them, one at a time |
+| Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that display copies are never what fills the disk |
+| **The lab and the layout** | |
+| Lab (UI lab) | A page of the server where the maintainer arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165) |
+| Mock | The working copy of the app inside the lab: the same parts, with sample documents, so that layouts can be tried without touching the real library |
+| Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons is a block too |
+| Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
+| Default layout | The layout the app has when nothing else is chosen: the screens as they are built today |
+| Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
+| Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
+| Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |
+| Path | The line above a folder or document showing where it is: My Files › folder › document (breadcrumb) |
+| **In the code** | |
+| Package | One folder of Go code under `internal/`, with one job, named by its folder: `internal/storage/models` is the package `models` |
+| `models` | The package that describes the stored library in memory: the list of documents, each document's list of files, and how to read those files from storage. It belongs to storing |
+| Stored file (blob) | One file of the library, kept by the server under its hash, exactly as the tablet synced it (or as it was uploaded from the web) |
+| `readBlob` | The function in `models` that reads one stored file of a document (a page file or the `.content` file) by its hash, cut one byte past the largest page file allowed, so a file too large is reported as such. The `.content` file had no limit before #205 (#201, part 1); it is a few kilobytes in practice |
+| `rmformat` | The package that reads the page file (`.rm`, versions 3, 5 and 6; `docs/protocol.md` section 7.3) and the `.content` file: `rmformat.Decode` reads a page file, `rmformat.ParseContent` the `.content` file. It does not handle `.rmdoc` (`internal/storage/fs`) |
+| `DeviceRM2` | In `rmformat`: the screen of the reMarkable 1 and the reMarkable 2 (both have the same one), 1404 × 1872 at 226 dpi. A notebook whose `.content` file names no screen is taken to be from it |
+| Crash (panic) | In Go, a panic: the code stops in the middle of a request. A crash "caught" with `recover` is turned into an error for that request, so the server keeps running |
+| Helper | A small function that does one job for several callers, so that the job is written once. Each one is named for its job (for example `crash.Error`: a crash turned into an error) |
+| Handler | The function that answers one web route (`internal/ui`). Each route has its own handler; handlers that do the same work share one function for it |
+
 ## Where things are written down
 
 | Question | Look in |
 |---|---|
+| What a word means here | "Words", above |
 | What is next, and the design of each step | [`docs/rebuild-plan.md`](rebuild-plan.md) |
 | The whole backlog | [`ROADMAP.md`](../ROADMAP.md) and the issues |
 | What crosses the wire, what the stored files look like | [`docs/protocol.md`](protocol.md) — each statement marked `[code]`, `[captured]` or `[docs]` |
@@ -75,10 +185,30 @@ Rules gathered while working; they apply to every agent.
 | S1 follow-up: sidebar fits the folder names | Merged (#127), tested |
 | V1 Viewer toolbar | Merged (#135), tested |
 | Hover and focus, one look (#141) | Merged (#142) |
-| V2 Properties panel | **Open**: branch `v2/properties-panel` |
-| E1 Export pages, T1 Thumbnails | Later, in that order |
+| Protocol: other programs' pages, PDF scale, firmware 3.28/3.29 | Merged (#152) |
+| Upload `.rmdoc` into the chosen folder (#130) | Merged (#157); short look, in-depth test pending (#167) |
+| Viewer: select and copy text (#159); selection colour only (#168) | Merged (#161, #175); short look, in-depth test pending (#167) |
+| Viewer: page kept after a reload (#162) | Merged (#163); short look, in-depth test pending (#167) |
+| Viewer, continuous: the fit fits the largest page (#169) | Merged (#170); short look, in-depth test pending (#167) |
+| Viewer: page box text size (#177) | Merged (#178) |
+| Viewer: Width margin, a share of the area (#181) | Merged (#182), tested on desktop and a phone |
+| Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
+| Viewer: Select all takes only the document's text (#184) | Merged (#185) |
+| DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
+| DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
+| DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |
+| DC3a The server keeps display copies, page sizes and the list of failed pages; unused ones removed daily | Pull request open |
+| UI lab step 1 (#165) | Merged (#166) |
+| UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
+| UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
+| Use in the app, stage 1: the lab hands its layout to the app (#165 step 3) | Merged (#189) |
+| Use in the app, stage 2: the lab's theme in the app | Merged (#190) |
+| LAB design: every part of the interface is a block (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190); step 2, the block list: pull request open |
+| CI: artifact retention | Merged (#176) |
+| V2 Properties panel | **Open**: pull request #155, brought up to date with `rebuild` 2026-12-20 (LAB step 5a) |
+| V3–V4 Viewer, E1 Export pages, T1 Thumbnails | Later, in that order |
 
-Known open points: the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
+Known open points: viewer freeze on a large notebook (#171); typed text looks different at each zoom, notebooks only (#174); upload row sometimes missing in CI (#164); test pass checklist (#167); the tablet's merge behaviour (protocol Gaps, #105); fonts of rendered typed text (#107); keyboard shortcuts (#62); fresh uploads report their name as their file type (#140); Screen Share fit options (#126: the viewer half is in V1, Screen Share after it); styles findings for themes (`docs/ui-styles-findings.md`); for later research: unused single delete route (#122); library: list/grid choice reset (#117), sidebar dragging (#112), upload list lets `.zip` through (#120).
 
 ## Building and testing
 
@@ -92,9 +222,10 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 
 - The browser tests start their own server with an empty data folder and one user per browser and spec file (`test/e2e/serve.sh`, `e2e_<browser>_<file>`), so files running at the same time never share a library. A new spec file needs its name added to the list in `serve.sh`. Test names are unique per run, so tests can repeat.
 - User names: the server strips hyphens (and other characters) from new user names, so test users use `_` (`e2e_chromium`, not `e2e-chromium`). A spec file name with a hyphen gives a user that does not exist, and login fails.
-- Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`); no test framework is added. CI runs them after the web build.
-- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run only `layout.spec.js`; the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
+- Web unit tests: plain `node --test` on pure modules (`ui/src/pages/Documents/zoom.test.js`, `ui/src/layout/schema.test.js`, `ui/src/layout/theme.test.js`, `ui/src/layout/blocks.test.js`); no test framework is added. CI runs them after the web build.
+- Phone projects (`phone_chromium` at the Fold's folded size, `phone_webkit` as an iPhone, both with touch) run `layout.spec.js`, `viewer.spec.js`, `position.spec.js` and `pages.spec.js` (`testMatch` in `playwright.config.js`); the desktop projects run it at every Fold size and at 1300 and 1900 px (`setViewportSize`). CI runs the five projects as separate jobs.
 - Each move or drag test works in a fresh folder (`inFolder` in `tests/helpers.js`), so its rows stay on screen whatever the sort order and however many items earlier runs left.
+- CI: the built server is passed to the browser jobs as an artifact kept 1 day, failure reports 7 days; the account's artifact storage is limited, and when it is full the build job fails at the upload with `Artifact storage quota has been hit` (seen 2026-12-13): delete old artifacts on GitHub (Actions → the run → Artifacts), then wait: the freed space counts only after GitHub's recount, every 6–12 h. Because the binary is kept 1 day, rerunning only the failed jobs of a run older than a day fails at the download; use "Re-run all jobs" then.
 - CI: a browser job can fail before any test runs, while installing the browser (seen once on WebKit: `Installation process exited with code: 100`). Read the job log: if the failure is in the install step, rerun the job; it is not a test failure.
 - The smoke test expects a build version: build the web interface with `VITE_APP_VERSION` set, as CI does.
 - **Restricted environments**, browsers: when Playwright cannot download its browser, a preinstalled Chromium can be used from a local config that is not committed (it spreads `playwright.config.js` and sets `use.launchOptions.executablePath`).
@@ -107,5 +238,5 @@ RMFAKECLOUD_BIN=$PWD/../../rmfakecloud npx playwright test --project=chromium
 - On the test server, `deploy.sh [branch]` fetches the branch, builds the image with the version passed in (`--build-arg VERSION=$(git describe --tags --always)`) and restarts the container. Default branch: `rebuild`. To test a pull request: `deploy.sh <its branch>`.
 - The version in the navigation bar is the commit that is running.
 - When asking the maintainer to deploy, always give:
-  - the command, in a `bash` block whose first line is a comment naming the host (`# <host>`); to run it inside a container, `pct enter <id>` in one block, then the command in a second block headed with the container;
+  - the command, in a `bash` block; to run it inside a container, `pct enter <id>` alone in a first block, then the command in a second block (no hostname: rule 8);
   - the **expected version**, so the maintainer can check the navigation bar after the build: the short hash of the branch head (`git rev-parse --short origin/<branch>`). After a merge into `rebuild`, it is the merge commit.

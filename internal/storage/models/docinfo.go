@@ -128,23 +128,25 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		Pinned:     doc.Pinned,
 	}
 
-	var contentBytes, pagedata []byte
-	var payload *HashEntry
-	var lines []*HashEntry
+	// the document's files sorted by kind (filesOf, shared with the export and the page list)
+	files := filesOf(doc)
 	for _, f := range doc.Files {
 		info.Size += f.Size
-		switch path.Ext(f.EntryName) {
-		case storage.ContentFileExt:
-			contentBytes, _ = readAll(rs, f.Hash) // unreadable: its fields stay empty
-		case storage.PdfFileExt, storage.EpubFileExt:
-			payload = f
-			info.PayloadSize = f.Size
-		case storage.RmFileExt:
-			lines = append(lines, f)
-		case ".pagedata":
-			pagedata, _ = readAll(rs, f.Hash)
-		}
 	}
+	info.PayloadSize = files.docSize
+	var contentBytes, pagedata []byte
+	if files.content != "" {
+		contentBytes, _ = readBlob(rs, files.content) // unreadable: its fields stay empty
+	}
+	if files.pagedata != "" {
+		pagedata, _ = readBlob(rs, files.pagedata)
+	}
+	// page ids in a fixed order, so the pages looked at for typed text are always the same
+	ids := make([]string, 0, len(files.pages))
+	for id := range files.pages {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
 
 	var c infoContent
 	if err := json.Unmarshal(contentBytes, &c); err != nil && len(contentBytes) > 0 {
@@ -153,8 +155,8 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 	refs, dev, _ := rmformat.ParseContent(contentBytes)
 
 	info.FileType = c.FileType
-	if info.FileType == "" && payload != nil {
-		info.FileType = strings.TrimPrefix(path.Ext(payload.EntryName), ".")
+	if info.FileType == "" && files.docFile != "" {
+		info.FileType = strings.TrimPrefix(path.Ext(files.docName), ".")
 	}
 	info.Orientation = c.Orientation
 	info.Title = c.DocumentMetadata.Title
@@ -178,7 +180,7 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 		info.LastOpenedPage = doc.LastOpenedPage + 1 // .metadata counts from 0
 	}
 	info.Templates = templates(refs, c, pagedata)
-	info.PagesWithInk = pagesWithInk(refs, lines)
+	info.PagesWithInk = pagesWithInk(refs, files.pages)
 
 	live := map[string]bool{}
 	for _, r := range refs {
@@ -186,8 +188,9 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 	}
 	versions := map[int]bool{}
 	decoded := 0
-	for _, l := range lines {
-		head, err := readN(rs, l.Hash, rmHeaderRead) // the version is in the header
+	for _, id := range ids {
+		hash := files.pages[id]
+		head, err := readBlobN(rs, hash, rmHeaderRead) // the version is in the header
 		if err != nil {
 			continue
 		}
@@ -196,13 +199,13 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 			continue
 		}
 		versions[v] = true
-		onPage := len(refs) == 0 || live[strings.TrimSuffix(path.Base(l.EntryName), storage.RmFileExt)]
+		onPage := len(refs) == 0 || live[id]
 		// typed text exists from version 6 on; deleted pages left out; at most maxTextScan decoded
 		if info.TypedText || v < 6 || !onPage || decoded >= maxTextScan {
 			continue
 		}
 		decoded++
-		if b, err := readAll(rs, l.Hash); err == nil {
+		if b, err := readBlob(rs, hash); err == nil {
 			if p, err := rmformat.Decode(b, rmformat.Options{DPI: dev.DPI}); err == nil {
 				info.TypedText = hasText(p)
 			}
@@ -211,15 +214,15 @@ func DocumentInfo(doc *HashDoc, rs RemoteStorage) (*DocInfo, error) {
 
 	info.LinesFormat = versionList(versions)
 
-	if payload != nil {
-		switch path.Ext(payload.EntryName) {
+	if files.docFile != "" {
+		switch path.Ext(files.docName) {
 		case storage.PdfFileExt:
-			info.PDF = pdfInfo(rs, payload.Hash)
+			info.PDF = pdfInfo(rs, files.docFile)
 			if info.Pages == 0 {
 				info.Pages = info.PDF.Pages // uploaded from the web, not opened on the tablet yet
 			}
 		case storage.EpubFileExt:
-			epubInfo(rs, payload.Hash, info)
+			epubInfo(rs, files.docFile, info)
 		}
 	}
 	return info, nil
@@ -256,17 +259,13 @@ func templates(refs []rmformat.PageRef, c infoContent, pagedata []byte) []string
 
 // pagesWithInk counts the document's pages that have a .rm file; a file left behind by a
 // deleted page is not counted. No page list (not opened on a tablet yet): every file.
-func pagesWithInk(refs []rmformat.PageRef, lines []*HashEntry) int {
+func pagesWithInk(refs []rmformat.PageRef, pages map[string]string) int {
 	if len(refs) == 0 {
-		return len(lines)
-	}
-	files := map[string]bool{}
-	for _, l := range lines {
-		files[strings.TrimSuffix(path.Base(l.EntryName), storage.RmFileExt)] = true
+		return len(pages)
 	}
 	n := 0
 	for _, r := range refs {
-		if files[r.ID] {
+		if _, ok := pages[r.ID]; ok {
 			n++
 		}
 	}
@@ -315,19 +314,6 @@ func msTime(ms string) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
-}
-
-func readAll(rs RemoteStorage, hash string) ([]byte, error) {
-	return readN(rs, hash, rmformat.MaxPageSize+1)
-}
-
-func readN(rs RemoteStorage, hash string, n int64) ([]byte, error) {
-	r, err := rs.GetReader(hash)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Close()
-	return io.ReadAll(io.LimitReader(r, n))
 }
 
 // seekable opens a blob for random access; files on disk are not read into memory

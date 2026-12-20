@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/danjacques/gofslock/fslock"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/crash"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
@@ -151,8 +151,7 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 		// a panic here would stop the whole server: report it as a failed export
 		defer func() {
 			if r := recover(); r != nil {
-				log.Errorf("export %s: panic: %v", docid, r)
-				writer.CloseWithError(fmt.Errorf("export failed"))
+				writer.CloseWithError(crash.Error("export "+docid, r))
 			}
 		}()
 		if err := exporter.RenderRmapi(archive, writer); err != nil {
@@ -444,11 +443,20 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 		return nil, err
 	}
 
-	if parent != "" {
-		metadata.Parent = parent
-	}
+	// The tablet reads the stored .metadata, so the upload's folder goes into the
+	// stored bytes too, not only into the cache. My Files ("") is the root, not the
+	// archive's folder. Every other key of the archive is kept as it was.
+	metadata.Parent = parent
 	metadata.Synced = true
 	metadata.MetadataModified = true
+	metaBytes, err = setMetadataKeys(metaBytes, map[string]interface{}{
+		"parent":           parent,
+		"synced":           true,
+		"metadatamodified": true,
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	blobStorage := fs.BlobStorage(uid)
 
@@ -545,6 +553,25 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 	}, nil
 }
 
+// setMetadataKeys sets keys in a .metadata JSON object and keeps every other key.
+func setMetadataKeys(metaBytes []byte, keys map[string]interface{}) ([]byte, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(metaBytes, &raw); err != nil {
+		return nil, err
+	}
+	if raw == nil {
+		return nil, errors.New("rmdoc: .metadata is not a JSON object")
+	}
+	for k, v := range keys {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		raw[k] = b
+	}
+	return json.Marshal(raw)
+}
+
 func createMetadataFile(metadata models.MetadataFile) (r io.Reader, filehash string, size int64, err error) {
 	jsn, err := json.Marshal(metadata)
 	if err != nil {
@@ -596,12 +623,11 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.Lock(historyPath)
+		unlock, err := lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		fi, err1 := os.Stat(historyPath)
 		if err1 == nil {
@@ -641,13 +667,12 @@ func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen
 	reader := stream
 	if id == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		var lock fslock.Handle
-		lock, err = fslock.Lock(historyPath)
+		var unlock func()
+		unlock, err = lockRoot(historyPath)
 		if err != nil {
-			log.Error("cannot obtain lock")
 			return 0, err
 		}
-		defer lock.Unlock()
+		defer unlock()
 
 		currentGen := int64(0)
 		fi, err1 := os.Stat(historyPath)

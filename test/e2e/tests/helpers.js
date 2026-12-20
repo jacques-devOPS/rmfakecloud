@@ -10,14 +10,18 @@ const PDF = Buffer.from(
 
 // a PDF of `count` pages, each `width` x `height` units, with a dark band whose width
 // grows with the page number (so pages can be told apart in the canvas)
+// `width` and `height` may be functions of the page number (pages of different sizes)
 function pdfPages(count, width = 300, height = 400) {
+  const widthOf = typeof width === "function" ? width : () => width;
+  const heightOf = typeof height === "function" ? height : () => height;
   const objs = ["<</Type/Catalog/Pages 2 0 R>>", ""];
   const kids = [];
   for (let i = 1; i <= count; i++) {
-    const draw = `0.2 g 20 20 ${Math.min(width - 40, 20 * i)} 40 re f`;
+    const w = widthOf(i);
+    const draw = `0.2 g 20 20 ${Math.min(w - 40, 20 * i)} 40 re f`;
     objs.push(`<</Length ${draw.length}>>stream\n${draw}\nendstream`);
     const content = objs.length;
-    objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]/Contents ${content} 0 R>>`);
+    objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${heightOf(i)}]/Contents ${content} 0 R>>`);
     kids.push(`${objs.length} 0 R`);
   }
   objs[1] = `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${count}>>`;
@@ -71,10 +75,36 @@ async function upload(page, ...names) {
   for (const n of names) await expect(row(page, n)).toBeVisible();
 }
 
-// one document from a PDF buffer (pdfPages)
-async function uploadPdf(page, name, buffer) {
-  await page.locator('input[type="file"]').setInputFiles([{ name: `${name}.pdf`, mimeType: "application/pdf", buffer }]);
+// one document from a file in memory, by the upload button
+async function uploadBuffer(page, name, extension, mimeType, buffer) {
+  await page.locator('input[type="file"]').setInputFiles([{ name: `${name}.${extension}`, mimeType, buffer }]);
   await expect(row(page, name)).toBeVisible();
+}
+
+// one document from a PDF buffer (pdfPages)
+const uploadPdf = (page, name, buffer) => uploadBuffer(page, name, "pdf", "application/pdf", buffer);
+
+// a notebook whose pages are .rm files (rmdocWithPages); gives the archive, with its ids
+async function uploadRmdoc(page, name, rmFiles) {
+  const archive = rmdocWithPages(name, rmFiles);
+  await uploadBuffer(page, name, "rmdoc", "application/zip", archive);
+  return archive;
+}
+
+// the viewer
+const pageArea = (page) => page.getByTestId("viewer-page");
+const pageBox = (page) => page.getByRole("textbox", { name: "Page" });
+const slot = (page, k) => pageArea(page).locator(`[data-page="${k}"]`);
+// how far the pages reach past the page area's width (0: no sideways scroll)
+const sideways = (page) => pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+// the text selected in the page, spaces made single
+const selected = (page) => page.evaluate(() => window.getSelection().toString().replace(/\s+/g, " ").trim());
+
+// a choice of the toolbar's View menu (a layout, a fit, Rotate, Thumbnails)
+async function view(page, name) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "View" });
+  await menu.getByRole("menuitemradio", { name }).or(menu.getByRole("menuitemcheckbox", { name })).or(menu.getByRole("menuitem", { name })).first().click();
 }
 
 // a fresh folder for one test, opened: few items, so every row is on screen
@@ -108,4 +138,88 @@ function perTest() {
   });
 }
 
-module.exports = { PDF, pdfPages, uploadPdf, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+// a one-page PDF (300 x 400 units) with each of `lines` as real text, Helvetica; Latin-1 text only
+function textPdf(lines) {
+  const draw = "BT /F1 14 Tf 20 360 Td 18 TL " + lines.map((l) => `(${l.replace(/[()\\]/g, "\\$&")}) Tj T*`).join(" ") + " ET";
+  const objs = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offsets) out += `${String(o).padStart(10, "0")} 00000 n \n`;
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+// a zip archive, files stored without compression: [[name, Buffer]]
+function zipStored(files) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (b) => {
+    let c = 0xffffffff;
+    for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, data] of files) {
+    const nb = Buffer.from(name, "utf8");
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6);
+    h.writeUInt32LE(crc32(data), 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22);
+    h.writeUInt16LE(nb.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8);
+    c.writeUInt32LE(crc32(data), 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24);
+    c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(offset, 42);
+    local.push(h, nb, data);
+    central.push(c, nb);
+    offset += h.length + nb.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, cd, end]);
+}
+
+// an .rmdoc: a notebook with one page per entry of `rmFiles`, in that order. An entry is
+// the name of a page file in internal/rmformat/testdata, a Buffer (the bytes of a page
+// file), or null: a page with nothing written, which has no page file. Returns the
+// archive; its `pageIds` are the pages' ids in order.
+function rmdocWithPages(name, rmFiles) {
+  const uuid = () => require("crypto").randomUUID();
+  const doc = uuid();
+  const pageIds = rmFiles.map(uuid);
+  const metadata = { visibleName: name, type: "DocumentType", parent: "", lastModified: String(Date.now()) };
+  const content = { fileType: "notebook", formatVersion: 2, cPages: { pages: pageIds.map((id, i) => ({ id, idx: { timestamp: "1:2", value: "b" + String.fromCharCode(97 + i) } })) } };
+  const files = [
+    [`${doc}.metadata`, Buffer.from(JSON.stringify(metadata))],
+    [`${doc}.content`, Buffer.from(JSON.stringify(content))],
+  ];
+  rmFiles.forEach((rm, i) => {
+    if (rm === null) return;
+    const bytes = Buffer.isBuffer(rm) ? rm : require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "internal", "rmformat", "testdata", rm));
+    files.push([`${doc}/${pageIds[i]}.rm`, bytes]);
+  });
+  const archive = zipStored(files);
+  archive.pageIds = pageIds;
+  archive.docId = doc;
+  return archive;
+}
+
+module.exports = { PDF, pdfPages, textPdf, rmdocWithPages, uploadPdf, uploadRmdoc, pageArea, pageBox, slot, sideways, selected, view, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

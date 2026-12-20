@@ -23,6 +23,7 @@ type fakeLibrary struct {
 	synced int
 	err    error
 	info   *models.DocInfo
+	tree   *viewmodel.DocumentTree
 }
 
 func (f *fakeLibrary) DocumentInfo(string, string) (*models.DocInfo, error) { return f.info, f.err }
@@ -35,7 +36,7 @@ func (f *fakeLibrary) DeleteDocuments(uid string, ids []string) error { f.ids = 
 func (f *fakeLibrary) EmptyTrash(uid string) error                    { return f.err }
 func (f *fakeLibrary) Sync(uid string)                                { f.synced++ }
 func (f *fakeLibrary) GetDocumentTree(string) (*viewmodel.DocumentTree, error) {
-	return nil, nil
+	return f.tree, nil
 }
 func (f *fakeLibrary) Export(string, string, string, storage.ExportOption) (io.ReadCloser, error) {
 	return nil, nil

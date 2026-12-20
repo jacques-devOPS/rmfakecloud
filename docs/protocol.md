@@ -207,7 +207,7 @@ Notes **[code]**:
 ### 4.5 Generation
 
 - The server only compares generations for equality. **[code]** Whether the tablet needs the generation to grow by exactly one per root move: **[open]**.
-- **(this server)** appends `<UTC RFC3339 time> <root hash>\n` to `.root.history` on every root move. The generation is the file size divided by 86 (20 + 1 + 64 + 1 bytes per line), so it equals the number of root moves as long as every root hash is 64 characters. Root reads and moves hold a file lock on `.root.history`. **[code]** `blobstore.go` (`StoreBlob`, `generationFromFileSize`)
+- **(this server)** appends `<UTC RFC3339 time> <root hash>\n` to `.root.history` on every root move. The generation is the file size divided by 86 (20 + 1 + 64 + 1 bytes per line), so it equals the number of root moves as long as every root hash is 64 characters. Root reads and moves hold a file lock on `.root.history`. Requests of this server wait for each other there; before #199 (sync reads failing when another read holds the lock), fixed by #202 (root reads and moves wait for each other), a second request at the same moment failed at once and the tablet got `500` on `GET /sync/v3/root` and `/sync/v4/root`. Another program using the same data folder still fails at once. **[code]** `blobstore.go` (`StoreBlob`, `generationFromFileSize`), `rootlock.go` (`lockRoot`)
 - A root move is accepted when the client's generation equals the current one, or when there is no root file or no root history yet (any generation is then accepted). **[code]** `blobstore.go` (`StoreBlob`)
 - The server never merges. It stores the root the client sends. How the tablet merges after a `412` happens inside xochitl. **[open]**
 - When the server's root is not one the tablet last synced (e.g. the same tablet switched between two servers holding different copies of the library), the tablet adopts the server's library and drops its own changes since. Seen twice. **[captured]** firmware 3.27.1, 2026-12-01
@@ -552,7 +552,7 @@ How the tablet merges such a page when it also changed it since the last sync: *
 A ZIP holding one document's files under the same names as in its index (`<docid>.metadata`, `<docid>.content`, `<docid>/<pageid>.rm`, …). **[code]** `internal/storage/fs/blobstore.go` (`ExportRmDoc`, `createFromRmDoc`)
 
 - **Export (this server):** every file of the document, as stored.
-- **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The parent chosen on upload is applied to the server's cache but not to the stored `.metadata`, so the tablet places the document where the archive says (#130).
+- **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The archive's `.metadata` is stored with `parent` set to the folder chosen on upload (`""` for My Files, whatever the archive named) and `synced`, `metadatamodified` set to `true`; every other key and value is kept as in the archive, rewritten as compact JSON with the keys in alphabetical order and `<`, `>`, `&` escaped as `\u003c`, `\u003e`, `\u0026` (#130). **[code]** `setMetadataKeys`. A `.metadata` that is not a JSON object is refused. Those other keys last until the first rename or move, which rewrites the file from the known keys only (section 7.1, Unknown keys). Before #130 only the server's cache got the chosen folder and the stored `.metadata` kept the archive's `parent`, so the tablet placed the document elsewhere.
 - Whether the tablet's own `.rmdoc` export (desktop app) holds more than these files: **[open]**.
 
 ## 8. Handwriting recognition (Convert to text)
@@ -736,12 +736,13 @@ Not needed for sync: the signed-URL endpoints (section 4.4; which firmware still
 
 ## 13. Server data folder (this server)
 
-Not part of the protocol; listed so data can be carried between implementations. **[code]** `internal/storage/fs/documents.go`, `userstorage.go`, `blobstore.go`
+Not part of the protocol; listed so data can be carried between implementations. **[code]** `internal/storage/fs/documents.go`, `userstorage.go`, `blobstore.go`, `viewerpositions.go`
 
 ```
 <DATADIR>/users/<user id>/
   .userprofile        the user profile (YAML, keys below)
   .tree               cache of the library tree (JSON); can be deleted, it is rebuilt from the blobs
+  .viewer.json        the web viewer's last page per document (JSON, {"positions": {"<docid>": {"page", "at"}}}, at in Unix ms); never synced; can be deleted (#162)
   .cache/             rendered PDFs of sync 1.0 documents (<id>-annotated.pdf)
   sync/               sync 1.5 blobs, one file per SHA-256 hex name
   sync/root           the current root hash (text)

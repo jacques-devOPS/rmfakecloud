@@ -9,28 +9,41 @@
     // the layout's breakpoint, for scripts (common/layout.js)
     --layout-wide: #{map-get($grid-breakpoints, md)};
 
-    // hover and focus, from the theme (theme.scss): a theme changes these only
+    // the app's colours and sizes as variables (#165 step 3): every stylesheet reads these,
+    // so a theme from the lab ("Use in the app") changes them while the app runs
+    // (layout/applyTheme.js). Here: the app's own values (theme.scss).
+    --app-b1: #{$background1};
+    --app-b2: #{$background2};
+    --app-f1: #{$foreground1};
+    --app-f2: #{$foreground2};
+    --app-nav: #{$background1};
+    --app-canvas: transparent;
+    --app-line: 1px;
+    --app-page-shadow: none;
+    --app-row-hover: rgba(255, 255, 255, .1); // a row of the file list or folder tree
+
+    // hover and focus, from the theme (theme.scss)
     --app-accent: #{$app-accent};
     --app-hover-fill: #{$app-hover-fill};
     --app-focus-ring-width: #{$app-focus-ring-width};
 
     .dropdown-item {
-        --bs-dropdown-link-hover-bg: #{$background2};
+        --bs-dropdown-link-hover-bg: var(--app-b2);
         --bs-dropdown-link-active-bg: var(--app-accent);
     }
 
     .btn-outline-secondary {
-        --bs-btn-color: #{$foreground2};
-        --bs-btn-border-color: #{$foreground2};
+        --bs-btn-color: var(--app-f2);
+        --bs-btn-border-color: var(--app-f2);
     }
 
     .btn-primary {
-        --bs-btn-bg: #{$foreground2};
-        --bs-btn-color: #{$background1};
-        --bs-btn-border-color: #{$foreground2};
+        --bs-btn-bg: var(--app-f2);
+        --bs-btn-color: var(--app-b1);
+        --bs-btn-border-color: var(--app-f2);
 
         --bs-btn-active-bg: var(--app-accent);
-        --bs-btn-active-color: #{$background2};
+        --bs-btn-active-color: var(--app-b2);
         --bs-btn-active-border-color: var(--app-accent);
 
         --bs-btn-active-shadow: none;
@@ -53,8 +66,8 @@
 // disabled fields are in settings.scss)
 .btn {
     &:disabled, &.disabled, fieldset:disabled & {
-        --bs-btn-disabled-color: #{$foreground2};
-        --bs-btn-disabled-bg: #{$background2};
+        --bs-btn-disabled-color: var(--app-f2);
+        --bs-btn-disabled-bg: var(--app-b2);
     }
 }
 
@@ -162,7 +175,7 @@ html, body {
 }
 
 html {
-    background-color: $background2;
+    background-color: var(--app-b2);
 }
 
 #root {
@@ -237,7 +250,7 @@ div[role="button"] > p {
 
 code {
     padding: 0.5em;
-    background-color: $background1;
+    background-color: var(--app-b1);
 }
 
 main h2 {
@@ -246,4 +259,62 @@ main h2 {
 
 .flex-spacer {
   flex: 1;
+}
+
+// A document open in the viewer (#184, File.jsx): only its pages' text can be selected, so
+// the browser's Select all takes the document and not the top menu, folder tree, path or
+// toolbar. Fields stay editable (WebKit will not type into a field it cannot select);
+// dialogs and messages (toasts) stay selectable, to copy an error.
+html[data-viewer-open] body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-viewer-open] [data-testid="viewer-page"],
+html[data-viewer-open] .modal,
+html[data-viewer-open] .Toastify,
+html[data-viewer-open] input,
+html[data-viewer-open] textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+// A theme from the lab (#165 step 3, "Use in the app"; data-layout set by App.jsx, the
+// variables by layout/applyTheme.js): Bootstrap's own colours, corners, font and text size
+// follow it. The app's default theme does not go through here.
+html[data-layout="lab"] {
+  --bs-body-bg: var(--app-b1);
+  --bs-body-bg-rgb: var(--app-b1-rgb);
+  --bs-body-color: var(--app-f1);
+  --bs-body-color-rgb: var(--app-f1-rgb);
+  --bs-emphasis-color: var(--app-f1);
+  --bs-emphasis-color-rgb: var(--app-f1-rgb);
+  --bs-secondary-color: var(--app-f2);
+  --bs-secondary-color-rgb: var(--app-f2-rgb);
+  --bs-secondary-bg: var(--app-b2);
+  --bs-tertiary-bg: var(--app-b1);
+  --bs-border-color: var(--app-f2);
+  --bs-border-radius: var(--app-radius);
+  --bs-body-font-family: var(--app-font);
+  --bs-body-font-size: var(--app-font-size);
+  --bs-link-color: var(--app-accent);
+  --bs-link-color-rgb: var(--app-accent-rgb);
+  --bs-link-hover-color: var(--app-accent);
+  --bs-link-hover-color-rgb: var(--app-accent-rgb);
+
+  // the plain buttons, as the lab draws them: outline (a border in the secondary text
+  // colour), filled (a light fill, no border) or ghost (no border at rest)
+  :is(.btn-outline, .btn-outline-secondary) {
+    --bs-btn-color: var(--app-f2);
+    --bs-btn-border-color: var(--app-f2);
+  }
+
+  &[data-btn-style="filled"] :is(.btn-outline, .btn-outline-secondary) {
+    --bs-btn-bg: color-mix(in srgb, var(--app-f2) 14%, transparent);
+    --bs-btn-border-color: transparent;
+  }
+
+  &[data-btn-style="ghost"] :is(.btn-outline, .btn-outline-secondary) {
+    --bs-btn-border-color: transparent;
+  }
 }

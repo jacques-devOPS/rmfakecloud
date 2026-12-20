@@ -141,6 +141,33 @@ class ApiServices {
       body: JSON.stringify({ documentIds: ids }),
     }).then((r) => handleError(r));
   }
+  // the web viewer's last page in a document (#162): 0 when none is kept
+  getViewerPosition(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${id}/position`, { headers: this.header() })
+      .then((r) => (r.ok ? r.json() : { page: 0 }))
+      .then((b) => b.page || 0)
+      .catch(() => 0);
+  }
+  // the page list of a document (design DC): { byPage, pages }. byPage false, also when
+  // the request fails: the viewer then loads the export, as it always did
+  getPageList(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${id}/pages`, { headers: this.header() })
+      .then((r) => (r.ok ? r.json() : { byPage: false }))
+      .catch(() => ({ byPage: false }));
+  }
+  // the address of one page of the page list, as its own PDF (a display copy). One address,
+  // one picture: the browser may keep the answer
+  pageUrl(id, entry) {
+    return `${constants.ROOT_URL}/documents/${id}/pages/${entry.id}?v=${entry.version}`;
+  }
+  setViewerPosition(id, page) {
+    return fetch(`${constants.ROOT_URL}/documents/${id}/position`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ page }),
+      keepalive: true,
+    }).catch(() => {});
+  }
   emptyTrash() {
     return fetch(`${constants.ROOT_URL}/trash`, {
       method: "DELETE",
