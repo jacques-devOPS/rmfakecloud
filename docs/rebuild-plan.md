@@ -971,6 +971,36 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
    blocks, and a way to switch between them. The app draws those pages from the layout.
 5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
    2026-12-14).
+   Moved before step 4 by the maintainer (2026-12-20): the app does what the lab does.
+   PROPOSED (2026-12-20), not built until approved. Facts (`lab/top-menu-blocks` at
+   `5f58c98`): the app's viewer is fixed code (`FileViewer`, `ui/src/pages/Documents/File.jsx`
+   line 157; `ViewerToolbar`, `ViewerToolbar.jsx` line 58; `Thumbnails`, `File.jsx` line
+   134; `Sidebar`, `Sidebar.jsx` line 81, with its own width store, line 17); only the top
+   menu and the theme follow the layout (`useAppLayout`, `menuGroups`). Properties exists
+   only in the open pull request #155 (branch `v2/properties-panel`, 23 files, two weeks
+   behind). In five pull requests, each with its review and tests:
+   - 5a. Properties: #155 brought up to date with `rebuild` (its server answer and panel),
+     reviewed again, merged. The lab's Properties block needs it in the app.
+   - 5b. Toolbars from the layout: one component per button (the ids of the block list),
+     taken out of `ViewerToolbar` with their handlers unchanged; one toolbar drawer for
+     every toolbar of the layout, the top menu included (`Navigation.jsx` moves onto it;
+     `menuGroups` becomes the groups of any toolbar): order, left/centre/right, hidden
+     buttons, the "Menus" choices (a choice as a menu or its own button), buttons in
+     dropdowns, floating toolbars at their nine places.
+   - 5c. Parts from the layout: rows, columns and blocks made in the lab drawn from the
+     tree, with their sizes and resize lines; the lab's resize arithmetic (`measure`,
+     `moveSplit`, `lab.js`) moved to `ui/src/layout/resize.js` and used by the lab and
+     the app (one piece of code); over the pages (drawer, card, cover, float). Each part
+     is the existing component: folder tree `Sidebar`, Path (taken out of `index.jsx`),
+     Pages `PageView`, Thumbnails, Properties (5a). The sidebar's own width store goes:
+     its width comes from the layout (default 220 px).
+   - 5d. Library from the layout: list or grid, action bar at the top or bottom, card
+     size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
+     placed by the same tree as in the viewer.
+   - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.
+   For all: the default layout gives today's app (screenshots compared, wide and phone);
+   "Use in the app" stays per browser; tests compare the lab and the app for the default
+   layout and the maintainer's layouts (where each block is, side by side or stacked).
 
 The resize report is settled in step 2 at the latest: once the maintainer's preset shows
 which borders fail, the fix comes with a test for each pair of blocks that can share a
