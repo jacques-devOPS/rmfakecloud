@@ -90,10 +90,10 @@ function Runs({ ids, layout, v }) {
 }
 
 // the viewer buttons of a toolbar that show (menu items belong to the top menu)
-const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i));
+export const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i));
 
 // one toolbar of the layout
-function Bar({ layout, bar, v, floating }) {
+export function Bar({ layout, bar, v, floating }) {
   const g = barGroups(layout, viewerIds(layout, bar));
   return (
     <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : viewer.bar}`} data-testid={floating ? "layout-float" : "layout-toolbar"}>

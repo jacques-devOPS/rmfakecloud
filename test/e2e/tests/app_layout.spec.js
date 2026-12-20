@@ -78,3 +78,44 @@ test("with the lab's layout: its toolbars, order and groups; the page turn float
   await tb.getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
 });
+
+// LAB step 5c: the parts where the lab puts them, their sizes, resize lines kept
+const PARTS = {
+  ...PRESET,
+  tree: { d: "col", c: [
+    { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
+    { d: "row", c: [{ p: "side" }, { d: "col", c: [
+      { d: "row", c: [{ p: "crumbs" }, { bar: ["thumbs", "zminus", "zoom", "zplus", "rotate", "view", "export"] }] },
+      { bar: ["page", "count", "prev", "next"], o: "float" },
+      { d: "row", c: [{ p: "pages" }, { p: "thumbs" }] },
+    ] }] },
+  ] },
+};
+
+test("with the lab's layout: the Path beside the toolbar, Thumbnails right of the pages, a resize line kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await openWith(page, PARTS);
+  await expect(page.getByTestId("layout-tree")).toHaveCount(1);
+  const path = await page.getByRole("button", { name: "Back to the folder" }).boundingBox();
+  const tb = await page.getByTestId("layout-toolbar").boundingBox();
+  expect(Math.abs(path.y + path.height / 2 - (tb.y + tb.height / 2))).toBeLessThan(12); // one line
+  expect(tb.x).toBeGreaterThan(path.x);
+  // the folder tree left of the pages
+  const tree = await page.locator("#folders").boundingBox(), pages = await slot(page, 1).boundingBox();
+  expect(tree.x + tree.width).toBeLessThanOrEqual(pages.x);
+  // Thumbnails right of the pages
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  const th = await page.getByTestId("viewer-thumbnails").boundingBox();
+  expect(th.x).toBeGreaterThan(pages.x + pages.width - 1);
+  // the line between the folder tree and the rest: moved, kept after a reload
+  const line = page.getByRole("separator", { name: "Resize Folder tree and blocks" });
+  const b = await line.boundingBox(), w0 = tree.width;
+  await page.mouse.move(b.x + b.width / 2, b.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 120, b.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
+  await page.reload();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  expect((await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
+});

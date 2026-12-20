@@ -997,7 +997,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      `menuGroups` becomes the groups of any toolbar): order, left/centre/right, hidden
      buttons, the "Menus" choices (a choice as a menu or its own button), buttons in
      dropdowns, floating toolbars at their nine places.
-   - 5c. Parts from the layout: rows, columns and blocks made in the lab drawn from the
+   - 5c (built 2026-12-20, its pull request: the viewer drawn from the tree; not yet the
+     folder tree as a drawer over the pages, Properties with #155; the lab's resize lines
+     keep their DOM code, the arithmetic and the rule are shared). Parts from the layout: rows, columns and blocks made in the lab drawn from the
      tree, with their sizes and resize lines; the lab's resize arithmetic (`measure`,
      `moveSplit`, `lab.js`) moved to `ui/src/layout/resize.js` and used by the lab and
      the app (one piece of code); over the pages (drawer, card, cover, float). Each part

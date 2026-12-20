@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import File from "./File";
 import Folder from "./Folder";
+import useAppLayout from "../../layout/useAppLayout";
 import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
@@ -191,9 +192,22 @@ export default function DocumentList() {
   // starts its top line with the sidebar's button, so the sidebar can be folded or hidden
   // and every folder is still reached through the breadcrumb and the list.
   const lead = <SidebarButton sidebar={sidebar} />;
+  // with the lab's layout in use, the viewer places the folder tree itself (LAB step 5c)
+  const { use } = useAppLayout();
+  const inLayout = use === "lab" && selected && selected.isLeaf;
+  const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
+  if (inLayout) {
+    return (
+      <div className={`${styles.documents} ${styles.inlayout}`}>
+        <div className={styles.content} data-testid="content">
+          <File key={selected.id} file={selected} lead={lead} side={side} onSelect={onSelect} onUpdate={onUpdate} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={styles.documents} style={sidebar.width ? { "--sidebar-width": `${sidebar.width}px` } : undefined}>
-      <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />
+      {side}
       <div className={styles.content} data-testid="content">
         {selected && selected.isLeaf && <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
         {selected && !selected.isLeaf && <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}

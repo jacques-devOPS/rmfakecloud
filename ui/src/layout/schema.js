@@ -14,7 +14,7 @@
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN } from "./blocks.js";
+import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED } from "./blocks.js";
 
 // the blocks themselves are in blocks.js, the one list of them
 export { NAMES, PARTS, SIZES, ALLBTN, OVER };
@@ -289,6 +289,23 @@ export function cleanLayout(src) {
   }
   sortBars(o.tree, o.align);
   return o;
+}
+
+// a block whose size a resize line changes (LAB step 5c, shared by the lab and the app):
+// a part that is not of fixed size, or a row or column holding one; a block drawn over the
+// pages is not (`over` says which are: the lab passes its own rule)
+export function sizable(k, over = (n) => !!n.o) {
+  if (over(k)) return false;
+  return k.c ? k.c.some((c) => sizable(c, over)) : !!(k.p && !FIXED.has(k.p));
+}
+
+// a resize line moved by `delta` px: the two blocks beside it share their sizes, neither
+// under 60 px (or half of both); the others keep theirs (shared by the lab and the app)
+export function moveShare(sz, a, b, delta) {
+  const out = [...sz], tot = out[a] + out[b], min = Math.min(60, Math.floor(tot / 2));
+  out[a] = Math.round(Math.max(min, Math.min(tot - min, out[a] + delta)));
+  out[b] = tot - out[a];
+  return out;
 }
 
 // a viewer button of a layout: whether it is drawn (LAB step 5b, shared by the lab and the
