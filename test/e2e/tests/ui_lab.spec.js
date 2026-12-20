@@ -1015,3 +1015,24 @@ test("theme presets: a card each, grouped dark and light; a card sets the theme"
   await expect(page.locator('#presets button[data-p="latte"]')).toBeFocused();
   await expect(page.locator('#presets button[data-p="latte"]')).toHaveAttribute("aria-pressed", "true");
 });
+
+// LAB step 5f A: the sizing rule shared with the app: the same layout, the same widths
+const SIDE_THUMBS = {
+  format: "rmfakecloud-ui-lab/3",
+  tree: { d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "zoom", "export"] }, { p: "pages" }] }] }] },
+  size: { side: 220, thumbs: 92, props: 240 },
+  groups: { fit: "zoom", layout: "view", rotate: "view", thumbs: "button", props: "view" },
+  align: {},
+  theme: {},
+};
+test("one sizing rule: the folder tree and Thumbnails stacked keep 220 px in the lab, as in the app (#233)", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/ui-lab.html");
+  const file = info.outputPath("stacked.json");
+  require("fs").writeFileSync(file, JSON.stringify(SIDE_THUMBS));
+  await page.locator("#presetfile").setInputFiles(file);
+  const side = page.locator('#app [data-part="side"]');
+  await expect(side).toBeVisible();
+  const col = await side.locator("xpath=ancestor::div[contains(@class,'box')][1]").boundingBox();
+  expect(Math.abs(col.width - 220)).toBeLessThan(4);
+});

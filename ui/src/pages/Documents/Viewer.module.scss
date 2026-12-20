@@ -382,6 +382,13 @@
   flex-direction: column;
 }
 
+.lpart {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .lcell {
   display: flex;
   flex-direction: column;

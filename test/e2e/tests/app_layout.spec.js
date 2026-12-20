@@ -167,7 +167,11 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   // Thumbnails, closed while the line moved, open at their size (not squeezed)
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
-  expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeGreaterThan(80);
+  expect(Math.abs((await page.getByTestId("viewer-thumbnails").boundingBox()).width - 110)).toBeLessThan(12); // 92 + 18 of padding
+  // ArrowLeft brings the line back
+  await line.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await page.locator("#folders").boundingBox()).width).toBeLessThan(w0 + 20);
   // dragged far: Thumbnails kept at their lowest width (60 px and padding), not crushed
   const tl = await page.getByRole("separator", { name: "Resize blocks and Thumbnails" }).boundingBox();
   await page.mouse.move(tl.x + tl.width / 2, tl.y + 200);

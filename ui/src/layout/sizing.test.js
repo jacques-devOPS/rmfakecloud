@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
+import { cellOf, minOf, weightsOf, drawnIn, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -13,7 +13,7 @@ const mainCol = { d: "col", c: [{ p: "crumbs" }, { bar: ["zoom"] }, { p: "pages"
 const row = { d: "row", c: [sideCol, mainCol] };
 
 test("cellOf: a column beside the pages keeps its widest part's width, Thumbnails shown or not (#233)", () => {
-  assert.deepEqual(cellOf(row, sideCol, 0, ctx()), { share: 0, width: 220, grow: false, strip: false });
+  assert.deepEqual(cellOf(row, sideCol, 0, ctx()), { share: 0, width: 220, grow: false, strip: false, mode: "width" });
   assert.equal(cellOf(row, sideCol, 0, ctx((p) => p !== "thumbs")).width, 220);
   const wide = { ...size, thumbs: 300 };
   assert.equal(cellOf(row, sideCol, 0, { ...ctx(), size: wide }).width, 318); // thumbs + 18 for the padding
@@ -33,7 +33,7 @@ test("cellOf: a part beside the pages keeps its size; a row of strips lets the P
   assert.equal(cellOf(r, r.c[2], 2, ctx()).width, 110);
   assert.equal(cellOf(r, r.c[2], 2, ctx(() => false)).width, 0);
   const strip = { d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] };
-  assert.deepEqual(cellOf(strip, strip.c[0], 0, ctx()), { share: 0, width: 0, grow: true, strip: true });
+  assert.deepEqual(cellOf(strip, strip.c[0], 0, ctx()), { share: 0, width: 0, grow: true, strip: true, mode: "grow" });
   assert.equal(cellOf(strip, strip.c[1], 1, ctx()).grow, false);
 });
 
@@ -87,4 +87,51 @@ test("minOf and moveShare: a resize line never crushes a part below its lowest w
   assert.equal(minOf(sideCol, sideCol.c[1], ctx()), 60); // heights: 60
   assert.deepEqual(moveShare([700, 110], 0, 1, 500, [60, 78]), [732, 78]);
   assert.deepEqual(moveShare([220, 800], 0, 1, -300, [160, 60]), [160, 860]);
+});
+
+test("cellOf mode: one order for the lab and the app: share, grow, width, content (#235 review 1)", () => {
+  const noPages = { d: "row", c: [{ p: "side" }, { p: "props" }] };
+  assert.deepEqual([cellOf(noPages, noPages.c[0], 0, ctx()).mode, cellOf(noPages, noPages.c[0], 0, ctx()).width], ["grow", 220]);
+  const r = { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [300, 900] };
+  assert.equal(cellOf(r, r.c[0], 0, ctx()).mode, "share");
+  assert.equal(cellOf(row, sideCol, 0, ctx()).mode, "width");
+  const strip = { d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] };
+  assert.equal(cellOf(strip, strip.c[1], 1, ctx()).mode, "content");
+});
+
+test("dirOf, stripRow, resizes, widest, hasPart", () => {
+  assert.equal(dirOf(row, ctx()), "row");
+  assert.equal(dirOf(row, { ...ctx(), narrow: true }), "col");
+  assert.equal(stripRow({ d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] }, ctx()), true);
+  assert.equal(stripRow(row, ctx()), false);
+  assert.equal(resizes(row, sideCol, ctx()), true);
+  assert.equal(resizes(row, { p: "side", o: "drawer" }, ctx()), false);
+  assert.equal(widest({ d: "col", c: [{ p: "side", o: "drawer" }, { p: "thumbs" }] }, ctx()), 110);
+  assert.equal(widest({ d: "col", c: [{ p: "props" }] }, ctx((p) => p !== "props")), 0);
+  assert.equal(hasPart(row, "pages"), true);
+  assert.equal(hasPart(sideCol, "pages"), false);
+});
+
+test("minOf: a part not shown adds nothing; the Path in a row of strips keeps 120 px", () => {
+  const r = { d: "row", c: [{ p: "pages" }, { p: "thumbs" }] };
+  assert.equal(minOf(r, r.c[1], ctx((p) => p !== "thumbs")), 60);
+  const strip = { d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] };
+  assert.equal(minOf(strip, strip.c[0], ctx()), 120);
+  assert.equal(minOf(strip, strip.c[1], ctx()), 60);
+});
+
+test("weightsOf: shares not matching the blocks are not used (#235 review 4)", () => {
+  const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }], sz: [500, 900] };
+  assert.deepEqual(weightsOf(r, [220, 800, 0], ctx()), [220, 800, 110]);
+});
+
+test("drawnIn: the top menu, blocks over the pages and boxes with nothing drawn are not drawn", () => {
+  const has = (p) => p !== "props", bars = (b) => b.bar.includes("zoom");
+  assert.equal(drawnIn({ bar: ["brand", "documents"] }, has, bars), false);
+  assert.equal(drawnIn({ bar: ["page"], o: "float" }, has, bars), false);
+  assert.equal(drawnIn({ p: "thumbs", o: "card" }, has, bars), false);
+  assert.equal(drawnIn({ d: "col", c: [{ p: "props" }] }, has, bars), false);
+  assert.equal(drawnIn({ d: "col", c: [{ bar: ["prev"] }, { d: "row", c: [{ p: "props" }] }] }, has, bars), false);
+  assert.equal(drawnIn({ d: "col", c: [{ bar: ["zoom"] }] }, has, bars), true);
+  assert.equal(drawnIn(sideCol, has, bars), true);
 });

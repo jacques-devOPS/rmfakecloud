@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,widest as widestOf,partWidth as partWidthOf,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -49,7 +49,7 @@ const app=$('app');
 const narrow=()=>S.vp==='phone';
 
 /* ---------- the tree: find, take out, put in ---------- */
-const has=(n,p)=>n.p===p||(n.c||[]).some(k=>has(k,p));
+const has=hasPart; // shared (schema.js)
 function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root.c[i];if(k===node)return [root,i];const f=parentOf(k,node);if(f)return f}return null}
 function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
 function putAt(target,edge,node){
@@ -247,13 +247,13 @@ function ovHTML(n){
   return leafHTML(n,n.p==='thumbs'&&o==='float'?'strip':'ov',false,false,'ov ov-'+o);
 }
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
-function leafHTML(n,dir,withPages,sized,ovCls){
+function leafHTML(n,dir,withPages,sized,ovCls,pw=0){
   const p=n.p;if(!live(p))return '';
   const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
-  // share the column's width (the widest block's size, set on the column)
+  // share the column's width (the widest block's size, set on the column): cellOf decides
   let style='';
-  if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
+  if(pw)style=`width:${pw}px`; // the part's own width, from the sizing rule (cellOf, schema.js)
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
   return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
 }
@@ -270,7 +270,7 @@ const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js),
 const stripRowOf=n=>stripRow(n,SCTX()); // a row of strips only (schema.js)
 const resizes=(n,k)=>resizesOf(n,k,SCTX()); // a block a resize line changes (schema.js)
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
-function nodeHTML(n,dir,withPages,sized,framed){
+function nodeHTML(n,dir,withPages,sized,framed,pw=0){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
   if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
     const k=LEAF.push(n)-1,name=esc(n.name),rm=removeBtn(k,n.name);
@@ -278,7 +278,7 @@ function nodeHTML(n,dir,withPages,sized,framed){
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
     return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
   }
-  if(n.p)return leafHTML(n,dir,withPages,sized);
+  if(n.p)return leafHTML(n,dir,withPages,sized,'',pw);
   if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1;
   // a row of only toolbars, the top menu and the path sets no height of its own: it stays
@@ -288,7 +288,7 @@ function nodeHTML(n,dir,withPages,sized,framed){
   n.c.forEach((k,i)=>{
     if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
     const c=cellOf(n,k,i,SCTX()),mine=!!c.share; // the sizing rule (schema.js)
-    const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
+    const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0);if(!inner)return;
     const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:${k.p?'120px':'max-content'};`:mine&&d==='row'?`min-width:${minOf(n,k,SCTX())}px;`:'');
@@ -722,7 +722,7 @@ app.addEventListener('pointerdown',e=>{
 });
 app.addEventListener('keydown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
-  const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k)return;
+  const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k||e.altKey||e.ctrlKey||e.metaKey)return; // browser keys keep working
   e.preventDefault();const m=measure(split),bi=split.dataset.box,ci=split.nextElementSibling.dataset.ci;
   change(()=>{m.box.sz=moveSplit(m,k)});
   const again=[...app.querySelectorAll(`.split[data-box="${bi}"]`)].find(x=>x.nextElementSibling&&x.nextElementSibling.dataset.ci===ci);if(again)again.focus();

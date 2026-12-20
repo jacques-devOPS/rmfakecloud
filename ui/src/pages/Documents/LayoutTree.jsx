@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { cellOf, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
+import { cellOf, drawnIn, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
 import { useInApp } from "../../layout/store";
 import { Bar, viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
@@ -17,10 +17,9 @@ import viewer from "./Viewer.module.scss";
 
 const isTop = (n) => n.bar && n.bar.includes("brand");
 
-// what is drawn: a part with its element; a toolbar with buttons, in the viewer only; a box
-// with something drawn in it (a box with nothing in it takes no space)
-const drawn = (k, slots, layout, v) =>
-  !k.o && !isTop(k) && (k.p ? !!slots[k.p] : k.bar ? !!v && viewerIds(layout, k).length > 0 : k.c.some((c) => drawn(c, slots, layout, v)));
+// what is drawn (drawnIn, schema.js): a part with its element; a toolbar with buttons, in
+// the viewer only; a box with something drawn in it
+const drawn = (k, slots, layout, v) => drawnIn(k, (p) => slots[p], (b) => !!v && viewerIds(layout, b).length > 0);
 
 // the sizing rule's context in the app: the layout's sizes, a block over the pages has
 // `o`, a part is shown when it has an element; no phone screen yet (LAB step 5e)
@@ -57,7 +56,7 @@ function Split({ box, dir, label, ctx, onMove }) {
   };
   const key = (e) => {
     const d = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];
-    if (!d) return;
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return; // browser keys keep working
     e.preventDefault();
     const m = measure();
     onMove(moveShare(m.sz, m.a, m.b, d, m.mins));
@@ -83,13 +82,17 @@ function Node({ n, path, layout, slots, v, onSizes }) {
       out.push(<Split key={`s${o.i}`} box={n} dir={dir} ctx={ctx} label={`Resize ${name(prev.k)} and ${name(o.k)}`} onMove={(sz) => onSizes(path, sz)} />);
     }
     const c = cellOf(n, o.k, o.i, ctx);
-    const style = c.share ? { flex: `${c.share} 1 0` } : c.width ? { width: c.width, flex: "none" } : c.grow ? { flex: "1 1 0" } : { flex: "none" };
+    // the rule's order, as the lab: a share, grows, a width, or the content's size
+    const style = { share: { flex: `${c.share} 1 0` }, grow: { flex: "1 1 0" }, width: { width: c.width, flex: "none" }, content: { flex: "none" } }[c.mode];
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     if (strip) style.minWidth = o.k.p ? 120 : "max-content";
     // a share in a row: never under its parts' lowest width, however narrow the window
     else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
     out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
-      <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} />
+      {c.mode === "grow" && o.k.p && c.width
+        // a part that grows keeps its own width inside, as the lab draws it
+        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} /></div>
+        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} />}
     </div>);
   });
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;

@@ -1021,14 +1021,19 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      folder tree and Thumbnails takes the width of what is in it and changes when Thumbnails
      open. The lab and the app each hold their own copy of the rule "which block grows,
      which keeps a width"; they already disagree. Four pull requests, in this order:
-     - **A. One sizing rule** (built 2026-12-20, its pull request). A pure function in `ui/src/layout/schema.js` says, for each
+     - **A. One sizing rule** (built 2026-12-20, [#235 (one sizing rule)](https://github.com/jacques-devOPS/rmfakecloud/pull/235)). A pure function in `ui/src/layout/schema.js` says, for each
        block of a row or column: grows, keeps a width (the widest of its parts, as the
        lab), or keeps its share; and the weights of blocks not drawn now (the lab's
        `measure` fallback, never 0). The lab and `LayoutTree` both use it; their own copies
        go. Also: a box with nothing drawn inside takes no space; resize lines move with the
        arrow keys in the app as in the lab; a resize line never makes a block narrower than
        its parts' lowest width (the lab's limits: Thumbnails 60 px, folder tree 160 px,
-       Properties 180 px; added 2026-12-20, maintainer: thumbnails got crushed). Fixes #233 part 3, #234 1, 2, 11, 14. Unit
+       Properties 180 px; Thumbnails 78 px with their 18 px of padding; the Path 120 px in a
+       row of strips; added 2026-12-20, maintainer: thumbnails got crushed), nor a narrow
+       window a block a resize line sized. The lab and the app draw a block in the rule's
+       one order: its share, else it grows (a part keeps its own width inside, as the lab
+       draws it), else its width, else its content's size (`cellOf`'s `mode`). What the app
+       draws is one pure rule too (`drawnIn`). Fixes #233 part 3, #234 1, 2, 11, 14. Unit
        tests for the rule and for `buttonShown`, `menuSections`, `barGroups`, `sizable`,
        `moveShare` (#234 15).
      - **B. One page, one tree.** The documents page (`index.jsx`) draws the layout's tree
@@ -1040,7 +1045,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      - **C. Thumbnails.** Every thumbnail the same box; the page fitted inside it, centred;
        the current page's outline drawn on the box, never on the page. When the Thumbnails
        area is wide enough, the thumbnails sit side by side, as many per row as fit (a
-       wrapping grid; added 2026-12-20, maintainer). Proposed 2026-12-20, not approved:
+       wrapping grid; added 2026-12-20, maintainer). Approved 2026-12-20 (maintainer):
        thumbnails not turned by the viewer's rotation (today `File.jsx` hands its rotation
        to `Thumbnails`); they show each page as the document has it. Floating Thumbnails
        in the lab's nine places, in the same stacks as floating toolbars (`placeOf`).
