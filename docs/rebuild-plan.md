@@ -1011,6 +1011,45 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
      placed by the same tree as in the viewer.
    - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.
+   - 5f (proposed 2026-12-20, not approved). Fixes of the review of 5b and 5c
+     ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
+     maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
+     [#220](https://github.com/jacques-devOPS/rmfakecloud/issues/220),
+     [#221](https://github.com/jacques-devOPS/rmfakecloud/issues/221)). Facts, read in the
+     code at `011034d`: the lab gives a column without the pages the width of its widest
+     part (`widest`, `lab.js`); the app does not (`LayoutTree.jsx`), so the column of the
+     folder tree and Thumbnails takes the width of what is in it and changes when Thumbnails
+     open. The lab and the app each hold their own copy of the rule "which block grows,
+     which keeps a width"; they already disagree. Four pull requests, in this order:
+     - **A. One sizing rule.** A pure function in `ui/src/layout/schema.js` says, for each
+       block of a row or column: grows, keeps a width (the widest of its parts, as the
+       lab), or keeps its share; and the weights of blocks not drawn now (the lab's
+       `measure` fallback, never 0). The lab and `LayoutTree` both use it; their own copies
+       go. Also: a box with nothing drawn inside takes no space; resize lines move with the
+       arrow keys in the app as in the lab. Fixes #233 part 3, #234 1, 2, 11, 14. Unit
+       tests for the rule and for `buttonShown`, `menuSections`, `barGroups`, `sizable`,
+       `moveShare` (#234 15).
+     - **B. One page, one tree.** The documents page (`index.jsx`) draws the layout's tree
+       once; the folder (`Folder.jsx`) and the viewer (`File.jsx`) only fill its parts. The
+       tree is not rebuilt when a PDF finishes loading or when a folder or a document opens,
+       so the folder tree, the Path, search and rename keep their state. The PDF's document
+       (react-pdf) wraps only the parts that draw pages. Folding the folder tree hides its
+       part (no empty column). Fixes #234 3, 4, and the remount of 5d.
+     - **C. Thumbnails.** Every thumbnail the same box; the page fitted inside it, centred;
+       the current page's outline drawn on the box, never on the page. Floating Thumbnails
+       in the lab's nine places, in the same stacks as floating toolbars (`placeOf`).
+       Fixes #233 parts 1 and 2, #220, #221, #234 5.
+     - **D. Buttons.** A button opens a group's menu whenever a group points at it, in the
+       lab and the app (one rule in `schema.js`); View shown only with something in it;
+       `ViewerToolbar` built from `ViewerButton` (one copy of each button); dead code of
+       `File.jsx` removed; docs brought up to date. Fixes #234 6, 7, 10, 12, 13.
+     Not here: the phone (#234 9) stays in 5e. Browser tests in each pull request for what
+     it changes (#234 16), lab and app side by side for the maintainer's layout.
+     To discuss before approval: (1) the thumbnail box: the tablet's page shape (3 wide
+     by 4 tall) for every document, or the shape of the document's first page; (2) viewer
+     buttons put in the top menu strip in the lab (#234 8): drawn in the app's top menu, or
+     the lab no longer offers it; (3) the Path hidden (#234 8): the back arrow and rename
+     go with it, or stay as small buttons.
    For all: the default layout gives today's app (screenshots compared, wide and phone);
    "Use in the app" stays per browser; tests compare the lab and the app for the default
    layout and the maintainer's layouts (where each block is, side by side or stacked).
