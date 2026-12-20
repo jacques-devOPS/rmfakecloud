@@ -27,6 +27,7 @@ async function arrow(page, title) {
 // drags an item (a button or menu item) by itself with the pointer, in small steps, to a
 // place given by a function that runs once the drag has started (groups drawn while dragging)
 async function dragItem(page, from, to) {
+  await from.scrollIntoViewIfNeeded(); // the lab's left panel scrolls on its own; fonts change its height
   const a = await from.boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
@@ -37,6 +38,7 @@ async function dragItem(page, from, to) {
 }
 // points: just inside the start or the end of an element, or its middle
 const at = (page, sel, where = "mid") => async () => {
+  await page.locator(sel).scrollIntoViewIfNeeded();
   const b = await page.locator(sel).boundingBox();
   return [where === "start" ? b.x + 3 : where === "end" ? b.x + b.width - 3 : b.x + b.width / 2, b.y + b.height / 2];
 };
