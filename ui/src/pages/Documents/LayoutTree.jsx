@@ -1,81 +1,99 @@
 import { useRef } from "react";
 
-import { moveShare, sizable } from "../../layout/schema";
+import { cellOf, drawnIn, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
 import { useInApp } from "../../layout/store";
 import { Bar, viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 
 // The documents page drawn from the lab's layout (LAB step 5c), when "Use in the app" is
-// on: the layout's rows and columns, each part where the lab puts it, with its size; the
-// toolbars (Bar; none when `v` is not given: the library, LAB step 5d, as in the lab); resize
-// lines between blocks that resize, with the arithmetic shared with the lab (moveShare); a
-// line let go keeps the new shares in the layout in use. `slots` holds each part's element
-// (null: not drawn now). Parts over the pages and floating toolbars are
-// drawn by the pages' slot, not here. The top menu is the app's own (Navigation.jsx).
+// on: the layout's rows and columns, each part where the lab puts it; the toolbars (Bar;
+// none when `v` is not given: the library, LAB step 5d, as in the lab); resize lines
+// between blocks that resize, by mouse or arrow keys, as in the lab; a line let go keeps
+// the new shares in the layout in use. Sizes, what grows and the weights of a resize line
+// come from the sizing rule shared with the lab (`cellOf`, `weightsOf`, schema.js, LAB step
+// 5f A). `slots` holds each part's element (null: not drawn now). Parts over the pages and
+// floating toolbars are drawn by the pages' slot, not here. The top menu is the app's own
+// (Navigation.jsx).
 
 const isTop = (n) => n.bar && n.bar.includes("brand");
 
-// a part with its element; a toolbar with buttons, in the viewer only
-const drawn = (k, slots, layout, v) =>
-  k.p ? !!slots[k.p] : k.bar ? !!v && viewerIds(layout, k).length > 0 : true;
+// what is drawn (drawnIn, schema.js): a part with its element; a toolbar with buttons, in
+// the viewer only; a box with something drawn in it
+const drawn = (k, slots, layout, v) => drawnIn(k, (p) => slots[p], (b) => !!v && viewerIds(layout, b).length > 0);
 
-// the parts' widths in a row, as in the lab (the thumbnail column has room for its padding)
-const widthOf = (layout, p) => (p === "thumbs" ? layout.size.thumbs + 18 : layout.size[p] || 0);
+// the sizing rule's context in the app: the layout's sizes, a block over the pages has
+// `o`, a part is shown when it has an element; no phone screen yet (LAB step 5e)
+const ctxOf = (layout, slots) => ({ size: layout.size, over: (n) => !!n.o, shown: (p) => !!slots[p], narrow: false });
 
-function Split({ dir, label, onMove }) {
+// a resize line between two blocks of `box`: dragged, or moved 16 px by the arrow keys
+function Split({ box, dir, label, ctx, onMove }) {
   const line = useRef(null);
+  // the box's weights as drawn now; the blocks beside the line
+  const measure = () => {
+    const el = line.current, axis = dir === "row" ? "width" : "height";
+    const seen = box.c.map(() => 0);
+    [...el.parentElement.children].forEach((c) => { if (c.dataset.ci !== undefined) seen[+c.dataset.ci] = Math.max(1, Math.round(c.getBoundingClientRect()[axis])); });
+    const a = +el.previousElementSibling.dataset.ci, b = +el.nextElementSibling.dataset.ci;
+    // no block made narrower than its parts' lowest width (schema.js)
+    return { el, sz: weightsOf(box, seen, ctx), a, b, mins: [minOf(box, box.c[a], ctx), minOf(box, box.c[b], ctx)] };
+  };
+  const apply = (el, sz) => [...el.parentElement.children].forEach((c) => { if (c.dataset.ci !== undefined && sz[+c.dataset.ci]) c.style.flex = `${sz[+c.dataset.ci]} 1 0`; });
   const down = (e) => {
     e.preventDefault();
-    const el = line.current, axis = dir === "row" ? "width" : "height";
-    el.setPointerCapture(e.pointerId);
-    const kids = [...el.parentElement.children].filter((c) => c.dataset.ci !== undefined);
-    const start = dir === "row" ? e.clientX : e.clientY;
-    const sizes = kids.map((c) => Math.max(1, Math.round(c.getBoundingClientRect()[axis])));
-    const a = kids.indexOf(el.previousElementSibling), b = kids.indexOf(el.nextElementSibling);
-    let sz = sizes;
-    const apply = () => kids.forEach((c, i) => { if (c.dataset.rs) c.style.flex = `${sz[i]} 1 0`; });
-    const mv = (ev) => { sz = moveShare(sizes, a, b, (dir === "row" ? ev.clientX : ev.clientY) - start); apply(); };
+    const m = measure(), start = dir === "row" ? e.clientX : e.clientY;
+    m.el.setPointerCapture(e.pointerId);
+    let sz = m.sz, moved = false;
+    const mv = (ev) => { moved = true; sz = moveShare(m.sz, m.a, m.b, (dir === "row" ? ev.clientX : ev.clientY) - start, m.mins); apply(m.el, sz); };
     const up = () => {
-      el.removeEventListener("pointermove", mv);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
-      onMove(kids.map((c, i) => [+c.dataset.ci, sz[i]]));
+      m.el.removeEventListener("pointermove", mv);
+      m.el.removeEventListener("pointerup", up);
+      m.el.removeEventListener("pointercancel", up);
+      if (moved) onMove(sz);
     };
-    el.addEventListener("pointermove", mv);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
+    m.el.addEventListener("pointermove", mv);
+    m.el.addEventListener("pointerup", up);
+    m.el.addEventListener("pointercancel", up);
   };
-  return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} />;
+  const key = (e) => {
+    const d = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return; // browser keys keep working
+    e.preventDefault();
+    const m = measure();
+    onMove(moveShare(m.sz, m.a, m.b, d, m.mins));
+  };
+  return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0}
+    aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
 }
 
 function Node({ n, path, layout, slots, v, onSizes }) {
   if (isTop(n) || n.o) return null; // the app's top menu; drawn over the pages
   if (n.bar) return drawn(n, slots, layout, v) ? <Bar layout={layout} bar={n} v={v} /> : null;
   if (n.p) return slots[n.p] ?? null;
+  const ctx = ctxOf(layout, slots);
   const dir = n.d === "row" ? "row" : "col";
-  const strip = dir === "row" && !sizable(n); // a row of strips: the Path, toolbars
-  const kids = n.c
-    .map((k, i) => ({ k, i, el: <Node n={k} path={[...path, i]} layout={layout} slots={slots} v={v} onSizes={onSizes} /> }))
-    .filter((o) => drawn(o.k, slots, layout, v) && !(o.k.o) && !isTop(o.k));
+  const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, v));
   if (!kids.length) return null;
-  const useSz = Array.isArray(n.sz) && n.sz.length === n.c.length;
-  const resizes = (k) => !k.o && (sizable(k) || strip);
+  const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
   const name = (k) => (k.p ? { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" }[k.p] : k.bar ? "Toolbar" : "blocks");
   const out = [];
   kids.forEach((o, j) => {
     const prev = kids[j - 1];
-    if (prev && resizes(prev.k) && resizes(o.k)) {
-      out.push(<Split key={`s${o.i}`} dir={dir} label={`Resize ${name(prev.k)} and ${name(o.k)}`}
-        onMove={(pairs) => onSizes(path, n.c.map((_, i) => (pairs.find(([ci]) => ci === i) || [i, (n.sz && n.sz[i]) || 0])[1]))} />);
+    if (prev && resizes(n, prev.k, ctx) && resizes(n, o.k, ctx)) {
+      out.push(<Split key={`s${o.i}`} box={n} dir={dir} ctx={ctx} label={`Resize ${name(prev.k)} and ${name(o.k)}`} onMove={(sz) => onSizes(path, sz)} />);
     }
-    const mine = useSz && resizes(o.k);
-    const w = dir === "row" && !strip && !mine && o.k.p ? widthOf(layout, o.k.p) : 0;
-    // what takes the room left: the pages, a row or column holding a block that resizes, the
-    // Path in a row of strips; a row of strips (the Path, toolbars) keeps its own height
-    const grows = mine || o.k.p === "pages" || (o.k.c && !w && sizable(o.k)) || (strip && o.k.p);
-    const style = mine ? { flex: `${Math.max(1, n.sz[o.i])} 1 0` } : w ? { width: w, flex: "none" } : grows ? { flex: "1 1 0" } : { flex: "none" };
+    const c = cellOf(n, o.k, o.i, ctx);
+    // the rule's order, as the lab: a share, grows, a width, or the content's size
+    const style = { share: { flex: `${c.share} 1 0` }, grow: { flex: "1 1 0" }, width: { width: c.width, flex: "none" }, content: { flex: "none" } }[c.mode];
+    // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     if (strip) style.minWidth = o.k.p ? 120 : "max-content";
-    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i} data-rs={resizes(o.k) ? 1 : undefined}>{o.el}</div>);
+    // a share in a row: never under its parts' lowest width, however narrow the window
+    else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
+    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
+      {c.mode === "grow" && o.k.p && c.width
+        // a part that grows keeps its own width inside, as the lab draws it
+        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} /></div>
+        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} />}
+    </div>);
   });
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;
 }

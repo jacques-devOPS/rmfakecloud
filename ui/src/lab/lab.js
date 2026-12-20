@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -49,7 +49,7 @@ const app=$('app');
 const narrow=()=>S.vp==='phone';
 
 /* ---------- the tree: find, take out, put in ---------- */
-const has=(n,p)=>n.p===p||(n.c||[]).some(k=>has(k,p));
+const has=hasPart; // shared (schema.js)
 function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root.c[i];if(k===node)return [root,i];const f=parentOf(k,node);if(f)return f}return null}
 function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
 function putAt(target,edge,node){
@@ -247,31 +247,30 @@ function ovHTML(n){
   return leafHTML(n,n.p==='thumbs'&&o==='float'?'strip':'ov',false,false,'ov ov-'+o);
 }
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
-function leafHTML(n,dir,withPages,sized,ovCls){
+function leafHTML(n,dir,withPages,sized,ovCls,pw=0){
   const p=n.p;if(!live(p))return '';
   const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
-  // share the column's width (the widest block's size, set on the column)
+  // share the column's width (the widest block's size, set on the column): cellOf decides
   let style='';
-  if(dir==='row'&&!strip&&!sized&&partWidth(p))style=`width:${partWidth(p)}px`;
+  if(pw)style=`width:${pw}px`; // the part's own width, from the sizing rule (cellOf, schema.js)
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
   return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
 }
-const partWidth=p=>p==='thumbs'?S.size.thumbs+18:(S.size[p]||0);
-function widest(n){if(ovOf(n))return 0;if(n.p)return SIZES[n.p]&&live(n.p)?partWidth(n.p):0;return Math.max(0,...(n.c||[]).map(widest))}
+// the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
+// its sizes, its own "over the pages", the parts shown now, the phone screen
+const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow()});
+const partWidth=p=>partWidthOf(S.size,p);
 // on the phone screen there is no room side by side: rows are stacked as columns
-const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
+const dirOf=n=>dirOfS(n,SCTX());
 // blocks whose size can be dragged: parts other than the top menu and the path, and
 // rows or columns holding such a part (toolbars keep their own size)
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js), with the lab's own "over the pages"
-// a row of strips only (Path, toolbars, menus): it sets no height of its own
-const stripRowOf=n=>dirOf(n)==='row'&&!sizable(n);
-// a block whose share of its box a resize line changes: a sizable one, or any block of a row
-// of strips (the Path, a toolbar) beside another
-const resizes=(n,k)=>!ovOf(k)&&(sizable(k)||stripRowOf(n));
+const stripRowOf=n=>stripRow(n,SCTX()); // a row of strips only (schema.js)
+const resizes=(n,k)=>resizesOf(n,k,SCTX()); // a block a resize line changes (schema.js)
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
-function nodeHTML(n,dir,withPages,sized,framed){
+function nodeHTML(n,dir,withPages,sized,framed,pw=0){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
   if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
     const k=LEAF.push(n)-1,name=esc(n.name),rm=removeBtn(k,n.name);
@@ -279,21 +278,20 @@ function nodeHTML(n,dir,withPages,sized,framed){
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
     return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
   }
-  if(n.p)return leafHTML(n,dir,withPages,sized);
+  if(n.p)return leafHTML(n,dir,withPages,sized,'',pw);
   if(n.bar)return barHTML(n,dir==='row');
-  const d=dirOf(n),bi=BOX.push(n)-1,useSz=n.sz&&!narrow();
+  const d=dirOf(n),bi=BOX.push(n)-1;
   // a row of only toolbars, the top menu and the path sets no height of its own: it stays
   // one strip (nothing turns vertical), the top menu and the path fill what is left
   const stripRow=stripRowOf(n),cd=stripRow?'strip':d;
   const out=[];
   n.c.forEach((k,i)=>{
     if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
-    const mine=useSz&&resizes(n,k);
-    const inner=nodeHTML(k,cd,has(n,'pages'),mine);if(!inner)return;
-    const grow=mine||has(k,'pages')||(stripRow?FIXED.has(k.p):!narrow()&&!has(n,'pages')&&(k.c||Object.hasOwn(SIZES,k.p)));
-    const w=!mine&&d==='row'&&k.c&&!has(k,'pages')?widest(k):0;
+    const c=cellOf(n,k,i,SCTX()),mine=!!c.share; // the sizing rule (schema.js)
+    const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0);if(!inner)return;
+    const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    const st=(mine?`flex:${Math.max(1,n.sz[i])} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:${k.p?'120px':'max-content'};`:'');
+    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:${k.p?'120px':'max-content'};`:mine&&d==='row'?`min-width:${minOf(n,k,SCTX())}px;`:'');
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
   });
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
@@ -705,14 +703,13 @@ document.querySelector('.stagebar').addEventListener('click',e=>{
 // sizes of a row's or column's blocks, in pixels as drawn now (sizable blocks only)
 function measure(split){
   const box=BOX[+split.dataset.box],axis=split.classList.contains('s-row')?'width':'height';
-  const sz=box.c.map(()=>0);
-  [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&resizes(box,box.c[+el.dataset.ci]))sz[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
-  // a block not drawn now (closed, or not on this screen) keeps its weight, or gets its usual
-  // width, so it does not come back squeezed to nothing
-  box.c.forEach((k,i)=>{if(!sz[i]&&resizes(box,k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
+  const seen=box.c.map(()=>0);
+  [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined)seen[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
+  const sz=weightsOf(box,seen,SCTX()); // blocks not drawn now keep a weight (schema.js)
   return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
 }
-const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta); // shared with the app (schema.js)
+// shared with the app (schema.js): no block made narrower than its parts' lowest width
+const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta,[minOf(m.box,m.box.c[m.a],SCTX()),minOf(m.box,m.box.c[m.b],SCTX())]);
 function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
 app.addEventListener('pointerdown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
@@ -725,7 +722,7 @@ app.addEventListener('pointerdown',e=>{
 });
 app.addEventListener('keydown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
-  const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k)return;
+  const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k||e.altKey||e.ctrlKey||e.metaKey)return; // browser keys keep working
   e.preventDefault();const m=measure(split),bi=split.dataset.box,ci=split.nextElementSibling.dataset.ci;
   change(()=>{m.box.sz=moveSplit(m,k)});
   const again=[...app.querySelectorAll(`.split[data-box="${bi}"]`)].find(x=>x.nextElementSibling&&x.nextElementSibling.dataset.ci===ci);if(again)again.focus();
