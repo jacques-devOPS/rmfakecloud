@@ -884,6 +884,18 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      account menu's items, in `layout.menus`; the name and version cannot go in a
      dropdown. An item dragged over a toolbar the preview made inside a new block lands
      in that block.
+   - Account entries, approved 2026-12-20 (the maintainer's test of the third version:
+     Profile, Appearance lab, Layout and Log out could not be moved): they become menu
+     items (kind `item`, default place the account menu, in today's order), so they go
+     into any dropdown or toolbar like the others and are never hidden; one left out of
+     a layout goes back into the account menu. The account menu's list is then only its
+     items (`layout.menus.account.items`, the four by default); with none it still shows
+     the user name. In a dropdown, Layout is its header and two choices, and Log out has
+     a line above it, as today; in a toolbar, Layout is a small dropdown. A dropdown in
+     the right group opens towards the left, in the lab and in the app (found in the
+     test: "Menu" at the right edge opened past the window). Tests: an account entry
+     moved into another dropdown and drawn by the app; Log out reachable; the default
+     account menu unchanged; the right-hand dropdown inside the window.
      1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
         can hold others: a block made with "+ New block", and a toolbar (a toolbar
         dropped inside a toolbar gives it its items). A block dropped inside goes at
