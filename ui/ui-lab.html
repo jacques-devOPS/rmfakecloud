@@ -20,6 +20,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -58,31 +59,35 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 <div class="bench">
 <aside class="ctl" aria-label="Controls">
   <h1>rmfakecloud UI lab</h1>
-  <p class="labver" id="labver" data-step="2">Step 2 (blocks) · build <span id="labbuild"></span></p>
-  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a>. A preview: the app changes only when you press “Use in the app” (Result), in this browser.</p>
-  <p class="sub">Every part and every toolbar button is a block. <b>Edit</b> (above the preview): drag a block by its orange handle, or a button by itself, then drop it on an arrow of the block it goes next to; or click, then click an arrow. <b>Try</b>: use the preview as the app.</p>
-  <p class="sub"><b>Over the pages</b>: a toolbar can float, Properties be a card or cover the pages, the folder tree be a drawer. In Edit, pick one of those blocks and choose in the bar above the preview; Properties and the folder tree also have them under “Over the pages” in the Parts list below.</p>
+  <p class="labver" id="labver" data-step="3">Step 3 (top menu) · build <span id="labbuild"></span></p>
+  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a></p>
   <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
+  <section class="tray" aria-labelledby="tray-h"><h2 id="tray-h">Hidden buttons</h2><div id="tray"></div>
+    <p class="note">Drag a button here to hide it. Drag it back to show it.</p></section>
+  <div class="row"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button></div>
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
+  <details open><summary>Floating: where each sits over the pages</summary><div id="floats"></div>
+    <p class="note">Or drag a floating block by its handle: it snaps to the nearest of nine places. Arrow keys on its handle move it one place.</p></details>
   <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
     <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
-  <details><summary>Toolbar buttons</summary><ul class="items" id="items"></ul>
+  <details><summary>Toolbar buttons and menu items</summary><ul class="items" id="items"></ul>
     <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
   <details><summary>Library</summary><div id="lib"></div></details>
   <details><summary>Theme</summary>
     <div class="seg" id="presets"><button data-p="app">Current app</button><button data-p="light">Light</button><button data-p="eink">E-ink</button><button data-p="paper">Paper</button></div>
     <div id="theme"></div></details>
   <details open><summary>Result</summary>
-    <div class="acts"><button class="main" id="copy">Copy settings</button><button id="undo">Undo</button><button id="reset">Reset all</button></div>
+    <div class="acts"><button id="undo">Undo</button><button id="reset">Reset all</button></div>
     <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
     <div class="acts"><button id="useapp">Use in the app</button></div>
     <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
     <p class="note" id="pmsg" role="status"></p>
-    <pre class="out" id="out"></pre></details>
+    <pre class="out" id="out"></pre>
+    <div class="acts"><button class="main" id="copy">Copy settings</button></div></details>
 </aside>
 
 <style>
@@ -98,10 +103,6 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .app svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .bd{border-color:color-mix(in srgb,var(--f2) 25%,transparent)!important;border-width:0;border-style:solid}
 .r{position:relative}
-.nav{display:flex;gap:16px;align-items:center;padding:8px 14px;border-bottom-width:var(--ln);white-space:nowrap;overflow:hidden;background:var(--nav)}
-.nav b{font-size:1.15em;font-weight:600}.nav span{color:var(--f2);opacity:.85}.nav span.on{color:var(--ac);opacity:1}.nav .ver{opacity:.55}.nav .me{margin-left:auto}
-.rail{width:58px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 0;border-right-width:var(--ln);background:var(--nav)}
-.rail span{display:flex;flex-direction:column;align-items:center;font-size:.7em;color:var(--f2);gap:3px}.rail span.on{color:var(--ac)}.rail svg{width:1.4em;height:1.4em}
 .mid{flex:1;display:flex;min-height:0}
 .side{flex:none;padding:10px 12px;overflow:auto;background:var(--b1)}
 .side.left{border-right-width:var(--ln)}.side.right{border-left-width:var(--ln)}
@@ -202,13 +203,13 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .ov.ov-cover{inset:0;overflow-y:auto;padding:0 8px;box-shadow:none}
 .ov.ov-drawer{z-index:15;top:0;bottom:0;left:0;overflow:auto;max-width:85%}
 .ov-tog,.ov-tog:hover,.ov-tog:focus-visible{position:absolute;z-index:16;top:8px;left:8px}.leaf.pagesleaf.has-tog{padding-left:52px}.has-tog>.ov-drawer{padding-top:48px}
-.ovpick{display:flex;gap:8px;align-items:center}.ovpick:empty{display:none}
-.ovpick .ovb{background:#EE7B30;color:#111;border-color:#111;font-weight:600}.ovpick .ovb[aria-pressed=true]{background:#fff}
-.ovpick span{font-size:12px;color:var(--ink)}
-.leaf.nav,.leaf.crumbs{flex-direction:row}
+.leaf.crumbs{flex-direction:row}
 /* a block fills the place its box gives it; what does not fit scrolls inside it */
-.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.nav,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
+.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
+.bar.topmenu{background:var(--nav);gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
+.mi{display:inline-flex;align-items:center;gap:5px;color:var(--f2);opacity:.85}.mi.on{color:var(--ac);opacity:1}.mi b{font-size:1.15em;font-weight:600;color:var(--f1)}.mi .ver{opacity:.55;margin-left:6px}
+.mi svg{display:none;width:1.3em;height:1.3em}.bar.v .mi{flex-direction:column;font-size:.75em}.bar.v .mi svg{display:block}
 .bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
 .bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
 .bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
@@ -240,14 +241,39 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
 .tgt:hover,.tgt.show{border-color:#EE7B30}
 /* moving a button: a mark between every two buttons of every toolbar */
-.slot{position:absolute;z-index:3;padding:0;border:0;background:transparent;cursor:pointer}
-.slot::after{content:"";position:absolute;inset:2px 3px;border-radius:3px;background:#EE7B30;opacity:.55}
-.slot:hover::after,.slot:focus-visible::after,.slot.over::after{opacity:1;box-shadow:0 0 0 2px #fff}
+.edit .it,.edit .fl .hd{touch-action:none}.it:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+#items .it{display:flex;flex-direction:column;cursor:pointer;touch-action:none;min-width:0}.edit-on #items .it{cursor:grab}#items .loc{opacity:.65;font-size:11px}
+@keyframes flash{0%,60%{outline:3px solid #EE7B30;outline-offset:2px}100%{outline:3px solid transparent;outline-offset:6px}}.it.flash{animation:flash 1.2s ease-out}
+.rename{font:inherit;width:12em;padding:1px 4px;border:1px solid var(--ac);border-radius:4px;background:var(--b1);color:var(--f1)}
+.dragcopy{position:fixed;z-index:1000;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));color:var(--f1)}
+.dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
+.rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
+.nbox{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:44px;min-width:0}.nbox.nb-row{flex-direction:row}
+.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}.hd>.rmx{margin-left:6px;padding:0 3px;color:inherit;font:inherit;line-height:1}.nbox>.rnb{right:26px}
+.nb-empty{margin:auto;padding:8px;opacity:.6}
+.ddw{position:relative;display:inline-flex}.mi[data-dd]{cursor:pointer}.ddl{position:absolute;top:100%;left:0;z-index:20;min-width:170px;display:flex;flex-direction:column;gap:2px;padding:6px;margin-top:4px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:var(--rad);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.bz-right .ddl{left:auto;right:0}.ddl .it{padding:4px 6px}.ddl .mi svg{display:none}.ddl .own{padding:4px 6px;opacity:.6}.ddl hr{width:100%;border:0;border-top:1px solid color-mix(in srgb,var(--f2) 30%,transparent);margin:3px 0}
+.ovs{position:absolute;left:50%;top:calc(50% + 52px);transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;z-index:2;opacity:0;pointer-events:none}.tgt:hover .ovs,.tgt:focus-within .ovs,.tgt.show .ovs{opacity:1;pointer-events:auto}
+.zn.ovz{width:auto;height:auto;padding:5px 10px;font:600 12px system-ui,sans-serif;white-space:nowrap}.zn.ovz[aria-pressed=true]{background:#fff}
+.fl{position:absolute;z-index:11;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;max-width:calc(100% - 24px);transform:translate(var(--tx,0),var(--ty,0))}
+.fl.v-top{top:12px;flex-direction:column}.fl.v-bottom{bottom:12px}.fl.v-middle{top:50%;--ty:-50%}
+.fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
+.fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
+.fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
+.fl .leaf.thumbs.ov.ov-float{height:auto;max-height:45vh;border-radius:calc(var(--rad) + 8px)}
+.flgrid{position:absolute;inset:0;z-index:10;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);pointer-events:none}
+.flgrid span{border:1px dashed color-mix(in srgb,var(--ac) 45%,transparent)}.flgrid span.on{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.nbox.nb-floats{flex:0 0 auto;min-height:0;padding-top:0}.edit .nbox.nb-floats{min-height:20px}.app:not(.edit) .nbox.nb-floats{display:none}
+.leaf.thumbs.ov.ov-card{right:auto;left:10px}
+.leaf.thumbs.ov.ov-cover{flex-direction:row;flex-wrap:wrap;align-content:flex-start;padding:12px}
+.tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
+#tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
+#tray.over{outline:2px solid #EE7B30}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
   <div>
-    <div class="stagebar"><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button><span id="ovpick" class="ovpick"></span></div>
+    <div class="stagebar"><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button></div>
     <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div></div>
     <p class="samp">Sample library and document, for layout only.</p>
   </div>

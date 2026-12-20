@@ -846,11 +846,168 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      app's pages with the default layout, compared by screenshots on the build before
      #190 and on this one: the same, but for a user's creation time and Connect's code,
      which change each time.
+   - As built (pull request of step 3): the top menu is a toolbar of seven menu items
+     (kind `item` in the block list); a toolbar may hold buttons and menu items alike, so
+     an item moves like a button, into any toolbar, and a toolbar goes anywhere (a strip,
+     the side, over the pages). The lab's list of buttons offers no "Hidden" for a menu
+     item; a layout that leaves one out (an old file, a hand-made one) gets it back in
+     the toolbar holding the name, or in a new toolbar at the top: nothing is refused,
+     nothing is lost. Layouts and presets of step 2 (top menu as one part) load as the
+     toolbar of the seven items, account menu on the right; presets are now
+     `rmfakecloud-ui-lab/3`, `/2` still read. In the app, this step does the order and
+     the left, centre or right group of the items, in the top menu; an item put in
+     another toolbar shows at the end of its group there until step 5. The name stays
+     outside the phone's folding menu when it comes first, as today. The default look:
+     the app's top menu, wide, phone, and phone menu open, compared by screenshots with
+     the build before: the same.
+   - Moving, approved 2026-12-19 after the maintainer's test of the first version (items
+     landed each in a strip of its own; drop marks hard to hit): a button or menu item is
+     dragged by itself; a copy follows the pointer and the others slide aside to show
+     where it lands; dropped in a toolbar or block, it joins it there; dropped outside any,
+     it goes back. It never makes a strip by accident. Arrow keys move the focused item
+     one place (across its toolbar's groups), Esc cancels a drag. The drop marks between
+     buttons are gone (one piece of code moves buttons and menu items); blocks still move
+     by their handle and the arrows. "+ New block" in the controls panel makes an empty
+     block with its own name, above the pages; it is moved by its handle like any block,
+     items are dragged into it, it stays when empty and goes with its ×. "Put aside" in
+     the controls panel (asked by the maintainer the same day): a toolbar button dropped
+     there leaves the preview and waits there, to be dragged back into any toolbar or
+     block later (Delete and Enter do the same by keyboard); a menu item dropped there
+     goes back, since it is never hidden. Inspired by the smooth dragging of Open WebUI's
+     sidebar, not its look.
+   - Third version, approved and built 2026-12-19 (after the maintainer's test of the
+     second: blocks could only go beside another block, never inside; float and card
+     hard to find; Thumbnails had no over-the-pages choice). As built: a block made with
+     "+ New block" is a named row or column (`{d, c, name}`), kept when empty or of one
+     block; a named toolbar of the second version loads as one holding it. Dropdowns
+     made in the lab are "dd1" to "dd20" in toolbars, their names and items, and the
+     account menu's items, in `layout.menus`; the name and version cannot go in a
+     dropdown. An item dragged over a toolbar the preview made inside a new block lands
+     in that block.
+   - Account entries, approved 2026-12-20 (the maintainer's test of the third version:
+     Profile, Appearance lab, Layout and Log out could not be moved): they become menu
+     items (kind `item`, default place the account menu, in today's order), so they go
+     into any dropdown or toolbar like the others and are never hidden; one left out of
+     a layout goes back into the account menu. The account menu's list is then only its
+     items (`layout.menus.account.items`, the four by default); with none it still shows
+     the user name. In a dropdown, Layout is its header and two choices, and Log out has
+     a line above it, as today; in a toolbar, Layout is a small dropdown. A dropdown in
+     the right group opens towards the left, in the lab and in the app (found in the
+     test: "Menu" at the right edge opened past the window). Tests: an account entry
+     moved into another dropdown and drawn by the app; Log out reachable; the default
+     account menu unchanged; the right-hand dropdown inside the window.
+   - Floating, approved and built 2026-12-20 (as below; floating blocks drawn in one
+     stack per place, `at` kept only when not bottom centre; a "Floating" list in the
+     controls panel; in a stack shared with Thumbnails only Thumbnails stretch) (the maintainer's test: a floating toolbar of two
+     arrows, set to the centre, showed at the left; asked to choose where a floating
+     block sits). Found in the lab with the maintainer's layout: a floating toolbar keeps
+     a fixed width (612 px), so its buttons are not in the middle; the floating
+     Thumbnails strip covers it (same place); a block made in the lab that holds only
+     floating blocks still takes a strip. As proposed (and built):
+     1. A floating block is as wide as what it holds (a toolbar of two arrows is two
+        arrows wide), never wider than the pages.
+     2. Its place over the pages: one of nine (top, middle, bottom × left, centre,
+        right); default bottom centre (Thumbnails: bottom, the whole width). Chosen by
+        dragging it by its handle over the pages: it snaps to the nearest place, shown
+        while dragging; also a "Place" list beside it in the Parts list, and arrow keys
+        on its handle. Kept in the layout (`at`, e.g. "bottom-center").
+     3. Two floating blocks at the same place stack (the later one above), never
+        cover each other.
+     4. A block made in the lab whose blocks all float takes no room; its handle shows
+        in Edit only.
+     5. In the app, at step 5 with the viewer (the lab only now).
+     Tests: two-arrow toolbar centred and two arrows wide; each of the nine places;
+     two floats at one place both visible; a block of floats takes no room; kept after
+     a reload.
+   - Items list, approved and built 2026-12-20 (the maintainer's test: "Next page" seemed lost; it
+     had gone into the top menu, and the list only said "Toolbar, centre", not which
+     toolbar): each row of "Toolbar buttons and menu items" says where the item is
+     (which toolbar or dropdown, which group, or Hidden) and can be dragged into the
+     preview with the same dragging as the Hidden buttons; clicking a row's name shows
+     the item in the preview (outline for a moment). The left/centre/right choice stays.
+   - Rename, approved 2026-12-20: a dropdown or a block made in the lab is renamed in
+     place: double-click its name in Edit, or F2 on it (Enter on a handle already picks
+     the block, so F2, the usual key for renaming); Enter or leaving the box keeps the
+     name, Esc keeps the old one; an empty name keeps the old one. Same rules as at
+     creation (text only, 40 characters).
+   - Named at once and a visible rename, approved 2026-12-20 (the maintainer's test: no
+     rename to be seen; a new menu always "Menu"): "+ New menu" and "+ New block" open the
+     name box on the new menu or block at once (Enter keeps the name, Esc keeps "Menu" or
+     "Block"); the separate "Name" box goes; in Edit a ✎ beside each dropdown's name and
+     each new block's handle opens the same box. One rename code for all (`startRename`).
+   - Resize line between strips, approved 2026-12-20 (the maintainer: a toolbar beside the
+     Path could not be resized): a row of strips (Path, toolbars, menus) gets resize lines
+     between them, with the same code as the other lines (`measure`, `moveSplit`), its
+     share kept in `sz`; a toolbar is never narrower than its buttons, the Path never under
+     120 px. The app's thumbnail column: step 5.
+   - Remove any block, approved 2026-12-20 (the maintainer: a toolbar holding only a menu
+     item, or a floating toolbar, could not be deleted): in Edit every block has a ×
+     (one remove code, `removeBlock`): a toolbar's buttons go to Hidden buttons, its menu
+     items and dropdowns back into the top menu (never hidden); a part is hidden (as
+     "Hidden" in the Parts list); a block made in the lab is undone, what it holds
+     staying in place. No × on the top menu (it holds the name and the account menu) nor
+     on Pages. Undo brings it back.
+     1. Arrows stay. Each compass gets a centre button, "Inside <block>", on a block that
+        can hold others: a block made with "+ New block", and a toolbar (a toolbar
+        dropped inside a toolbar gives it its items). A block dropped inside goes at
+        the end; its order inside is then changed by dragging.
+     2. The centre button on Pages offers the over-the-pages choices of the block being
+        moved (float, card, cover, drawer), as buttons around it, each with its words.
+        The bar above the preview that offers them today goes: one place to look.
+     3. Thumbnails get "Float over the pages" (a strip of pages along the bottom of the
+        pages), "Card over the pages" (a panel in a corner) and "Cover the pages" (all
+        thumbnails as a grid over the pages). In the lab now; in the app at step 5.
+     4. "+ New menu" (controls panel): a dropdown with its own name, like the account
+        menu. An item dragged onto a dropdown goes into its list, at the place under the
+        pointer; the list opens while the pointer is over it. The account menu takes
+        items the same way (for example Admin); its own entries (Profile, Appearance lab,
+        Layout, Log out) stay, in their order, under the items put in it. A dropdown
+        moves like an item. In the app, the top menu draws dropdowns and the items in
+        them (menu items only; toolbar buttons in a dropdown wait for step 5). A
+        dropdown removed while holding items gives them back to its toolbar. A menu item
+        in a dropdown is still never hidden.
+     5. "Put aside" is renamed "Hidden buttons": "Drag a button here to hide it. Drag it
+        back to show it."
+     Tests: centre button for each kind of block that holds others; each over choice of
+     Thumbnails drawn; an item into and out of a dropdown and Account, kept after a
+     reload and drawn by the app; Admin in Account still admin-only; old layouts still
+     load. Docs: this item marked as built; Words "Dropdown", "Hidden buttons" (in place
+     of "Put aside").
 4. **Every page in the lab.** The lab's mock gains the five other pages a signed-in
    person sees (Integrations, Connect, Screen Share, Admin, Profile), each with its own
    blocks, and a way to switch between them. The app draws those pages from the layout.
 5. **Viewer, library and Properties** follow the layout (stages 3 to 5 of the design of
    2026-12-14).
+   Moved before step 4 by the maintainer (2026-12-20): the app does what the lab does.
+   Approved 2026-12-20. Facts (`lab/top-menu-blocks` at
+   `5f58c98`): the app's viewer is fixed code (`FileViewer`, `ui/src/pages/Documents/File.jsx`
+   line 157; `ViewerToolbar`, `ViewerToolbar.jsx` line 58; `Thumbnails`, `File.jsx` line
+   134; `Sidebar`, `Sidebar.jsx` line 81, with its own width store, line 17); only the top
+   menu and the theme follow the layout (`useAppLayout`, `menuGroups`). Properties exists
+   only in the open pull request #155 (branch `v2/properties-panel`, 23 files, two weeks
+   behind). In five pull requests, each with its review and tests:
+   - 5a. Properties: #155 brought up to date with `rebuild` (its server answer and panel),
+     reviewed again, merged. The lab's Properties block needs it in the app.
+   - 5b. Toolbars from the layout: one component per button (the ids of the block list),
+     taken out of `ViewerToolbar` with their handlers unchanged; one toolbar drawer for
+     every toolbar of the layout, the top menu included (`Navigation.jsx` moves onto it;
+     `menuGroups` becomes the groups of any toolbar): order, left/centre/right, hidden
+     buttons, the "Menus" choices (a choice as a menu or its own button), buttons in
+     dropdowns, floating toolbars at their nine places.
+   - 5c. Parts from the layout: rows, columns and blocks made in the lab drawn from the
+     tree, with their sizes and resize lines; the lab's resize arithmetic (`measure`,
+     `moveSplit`, `lab.js`) moved to `ui/src/layout/resize.js` and used by the lab and
+     the app (one piece of code); over the pages (drawer, card, cover, float). Each part
+     is the existing component: folder tree `Sidebar`, Path (taken out of `index.jsx`),
+     Pages `PageView`, Thumbnails, Properties (5a). The sidebar's own width store goes:
+     its width comes from the layout (default 220 px).
+   - 5d. Library from the layout: list or grid, action bar at the top or bottom, card
+     size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
+     placed by the same tree as in the viewer.
+   - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.
+   For all: the default layout gives today's app (screenshots compared, wide and phone);
+   "Use in the app" stays per browser; tests compare the lab and the app for the default
+   layout and the maintainer's layouts (where each block is, side by side or stacked).
 
 The resize report is settled in step 2 at the latest: once the maintainer's preset shows
 which borders fail, the fix comes with a test for each pair of blocks that can share a
