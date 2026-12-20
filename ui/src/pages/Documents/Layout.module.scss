@@ -138,3 +138,25 @@
     }
   }
 }
+
+// The folder tree placed by the lab's layout (LAB step 5c): its cell sets its width, the
+// layout's resize lines replace the sidebar's own edge.
+.inlayout {
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  @include media-breakpoint-up(md) {
+    .sidebar {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .edge {
+      display: none;
+    }
+  }
+}

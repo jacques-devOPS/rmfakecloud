@@ -350,3 +350,153 @@
   border-radius: calc(var(--app-radius, .375rem) + .25rem);
   box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
 }
+
+// The page drawn from the lab's layout (LayoutTree.jsx, LAB step 5c): rows and columns,
+// cells sized as in the lab, resize lines between blocks that resize.
+.ltree {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  > .lbox {
+    flex: 1 1 auto;
+  }
+}
+
+.lbox {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lb_row,
+.lb_strip {
+  flex-direction: row;
+}
+
+.lb_strip {
+  align-items: center;
+}
+
+.lb_col {
+  flex-direction: column;
+}
+
+.lcell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  > * {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  > .toolbar,
+  > [class*="topline"] {
+    flex: none;
+  }
+}
+
+.lb_strip > .lcell > * {
+  flex: none;
+}
+
+.split {
+  flex: none;
+  touch-action: none;
+  outline: none;
+
+  &:hover,
+  &:focus-visible {
+    background-color: color-mix(in srgb, var(--app-accent) 40%, transparent);
+  }
+}
+
+.s_row {
+  width: .5rem;
+  cursor: col-resize;
+  border-left: var(--app-line) solid var(--bs-border-color);
+}
+
+.s_col {
+  height: .5rem;
+  cursor: row-resize;
+  border-top: var(--app-line) solid var(--bs-border-color);
+}
+
+// the thumbnails as a part, and over the pages (card, cover, float)
+.lthumbs {
+  display: flex;
+
+  > .thumbs {
+    flex: 1 1 auto;
+    width: auto;
+    margin-right: 0;
+    border-right: 0;
+  }
+}
+
+.tover {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  background: var(--app-b2, #{$body-bg});
+  border: 1px solid var(--bs-border-color);
+  border-radius: calc(var(--app-radius, .375rem) + .25rem);
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
+
+  > .thumbs {
+    flex: 1 1 auto;
+    width: auto;
+    margin: 0;
+    padding: .5rem;
+    border: 0;
+  }
+}
+
+.tover_card {
+  top: .75rem;
+  left: .75rem;
+  bottom: .75rem;
+  width: 8.5rem;
+}
+
+.tover_cover {
+  inset: 0;
+
+  > .thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    align-content: start;
+    gap: .5rem;
+  }
+}
+
+.tover_float {
+  left: .75rem;
+  right: .75rem;
+  bottom: .75rem;
+  max-height: 45%;
+
+  > .thumbs {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: .5rem;
+
+    > * {
+      flex: none;
+      width: 6.5rem;
+      margin: 0;
+    }
+  }
+}
+
+// the PDF document around the whole tree (LAB step 5c)
+.ldoc {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}

@@ -8,6 +8,9 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { DockedBars, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
+import { useInApp } from "../../layout/store";
+import { allOf } from "../../layout/schema";
+import LayoutTree from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -156,7 +159,7 @@ function Thumbnails({ source, pages, shownPages, rotation, onPage }) {
   );
 }
 
-export default function FileViewer({ file, lead, onSelect, onUpdate }) {
+export default function FileViewer({ file, lead, side, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
@@ -376,9 +379,11 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
+  // with the lab's layout, the thumbnails are a part of their own (LAB step 5c)
+  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />;
   const body = source && (
     <>
-      {thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />}
+      {!lab && thumbsEl}
       <PageView source={source} pages={pages} layout={view.layout} page={page} fit={view.fit} margin={view.margin ?? defaultMargin()} manual={manual}
         rotation={rotation} jump={jump} onSeen={setPage} onZoom={setZoom} />
     </>
@@ -397,6 +402,17 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     thumbnails, onThumbnails: () => setThumbnails((t) => !t),
     onDownloadPdf, onDownloadRmdoc,
   };
+  // the top line: the sidebar's button, back to the folder, the Path (the document's name)
+  const topline = (
+    <div className={`${styles.topline} ${viewer.bar}`}>
+      {lead}
+      <div className={styles.backslot}>
+        <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
+          onClick={back}><FaArrowLeft /></Button>
+      </div>
+      <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} />
+    </div>
+  );
   // the pages area
   const pagesArea = mode === "whole" ? (
     <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.body}
@@ -411,19 +427,53 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     </div>
   );
 
+  // With the lab's layout in use ("Use in the app"): the page drawn from it (LAB step 5c):
+  // every part where the lab puts it, its toolbars (5b), floating toolbars and parts over
+  // the pages in the pages' place.
+  if (lab) {
+    const thumbsPart = allOf(lab.tree, (k) => k.p === "thumbs")[0];
+    const overThumbs = thumbsPart && thumbsPart.o;
+    // a resize line let go: the new shares kept in the layout in use
+    const onSizes = (path, sz) => {
+      const next = JSON.parse(JSON.stringify(lab));
+      const box = path.reduce((n, i) => n.c[i], next.tree);
+      box.sz = sz;
+      useInApp(next);
+    };
+    // the tree, with what the pages area shows now (loading, the pages, or the error)
+    const tree = (shows) => (
+      <LayoutTree layout={lab} v={bar} onSizes={onSizes} slots={{
+        side,
+        crumbs: topline,
+        thumbs: !overThumbs && thumbsEl ? <div className={viewer.lthumbs}>{thumbsEl}</div> : null,
+        props: null, // Properties comes with #155
+        pages: (
+          <div className={viewer.stage}>
+            <div className={viewer.body}>{shows}</div>
+            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`}>{thumbsEl}</div>}
+            <FloatingBars layout={lab} v={bar} />
+          </div>
+        ),
+      }} />
+    );
+    // a PDF: its pages and thumbnails need the document around them (react-pdf), so the
+    // document wraps the whole tree
+    return (
+      <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
+        {mode === "whole" ? (
+          <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.ldoc}
+            loading={tree(loading)} error={tree(<p className={viewer.status}>The {kind} could not be loaded.</p>)}>
+            {tree(body)}
+          </Document>
+        ) : tree(<>{!source && loading}{body}</>)}
+      </div>
+    );
+  }
+
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
-  // With the lab's layout in use ("Use in the app"), its toolbars in place of the toolbar,
-  // floating ones over the pages (LAB step 5b).
   return (
     <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
-      <div className={`${styles.topline} ${viewer.bar}`}>
-        {lead}
-        <div className={styles.backslot}>
-          <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
-            onClick={back}><FaArrowLeft /></Button>
-        </div>
-        <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} />
-      </div>
+      {topline}
 
       {lab ? <DockedBars layout={lab} v={bar} /> : <ViewerToolbar {...bar} />}
 

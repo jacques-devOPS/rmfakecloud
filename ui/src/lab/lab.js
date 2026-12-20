@@ -1,6 +1,6 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
@@ -264,7 +264,7 @@ const dirOf=n=>narrow()&&n.d==='row'?'col':n.d;
 // blocks whose size can be dragged: parts other than the top menu and the path, and
 // rows or columns holding such a part (toolbars keep their own size)
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
-function sizable(k){if(ovOf(k))return false;return k.c?k.c.some(sizable):!!(k.p&&!FIXED.has(k.p))}
+const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js), with the lab's own "over the pages"
 // a row of strips only (Path, toolbars, menus): it sets no height of its own
 const stripRowOf=n=>dirOf(n)==='row'&&!sizable(n);
 // a block whose share of its box a resize line changes: a sizable one, or any block of a row
@@ -712,11 +712,7 @@ function measure(split){
   box.c.forEach((k,i)=>{if(!sz[i]&&resizes(box,k))sz[i]=box.sz&&box.sz[i]>0?box.sz[i]:axis==='width'&&k.p&&partWidth(k.p)?partWidth(k.p):200});
   return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
 }
-function moveSplit(m,delta){
-  const sz=[...m.sz],tot=sz[m.a]+sz[m.b],min=Math.min(60,Math.floor(tot/2));
-  sz[m.a]=Math.round(Math.max(min,Math.min(tot-min,sz[m.a]+delta)));sz[m.b]=tot-sz[m.a];
-  return sz;
-}
+const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta); // shared with the app (schema.js)
 function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
 app.addEventListener('pointerdown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
