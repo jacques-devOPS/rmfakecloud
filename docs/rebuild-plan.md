@@ -1045,11 +1045,12 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        `File.jsx` removed; docs brought up to date. Fixes #234 6, 7, 10, 12, 13.
      Not here: the phone (#234 9) stays in 5e. Browser tests in each pull request for what
      it changes (#234 16), lab and app side by side for the maintainer's layout.
-     To discuss before approval: (1) the thumbnail box: the tablet's page shape (3 wide
-     by 4 tall) for every document, or the shape of the document's first page; (2) viewer
-     buttons put in the top menu strip in the lab (#234 8): drawn in the app's top menu, or
-     the lab no longer offers it; (3) the Path hidden (#234 8): the back arrow and rename
-     go with it, or stay as small buttons.
+     Points discussed (maintainer, 2026-12-20): (1) the thumbnail box is an A4 page
+     (210 wide by 297 tall), scaled to the thumbnails' width, for every document: decided;
+     (2) viewer buttons put in the top menu strip in the lab (#234 8): drawn in the app's
+     top menu, or the lab no longer offers it: open; (3) the Path hidden (#234 8): left as
+     it is now (the back arrow and rename belong to the Path and go with it), no new code;
+     to look at again later.
    For all: the default layout gives today's app (screenshots compared, wide and phone);
    "Use in the app" stays per browser; tests compare the lab and the app for the default
    layout and the maintainer's layouts (where each block is, side by side or stacked).
