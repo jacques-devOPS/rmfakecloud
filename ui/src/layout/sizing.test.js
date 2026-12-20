@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, weightsOf, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
+import { cellOf, minOf, weightsOf, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -76,4 +76,15 @@ test("buttonShown, menuSections, barGroups: the Menus choices", () => {
   assert.deepEqual(menuSections(L.groups, "fitbtn"), ["fit"]);
   assert.deepEqual(barGroups(L, ["zoom", "view", "rotate"]), { left: ["zoom", "view"], center: [], right: ["rotate"] });
   assert.deepEqual(barGroups(L, ["zoom", "view", "rotate"], (i) => i !== "view"), { left: ["zoom"], center: [], right: ["rotate"] });
+});
+
+test("minOf and moveShare: a resize line never crushes a part below its lowest width", () => {
+  const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }] };
+  assert.equal(minOf(r, r.c[0], ctx()), 160);
+  assert.equal(minOf(r, r.c[2], ctx()), 78); // 60 + the padding
+  assert.equal(minOf(r, r.c[1], ctx()), 60);
+  assert.equal(minOf(r, sideCol, ctx()), 160); // a box: its widest lowest part
+  assert.equal(minOf(sideCol, sideCol.c[1], ctx()), 60); // heights: 60
+  assert.deepEqual(moveShare([700, 110], 0, 1, 500, [60, 78]), [732, 78]);
+  assert.deepEqual(moveShare([220, 800], 0, 1, -300, [160, 60]), [160, 860]);
 });

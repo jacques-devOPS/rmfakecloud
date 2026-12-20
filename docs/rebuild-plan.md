@@ -1026,7 +1026,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        lab), or keeps its share; and the weights of blocks not drawn now (the lab's
        `measure` fallback, never 0). The lab and `LayoutTree` both use it; their own copies
        go. Also: a box with nothing drawn inside takes no space; resize lines move with the
-       arrow keys in the app as in the lab. Fixes #233 part 3, #234 1, 2, 11, 14. Unit
+       arrow keys in the app as in the lab; a resize line never makes a block narrower than
+       its parts' lowest width (the lab's limits: Thumbnails 60 px, folder tree 160 px,
+       Properties 180 px; added 2026-12-20, maintainer: thumbnails got crushed). Fixes #233 part 3, #234 1, 2, 11, 14. Unit
        tests for the rule and for `buttonShown`, `menuSections`, `barGroups`, `sizable`,
        `moveShare` (#234 15).
      - **B. One page, one tree.** The documents page (`index.jsx`) draws the layout's tree
@@ -1036,7 +1038,11 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        (react-pdf) wraps only the parts that draw pages. Folding the folder tree hides its
        part (no empty column). Fixes #234 3, 4, and the remount of 5d.
      - **C. Thumbnails.** Every thumbnail the same box; the page fitted inside it, centred;
-       the current page's outline drawn on the box, never on the page. Floating Thumbnails
+       the current page's outline drawn on the box, never on the page. When the Thumbnails
+       area is wide enough, the thumbnails sit side by side, as many per row as fit (a
+       wrapping grid; added 2026-12-20, maintainer). Proposed 2026-12-20, not approved:
+       thumbnails not turned by the viewer's rotation (today `File.jsx` hands its rotation
+       to `Thumbnails`); they show each page as the document has it. Floating Thumbnails
        in the lab's nine places, in the same stacks as floating toolbars (`placeOf`).
        Fixes #233 parts 1 and 2, #220, #221, #234 5.
      - **D. Buttons.** A button opens a group's menu whenever a group points at it, in the

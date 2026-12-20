@@ -168,6 +168,14 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
   expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeGreaterThan(80);
+  // dragged far: Thumbnails kept at their lowest width (60 px and padding), not crushed
+  const tl = await page.getByRole("separator", { name: "Resize blocks and Thumbnails" }).boundingBox();
+  await page.mouse.move(tl.x + tl.width / 2, tl.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(tl.x + 1500, tl.y + 200, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeGreaterThan(72);
+  expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeLessThan(120);
 });
 
 // LAB step 5d: the library from the layout

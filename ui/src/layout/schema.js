@@ -301,9 +301,10 @@ export function sizable(k, over = (n) => !!n.o) {
 
 // a resize line moved by `delta` px: the two blocks beside it share their sizes, neither
 // under 60 px (or half of both); the others keep theirs (shared by the lab and the app)
-export function moveShare(sz, a, b, delta) {
-  const out = [...sz], tot = out[a] + out[b], min = Math.min(60, Math.floor(tot / 2));
-  out[a] = Math.round(Math.max(min, Math.min(tot - min, out[a] + delta)));
+export function moveShare(sz, a, b, delta, mins = [60, 60]) {
+  const out = [...sz], tot = out[a] + out[b];
+  const ma = Math.min(mins[0], Math.floor(tot / 2)), mb = Math.min(mins[1], Math.floor(tot / 2));
+  out[a] = Math.round(Math.max(ma, Math.min(tot - mb, out[a] + delta)));
   out[b] = tot - out[a];
   return out;
 }
@@ -340,6 +341,14 @@ export function cellOf(n, k, i, ctx) {
   const grow = !!share || hasPart(k, "pages")
     || (strip ? FIXED.has(k.p) : !ctx.narrow && !hasPart(n, "pages") && (!!k.c || Object.hasOwn(SIZES, k.p || "")));
   return { share, width, grow, strip };
+}
+// the narrowest a block may be made by a resize line: in a row, its parts' lowest allowed
+// width (the lab's limits, SIZES; Thumbnails with their padding), so none is crushed;
+// otherwise, or with no such part, 60 px
+export function minOf(n, k, ctx) {
+  const low = (x) => (ctx.over(x) ? 0 : x.p ? (SIZES[x.p] && ctx.shown(x.p) ? SIZES[x.p][0] + (x.p === "thumbs" ? 18 : 0) : 0)
+    : Math.max(0, ...(x.c || []).map(low)));
+  return dirOf(n, ctx) === "row" ? Math.max(60, low(k)) : 60;
 }
 // the weights of a row's or column's blocks when a resize line is taken: as drawn now
 // (`measured`, px, 0 when not drawn); a block not drawn now keeps its weight, or gets its

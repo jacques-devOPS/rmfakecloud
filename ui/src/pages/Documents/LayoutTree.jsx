@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { cellOf, moveShare, resizes, weightsOf } from "../../layout/schema";
+import { cellOf, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
 import { useInApp } from "../../layout/store";
 import { Bar, viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
@@ -34,7 +34,9 @@ function Split({ box, dir, label, ctx, onMove }) {
     const el = line.current, axis = dir === "row" ? "width" : "height";
     const seen = box.c.map(() => 0);
     [...el.parentElement.children].forEach((c) => { if (c.dataset.ci !== undefined) seen[+c.dataset.ci] = Math.max(1, Math.round(c.getBoundingClientRect()[axis])); });
-    return { el, sz: weightsOf(box, seen, ctx), a: +el.previousElementSibling.dataset.ci, b: +el.nextElementSibling.dataset.ci };
+    const a = +el.previousElementSibling.dataset.ci, b = +el.nextElementSibling.dataset.ci;
+    // no block made narrower than its parts' lowest width (schema.js)
+    return { el, sz: weightsOf(box, seen, ctx), a, b, mins: [minOf(box, box.c[a], ctx), minOf(box, box.c[b], ctx)] };
   };
   const apply = (el, sz) => [...el.parentElement.children].forEach((c) => { if (c.dataset.ci !== undefined && sz[+c.dataset.ci]) c.style.flex = `${sz[+c.dataset.ci]} 1 0`; });
   const down = (e) => {
@@ -42,7 +44,7 @@ function Split({ box, dir, label, ctx, onMove }) {
     const m = measure(), start = dir === "row" ? e.clientX : e.clientY;
     m.el.setPointerCapture(e.pointerId);
     let sz = m.sz, moved = false;
-    const mv = (ev) => { moved = true; sz = moveShare(m.sz, m.a, m.b, (dir === "row" ? ev.clientX : ev.clientY) - start); apply(m.el, sz); };
+    const mv = (ev) => { moved = true; sz = moveShare(m.sz, m.a, m.b, (dir === "row" ? ev.clientX : ev.clientY) - start, m.mins); apply(m.el, sz); };
     const up = () => {
       m.el.removeEventListener("pointermove", mv);
       m.el.removeEventListener("pointerup", up);
@@ -58,7 +60,7 @@ function Split({ box, dir, label, ctx, onMove }) {
     if (!d) return;
     e.preventDefault();
     const m = measure();
-    onMove(moveShare(m.sz, m.a, m.b, d));
+    onMove(moveShare(m.sz, m.a, m.b, d, m.mins));
   };
   return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0}
     aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
@@ -84,6 +86,8 @@ function Node({ n, path, layout, slots, v, onSizes }) {
     const style = c.share ? { flex: `${c.share} 1 0` } : c.width ? { width: c.width, flex: "none" } : c.grow ? { flex: "1 1 0" } : { flex: "none" };
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     if (strip) style.minWidth = o.k.p ? 120 : "max-content";
+    // a share in a row: never under its parts' lowest width, however narrow the window
+    else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
     out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
       <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} v={v} onSizes={onSizes} />
     </div>);
