@@ -242,6 +242,8 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .tgt:hover,.tgt.show{border-color:#EE7B30}
 /* moving a button: a mark between every two buttons of every toolbar */
 .edit .it{touch-action:none}.it:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+#items .it{display:flex;flex-direction:column;cursor:pointer;touch-action:none;min-width:0}.edit-on #items .it{cursor:grab}#items .loc{opacity:.65;font-size:11px}
+@keyframes flash{0%,60%{outline:3px solid #EE7B30;outline-offset:2px}100%{outline:3px solid transparent;outline-offset:6px}}.it.flash{animation:flash 1.2s ease-out}
 .dragcopy{position:fixed;z-index:1000;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));color:var(--f1)}
 .dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
 .rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}

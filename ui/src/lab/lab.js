@@ -64,6 +64,21 @@ function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 const isMenu=id=>id==='account'||isDropdown(id);
 const menuOf=id=>Object.keys(S.menus).find(m=>S.menus[m].items.includes(id));
 const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||id;
+// where an item is, in words: its toolbar (by the block holding it, or numbered when there
+// are several), its group; its dropdown; or Hidden
+function locOf(id){
+  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾';
+  const b=barOf(id);if(!b)return 'Hidden';
+  const nb=allNamed(S.tree).find(n=>inside(n,b)),plain=allBars(S.tree).filter(x=>barName(x)==='Toolbar');
+  const name=nb?nb.name:barName(b)==='Toolbar'&&plain.length>1?'Toolbar '+(plain.indexOf(b)+1):barName(b);
+  return name+(ovOf(b)==='float'?' (floating)':'')+', '+{left:'left',center:'centre',right:'right'}[alignOf(id)];
+}
+// shows an item in the preview for a moment: its dropdown opened, or its Hidden chip
+function flash(id){
+  const m=menuOf(id);if(m&&openDD!==m){openDD=m;render()}
+  const el=document.querySelector(`#app .it[data-id="${id}"]`)||document.querySelector(`#tray .it[data-id="${id}"]`);if(!el)return;
+  el.scrollIntoView({block:'nearest'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+}
 // an item out of wherever it is: a toolbar or a dropdown
 function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const m=menuOf(id);if(m)S.menus[m].items=S.menus[m].items.filter(x=>x!==id)}
 // every block made in the lab (a named row or column), in drawing order
@@ -506,15 +521,15 @@ function endDrag(keep){
 }
 document.addEventListener('pointerdown',e=>{
   if(!S.edit||e.button!==0||zonesOn())return;
-  const it=e.target.closest('#app .it,#tray .it');if(!it||e.target.closest('.menu'))return;
+  const it=e.target.closest('#app .it,#tray .it,#items .it');if(!it||e.target.closest('.menu'))return;
   e.preventDefault();it.focus({preventScroll:true});
-  drag={id:it.dataset.id,x:e.clientX,y:e.clientY,on:false};
+  drag={id:it.dataset.id,x:e.clientX,y:e.clientY,on:false,el:it};
 });
 document.addEventListener('pointermove',e=>{
   if(!drag)return;
   if(!drag.on){
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
-    const it=document.querySelector(`#app .it[data-id="${drag.id}"],#tray .it[data-id="${drag.id}"]`);if(!it){drag=null;return}
+    const it=drag.el.isConnected?drag.el:document.querySelector(`#app .it[data-id="${drag.id}"]`);if(!it){drag=null;return}
     const r=it.getBoundingClientRect();
     drag.on=true;drag.snap={tree:clone(S.tree),align:clone(S.align),menus:clone(S.menus)};drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;
     drag.ghost=document.createElement('div');drag.ghost.className='dragcopy';drag.ghost.setAttribute('style',app.getAttribute('style')||'');drag.ghost.innerHTML=it.outerHTML;document.body.appendChild(drag.ghost);
@@ -533,6 +548,7 @@ document.addEventListener('pointercancel',()=>endDrag(false));
 // Delete hides a button (Hidden buttons); Enter on a hidden button shows it again
 document.addEventListener('keydown',e=>{
   if(e.target.id==='nbname'&&e.key==='Enter'){e.preventDefault();newBlock();return}
+  const li=e.target.closest&&e.target.closest('#items .it');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flash(li.dataset.id);return}
   const t=e.target.closest&&e.target.closest('#tray .it');
   if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
   if(!S.edit||drag)return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
@@ -575,7 +591,9 @@ function controls(){
   const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
   $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${n.p?NAMES[n.p]:esc(barName(n))+' ('+n.bar.slice(0,3).map(nameOf).join(', ')+(n.bar.length>3?'…':'')+')'}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
   $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)&&!menuOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: hidden, drag into a toolbar to show">${ITEMS[id]}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
-  $('items').innerHTML=ALLIDS.map(id=>`<li class="${shown(id)&&(barOf(id)||menuOf(id))?'':'off'}"><span>${ITEMS[id]}</span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},barOf(id)?alignOf(id):'off')}</select></li>`).join('');
+  // each item: where it is, dragged from here into the preview, its name shows it there
+  $('items').innerHTML=ALLIDS.map(id=>{const m=menuOf(id),where=m?{in:'In '+nameOf(m)+' ▾'}:{};
+    return `<li class="${shown(id)&&(barOf(id)||m)?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${ITEMS[id]}<small class="loc">${esc(locOf(id))}</small></span><select data-b="${id}" aria-label="${ITEMS[id]}">${opt({...where,left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(MENU.includes(id)?{}:{off:'Hidden'})},m?'in':barOf(id)?alignOf(id):'off')}</select></li>`}).join('');
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>
@@ -672,6 +690,7 @@ ctl.addEventListener('change',e=>{
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
+  if(d.b&&el.value==='in')return; // already in its dropdown
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
   // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
   if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
@@ -681,6 +700,7 @@ ctl.addEventListener('change',e=>{
 });
 ctl.addEventListener('input',e=>{const el=e.target;if(el.type==='color'&&HEX.test(el.value)){S.theme[el.dataset.t]=el.value;save();app.style.setProperty('--'+el.dataset.t,el.value);$('out').textContent=output()}});
 ctl.addEventListener('click',e=>{
+  const li=e.target.closest('#items .it');if(li){flash(li.dataset.id);return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
   if(b.dataset.v)return change(()=>S.vp=b.dataset.v);

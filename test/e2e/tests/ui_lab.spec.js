@@ -333,6 +333,31 @@ test("a floating block goes to any of nine places: dragged by its handle, from t
   await expect(page.locator("#app .fl .bar.ov-float .hd")).toBeFocused();
 });
 
+// the items list says where each item is, shows it, and is a place to drag items from
+test("the items list: where each item is, a click shows it, a row drags into the preview", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
+  const loc = (id) => page.locator(`#items .it[data-id="${id}"] .loc`);
+  await expect(loc("brand")).toHaveText("Top menu, left");
+  await expect(loc("account")).toHaveText("Top menu, right");
+  await expect(loc("next")).toHaveText("Toolbar, left");
+  await expect(loc("profile")).toHaveText("in Account menu ▾");
+  await expect(page.locator('#items select[data-b="profile"]')).toHaveValue("in");
+  // a click shows it: Profile in the opened account menu
+  await page.locator('#items .it[data-id="profile"]').click();
+  await expect(page.locator('#app .ddl[data-menu="account"] .it[data-id="profile"]')).toHaveClass(/flash/);
+  await page.locator('#items .it[data-id="next"]').click();
+  await expect(page.locator('#app .it[data-id="next"]')).toHaveClass(/flash/);
+  // hidden, then dragged from its row back into the toolbar, before Zoom out
+  await page.locator('#app .it[data-id="rotate"]').focus();
+  await page.keyboard.press("Delete");
+  await expect(loc("rotate")).toHaveText("Hidden");
+  await dragItem(page, page.locator('#items .it[data-id="rotate"]'), at(page, '#app .it[data-id="zminus"]', "start"));
+  const order = await page.locator("#app .bar:not(.topmenu) .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+  expect(order.indexOf("rotate")).toBe(order.indexOf("zminus") - 1);
+  await expect(loc("rotate")).toHaveText("Toolbar, left");
+});
+
 test("the drop places work from the keyboard", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.locator('#app [data-part="props"] .hd').focus();

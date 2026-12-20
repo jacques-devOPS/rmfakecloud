@@ -919,7 +919,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: two-arrow toolbar centred and two arrows wide; each of the nine places;
      two floats at one place both visible; a block of floats takes no room; kept after
      a reload.
-   - Items list, PROPOSED 2026-12-20 (the maintainer's test: "Next page" seemed lost; it
+   - Items list, approved and built 2026-12-20 (the maintainer's test: "Next page" seemed lost; it
      had gone into the top menu, and the list only said "Toolbar, centre", not which
      toolbar): each row of "Toolbar buttons and menu items" says where the item is
      (which toolbar or dropdown, which group, or Hidden) and can be dragged into the
