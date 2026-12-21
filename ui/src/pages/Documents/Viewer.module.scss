@@ -388,6 +388,14 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+
+  // what fills a place takes the place's size and no more, as a cell's own content does
+  // (.lcell > *): a long Thumbnails column scrolls inside its place instead of growing to
+  // its full height and pushing the page out of view
+  > * {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 }
 
 .lpart {
