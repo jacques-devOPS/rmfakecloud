@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, drawnIn, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
+import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -134,4 +134,10 @@ test("drawnIn: the top menu, blocks over the pages and boxes with nothing drawn 
   assert.equal(drawnIn({ d: "col", c: [{ bar: ["prev"] }, { d: "row", c: [{ p: "props" }] }] }, has, bars), false);
   assert.equal(drawnIn({ d: "col", c: [{ bar: ["zoom"] }] }, has, bars), true);
   assert.equal(drawnIn(sideCol, has, bars), true);
+});
+
+test("dockedBars and barKey: the docked toolbars with their places, not the top menu nor floating ones (LAB step 5f B)", () => {
+  const tree = { d: "col", c: [{ bar: ["brand", "documents"] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ bar: ["zoom"] }, { p: "pages" }, { bar: ["prev"], o: "float" }] }] }, { bar: ["export"] }] };
+  assert.deepEqual(dockedBars({ tree }).map((b) => [b.key, b.bar.bar]), [["bar:1.1.0", ["zoom"]], ["bar:2", ["export"]]]);
+  assert.equal(barKey([]), "bar:");
 });

@@ -2,6 +2,7 @@ import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { cellOf, drawnIn, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
+export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { useInApp } from "../../layout/store";
 import { viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
@@ -119,8 +120,6 @@ export default function LayoutTree({ layout, slots, bars }) {
 // Thumbnails, Properties).
 export const LayoutHost = createContext(null);
 export const useLayoutHost = () => useContext(LayoutHost);
-// the place of a toolbar, by its path in the tree
-export const barKey = (path) => `bar:${path.join(".")}`;
 // an empty place of the tree, filled by the folder or the viewer
 export function Slot({ name, className }) {
   const host = useLayoutHost();
@@ -131,15 +130,4 @@ export function Fill({ name, children }) {
   const host = useLayoutHost();
   const el = host && host.targets[name];
   return el ? createPortal(children, el) : null;
-}
-// the docked toolbars of a layout with their paths (floating ones are drawn over the pages)
-export function dockedBars(layout) {
-  const out = [];
-  const walk = (n, path) => {
-    if (n.o || isTop(n)) return;
-    if (n.bar) out.push({ bar: n, key: barKey(path) });
-    (n.c || []).forEach((k, i) => walk(k, [...path, i]));
-  };
-  walk(layout.tree, []);
-  return out;
 }

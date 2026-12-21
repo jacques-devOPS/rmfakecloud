@@ -8,8 +8,8 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf } from "../../layout/schema";
-import { Fill, dockedBars, useLayoutHost } from "./LayoutTree";
+import { allOf, dockedBars } from "../../layout/schema";
+import { Fill, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -32,7 +32,7 @@ const SLACK = 24; // px of scrolling in one direction before the bars move
 const QUIET = 400;
 const HANDS = 1500; // ms a gesture's scrolling may go on after it (a fling)
 const phoneSize = () => !isWide() || !!window.matchMedia?.("(pointer: coarse)").matches;
-function useHidingBars(root) {
+function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal draws it a render later: LAB step 5f B)
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const el = document.documentElement;
@@ -40,7 +40,6 @@ function useHidingBars(root) {
     return () => { delete el.dataset.viewerBars; };
   }, [hidden]);
   useEffect(() => {
-    const viewerEl = root.current;
     if (!viewerEl) return;
     let phone = phoneSize();
     let last = null, run = 0, quietUntil = 0, handsUntil = 0, isHidden = false;
@@ -104,7 +103,7 @@ function useHidingBars(root) {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [root]);
+  }, [viewerEl]);
   return hidden;
 }
 
@@ -373,8 +372,8 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   const { use, layout: labLayout } = useAppLayout();
   const lab = use === "lab" ? labLayout : null;
-  const viewerRef = useRef(null);
-  const barsHidden = useHidingBars(viewerRef);
+  const [viewerEl, viewerRef] = useState(null); // a callback ref: the element once drawn
+  const barsHidden = useHidingBars(viewerEl);
 
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
@@ -386,10 +385,14 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
   const overThumbs = thumbsPart && thumbsPart.o;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
+  // one effect, keyed on the stable setter (not on the host, new on each page render); each
+  // update returns the same state when nothing changes, so the page does not render again
+  const setShown = host && host.setShown;
   useEffect(() => {
-    if (host) host.setShown((s) => (s.thumbs === thumbsInPart ? s : { ...s, thumbs: thumbsInPart }));
-  }, [host, thumbsInPart]);
-  useEffect(() => () => { if (host) host.setShown((s) => ({ ...s, thumbs: false })); }, [host]);
+    if (!setShown) return undefined;
+    setShown((s) => (s.thumbs === thumbsInPart ? s : { ...s, thumbs: thumbsInPart }));
+    return () => setShown((s) => (s.thumbs ? { ...s, thumbs: false } : s));
+  }, [setShown, thumbsInPart]);
   const body = source && (
     <>
       {!lab && thumbsEl}
@@ -437,16 +440,20 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   );
 
   // With the lab's layout in use ("Use in the app"): the page is drawn once by the
-  // documents page (LAB step 5f B); the viewer fills its places (Fill): the Path, each
-  // docked toolbar (5b), Thumbnails as a part, and the pages with the floating toolbars and
-  // Thumbnails over them (5c). A PDF's pages and thumbnails need react-pdf's document around
-  // them: the document holds the fills (portals keep it around them), and draws nothing of
-  // its own in the page.
+  // documents page (LAB step 5f B); the viewer fills its places (Fill): the Path and each
+  // docked toolbar (5b), outside react-pdf's document, so they are never rebuilt when the
+  // PDF finishes loading; Thumbnails as a part, and the pages with the floating toolbars
+  // and Thumbnails over them (5c), inside it, as they need it. The document draws no box of
+  // its own in the page (`.ldoc`: display: contents).
   if (lab) {
-    const fills = (shows) => (
+    const outer = (
       <>
         <Fill name="crumbs">{topline}</Fill>
         {dockedBars(lab).map(({ bar: b, key }) => <Fill key={key} name={key}><Bar layout={lab} bar={b} v={bar} /></Fill>)}
+      </>
+    );
+    const inner = (shows) => (
+      <>
         {!overThumbs && thumbsEl && <Fill name="thumbs"><div className={viewer.lthumbs}>{thumbsEl}</div></Fill>}
         <Fill name="pages">
           <div ref={viewerRef} className={viewer.stage} data-bars={barsHidden ? "hidden" : "shown"}>
@@ -457,12 +464,17 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         </Fill>
       </>
     );
-    return mode === "whole" ? (
-      <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.ldoc}
-        loading={fills(loading)} error={fills(<p className={viewer.status}>The {kind} could not be loaded.</p>)}>
-        {fills(body)}
-      </Document>
-    ) : fills(<>{!source && loading}{body}</>);
+    return (
+      <>
+        {outer}
+        {mode === "whole" ? (
+          <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options} className={viewer.ldoc}
+            loading={inner(loading)} error={inner(<p className={viewer.status}>The {kind} could not be loaded.</p>)}>
+            {inner(body)}
+          </Document>
+        ) : inner(<>{!source && loading}{body}</>)}
+      </>
+    );
   }
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.

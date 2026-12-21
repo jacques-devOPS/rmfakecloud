@@ -1,5 +1,5 @@
 import apiservice from "../../services/api.service"
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
 import File from "./File";
 import Folder from "./Folder";
@@ -211,7 +211,7 @@ export default function DocumentList() {
                 crumbs: <Slot name="crumbs" />,
                 pages: <Slot name="pages" />,
                 thumbs: viewing && host.shown.thumbs ? <Slot name="thumbs" /> : null,
-                props: viewing && host.shown.props ? <Slot name="props" /> : null,
+                // Properties: drawn once the app has them (#155)
               }}
               bars={viewing ? (n, path) => <Slot name={barKey(path)} /> : null} />
             {viewing
@@ -238,13 +238,14 @@ export default function DocumentList() {
 // what the content shows now (Thumbnails, Properties: a part drawn or not)
 function useLayoutHostState() {
   const [targets, setTargets] = useState({});
-  const [shown, setShown] = useState({ thumbs: false, props: false });
+  const [shown, setShown] = useState({ thumbs: false });
   const refs = useRef({});
-  const refFor = (name) => {
+  const refFor = useCallback((name) => {
     if (!refs.current[name]) {
       refs.current[name] = (el) => setTargets((t) => (t[name] === (el || undefined) ? t : { ...t, [name]: el || undefined }));
     }
     return refs.current[name];
-  };
-  return { targets, refFor, shown, setShown };
+  }, []);
+  // one host per change of places or of what is shown, not per render
+  return useMemo(() => ({ targets, refFor, shown, setShown }), [targets, refFor, shown]);
 }

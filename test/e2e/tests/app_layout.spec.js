@@ -210,6 +210,30 @@ test("one page, one tree: the folder tree is not rebuilt when a document opens a
   await expect(page.locator("#folders")).toBeVisible();
 });
 
+test("one page, one tree: with a PDF the tree fills the page; the Path is not rebuilt when the PDF finishes loading (#238 review)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.reload();
+  await inFolder(page, n("5fb2"));
+  const name = n("5fb2-doc");
+  await uploadPdf(page, name, pdfPages(2));
+  // the PDF held back while the Path is marked
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(/\/ui\/api\/documents\/[0-9a-f-]+$/, async (route) => { await held; await route.continue(); }); // the PDF itself
+  await row(page, name).getByText(name).click();
+  const path = page.locator('[data-slot="crumbs"] > *').first();
+  await expect(path).toBeVisible();
+  await path.evaluate((el) => { el.dataset.mark = "kept"; });
+  release();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(page.locator('[data-slot="crumbs"] > *').first()).toHaveAttribute("data-mark", "kept");
+  // the tree reaches the bottom of the page: no empty band under it
+  const tree = await page.getByTestId("layout-tree").boundingBox(), content = await page.getByTestId("content").boundingBox();
+  expect(Math.abs(tree.y + tree.height - (content.y + content.height))).toBeLessThan(2);
+});
+
 // LAB step 5d: the library from the layout
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
