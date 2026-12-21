@@ -9,9 +9,10 @@ Reminders, because they were missed before (details in START-HERE):
 - Base branch `rebuild`. `main` is reference only.
 - Design approved before code. An answer to one question is not an approval of the design.
   Never merge unless asked.
-- Independent review by an agent that did not write the change, posted on the pull request;
-  pull requests that follow one another are reviewed together in one run, full brief, none skipped
+- Independent review by an agent that did not write the change, posted on the pull request
   before the maintainer reviews; each finding answered.
+- Pull requests that follow one another are reviewed together in one run (details in
+  START-HERE rule 3). The brief is full; no pull request skips the review.
 - Keep the docs true in the same pull request: `docs/protocol.md` for a protocol, endpoint or
   file-format change, `docs/architecture.md` for a module read or changed, `docs/web-api.md`
   for a web route; the START-HERE status when a plan step is finished.

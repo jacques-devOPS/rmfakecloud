@@ -19,7 +19,8 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
    (memory idle and under load, build memory), speed and reliability; a change that makes
    them worse needs a stated reason.
 4. **Independent review.** Each pull request is reviewed by an agent that did not write
-   it; findings are posted on the pull request before the maintainer reviews.
+   it; findings are posted on the pull request before the maintainer reviews. Pull
+   requests that follow one another are reviewed together in one run (START-HERE rule 3).
 5. **Tests on GitHub.** Go tests and browser tests (Chrome, Firefox, WebKit) run on every
    pull request; nothing merges unless they pass.
 6. **Stop rule.** If a fix needs a workaround (a special case, an `!important`, a
