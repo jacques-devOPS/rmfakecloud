@@ -325,7 +325,8 @@ async function openThumbs(page, tree, w, name, upload) {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
   if (tree) await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), { ...PARTS, tree, size: { side: 220, thumbs: w, props: 240 } });
-  else await page.evaluate(() => localStorage.removeItem("rmfakecloud.layout"));
+  // without the lab's layout: "default" chosen and sent to the account, which may hold an earlier test's layout (LAB step 5g)
+  else await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "default", preset: p, pending: true })), PARTS);
   await page.reload();
   await inFolder(page, n(`${name}-f`));
   await upload(n(name));
