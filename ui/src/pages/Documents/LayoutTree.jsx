@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { cellOf, dirOf, drawnIn, hiddenOn, minOf, moveShare, overOn, resizes, weightsOf } from "../../layout/schema";
+import { cellOf, dirOf, drawnIn, hiddenOn, minOf, moveShare, overOn, resizes, stripOf, weightsOf } from "../../layout/schema";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
 import { viewerIds } from "./LayoutBars";
@@ -95,7 +95,10 @@ function Node({ n, path, layout, slots, bars, kind, onSizes }) {
     if (strip && !ctx.narrow) style.minWidth = o.k.p ? 120 : "max-content";
     // a share in a row: never under its parts' lowest width, however narrow the window
     else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
-    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
+    // a part lying across its box, as the lab draws it (stripOf, schema.js): Thumbnails one
+    // row scrolling sideways, the folder tree a low band
+    const lying = stripOf(n, o.k, ctx);
+    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]} ${lying ? viewer.lstrip : ""}`} style={style} data-ci={o.i} data-part={o.k.p} data-strip={lying || undefined}>
       {c.mode === "grow" && o.k.p && c.width
         // a part that grows keeps its own width inside, as the lab draws it
         ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} /></div>

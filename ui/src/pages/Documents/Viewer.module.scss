@@ -36,6 +36,20 @@
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
 // sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
 // visible scroll bar: the page never moves. The View and export menus sit outside it.
+// Thumbnails as one row scrolling sideways (floating over the pages, or lying across a box)
+@mixin thumbs-strip {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: .5rem;
+
+  > * {
+    flex: none;
+    width: 6.5rem;
+    margin: 0;
+  }
+}
+
 .toolbar {
   display: flex;
   flex: none;
@@ -290,12 +304,15 @@
 // The layout's toolbars (LayoutBars.jsx, LAB step 5b): groups left, centre and right as in
 // the lab; floating toolbars in one stack per place over the pages (.stage), as wide as
 // what they hold.
+// a toolbar with more buttons than fit wraps onto more lines, as in the lab
 .lbar {
   gap: .375rem;
+  flex-wrap: wrap;
 }
 
 .lgroup {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .375rem;
 }
@@ -388,6 +405,14 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+
+  // what fills a place takes the place's size and no more, as a cell's own content does
+  // (.lcell > *): a long Thumbnails column scrolls inside its place instead of growing to
+  // its full height and pushing the page out of view
+  > * {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 }
 
 .lpart {
@@ -496,16 +521,24 @@
   max-height: 45%;
 
   > .thumbs {
-    display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: .5rem;
+    @include thumbs-strip;
+  }
+}
 
-    > * {
-      flex: none;
-      width: 6.5rem;
-      margin: 0;
-    }
+// a part lying across its box (LAB step 5i; stripOf, schema.js), as the lab draws it:
+// Thumbnails one row scrolling sideways, the folder tree a band at most 200 px high
+.lstrip {
+  .thumbs {
+    @include thumbs-strip;
+    width: auto;
+    margin-right: 0;
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  &[data-part="side"] {
+    max-height: 200px;
+    overflow: auto;
   }
 }
 

@@ -1054,6 +1054,34 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      over to an account that has none; the copy in a browser is tied to its user and removed
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
+   - 5i (approved 2026-12-21, maintainer: "yes fix design and then code"). The app draws what
+     the lab shows ([#248](https://github.com/jacques-devOPS/rmfakecloud/issues/248)): on a
+     phone the app did not follow the lab's Phone view (Thumbnails stacked in a column took
+     the whole screen where the lab draws a strip; a toolbar was cut off where the lab
+     wraps it), and no test ever compared the two. Three parts:
+     1. **A comparison test as the gate** (`test/e2e/tests/parity.spec.js`): one layout is
+        loaded in the lab and in the app, at desktop, tablet and phone widths, Thumbnails
+        closed and open. For both, the test lists the blocks drawn (folder tree, Path,
+        Pages, Thumbnails, each toolbar by its buttons) with their boxes, and compares:
+        which blocks are drawn; for every pair, whether one is left of, right of, above,
+        below or over the other; whether Thumbnails are a strip or a column; the width of
+        the folder tree and of Thumbnails where they stand beside other blocks. In the app
+        it also checks that no toolbar button is outside the window. Layouts: the default,
+        and the maintainer's (Thumbnails under the folder tree; Thumbnails, Pages and
+        Properties in a row with shares; a floating toolbar; Thumbnails above the pages).
+        Properties are left out (not in the app yet, #155), and the top menu (the lab's
+        Phone view fault, 5h item 1). A layout change does not merge unless this passes.
+     2. **The lab's remaining rules for stacked parts move to `schema.js`**, used by both:
+        a part is a strip when it stands in a row of strips, or in a column that holds the
+        Pages, or in any column on a phone (`partStrip`, `stripOf`; today only in
+        `lab.js`). The app draws a strip as the lab does: Thumbnails as one row scrolling
+        sideways, the folder tree at most 200 px high. Docked toolbars wrap onto more
+        lines, as in the lab.
+     3. **The lab shows the account's settings** (its own pull request): when the lab opens
+        and the app's copy in this browser (which follows the account, 5g) is not what
+        the lab last handed over, the lab shows those settings; with changes of its own
+        not yet handed over, it says so and offers both. The lab still makes no requests:
+        the app keeps this browser's copy up to date.
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
