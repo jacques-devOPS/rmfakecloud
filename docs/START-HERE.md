@@ -31,6 +31,7 @@ The rules are in [`docs/rebuild-plan.md`](rebuild-plan.md#rules). In short (when
 6. **No workarounds** (special cases, `!important`, timing delays): revise the design. **Replace, do not stack** on upstream code.
 7. **Keep the docs true:** a change to a protocol, an endpoint or a file format updates [`docs/protocol.md`](protocol.md); a module read or changed updates [`docs/architecture.md`](architecture.md); a web route added or changed updates [`docs/web-api.md`](web-api.md). The issue and pull-request templates ask for it.
 8. **No personal data** in the repository, issues or pull requests: no hostnames, IP addresses, domains, names, emails or document titles.
+9. **The lab first** (maintainer, 2026-12-21). The UI lab is where the web app's look and layout are designed: a change to them is designed and built in the lab first, and the app only draws what the lab defines, through the shared code (`ui/src/layout/`). Never the other way round: no change to the app's look or layout that the lab then has to catch up with. A fault in the lab is fixed before app work that depends on it.
 9. When mentioning an issue or pull request number to the maintainer, add a few words saying what it is.
 
 New ideas go in as issues (feature, bug, research) and, once accepted, as a row in `ROADMAP.md`. Issues record the need and the facts found; the design is decided when the work is picked up.

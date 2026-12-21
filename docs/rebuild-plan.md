@@ -1041,6 +1041,21 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: unit (the settings checked; old presets read; the view for a width; the phone
      rules; keepView), browser (the library's view and the phone rules at each width,
      767/768 px; the lab's views, Undo across them; the lab on a phone screen).
+   - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI"). The
+     lab first (START-HERE rule 9). The lab's faults are fixed before more app work, in this
+     order, each with a short design approved before code:
+     1. The Phone view: the top menu's items never overlap
+        ([#239](https://github.com/jacques-devOPS/rmfakecloud/issues/239)).
+     2. A preset loads into the view shown, so each view can be given its own layout.
+     3. One kind of menu, every menu renamable (Account too), any item in any menu or
+        toolbar, items placed from the left panel
+        ([#236](https://github.com/jacques-devOPS/rmfakecloud/issues/236)).
+     4. Dragging: an item lands where it is dropped
+        ([#237](https://github.com/jacques-devOPS/rmfakecloud/issues/237)).
+     5. Resize limits: the Pages part is never squeezed to 60 px.
+     Parked until then: the viewer's thumbnails (5f C,
+     [#244](https://github.com/jacques-devOPS/rmfakecloud/pull/244)), the buttons (5f D),
+     hiding templates ([#213](https://github.com/jacques-devOPS/rmfakecloud/issues/213)).
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
