@@ -2,6 +2,10 @@
 // shared by the lab and the app (same site). The lab writes it ("Use in the app"); the app
 // reads it, checked by the same rules as a preset file (schema.js), and the account menu
 // switches between it and the default. No React here: the lab uses it too.
+// Per user on the server (LAB step 5g): every change is marked `pending`; the app sends a
+// pending change to the user's account (`syncSettings`), and otherwise takes the account's
+// settings, so every browser and device shows the same. (The lab page makes no requests:
+// the app sends what it saved.)
 import { fromPreset, presetOf, settingsOf, withView } from "./schema.js";
 
 export const LAYOUT_KEY = "rmfakecloud.layout";
@@ -15,9 +19,9 @@ function read() {
   }
 }
 
-function write(v) {
+function write(v, pending = true) {
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(v));
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ use: v.use, preset: v.preset, ...(pending ? { pending: true } : {}) }));
   } catch {
     return false; // storage full or refused: nothing changes
   }
@@ -60,4 +64,25 @@ export function subscribe(on) {
     window.removeEventListener(CHANGED, on);
     window.removeEventListener("storage", onStorage);
   };
+}
+
+// The user's settings and their account (LAB step 5g): a change made in this browser and not
+// sent yet is sent (PUT); otherwise, at the start, the account's settings are taken (GET), so
+// the last "Use in the app" on any device is what every device shows. `api(method, body)`
+// answers { status, json }; given by the app (the lab makes no requests).
+export async function syncSettings(api, { start = false } = {}) {
+  const v = read();
+  if (v.pending) {
+    const r = await api("PUT", { use: v.use, preset: v.preset });
+    if (r.status === 200 && JSON.stringify(read()) === JSON.stringify(v)) write(v, false);
+    return;
+  }
+  if (!start) return;
+  const r = await api("GET");
+  if (r.status !== 200 || !r.json || typeof r.json !== "object") return;
+  if (!fromPreset(r.json.preset)) return; // not settings of this app: this browser's stay
+  if (read().pending) return; // changed here meanwhile: that one is sent next
+  if (JSON.stringify({ use: r.json.use, preset: r.json.preset }) !== JSON.stringify({ use: v.use, preset: v.preset })) {
+    write({ use: r.json.use === "lab" ? "lab" : "default", preset: r.json.preset }, false);
+  }
 }

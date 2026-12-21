@@ -7,7 +7,7 @@ const mem = {};
 globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
 globalThis.window = { dispatchEvent: () => true, addEventListener: () => {}, removeEventListener: () => {} };
 globalThis.Event = class { constructor(t) { this.type = t; } };
-const { keepView, useInApp, current } = await import("./store.js");
+const { keepView, useInApp, current, syncSettings, setUse } = await import("./store.js");
 const { cleanLayout, settingsOf, layoutFor } = await import("./schema.js");
 
 test("keepView: a change on a phone goes to the phone view; desktop unchanged; a view shown unchanged is not made", () => {
@@ -22,4 +22,48 @@ test("keepView: a change on a phone goes to the phone view; desktop unchanged; a
   assert.equal(set.views.phone.lib.view, "grid");
   assert.equal(set.views.desktop.lib.view, desk.lib.view);
   assert.equal(current().use, "lab");
+});
+
+// LAB step 5g: the settings follow the account
+const KEY = "rmfakecloud.layout";
+const fakeServer = (kept = null) => {
+  const srv = { kept, calls: [] };
+  srv.api = async (method, body) => {
+    srv.calls.push(method);
+    if (method === "PUT") { srv.kept = body; return { status: 200, json: null }; }
+    return srv.kept ? { status: 200, json: srv.kept } : { status: 204, json: null };
+  };
+  return srv;
+};
+
+test("syncSettings: a change made here is sent once, then no longer pending", async () => {
+  useInApp(settingsOf(cleanLayout({ theme: { ac: "#223344" } })));
+  assert.equal(JSON.parse(mem[KEY]).pending, true);
+  const srv = fakeServer();
+  await syncSettings(srv.api);
+  assert.deepEqual(srv.calls, ["PUT"]);
+  assert.equal(srv.kept.use, "lab");
+  assert.equal(srv.kept.preset.theme.ac, "#223344");
+  assert.equal(JSON.parse(mem[KEY]).pending, undefined);
+  await syncSettings(srv.api);
+  assert.deepEqual(srv.calls, ["PUT"]); // nothing pending, not at the start: no request
+});
+
+test("syncSettings at the start: the account's settings replace this browser's; a change not sent yet wins", async () => {
+  // another device saved its settings: this browser takes them at the start
+  const other = { use: "lab", preset: { format: "rmfakecloud-ui-lab/4", theme: { ac: "#556677" }, views: { desktop: {}, phone: { tree: { d: "col", c: [{ p: "pages" }] } } } } };
+  const srv = fakeServer(other);
+  await syncSettings(srv.api, { start: true });
+  assert.deepEqual(srv.calls, ["GET"]);
+  assert.equal(current().settings.theme.ac, "#556677");
+  assert.equal(JSON.parse(mem[KEY]).pending, undefined);
+  // a change here (the account menu's Layout) is sent, not replaced
+  setUse("default");
+  await syncSettings(srv.api, { start: true });
+  assert.deepEqual(srv.calls, ["GET", "PUT"]);
+  assert.equal(srv.kept.use, "default");
+  // not this app's settings on the account: this browser's stay
+  const bad = fakeServer({ use: "lab", preset: { format: "other" } });
+  await syncSettings(bad.api, { start: true });
+  assert.equal(current().use, "default");
 });

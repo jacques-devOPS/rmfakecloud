@@ -26,7 +26,7 @@ const PRESET = {
 async function openWith(page, preset) {
   await login(page);
   if (preset) {
-    await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), preset);
+    await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), preset);
     await page.reload();
   }
   await inFolder(page, n("5b"));
@@ -186,7 +186,7 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
 test("one page, one tree: the folder tree is not rebuilt when a document opens and loads; folded, it leaves no empty column (#234)", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), PARTS);
   await page.reload();
   await inFolder(page, n("5fb"));
   const name = n("5fb-doc");
@@ -213,7 +213,7 @@ test("one page, one tree: the folder tree is not rebuilt when a document opens a
 test("one page, one tree: with a PDF the tree fills the page; the Path is not rebuilt when the PDF finishes loading (#238 review)", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), PARTS);
   await page.reload();
   await inFolder(page, n("5fb2"));
   const name = n("5fb2-doc");
@@ -240,7 +240,7 @@ test("one layout per kind of screen: the library is a list on a wide screen, a g
   await login(page);
   const desktop = { tree: PARTS.tree, lib: { view: "list", bar: "top", card: 130, sel: "bar" } };
   const phone = { tree: PARTS.tree, lib: { view: "grid", bar: "top", card: 130, sel: "bar" } };
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })),
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })),
     { format: "rmfakecloud-ui-lab/4", theme: { ac: "#aa3311" }, views: { desktop, phone } });
   await page.reload();
   await inFolder(page, n("5e"));
@@ -268,7 +268,7 @@ test("one layout per kind of screen: the library is a list on a wide screen, a g
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })),
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })),
     { ...PARTS, lib: { view: "list", bar: "bottom", card: 200, sel: "bar" } });
   await page.reload();
   await inFolder(page, n("5d"));

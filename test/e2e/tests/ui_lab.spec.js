@@ -823,8 +823,17 @@ test("the over-the-pages choices are grouped in the parts list; no help paragrap
   await expect(page.locator('#pt-props optgroup option[value="card"]')).toHaveJSProperty("selected", true);
 });
 
+// the user's account with no settings (LAB step 5g: they follow the account, so a test that
+// needs none clears what an earlier test of the same user saved; `{}` is not settings)
+// (and this browser's copy, taken from the account when the app opened at login)
+const noSettings = (page) => page.evaluate(async () => {
+  await fetch("/ui/api/ui-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}" });
+  localStorage.removeItem("rmfakecloud.layout");
+});
+
 test("Use in the app: the app in this browser takes the lab's layout; the account menu switches back (#165 step 3)", async ({ page }) => {
   await login(page);
+  await noSettings(page);
   await page.goto("/documents");
   await expect(page.getByTestId("layout-badge")).toHaveCount(0);
   await page.locator("#userMenu").click();
@@ -857,6 +866,7 @@ test("Use in the app: the app in this browser takes the lab's layout; the accoun
 
 test("the app ignores a stored layout that is not a lab preset", async ({ page }) => {
   await login(page);
+  await noSettings(page);
   await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: { format: "other", theme: {} } })));
   await page.goto("/documents");
   await expect(page.locator(".navbar")).toBeVisible();
@@ -1080,4 +1090,28 @@ test("on a phone: the lab opens on its Phone view; its settings open over the pr
   await expect(page.locator("aside.ctl")).toBeVisible();
   await page.getByRole("button", { name: "Close settings" }).click();
   await expect(page.locator("aside.ctl")).toBeHidden();
+});
+
+// LAB step 5g: the settings follow the account to every browser and device
+test("settings follow the account: Use in the app on one browser, another browser of the same user shows them", async ({ page, browser }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: /^Theme$/ }).click();
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  // the app sends what the lab saved (the lab page makes no requests)
+  await page.goto("/documents");
+  await expect.poll(() => page.evaluate(async () => {
+    const r = await fetch("/ui/api/ui-settings");
+    return r.status === 200 ? (await r.json()).preset.theme.font : null;
+  })).toBe("serif");
+  // another browser (a phone, say): same user, nothing saved there before
+  const other = await browser.newContext();
+  const phone = await other.newPage();
+  await login(phone);
+  await phone.goto("/documents");
+  await expect.poll(() => phone.evaluate(() => document.documentElement.dataset.layout)).toBe("lab");
+  const kept = await phone.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
+  expect(kept.preset.theme.font).toBe("serif");
+  await other.close();
 });

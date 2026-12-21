@@ -188,6 +188,12 @@ Described with their rules in `docs/architecture.md`, "Web library actions (L1)"
 - An empty `newPassword` changes nothing but still saves the user.
 - `200` with the full user record (see section 10, finding 1); `500` if saving fails.
 
+The web app's look and layout (LAB step 5g), per user, so every browser and device shows the same: one theme and a layout per kind of screen, as the UI lab saves them ("Use in the app"). **[code]** `uisettings_handlers.go`, kept in `<data>/users/<user id>/.ui-settings.json` (`internal/storage/fs/uisettings.go`), outside the library: never synced, the tablet never sees it.
+
+- `GET /ui/api/ui-settings`: `200` with the settings as kept (`{"use": "lab" | "default", "preset": {"format": "rmfakecloud-ui-lab/4", "theme", "views": {"desktop", "tablet", "phone"}}}`), `204` when none are kept; `500`.
+- `PUT /ui/api/ui-settings`: a JSON object of at most 256 KiB, kept as given; `200`, no body; `400 {"error"}` when the body is not a JSON object; `413 {"error"}` when larger; `500`.
+- The server does not check the values: the web app checks every value when it reads them (`cleanSettings`, `ui/src/layout/schema.js`), as for a preset file, because they reach HTML and CSS.
+
 ## 6. Passcode (PIN) reset
 
 A tablet asks for a passcode reset (`docs/protocol.md` section 9); the user approves it here. Requests are kept in memory only, for 24 hours. **[code]** `internal/ui/passcode.go`, `internal/app/passcodestore/store.go`

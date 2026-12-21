@@ -89,6 +89,9 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.GET("documents/:docid/pages/:pageid", app.getPageCopy)
 	auth.GET("documents/:docid/position", app.getViewerPosition)
 	auth.PUT("documents/:docid/position", app.setViewerPosition)
+	// the web app's look and layout per user (LAB step 5g)
+	auth.GET("ui-settings", app.getUISettings)
+	auth.PUT("ui-settings", app.setUISettings)
 
 	// integrations
 	auth.GET("integrations", app.listIntegrations)
