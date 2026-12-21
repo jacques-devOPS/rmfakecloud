@@ -44,9 +44,10 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 // `head` (the action bar) and the list's column headers form the head, pinned while the
 // items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
 // the page scrolls and `top` goes away. `foot` (the lab's action bar at the bottom or
-// floating, LAB step 5d) comes after the items; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
+// floating, LAB step 5d) comes after the items; `floatFoot` (floating) is the last thing
+// inside the scrolling items, held at the bottom (sticky), so the last items scroll above it; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
 // a phone a row is the name, then size and date on a small line below.
-export default function FileListViewer({ top, head, foot, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+export default function FileListViewer({ top, head, foot, floatFoot, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
   // (below the head, pinned over the top of the items)
@@ -258,6 +259,7 @@ export default function FileListViewer({ top, head, foot, card, listStyle, files
             </div>
           </div>
         )}
+        {floatFoot}
       </div>
       {foot}
     </>
