@@ -1,7 +1,7 @@
 // node --test ui/src/layout/schema.test.js: the checks every layout from outside goes through
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES } from "./schema.js";
+import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES, settingsOf, layoutFor, withView, viewOf, cleanSettings, overOn, hiddenOn, resizes } from "./schema.js";
 import { TOPMENU } from "./blocks.js";
 import { contrast } from "./theme.js";
 
@@ -75,17 +75,43 @@ test("cleanLayout: toolbars follow their groups' order", () => {
   assert.deepEqual(o.tree.c[1].bar, ["next", "rotate", "export"]); // c[0]: the top menu, added back
 });
 
-test("fromPreset: a preset round-trips; a /1 preset keeps its theme with the default tree; others refused", () => {
+test("fromPreset: settings round-trip; a /3 or /1 preset gives its layout to desktop; others refused", () => {
   const layout = cleanLayout({ theme: { ac: "#123456" }, align: { rotate: "center" } });
-  assert.deepEqual(fromPreset(JSON.parse(JSON.stringify(presetOf(layout)))), { layout, v1: false });
+  const set = settingsOf(layout);
+  assert.deepEqual(fromPreset(JSON.parse(JSON.stringify(presetOf(set)))), { settings: set, v1: false });
+  const v3 = fromPreset({ format: "rmfakecloud-ui-lab/3", tree: layout.tree, align: layout.align, theme: layout.theme });
+  assert.deepEqual(layoutFor(v3.settings, "phone"), layout); // a view never made shows desktop
   const v1 = fromPreset({ format: "rmfakecloud-ui-lab/1", theme: { ac: "#654321" }, zone: { rotate: "right" }, tree: { p: "pages" } });
   assert.equal(v1.v1, true);
-  assert.equal(v1.layout.theme.ac, "#654321");
-  assert.deepEqual(v1.layout.tree, cleanLayout({ align: { rotate: "right" } }).tree);
-  assert.equal(v1.layout.align.rotate, "right");
+  const l1 = layoutFor(v1.settings, "desktop");
+  assert.equal(l1.theme.ac, "#654321");
+  assert.deepEqual(l1.tree, cleanLayout({ align: { rotate: "right" } }).tree);
+  assert.equal(l1.align.rotate, "right");
   assert.equal(fromPreset({ format: "other", theme: {} }), null);
   assert.equal(fromPreset({ format: PRESET_FORMAT }), null);
   assert.equal(fromPreset(null), null);
+});
+
+test("one layout per kind of screen, one theme (LAB step 5e): views, widths, checks", () => {
+  assert.deepEqual([viewOf(400), viewOf(767), viewOf(768), viewOf(1199), viewOf(1200)], ["phone", "phone", "tablet", "tablet", "desktop"]);
+  const desk = cleanLayout({ theme: { ac: "#112233" } });
+  let set = settingsOf(desk);
+  // a view shown but not changed is not made
+  set = withView(set, "phone", layoutFor(set, "phone"));
+  assert.deepEqual(Object.keys(set.views), ["desktop"]);
+  // changed in the phone view: its own layout; desktop unchanged; the theme is everyone's
+  const phone = { ...layoutFor(set, "phone"), lib: { ...desk.lib, view: "grid" }, theme: { ...desk.theme, ac: "#445566" } };
+  set = withView(set, "phone", phone);
+  assert.equal(set.views.phone.lib.view, "grid");
+  assert.equal(layoutFor(set, "desktop").lib.view, desk.lib.view);
+  assert.equal(layoutFor(set, "desktop").theme.ac, "#445566");
+  assert.equal(layoutFor(set, "tablet").lib.view, desk.lib.view); // tablet: still the desktop one
+  // checked from outside: a broken view falls back to the default, unknown views dropped
+  const c = cleanSettings({ theme: { ac: "bad" }, views: { desktop: { lib: { view: "grid" } }, phone: 5, watch: {} } });
+  assert.equal(c.views.desktop.lib.view, "grid");
+  assert.deepEqual(Object.keys(c.views), ["desktop"]);
+  assert.equal(c.theme.ac, DEF_LAYOUT.theme.ac);
+  assert.equal("theme" in c.views.desktop, false);
 });
 
 // theme presets: every one named, complete, readable (WCAG contrast): text 7:1 on its
@@ -115,7 +141,7 @@ test("menuGroups: the default is today's top menu; moved items keep their order 
 // a step 2 preset file (/2, top menu as one part) loads as the toolbar of menu items
 test("cleanLayout: a broken tree falls back with the account menu right; a /2 preset reads", () => {
   assert.equal(cleanLayout({ tree: { d: "row", c: [{ p: "side" }] }, align: { rotate: "center" } }).align.account, "right");
-  const r = fromPreset({ format: "rmfakecloud-ui-lab/2", tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] }, align: { export: "right" }, theme: {} });
+  const r = { layout: layoutFor(fromPreset({ format: "rmfakecloud-ui-lab/2", tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] }, align: { export: "right" }, theme: {} }).settings, "desktop") };
   assert.deepEqual(r.layout.tree.c[0], { bar: [...TOPMENU] });
   assert.equal(r.layout.align.account, "right");
   assert.deepEqual(menuGroups(r.layout).right, ["account"]);
@@ -175,4 +201,23 @@ test("cleanTree: a floating block keeps its place; nothing else does", () => {
   assert.deepEqual(t.c[5], { bar: ["prev"], o: "float" });
   assert.deepEqual(t.c[6], { bar: ["rotate"] });
   assert.deepEqual(t.c[7], { bar: ["zoom"], o: "float" });
+});
+
+test("cleanSettings: a tablet or phone view without a tree of its own is not made (#240 review)", () => {
+  const c = cleanSettings({ theme: {}, views: { desktop: { lib: { view: "grid" } }, phone: {}, tablet: { lib: { view: "list" } } } });
+  assert.deepEqual(Object.keys(c.views), ["desktop"]);
+  assert.equal(layoutFor(c, "phone").lib.view, "grid");
+});
+
+test("phone rules shared by the lab and the app: drawer, cover, no Thumbnails beside the pages, no resize lines", () => {
+  assert.equal(overOn({ p: "side" }, true), "drawer");
+  assert.equal(overOn({ p: "props" }, true), "cover");
+  assert.equal(overOn({ p: "side" }, false), null);
+  assert.equal(overOn({ p: "thumbs", o: "card" }, false), "card");
+  const row = { d: "row", c: [{ p: "thumbs" }, { p: "pages" }] };
+  const ctx = (narrow) => ({ size: DEF_LAYOUT.size, over: (n) => !!overOn(n, narrow), shown: () => true, narrow });
+  assert.equal(hiddenOn(row, row.c[0], ctx(true)), true);
+  assert.equal(hiddenOn(row, row.c[0], ctx(false)), false);
+  assert.equal(resizes(row, row.c[1], ctx(true)), false);
+  assert.equal(resizes(row, row.c[1], ctx(false)), true);
 });

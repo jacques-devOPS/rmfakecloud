@@ -86,9 +86,9 @@ test("a preset saves to a file and loads back; a wrong file is refused", async (
   const file = info.outputPath("preset.json");
   await dl.saveAs(file);
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
-  expect(saved.format).toBe("rmfakecloud-ui-lab/3");
+  expect(saved.format).toBe("rmfakecloud-ui-lab/4"); // one layout per kind of screen, one theme (LAB step 5e)
   expect(saved.theme.b1).toBe("#ecebe6");
-  expect(saved.align.rotate).toBe("center");
+  expect(saved.views.desktop.align.rotate).toBe("center");
 
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(page.locator("#t-b1")).toHaveValue("#212529");
@@ -117,7 +117,7 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
     theme: { b1: "url(http://x)", f1: "#112233", font: evil, rad: 999, h: 40, extra: evil },
   };
   await page.locator("#presetfile").setInputFiles({ name: "evil.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(preset)) });
-  await expect(page.locator("#pmsg")).toHaveText("Loaded evil.json");
+  await expect(page.locator("#pmsg")).toContainText("Loaded evil.json. One layout: it is now the Desktop view"); // an older preset (LAB step 5e)
   await expect(page.locator("#t-b1")).toHaveValue("#212529"); // refused, default kept
   await expect(page.locator("#t-f1")).toHaveValue("#112233"); // allowed
   await expect(page.locator("#t-rad")).toHaveValue("4");
@@ -838,7 +838,7 @@ test("Use in the app: the app in this browser takes the lab's layout; the accoun
   await expect(page.locator("#pmsg")).toContainText("now uses this layout");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
   expect(stored.use).toBe("lab");
-  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/3");
+  expect(stored.preset.format).toBe("rmfakecloud-ui-lab/4");
   expect(stored.preset.theme.font).toBe("serif");
 
   await page.goto("/documents");
@@ -1035,4 +1035,49 @@ test("one sizing rule: the folder tree and Thumbnails stacked keep 220 px in the
   await expect(side).toBeVisible();
   const col = await side.locator("xpath=ancestor::div[contains(@class,'box')][1]").boundingBox();
   expect(Math.abs(col.width - 220)).toBeLessThan(4);
+});
+
+// LAB step 5e: one layout per kind of screen, one theme
+test("views: each kind of screen keeps its own layout; the theme is shared; a view never made shows desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Library" }).click();
+  await page.locator("#vp").getByRole("button", { name: "Tablet" }).click();
+  await expect(page.locator("#l-view")).toHaveValue("list"); // never made: the desktop layout
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await page.locator("#l-view").selectOption("grid");
+  await page.locator("summary", { hasText: /^Theme$/ }).click();
+  await page.locator("#presets").getByRole("button", { name: "Paper" }).click();
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  await expect(page.locator("#l-view")).toHaveValue("list");
+  await expect(page.locator("#out")).toContainText("Library: list");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(page.locator("#l-view")).toHaveValue("grid");
+  // kept in the file: three views at most, one theme
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
+  expect(stored.preset.views.phone.lib.view).toBe("grid");
+  expect(stored.preset.views.desktop.lib.view).toBe("list");
+  expect(stored.preset.views.tablet).toBeUndefined();
+  expect(stored.preset.views.desktop.theme).toBeUndefined();
+  expect(stored.preset.theme.font).toBe("serif"); // Paper, chosen in the phone view, for all
+  // after a reload: the same
+  await page.reload();
+  await expect(page.locator("#l-view")).toHaveValue("grid");
+  // Undo goes back across a view switch: Desktop shown, then Phone again
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('#vp button[data-v="phone"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#l-view")).toHaveValue("grid");
+});
+
+test("on a phone: the lab opens on its Phone view; its settings open over the preview", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/ui-lab.html");
+  await expect(page.locator('#vp button[data-v="phone"]')).toHaveAttribute("aria-pressed", "true"); // in the closed settings
+  await expect(page.locator("aside.ctl")).toBeHidden();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator("aside.ctl")).toBeVisible();
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await expect(page.locator("aside.ctl")).toBeHidden();
 });

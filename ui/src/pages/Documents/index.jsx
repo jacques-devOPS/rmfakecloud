@@ -195,7 +195,7 @@ export default function DocumentList() {
   const lead = <SidebarButton sidebar={sidebar} />;
   // with the lab's layout in use: the page drawn once from it (LAB step 5f B); the folder
   // (5d) or the viewer (5c) fills its places
-  const { use, layout: lab } = useAppLayout();
+  const { use, layout: lab, kind } = useAppLayout();
   const inLayout = use === "lab" && selected;
   const host = useLayoutHostState();
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
@@ -205,7 +205,7 @@ export default function DocumentList() {
       <div className={`${styles.documents} ${styles.inlayout}`}>
         <div className={styles.content} data-testid="content">
           <LayoutHost.Provider value={host}>
-            <LayoutTree layout={lab}
+            <LayoutTree layout={lab} kind={kind}
               slots={{
                 side: sidebar.folded ? null : side, // folded: its part not drawn (no empty column)
                 crumbs: <Slot name="crumbs" />,
@@ -214,6 +214,9 @@ export default function DocumentList() {
                 // Properties: drawn once the app has them (#155)
               }}
               bars={viewing ? (n, path) => <Slot name={barKey(path)} /> : null} />
+            {/* on a phone the folder tree is a drawer over the page, not a part of the tree
+                (overOn, schema.js; LAB step 5e) */}
+            {kind === "phone" && !sidebar.folded && side}
             {viewing
               ? <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />
               : <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}

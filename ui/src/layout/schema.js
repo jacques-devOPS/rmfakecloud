@@ -122,7 +122,8 @@ export const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u00
 
 // the file format of presets; /1 presets (lab step 1) carry no tree; /2 presets (before
 // LAB step 3) have the top menu as one part
-export const PRESET_FORMAT = "rmfakecloud-ui-lab/3";
+export const PRESET_FORMAT = "rmfakecloud-ui-lab/4";
+const PRESET_V3 = "rmfakecloud-ui-lab/3";
 const PRESET_V2 = "rmfakecloud-ui-lab/2";
 const PRESET_V1 = "rmfakecloud-ui-lab/1";
 
@@ -313,6 +314,11 @@ export function moveShare(sz, a, b, delta, mins = [60, 60]) {
 // `ctx`: { size: the layout's sizes, over(n): drawn over the pages, shown(p): the part is
 // drawn now, narrow: the lab's phone screen (rows stacked as columns) }.
 export const hasPart = (n, p) => n.p === p || (n.c || []).some((k) => hasPart(k, p));
+// on a phone screen (LAB step 5e, shared by the lab and the app): the folder tree is a drawer
+// and Properties a cover over the pages, whatever the layout says; else the block's own
+export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narrow && n.p === "props" ? "cover" : n.o || null);
+// on a phone screen Thumbnails beside the pages are not drawn (no room)
+export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";
 // a row turns into a column on the phone screen
 export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
 // the width a part takes beside others (the thumbnail column has room for its padding)
@@ -327,7 +333,8 @@ export function widest(n, ctx) {
 export const stripRow = (n, ctx) => dirOf(n, ctx) === "row" && !sizable(n, ctx.over);
 // a block whose share of its box a resize line changes: a sizable one, or any block of a
 // row of strips beside another
-export const resizes = (n, k, ctx) => !ctx.over(k) && (sizable(k, ctx.over) || stripRow(n, ctx));
+// (none on a phone screen: blocks are stacked, shares are not used)
+export const resizes = (n, k, ctx) => !ctx.narrow && !ctx.over(k) && (sizable(k, ctx.over) || stripRow(n, ctx));
 // how block `k` (index `i`) sits in its row or column `n`: `share`, the weight a resize
 // line gave it; else `width`, its own width beside others (a part's size, or a box's
 // widest part; never for a box holding the pages); `grow`, it takes the room left (the
@@ -364,11 +371,11 @@ export function minOf(n, k, ctx) {
 // nor a block over the pages (drawn by the pages); a part with an element now
 // (`hasEl(p)`); a toolbar with buttons in this screen (`barShown(bar)`); a box with
 // something drawn in it (a box with nothing in it takes no space)
-export function drawnIn(k, hasEl, barShown) {
-  if (k.o || (k.bar && k.bar.includes("brand"))) return false;
+export function drawnIn(k, hasEl, barShown, over = (n) => n.o) {
+  if (over(k) || (k.bar && k.bar.includes("brand"))) return false;
   if (k.p) return !!hasEl(k.p);
   if (k.bar) return !!barShown(k);
-  return (k.c || []).some((c) => drawnIn(c, hasEl, barShown));
+  return (k.c || []).some((c) => drawnIn(c, hasEl, barShown, over));
 }
 // the place of a docked toolbar in the page drawn once (LAB step 5f B), by its path in the tree
 export const barKey = (path) => `bar:${path.join(".")}`;
@@ -441,17 +448,48 @@ export function menuGroups(layout) {
   return barGroups(layout, ids);
 }
 
-// a layout as a preset (the file the lab saves, and what the lab hands to the app)
-export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, menus: layout.menus, theme: layout.theme });
+// One layout per kind of screen, one theme (LAB step 5e, #227). The saved settings:
+// { theme, views: { desktop, tablet?, phone? } }, each view a layout without its theme. A
+// view never made shows the desktop layout; it gets its own once edited in that view.
+export const VIEWS = ["desktop", "tablet", "phone"];
+// the kind of screen for a width, the same rule in the lab and the app
+export const viewOf = (width) => (width < 768 ? "phone" : width < 1200 ? "tablet" : "desktop");
+// a layout without its theme (what a view holds)
+const layoutOnly = (l) => ({ tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus });
+// settings read from outside: the theme once, each view's layout checked (cleanLayout)
+export function cleanSettings(src) {
+  const s = obj(src), v = obj(s.views);
+  const out = { theme: cleanLayout({ theme: s.theme }).theme, views: { desktop: layoutOnly(cleanLayout(v.desktop)) } };
+  // a tablet or phone view without a tree of its own is not made: it shows the desktop one
+  for (const k of ["tablet", "phone"]) if (obj(v[k]).tree) out.views[k] = layoutOnly(cleanLayout(v[k]));
+  return out;
+}
+// settings holding one layout (with its theme) for every view: an older preset, the default
+export const settingsOf = (layout) => ({ theme: clone(layout.theme), views: { desktop: layoutOnly(clone(layout)) } });
+// what is drawn for a kind of screen: its layout (or the desktop one) with the theme
+export const layoutFor = (set, kind) => ({ ...clone(set.views[kind] || set.views.desktop), theme: clone(set.theme) });
+// the settings with a view's layout changed (its theme is everyone's); a view never made
+// stays so while its layout is the desktop one
+export function withView(set, kind, layout) {
+  const out = { theme: clone(layout.theme), views: clone(set.views) };
+  const mine = layoutOnly(clone(layout));
+  if (kind === "desktop" || out.views[kind] || JSON.stringify(mine) !== JSON.stringify(out.views.desktop)) out.views[kind] = mine;
+  return out;
+}
 
-// a preset read from outside: { layout, v1 } when it is one, null when it is not
+// settings as a preset (the file the lab saves, and what the lab hands to the app)
+export const presetOf = (set) => ({ format: PRESET_FORMAT, theme: set.theme, views: set.views });
+
+// a preset read from outside: { settings, v1 } when it is one, null when it is not; an older
+// preset's one layout becomes the desktop one (the other views show it until edited)
 export function fromPreset(p) {
   if (!p || typeof p !== "object" || !p.theme) return null;
-  if (p.format === PRESET_FORMAT || p.format === PRESET_V2) return { layout: cleanLayout(p), v1: false };
+  if (p.format === PRESET_FORMAT) return { settings: cleanSettings(p), v1: false };
+  if (p.format === PRESET_V3 || p.format === PRESET_V2) return { settings: settingsOf(cleanLayout(p)), v1: false };
   if (p.format === PRESET_V1) {
     // a step 1 preset: its theme, menus, sizes, library and toolbar groups; the default layout
     const zone = p.zone && typeof p.zone === "object" && !Array.isArray(p.zone) ? p.zone : undefined;
-    return { layout: cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone }), v1: true };
+    return { settings: settingsOf(cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone })), v1: true };
   }
   return null;
 }

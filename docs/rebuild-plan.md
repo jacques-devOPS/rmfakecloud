@@ -1011,7 +1011,36 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      items, as in the lab). Library from the layout: list or grid, action bar at the top or bottom, card
      size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
      placed by the same tree as in the viewer.
-   - 5e. Phone: the lab's narrow rules in the app (strips, drawer), tested at phone sizes.
+   - 5e (redesigned 2026-12-21, maintainer; approved 2026-12-21; built 2026-12-21, its pull
+     request). One layout per kind of
+     screen, one theme ([#227](https://github.com/jacques-devOPS/rmfakecloud/issues/227)),
+     and the lab usable on a phone ([#239](https://github.com/jacques-devOPS/rmfakecloud/issues/239)).
+     Facts, read in the code at `9e2832b`: a layout is one object (`tree`, `size`, `groups`,
+     `lib`, `align`, `menus`, `theme`), checked by `cleanLayout`, saved as a preset
+     (`presetOf`, `fromPreset`, format `/3`); every reader (the lab's drawing, `LayoutTree`,
+     `Navigation`, `File`, `Folder`, the shared rules of `schema.js`) takes one such layout.
+     The lab's Desktop, Tablet and Phone buttons change only the preview's width (`S.vp`);
+     the lab stacks rows only in its Phone view (`narrow`), never from the real screen.
+     - **The saved settings:** one theme and three layouts: `{theme, views: {desktop,
+       tablet, phone}}` (preset format `/4`). Each view holds a layout without the theme;
+       the theme holds for all three. Checked by `cleanLayout` for each view, the theme once.
+     - **Which view:** by the screen's width, the same rule in the lab and the app: phone
+       under 768 px, tablet from 768 to 1199 px, desktop from 1200 px. The app changes
+       layout when the width crosses a line (a window resized, a tablet turned).
+     - **One plain layout for every reader:** what the app and the lab draw is the view's
+       layout with the theme (`layoutFor(settings, kind)`), the same object as today, so
+       the drawing code, `LayoutTree` and the shared rules do not change. The phone view
+       stacks rows as columns (`narrow`) in the app too, as the lab's Phone view does.
+     - **A view never made:** shows the desktop layout until it is edited in that view;
+       the first edit starts from what it shows. Older presets (`/3`, `/2`, `/1`) give
+       their one layout to desktop, so they keep working everywhere.
+     - **The lab:** its Desktop, Tablet and Phone buttons pick the view being edited (its
+       layout, the preview's width); "Use in the app", Copy settings and the preset file
+       carry all three views and the theme. Opened on a phone it starts on its Phone view;
+       its editing panel opens over the preview instead of beside it.
+     Tests: unit (the settings checked; old presets read; the view for a width; the phone
+     rules; keepView), browser (the library's view and the phone rules at each width,
+     767/768 px; the lab's views, Undo across them; the lab on a phone screen).
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
