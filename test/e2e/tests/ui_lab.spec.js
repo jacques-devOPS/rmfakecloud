@@ -70,7 +70,9 @@ test("the account menu opens the lab in a new tab; the lab loads nothing from ou
   await expect(lab.locator("#labver")).toHaveText(`Step 3 (top menu) · build ${version}`);
   await expect(lab.locator("#app .ver")).toHaveText(version); // the mock's top menu too, no fake number
   expect(outside).toEqual([]);
-  const csp = (await lab.request.get("/ui-lab.html")).headers()["content-security-policy"];
+  const headers = (await lab.request.get("/ui-lab.html")).headers();
+  const csp = headers["content-security-policy"];
+  expect(headers["cache-control"]).toBe("no-store"); // never an old lab build (LAB step 5g)
   expect(csp).toContain("connect-src 'none'");
 });
 
@@ -1111,7 +1113,7 @@ test("settings follow the account: Use in the app on one browser, another browse
   await page.goto("/documents");
   await expect.poll(() => page.evaluate(async () => {
     const r = await fetch("/ui/api/ui-settings");
-    return r.status === 200 ? (await r.json()).preset.theme.font : null;
+    return r.status === 200 ? (await r.json()).preset?.theme?.font ?? null : null; // `{}` until sent
   })).toBe("serif");
   // another browser (a phone, say): same user, nothing saved there before
   const other = await browser.newContext();

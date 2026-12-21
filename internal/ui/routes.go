@@ -26,6 +26,9 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	router.GET("/ui-lab.html", func(c *gin.Context) {
 		// the lab shares the app's origin: it may fetch, load or send nothing anywhere
 		c.Header("Content-Security-Policy", uiLabCSP)
+		// never kept by the browser, as the app's page: a kept lab is an old build whose
+		// "Use in the app" the app no longer reads right (LAB step 5g)
+		c.Header("Cache-Control", "no-store")
 		c.FileFromFS("/ui-lab.html", app.fs)
 	})
 
