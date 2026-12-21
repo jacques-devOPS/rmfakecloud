@@ -51,7 +51,7 @@ func TestUISettingsRoutes(t *testing.T) {
 		t.Fatalf("other user: %d", w.Code)
 	}
 	// not an object, too large: refused, nothing changed
-	for _, bad := range []string{`[1,2]`, `"x"`, `not json`} {
+	for _, bad := range []string{`[1,2]`, `"x"`, `not json`, `null`} {
 		if w := callUISettings(store, "u", "PUT", bad); w.Code != http.StatusBadRequest {
 			t.Fatalf("%s: %d", bad, w.Code)
 		}

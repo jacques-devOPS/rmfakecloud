@@ -22,10 +22,6 @@ type uiSettingsStore interface {
 
 // getUISettings answers the user's settings as kept, or 204 No Content when none are
 func (app *ReactAppWrapper) getUISettings(c *gin.Context) {
-	if app.uiSettings == nil {
-		c.Status(http.StatusNoContent)
-		return
-	}
 	data, ok, err := app.uiSettings.GetUISettings(userID(c))
 	if err != nil {
 		log.Error("[ui] ui settings: ", err)
@@ -51,12 +47,8 @@ func (app *ReactAppWrapper) setUISettings(c *gin.Context) {
 		return
 	}
 	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(data, &obj); err != nil {
+	if err := json.Unmarshal(data, &obj); err != nil || obj == nil { // null is no object
 		badReq(c, "a JSON object is needed")
-		return
-	}
-	if app.uiSettings == nil {
-		c.AbortWithStatus(http.StatusInternalServerError)
 		return
 	}
 	if err := app.uiSettings.SetUISettings(userID(c), data); err != nil {

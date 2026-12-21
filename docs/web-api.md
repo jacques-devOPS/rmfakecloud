@@ -193,6 +193,8 @@ The web app's look and layout (LAB step 5g), per user, so every browser and devi
 - `GET /ui/api/ui-settings`: `200` with the settings as kept (`{"use": "lab" | "default", "preset": {"format": "rmfakecloud-ui-lab/4", "theme", "views": {"desktop", "tablet", "phone"}}}`), `204` when none are kept; `500`.
 - `PUT /ui/api/ui-settings`: a JSON object of at most 256 KiB, kept as given; `200`, no body; `400 {"error"}` when the body is not a JSON object; `413 {"error"}` when larger; `500`.
 - The server does not check the values: the web app checks every value when it reads them (`cleanSettings`, `ui/src/layout/schema.js`), as for a preset file, because they reach HTML and CSS.
+- Both need a signed-in user (`401` without). The last `PUT` wins: the web app sends the whole settings at each change, so a device that has not taken newer settings (it takes them at the start, when it comes back to the front or online) can replace them. The Layout choice (lab or default) is one setting for all devices.
+- The web app ties the copy it keeps in a browser to the signed-in user: another user's is never shown nor sent, and signing out removes it.
 
 ## 6. Passcode (PIN) reset
 

@@ -1094,6 +1094,14 @@ test("on a phone: the lab opens on its Phone view; its settings open over the pr
 
 // LAB step 5g: the settings follow the account to every browser and device
 test("settings follow the account: Use in the app on one browser, another browser of the same user shows them", async ({ page, browser }) => {
+  const logOut = async () => {
+    await page.locator("#userMenu").click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByPlaceholder("Username")).toBeVisible();
+  };
+  await login(page, { admin: false }); // the second user: no settings on the account
+  await noSettings(page);
+  await logOut();
   await login(page);
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: /^Theme$/ }).click();
@@ -1114,4 +1122,14 @@ test("settings follow the account: Use in the app on one browser, another browse
   const kept = await phone.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
   expect(kept.preset.theme.font).toBe("serif");
   await other.close();
+  // signed out: the next user of this browser does not see them
+  await logOut();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("rmfakecloud.layout"))).toBeNull();
+  await login(page, { admin: false });
+  await page.goto("/documents");
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.layout)).toBe("default");
+  // the first user's account left without settings for the next tests of this file
+  await logOut();
+  await login(page);
+  await noSettings(page);
 });

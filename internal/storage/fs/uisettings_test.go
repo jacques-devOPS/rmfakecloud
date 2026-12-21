@@ -2,6 +2,7 @@ package fs
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -24,5 +25,12 @@ func TestUISettingsFile(t *testing.T) {
 	}
 	if err := s.SetUISettings(uid, make([]byte, MaxUISettings+1)); err == nil {
 		t.Fatal("too large accepted")
+	}
+	// a user id with a path in it stays in the users' folder
+	if err := s.SetUISettings("../../evil", []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Cfg.DataDir, "..", "evil", uiSettingsFile)); err == nil {
+		t.Fatal("written outside the users' folder")
 	}
 }
