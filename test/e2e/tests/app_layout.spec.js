@@ -3,7 +3,7 @@
 // choices; without it, the toolbar of today. Steps 5c and 5d: the parts and the library.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, slot, showGrid } = require("./helpers");
+const { login, row, inFolder, uploadPdf, uploadRmdoc, pdfPages, n, perTest, slot, showGrid, view } = require("./helpers");
 
 perTest();
 
@@ -293,40 +293,121 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
 });
 
 // LAB step 5f C: thumbnails
-test("thumbnails: every box an A4 page of the layout's width, pages of other sizes fitted inside, not turned by the rotation; the outline on the box; side by side when wide (#220, #221, #233)", async ({ page }) => {
+// the accent colour as the browser gives it (for the outline)
+const accent = (page) => page.evaluate(() => {
+  const probe = document.body.appendChild(document.createElement("i"));
+  probe.style.color = "var(--app-accent)";
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  return c;
+});
+const boxOf = async (loc) => { const b = await loc.boundingBox(); return { x: b.x, y: b.y, w: b.width, h: b.height, cx: b.x + b.width / 2, cy: b.y + b.height / 2 }; };
+// every thumbnail: its box `w` px wide and A4; its page as large as goes inside, centred
+async function boxesAreA4(page, w, count) {
+  const boxes = page.getByTestId("thumb-box");
+  await expect(boxes).toHaveCount(count);
+  for (let i = 0; i < count; i++) {
+    await boxes.nth(i).scrollIntoViewIfNeeded();
+    const b = await boxOf(boxes.nth(i)), p = await boxOf(boxes.nth(i).locator("[data-page]"));
+    expect([Math.round(b.w), Math.round(b.h)]).toEqual([w, Math.round((w * 297) / 210)]);
+    expect(p.w).toBeLessThanOrEqual(b.w + 0.5);
+    expect(p.h).toBeLessThanOrEqual(b.h + 0.5);
+    expect(Math.min(b.w - p.w, b.h - p.h)).toBeLessThan(1.5); // it touches the box on one side (a page's px are rounded down)
+    expect(Math.abs(p.cx - b.cx)).toBeLessThanOrEqual(1);
+    expect(Math.abs(p.cy - b.cy)).toBeLessThanOrEqual(1);
+  }
+  return boxes;
+}
+// nothing spills: no thumbnail is wider than the room, sideways, in the Thumbnails area
+const spill = (page) => page.getByTestId("viewer-thumbnails").evaluate((el) => el.scrollWidth - el.clientWidth);
+// the lab's layout with Thumbnails `w` px wide, in `tree`; then a document open with Thumbnails shown
+async function openThumbs(page, tree, w, name, upload) {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), { ...PARTS, size: { side: 220, thumbs: 100, props: 240 } });
+  if (tree) await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), { ...PARTS, tree, size: { side: 220, thumbs: w, props: 240 } });
+  else await page.evaluate(() => localStorage.removeItem("rmfakecloud.layout"));
   await page.reload();
-  await inFolder(page, n("5fc"));
-  const name = n("5fc-doc");
-  // page 2 wide, page 3 tall and narrow
-  await uploadPdf(page, name, pdfPages(4, (i) => (i === 2 ? 600 : i === 3 ? 200 : 300), (i) => (i === 3 ? 600 : 400)));
-  await row(page, name).getByText(name).click();
-  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
-  const boxes = page.getByTestId("thumb-box");
-  await expect(boxes).toHaveCount(4);
-  const sizes = [];
-  for (let i = 0; i < 4; i++) { const b = await boxes.nth(i).boundingBox(); sizes.push([Math.round(b.width), Math.round(b.height)]); }
-  expect(sizes.every(([w, h]) => w === 100 && Math.abs(h - 141) <= 1)).toBe(true); // 100 x 100*297/210
-  // each page fitted inside its box
-  for (let i = 0; i < 4; i++) {
-    const b = await boxes.nth(i).boundingBox(), p = await boxes.nth(i).locator("[data-page]").boundingBox();
-    expect(p.width).toBeLessThanOrEqual(b.width + 1);
-    expect(p.height).toBeLessThanOrEqual(b.height + 1);
-  }
-  // the outline: on the current page's box
-  const current = page.locator('[aria-current="page"]').getByTestId("thumb-box");
-  await expect(current).toHaveCount(1);
-  expect(await current.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
-  // the viewer turned: the thumbnails are not
-  const before = await boxes.nth(1).locator("[data-page]").boundingBox();
+  await inFolder(page, n(`${name}-f`));
+  await upload(n(name));
+  await row(page, n(name)).getByText(n(name)).click();
+  // Thumbnails on: its own button in the lab's layout, a choice of the View menu without it
+  if (tree) await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  else await view(page, "Thumbnails");
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+}
+// PARTS with its Thumbnails over the pages
+const over = (o) => JSON.parse(JSON.stringify(PARTS.tree).replace('{"p":"thumbs"}', JSON.stringify({ p: "thumbs", o })));
+
+test("thumbnails: every box an A4 page of the layout's width, each page fitted and centred inside, as the document has it; the outline on the current box only; nothing spills; side by side when wide (#220, #221, #233, #244 review)", async ({ page }) => {
+  // page 2 wide, page 3 tall and narrow, page 4 turned by the document itself (/Rotate 90)
+  await openThumbs(page, PARTS.tree, 100, "5fc-doc", (name) => uploadPdf(page, name, pdfPages(4, (i) => (i === 2 ? 600 : i === 3 ? 200 : 300), (i) => (i === 3 ? 600 : 400), (i) => (i === 4 ? 90 : 0))));
+  const boxes = await boxesAreA4(page, 100, 4);
+  expect(await spill(page)).toBe(0);
+  // page 4, 300 by 400 turned a quarter by the document: shown lying, as the document has it
+  const four = await boxOf(boxes.nth(3).locator("[data-page]"));
+  expect(four.w).toBeGreaterThan(four.h);
+  // the outline: the accent colour, on the current page's box and on no other
+  const shadows = await boxes.evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow));
+  expect(shadows[0]).toContain(await accent(page));
+  expect(shadows.slice(1)).toEqual(["none", "none", "none"]);
+  await expect(page.locator('[aria-current="page"]').getByTestId("thumb-box")).toHaveCount(1);
+  // the viewer turned (waited for: the shown page lies down); the thumbnails are not
+  const before = await boxOf(boxes.nth(1).locator("[data-page]"));
+  const shown = slot(page, 1);
+  const upright = await boxOf(shown);
+  expect(upright.h).toBeGreaterThan(upright.w);
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Rotate" }).click();
-  const after = await boxes.nth(1).locator("[data-page]").boundingBox();
-  expect(Math.round(after.width)).toBe(Math.round(before.width));
-  // wide: side by side
+  await expect.poll(async () => { const b = await boxOf(shown); return b.w > b.h; }).toBe(true);
+  const after = await boxOf(boxes.nth(1).locator("[data-page]"));
+  expect([Math.round(after.w), Math.round(after.h)]).toEqual([Math.round(before.w), Math.round(before.h)]);
+  // wide: side by side, still the same boxes, nothing spills
   const line = page.getByRole("separator", { name: "Resize Pages and Thumbnails" });
   await line.focus();
   for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
   await expect.poll(async () => Math.round((await boxes.nth(1).boundingBox()).y) === Math.round((await boxes.nth(0).boundingBox()).y)).toBe(true);
+  await boxesAreA4(page, 100, 4);
+  expect(await spill(page)).toBe(0);
+});
+
+test("thumbnails of a long document: the column scrolls, no thumbnail is cut or spills, the current one stays in view (#244 review 3, 5)", async ({ page }) => {
+  await openThumbs(page, PARTS.tree, 140, "5fc-long", (name) => uploadPdf(page, name, pdfPages(30)));
+  await boxesAreA4(page, 140, 30);
+  expect(await spill(page)).toBe(0);
+  const area = await boxOf(page.getByTestId("viewer-thumbnails"));
+  const cell = await boxOf(page.getByRole("button", { name: "Page 1", exact: true }));
+  expect(cell.x).toBeGreaterThanOrEqual(area.x - 0.5);
+  expect(cell.x + cell.w).toBeLessThanOrEqual(area.x + area.w + 0.5);
+});
+
+for (const o of ["card", "cover", "float"]) {
+  test(`thumbnails over the pages, ${o}: the same boxes, none over another, nothing spills, the first one reachable (#244 review 1, 2)`, async ({ page }) => {
+    await openThumbs(page, over(o), 140, `5fc-${o}`, (name) => uploadPdf(page, name, pdfPages(30, (i) => (i === 2 ? 600 : 300))));
+    const boxes = await boxesAreA4(page, 140, 30);
+    const area = page.getByTestId("viewer-thumbnails");
+    await area.evaluate((el) => el.scrollTo(0, 0));
+    const a = await boxOf(boxes.nth(0)), b = await boxOf(boxes.nth(1)), room = await boxOf(area);
+    // the first thumbnail is in the area, whole
+    expect(a.x).toBeGreaterThanOrEqual(room.x);
+    expect(a.y).toBeGreaterThanOrEqual(room.y);
+    // two neighbours never share any room
+    const apart = b.x >= a.x + a.w || b.y >= a.y + a.h;
+    expect(apart).toBe(true);
+    if (o === "float") expect(Math.round(a.y)).toBe(Math.round(b.y)); // a strip: one row, scrolled sideways
+    else expect(await spill(page)).toBe(0);
+  });
+}
+
+test("thumbnails without the lab's layout, and of a notebook: the same A4 boxes, nothing spills (#244 review 6)", async ({ page }) => {
+  await openThumbs(page, null, 96, "5fc-plain", (name) => uploadPdf(page, name, pdfPages(30, (i) => (i === 2 ? 600 : 300))));
+  await boxesAreA4(page, 96, 30);
+  expect(await spill(page)).toBe(0);
+  await page.goBack();
+  // a notebook: two pages of different sizes, each its own display copy
+  await uploadRmdoc(page, n("5fc-nb"), ["ballpoint_all_colours.rm", "a2252521-4421-41ba-b3cb-e69a8d6f76d9.rm"]);
+  await row(page, n("5fc-nb")).getByText(n("5fc-nb")).click();
+  await expect(slot(page, 1)).toBeVisible();
+  if (!(await page.getByTestId("viewer-thumbnails").count())) await view(page, "Thumbnails");
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+  await boxesAreA4(page, 96, 2);
+  expect(await spill(page)).toBe(0);
 });

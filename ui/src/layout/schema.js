@@ -321,8 +321,18 @@ export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narr
 export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";
 // a row turns into a column on the phone screen
 export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
-// the width a part takes beside others (the thumbnail column has room for its padding)
-export const partWidth = (size, p) => (p === "thumbs" ? size.thumbs + 18 : size[p] || 0);
+// Thumbnails, one rule for every width (LAB step 5f C, review of #244). `w` is the layout's
+// Thumbnails size: the width of a thumbnail's box. The box is an A4 page (210 by 297). Around
+// the box, the thumbnail (a button) has its padding and its border: the cell. Beside other
+// parts, the column adds its own padding. The stylesheet takes all of these from here
+// (`thumbVars`) and has no number of its own; the column, the card, the cover and the
+// floating strip all draw the same cell.
+export const THUMB = { pad: 4, line: 2, col: 8, plain: 96 }; // px; `plain`: the box without the lab's layout
+export const thumbBox = (w) => ({ width: w, height: Math.round((w * 297) / 210) });
+export const thumbCell = (w) => w + 2 * (THUMB.pad + THUMB.line);
+export const thumbVars = (w) => ({ "--t-cell": `${thumbCell(w)}px`, "--t-pad": `${THUMB.pad}px`, "--t-line": `${THUMB.line}px`, "--t-col": `${THUMB.col}px` });
+// the width a part takes beside others (Thumbnails: one cell and the column's padding)
+export const partWidth = (size, p) => (p === "thumbs" ? thumbCell(size.thumbs) + THUMB.col : size[p] || 0);
 // a block's width beside others: its widest part drawn now, not over the pages
 export function widest(n, ctx) {
   if (ctx.over(n)) return 0;
@@ -359,7 +369,7 @@ export function cellOf(n, k, i, ctx) {
 // width (the lab's limits, SIZES; Thumbnails with their padding), so none is crushed;
 // otherwise, or with no such part, 60 px
 export function minOf(n, k, ctx) {
-  const low = (x) => (ctx.over(x) ? 0 : x.p ? (SIZES[x.p] && ctx.shown(x.p) ? SIZES[x.p][0] + (x.p === "thumbs" ? 18 : 0) : 0)
+  const low = (x) => (ctx.over(x) ? 0 : x.p ? (SIZES[x.p] && ctx.shown(x.p) ? partWidth({ [x.p]: SIZES[x.p][0] }, x.p) : 0)
     : Math.max(0, ...(x.c || []).map(low)));
   if (dirOf(n, ctx) !== "row") return 60;
   // in a row of strips the Path never goes under 120 px (a toolbar: its buttons, measured

@@ -227,11 +227,17 @@ test("Thumbnails float over the pages, as a card or covering them", async ({ pag
   const b = await t.boundingBox();
   expect(b.width).toBeGreaterThan(p.width / 2); // a strip along the bottom of the pages
   expect(b.y + b.height).toBeGreaterThan(p.y + p.height - 40);
+  // in every place the mock's thumbnails are the layout's size (92 px) and A4, as in the app
+  // (the strip was drawn at 70 %: #244 review 1)
+  const a4 = async () => { const g = await page.locator("#app .leaf.thumbs .pg").first().boundingBox(); return [Math.round(g.width), Math.round(g.height)]; };
+  expect(await a4()).toEqual([92, 130]);
   await page.locator("#pt-thumbs").selectOption("card");
   await expect(page.locator("#app .leaf.thumbs.ov-card")).toHaveCount(1);
+  expect(await a4()).toEqual([92, 130]);
   await page.locator("#pt-thumbs").selectOption("cover");
   const c = await page.locator("#app .leaf.thumbs.ov-cover").boundingBox();
   expect(c.width).toBeGreaterThan(p.width - 20);
+  expect(await a4()).toEqual([92, 130]);
   await expect(page.locator("#out")).toContainText("Thumbnails (cover the pages)");
 });
 
