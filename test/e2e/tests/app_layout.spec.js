@@ -232,6 +232,8 @@ test("one page, one tree: with a PDF the tree fills the page; the Path is not re
   // the tree reaches the bottom of the page: no empty band under it
   const tree = await page.getByTestId("layout-tree").boundingBox(), content = await page.getByTestId("content").boundingBox();
   expect(Math.abs(tree.y + tree.height - (content.y + content.height))).toBeLessThan(2);
+});
+
 // LAB step 5e: the app shows the layout of the screen's kind
 test("one layout per kind of screen: the library is a list on a wide screen, a grid on a phone, one theme", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
@@ -247,9 +249,19 @@ test("one layout per kind of screen: the library is a list on a wide screen, a g
   await page.setViewportSize({ width: 500, height: 800 });
   await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
   await expect(page.locator(".filelist-item")).toHaveCount(0);
-  // tablet: never made, so the desktop layout
-  await page.setViewportSize({ width: 900, height: 800 });
+  // the lines: 767 px a phone, 768 px a tablet (never made, so the desktop layout)
+  await page.setViewportSize({ width: 767, height: 800 });
+  await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 800 });
   await expect(page.locator(".filelist-item").first()).toBeVisible();
+  // on a phone, a document: no resize lines, no Thumbnails beside the pages, the folder tree
+  // not a column (as the lab's Phone view)
+  await row(page, n("5e-doc")).getByText(n("5e-doc")).click(); // opened on the tablet (a list)
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(page.getByRole("separator")).toHaveCount(0);
+  await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
 });
 
 // LAB step 5d: the library from the layout

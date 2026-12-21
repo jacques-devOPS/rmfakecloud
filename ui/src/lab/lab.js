@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
 
@@ -43,6 +43,7 @@ function clean(src){
   if(['viewer','library'].includes(src.screen))o.screen=src.screen;
   if(['desktop','tablet','phone'].includes(src.vp))o.vp=src.vp;
   if(typeof src.edit==='boolean')o.edit=src.edit;
+  if(src.auto===true)o.auto=true;
   return o;
 }
 // the settings being edited: the view shown (S, with the theme) and the others (S.views)
@@ -136,7 +137,10 @@ const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
 let S=clean(null),hist=[],picked=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 // opened on a phone: its Phone view, as the app picks it (LAB step 5e, #239)
-if(viewOf(window.innerWidth)==='phone'&&S.vp!=='phone')showView('phone');
+// (`auto`: chosen by the width, not by a button; on a wider screen next time, the view of
+// that screen; kept only while S.auto)
+if(viewOf(window.innerWidth)==='phone'&&S.vp!=='phone'){showView('phone');S.auto=true}
+else if(S.auto&&viewOf(window.innerWidth)!=='phone'){showView(viewOf(window.innerWidth));S.auto=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML=''}};
 const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
@@ -246,7 +250,7 @@ function live(p){
   return true;
 }
 // over the pages: chosen for the block, or, on the phone, as the app does there
-function ovOf(n){if(narrow()&&n.p==='side')return 'drawer';if(narrow()&&n.p==='props')return 'cover';return n.o||null}
+const ovOf=n=>overOn(n,narrow()); // the phone's rule, shared with the app (schema.js)
 let OVL=[]; // blocks drawn over the pages, collected on every render
 let FLOATS=[]; // the floating blocks, as listed in the controls
 function ovHTML(n){
@@ -296,7 +300,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0){
   const stripRow=stripRowOf(n),cd=stripRow?'strip':d;
   const out=[];
   n.c.forEach((k,i)=>{
-    if(narrow()&&n.d==='row'&&k.p==='thumbs')return;
+    if(hiddenOn(n,k,SCTX()))return; // shared with the app (schema.js)
     const c=cellOf(n,k,i,SCTX()),mine=!!c.share; // the sizing rule (schema.js)
     const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0);if(!inner)return;
     const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
@@ -307,7 +311,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0){
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
   return out.map((o,j)=>{
     const prev=out[j-1];
-    const split=prev&&!narrow()&&resizes(n,prev.k)&&resizes(n,o.k)
+    const split=prev&&resizes(n,prev.k)&&resizes(n,o.k) // none on the phone (schema.js)
       ?`<div class="split s-${d}" data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}" aria-label="Resize ${name(prev.k)} and ${name(o.k)}" title="Drag to resize"></div>`:'';
     return split+o.html;
   }).join('');
@@ -758,7 +762,7 @@ ctl.addEventListener('click',e=>{
   const li=e.target.closest('#items .it');if(li){flash(li.dataset.id);return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
-  if(b.dataset.v)return change(()=>showView(b.dataset.v));
+  if(b.dataset.v)return change(()=>{showView(b.dataset.v);S.auto=false});
   if(b.dataset.p){const p=b.dataset.p;change(()=>S.theme={...PRESET[p]});const c=$('presets').querySelector(`[data-p="${p}"]`);if(c)c.focus();return} // the cards are drawn again: focus back on the one picked
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clean(null);S.vp=vp;S.screen=sc;picked=null});
   if(b.id==='newblock')return newBlock();
@@ -788,13 +792,14 @@ $('presetfile').addEventListener('change',async e=>{
   const r=fromPreset(p);
   if(!r)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
   change(()=>{S={...S,...layoutFor(r.settings,S.vp),views:r.settings.views}});
-  pmsg('Loaded '+f.name+(r.v1?' (an older preset: its theme and menus; the layout is the default)':''));
+  pmsg('Loaded '+f.name+(r.v1?' (an older preset: its theme and menus; the layout is the default)':'')+(p.format!==PRESET_FORMAT?'. One layout: it is now the Desktop view; Tablet and Phone show it until edited (Undo brings back the views before).':''));
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
 // on a phone the controls open over the preview (LAB step 5e, #239)
 const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};
-$('ctltoggle').addEventListener('click',()=>ctlOpen(true));
+$('ctltoggle').addEventListener('click',()=>{ctlOpen(true);$('ctlclose').focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('ctlopen')){ctlOpen(false);$('ctltoggle').focus()}});
 $('ctlclose').addEventListener('click',()=>ctlOpen(false));
 $('labbuild').textContent=BUILD;
 ro.observe($('frame'));

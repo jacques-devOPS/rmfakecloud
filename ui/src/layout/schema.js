@@ -314,6 +314,11 @@ export function moveShare(sz, a, b, delta, mins = [60, 60]) {
 // `ctx`: { size: the layout's sizes, over(n): drawn over the pages, shown(p): the part is
 // drawn now, narrow: the lab's phone screen (rows stacked as columns) }.
 export const hasPart = (n, p) => n.p === p || (n.c || []).some((k) => hasPart(k, p));
+// on a phone screen (LAB step 5e, shared by the lab and the app): the folder tree is a drawer
+// and Properties a cover over the pages, whatever the layout says; else the block's own
+export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narrow && n.p === "props" ? "cover" : n.o || null);
+// on a phone screen Thumbnails beside the pages are not drawn (no room)
+export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";
 // a row turns into a column on the phone screen
 export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
 // the width a part takes beside others (the thumbnail column has room for its padding)
@@ -328,7 +333,8 @@ export function widest(n, ctx) {
 export const stripRow = (n, ctx) => dirOf(n, ctx) === "row" && !sizable(n, ctx.over);
 // a block whose share of its box a resize line changes: a sizable one, or any block of a
 // row of strips beside another
-export const resizes = (n, k, ctx) => !ctx.over(k) && (sizable(k, ctx.over) || stripRow(n, ctx));
+// (none on a phone screen: blocks are stacked, shares are not used)
+export const resizes = (n, k, ctx) => !ctx.narrow && !ctx.over(k) && (sizable(k, ctx.over) || stripRow(n, ctx));
 // how block `k` (index `i`) sits in its row or column `n`: `share`, the weight a resize
 // line gave it; else `width`, its own width beside others (a part's size, or a box's
 // widest part; never for a box holding the pages); `grow`, it takes the room left (the
@@ -365,11 +371,11 @@ export function minOf(n, k, ctx) {
 // nor a block over the pages (drawn by the pages); a part with an element now
 // (`hasEl(p)`); a toolbar with buttons in this screen (`barShown(bar)`); a box with
 // something drawn in it (a box with nothing in it takes no space)
-export function drawnIn(k, hasEl, barShown) {
-  if (k.o || (k.bar && k.bar.includes("brand"))) return false;
+export function drawnIn(k, hasEl, barShown, over = (n) => n.o) {
+  if (over(k) || (k.bar && k.bar.includes("brand"))) return false;
   if (k.p) return !!hasEl(k.p);
   if (k.bar) return !!barShown(k);
-  return (k.c || []).some((c) => drawnIn(c, hasEl, barShown));
+  return (k.c || []).some((c) => drawnIn(c, hasEl, barShown, over));
 }
 // the place of a docked toolbar in the page drawn once (LAB step 5f B), by its path in the tree
 export const barKey = (path) => `bar:${path.join(".")}`;
@@ -454,7 +460,8 @@ const layoutOnly = (l) => ({ tree: l.tree, size: l.size, groups: l.groups, lib: 
 export function cleanSettings(src) {
   const s = obj(src), v = obj(s.views);
   const out = { theme: cleanLayout({ theme: s.theme }).theme, views: { desktop: layoutOnly(cleanLayout(v.desktop)) } };
-  for (const k of ["tablet", "phone"]) if (v[k] && typeof v[k] === "object") out.views[k] = layoutOnly(cleanLayout(v[k]));
+  // a tablet or phone view without a tree of its own is not made: it shows the desktop one
+  for (const k of ["tablet", "phone"]) if (obj(v[k]).tree) out.views[k] = layoutOnly(cleanLayout(v[k]));
   return out;
 }
 // settings holding one layout (with its theme) for every view: an older preset, the default

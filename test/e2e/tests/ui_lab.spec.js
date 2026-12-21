@@ -117,7 +117,7 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
     theme: { b1: "url(http://x)", f1: "#112233", font: evil, rad: 999, h: 40, extra: evil },
   };
   await page.locator("#presetfile").setInputFiles({ name: "evil.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(preset)) });
-  await expect(page.locator("#pmsg")).toHaveText("Loaded evil.json");
+  await expect(page.locator("#pmsg")).toContainText("Loaded evil.json. One layout: it is now the Desktop view"); // an older preset (LAB step 5e)
   await expect(page.locator("#t-b1")).toHaveValue("#212529"); // refused, default kept
   await expect(page.locator("#t-f1")).toHaveValue("#112233"); // allowed
   await expect(page.locator("#t-rad")).toHaveValue("4");
@@ -1063,6 +1063,11 @@ test("views: each kind of screen keeps its own layout; the theme is shared; a vi
   expect(stored.preset.theme.font).toBe("serif"); // Paper, chosen in the phone view, for all
   // after a reload: the same
   await page.reload();
+  await expect(page.locator("#l-view")).toHaveValue("grid");
+  // Undo goes back across a view switch: Desktop shown, then Phone again
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('#vp button[data-v="phone"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#l-view")).toHaveValue("grid");
 });
 

@@ -1037,8 +1037,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        layout, the preview's width); "Use in the app", Copy settings and the preset file
        carry all three views and the theme. Opened on a phone it starts on its Phone view;
        its editing panel opens over the preview instead of beside it.
-     Tests: unit (the settings checked; old presets read; the view for a width), browser
-     (each view drawn at its width in the app; the lab on a phone screen).
+     Tests: unit (the settings checked; old presets read; the view for a width; the phone
+     rules; keepView), browser (the library's view and the phone rules at each width,
+     767/768 px; the lab's views, Undo across them; the lab on a phone screen).
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),

@@ -1,7 +1,7 @@
 // node --test ui/src/layout/schema.test.js: the checks every layout from outside goes through
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES, settingsOf, layoutFor, withView, viewOf, cleanSettings } from "./schema.js";
+import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES, settingsOf, layoutFor, withView, viewOf, cleanSettings, overOn, hiddenOn, resizes } from "./schema.js";
 import { TOPMENU } from "./blocks.js";
 import { contrast } from "./theme.js";
 
@@ -201,4 +201,23 @@ test("cleanTree: a floating block keeps its place; nothing else does", () => {
   assert.deepEqual(t.c[5], { bar: ["prev"], o: "float" });
   assert.deepEqual(t.c[6], { bar: ["rotate"] });
   assert.deepEqual(t.c[7], { bar: ["zoom"], o: "float" });
+});
+
+test("cleanSettings: a tablet or phone view without a tree of its own is not made (#240 review)", () => {
+  const c = cleanSettings({ theme: {}, views: { desktop: { lib: { view: "grid" } }, phone: {}, tablet: { lib: { view: "list" } } } });
+  assert.deepEqual(Object.keys(c.views), ["desktop"]);
+  assert.equal(layoutFor(c, "phone").lib.view, "grid");
+});
+
+test("phone rules shared by the lab and the app: drawer, cover, no Thumbnails beside the pages, no resize lines", () => {
+  assert.equal(overOn({ p: "side" }, true), "drawer");
+  assert.equal(overOn({ p: "props" }, true), "cover");
+  assert.equal(overOn({ p: "side" }, false), null);
+  assert.equal(overOn({ p: "thumbs", o: "card" }, false), "card");
+  const row = { d: "row", c: [{ p: "thumbs" }, { p: "pages" }] };
+  const ctx = (narrow) => ({ size: DEF_LAYOUT.size, over: (n) => !!overOn(n, narrow), shown: () => true, narrow });
+  assert.equal(hiddenOn(row, row.c[0], ctx(true)), true);
+  assert.equal(hiddenOn(row, row.c[0], ctx(false)), false);
+  assert.equal(resizes(row, row.c[1], ctx(true)), false);
+  assert.equal(resizes(row, row.c[1], ctx(false)), true);
 });

@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { cellOf, dirOf, drawnIn, minOf, moveShare, resizes, viewOf, weightsOf } from "../../layout/schema";
+import { cellOf, dirOf, drawnIn, hiddenOn, minOf, moveShare, overOn, resizes, weightsOf } from "../../layout/schema";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
 import { viewerIds } from "./LayoutBars";
@@ -21,12 +21,16 @@ const isTop = (n) => n.bar && n.bar.includes("brand");
 
 // what is drawn (drawnIn, schema.js): a part with its element; a toolbar with buttons, in
 // the viewer only; a box with something drawn in it
-const drawn = (k, slots, layout, bars) => drawnIn(k, (p) => slots[p], (b) => !!bars && viewerIds(layout, b).length > 0);
+const drawn = (k, slots, layout, bars, ctx) => drawnIn(k, (p) => slots[p], (b) => !!bars && viewerIds(layout, b).length > 0, ctx.over);
 
-// the sizing rule's context in the app: the layout's sizes, a block over the pages has
-// `o`, a part is shown when it has an element; on a phone screen rows are stacked as
-// columns, as in the lab's Phone view (LAB step 5e)
-const ctxOf = (layout, slots) => ({ size: layout.size, over: (n) => !!n.o, shown: (p) => !!slots[p], narrow: viewOf(window.innerWidth) === "phone" });
+// the sizing rule's context in the app: the layout's sizes; over the pages: the block's own
+// `o`, and on a phone screen the folder tree (a drawer) and Properties (a cover), as in the
+// lab (overOn); a part is shown when it has an element; on a phone screen rows are stacked
+// as columns (LAB step 5e). `kind`: the screen's kind, from useAppLayout (one reading)
+const ctxOf = (layout, slots, kind) => {
+  const narrow = kind === "phone";
+  return { size: layout.size, over: (n) => !!overOn(n, narrow), shown: (p) => !!slots[p], narrow };
+};
 
 // a resize line between two blocks of `box`: dragged, or moved 16 px by the arrow keys
 function Split({ box, dir, label, ctx, onMove }) {
@@ -68,13 +72,13 @@ function Split({ box, dir, label, ctx, onMove }) {
     aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
 }
 
-function Node({ n, path, layout, slots, bars, onSizes }) {
-  if (isTop(n) || n.o) return null; // the app's top menu; drawn over the pages
-  if (n.bar) return drawn(n, slots, layout, bars) ? bars(n, path) : null;
+function Node({ n, path, layout, slots, bars, kind, onSizes }) {
+  const ctx = ctxOf(layout, slots, kind);
+  if (isTop(n) || ctx.over(n)) return null; // the app's top menu; drawn over the pages
+  if (n.bar) return drawn(n, slots, layout, bars, ctx) ? bars(n, path) : null;
   if (n.p) return slots[n.p] ?? null;
-  const ctx = ctxOf(layout, slots);
   const dir = dirOf(n, ctx) === "row" ? "row" : "col"; // a row is a column on a phone screen
-  const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars));
+  const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars, ctx) && !hiddenOn(n, o.k, ctx)); // phone: no Thumbnails beside the pages
   if (!kids.length) return null;
   const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
   const name = (k) => (k.p ? { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" }[k.p] : k.bar ? "Toolbar" : "blocks");
@@ -88,28 +92,28 @@ function Node({ n, path, layout, slots, bars, onSizes }) {
     // the rule's order, as the lab: a share, grows, a width, or the content's size
     const style = { share: { flex: `${c.share} 1 0` }, grow: { flex: "1 1 0" }, width: { width: c.width, flex: "none" }, content: { flex: "none" } }[c.mode];
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    if (strip) style.minWidth = o.k.p ? 120 : "max-content";
+    if (strip && !ctx.narrow) style.minWidth = o.k.p ? 120 : "max-content";
     // a share in a row: never under its parts' lowest width, however narrow the window
     else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
     out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
       {c.mode === "grow" && o.k.p && c.width
         // a part that grows keeps its own width inside, as the lab draws it
-        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} /></div>
-        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} />}
+        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} /></div>
+        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} />}
     </div>);
   });
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;
 }
 
 // the whole tree but the top menu; `bars(node, path)` draws a toolbar (none: no toolbars)
-export default function LayoutTree({ layout, slots, bars }) {
+export default function LayoutTree({ layout, slots, bars, kind = "desktop" }) {
   // a resize line let go: the box's new shares kept in the layout in use
   const onSizes = (path, sz) => {
     const next = JSON.parse(JSON.stringify(layout));
     path.reduce((n, i) => n.c[i], next.tree).sz = sz;
-    keepView(viewOf(window.innerWidth), next); // in this kind of screen's layout
+    keepView(kind, next); // in the layout of the kind of screen drawn
   };
-  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} /></div>;
+  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} /></div>;
 }
 
 // One page, one tree (LAB step 5f B). The documents page (index.jsx) draws the tree once,

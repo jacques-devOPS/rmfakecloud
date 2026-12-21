@@ -11,8 +11,9 @@ const kindNow = () => viewOf(typeof window === "undefined" ? 1200 : window.inner
 function subscribe(on) {
   const off = onSettings(on);
   const mqs = typeof window !== "undefined" && window.matchMedia ? QUERIES.map((q) => window.matchMedia(q)) : [];
-  mqs.forEach((m) => m.addEventListener("change", on));
-  return () => { off(); mqs.forEach((m) => m.removeEventListener("change", on)); };
+  // older Safari has only addListener
+  mqs.forEach((m) => (m.addEventListener ? m.addEventListener("change", on) : m.addListener(on)));
+  return () => { off(); mqs.forEach((m) => (m.removeEventListener ? m.removeEventListener("change", on) : m.removeListener(on))); };
 }
 
 // one snapshot per stored value and kind of screen, so React sees a change only when there is one
