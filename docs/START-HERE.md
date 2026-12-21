@@ -9,6 +9,7 @@ A copy of [ddvk/rmfakecloud](https://github.com/ddvk/rmfakecloud), the self-host
 - **Now:** rebuild the earlier work (rendering, library, viewer, layout) cleanly on top of upstream. Order and designs: [`docs/rebuild-plan.md`](rebuild-plan.md).
 - **Then:** add features from the backlog in [`ROADMAP.md`](../ROADMAP.md). Many are features found in tablet managers (reManager, RCU, and a separate desktop manager app): library management, previews, export, templates. **Only features that work through the cloud are in scope.** Anything that needs an SSH connection to the tablet is out of scope for now.
 - **Shared findings:** the separate desktop manager app (rM Manager) talks to the tablet directly over SSH or USB and is separate code. Both work on the same tablets and files, so protocol and file-format findings are shared: they go in [`docs/protocol.md`](protocol.md) with their marks, whichever project found them.
+- **Why the lab exists:** rmfakecloud does not impose one interface. The interface is modular: every piece (menus, boxes, toolbars, buttons) can be moved, removed or swapped, and every function keeps working. The lab is the open workbench where any user builds the way they want to use the app: a theme, and a layout for each kind of screen. A design is applied to the user's own account, and can be exported, imported and shared with other users. So the app must draw any design from the lab as the lab shows it, on every kind of screen. "Copy settings" is a debugging aid, not the way a design reaches the app. The lab is an editor: it does not read the account's settings back (maintainer's direction since #101 and #165; restated 2026-12-21).
 - **Constraint:** everything upstream does keeps working (tablets, firmware 2.x and 3.x, sync 1.0 and 1.5, apps). Upstream changes are merged in regularly, so changes to upstream files are kept small and new code goes in new files.
 
 ## Branches
@@ -137,7 +138,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Worker | The part of the server that takes pages from the queue and builds them, one at a time |
 | Disk guard | A safety rule: when the disk is nearly full, the server stops keeping new display copies, so that display copies are never what fills the disk |
 | **The lab and the layout** | |
-| Lab (UI lab) | A page of the server where the maintainer arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165) |
+| Lab (UI lab) | A page of the server where any user arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165). Why it exists: "What this is" |
 | Mock | The working copy of the app inside the lab: the same parts, with sample documents, so that layouts can be tried without touching the real library |
 | Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons and menu items is a block too; a menu item cannot be hidden |
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
@@ -147,7 +148,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Hidden buttons | The lab's tray, in its controls panel, for toolbar buttons taken out of the preview: they wait there and are dragged back into any toolbar or block later. Menu items cannot be hidden |
 | Dropdown | A menu that opens a list: the account menu, or one made in the lab with "+ New menu". Menu items and buttons are dragged into it; a menu item in a dropdown still counts as shown |
 | Block list | The one list, in the code, of every block the interface has: its name, its page, what it may do, its place in the default layout. The lab and the app both read it |
-| Use in the app | The lab's button that hands its layout and theme to the app, in that browser only. Other browsers and other users keep their own; the account menu switches back to the default at any time (#189) |
+| Use in the app | The lab's button that hands its layout and theme to the app, for the user's account: every browser and device signed in to it follows (#242). Other users keep their own; the account menu switches back to the default at any time (#189) |
 | Theme preset | A named theme built into the lab (not a file): every theme value (colours, rounding, font, button style), picked from the lab's cards. The lab's first four (Current app, Light, E-ink, Paper) and 30 more; a unit test checks that each keeps text and accent readable on its background, panels and top menu. Not to be confused with a Preset, the file of a whole layout |
 | Preset | A layout and theme saved by the lab as a `.json` file, to keep, share or load again. It holds no document and nothing personal |
 | Path | The line above a folder or document showing where it is: My Files › folder › document (breadcrumb) |
