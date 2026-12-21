@@ -53,20 +53,21 @@
     flex: none;
     border-top: 1px solid var(--bs-border-color);
 }
-// floating: the last thing in the scrolling items, held at their bottom (sticky), so the
-// last items scroll above it and it never leaves the screen (#232 review)
+// floating: a card, as wide as its buttons (its place: FileList.scss, .filelist-float); on a
+// phone it takes the width, as the lab's narrow rule
 .libfloat {
-    position: sticky;
-    bottom: .75rem;
-    width: fit-content;
-    margin: .75rem auto 0;
     max-width: calc(100% - 1.5rem);
     padding: 0 .5rem;
     border: 1px solid var(--bs-border-color);
     border-radius: .5rem;
     background-color: var(--bs-body-bg);
     box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .3);
-    z-index: 2;
+
+    @include media-breakpoint-down(md) {
+        flex: 1 1 auto;
+        max-width: none;
+        margin-inline: .5rem;
+    }
 }
 
 // a folder (row, grid item, sidebar folder or the folder page) a drag is over

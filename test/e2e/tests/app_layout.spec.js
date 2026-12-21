@@ -299,20 +299,33 @@ test("the library's action bar floating: held at the bottom, the last items scro
     { ...PARTS, lib: { view: "list", bar: "float", card: 130, sel: "none" } });
   await page.reload();
   await inFolder(page, n("5d-float"));
+  // an empty folder: the bar at the bottom of the items' area, as the lab places it
+  {
+    const b = await page.getByTestId("library-bar").boundingBox(), area = await page.getByTestId("list-scroll").boundingBox();
+    expect(area.y + area.height - (b.y + b.height)).toBeLessThan(20);
+    expect(area.y + area.height - (b.y + b.height)).toBeGreaterThanOrEqual(0);
+  }
   // more items than the screen holds
   const parent = page.url().split("/documents/")[1];
   await page.evaluate(async (pid) => {
     for (let i = 0; i < 30; i++) {
-      await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `f${String(i).padStart(2, "0")}`, parentId: pid }) });
+      const r = await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `f${String(i).padStart(2, "0")}`, parentId: pid }) });
+      if (!r.ok) throw new Error(`folder ${i}: ${r.status}`);
     }
   }, parent);
   await page.reload();
   const bar = page.getByTestId("library-bar");
   await expect(bar).toBeVisible();
   await expect(page.getByTestId("action-bar")).toHaveCount(0); // selection actions hidden
+  await expect(page.locator(".filelist-item")).toHaveCount(30);
+  // not scrolled: the bar is held at the bottom of the area, over the items
+  const area = await page.getByTestId("list-scroll").boundingBox();
+  const b0 = await bar.boundingBox();
+  expect(area.y + area.height - (b0.y + b0.height)).toBeLessThan(20);
+  expect(await page.getByTestId("list-scroll").evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   // scrolled to the end: the last item is above the bar, the bar on the screen
   await page.getByTestId("list-scroll").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   const last = await page.locator(".filelist-item").last().boundingBox(), b = await bar.boundingBox();
   expect(last.y + last.height).toBeLessThanOrEqual(b.y + 1);
-  expect(b.y + b.height).toBeLessThanOrEqual(700);
+  expect(b.y + b.height).toBeLessThanOrEqual(area.y + area.height);
 });
