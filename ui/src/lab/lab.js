@@ -235,7 +235,7 @@ function partInner(p,dir,withPages){
   switch(p){
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
-   case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
+   case 'thumbs':{const tw=S.size.thumbs;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;

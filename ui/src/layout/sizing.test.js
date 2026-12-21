@@ -2,9 +2,11 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
+import { partWidth, thumbBox, thumbCell, thumbVars, THUMB, cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
+// Thumbnails as a part, from the one rule (schema.js): at the layout's size, and at the lowest size
+const THUMBS = partWidth(size, "thumbs"), LOWEST = partWidth({ thumbs: 60 }, "thumbs");
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
 // the maintainer's layout of #233: a column of the folder tree and Thumbnails, beside the
 // column of the Path, a toolbar and the pages
@@ -16,7 +18,7 @@ test("cellOf: a column beside the pages keeps its widest part's width, Thumbnail
   assert.deepEqual(cellOf(row, sideCol, 0, ctx()), { share: 0, width: 220, grow: false, strip: false, mode: "width" });
   assert.equal(cellOf(row, sideCol, 0, ctx((p) => p !== "thumbs")).width, 220);
   const wide = { ...size, thumbs: 300 };
-  assert.equal(cellOf(row, sideCol, 0, { ...ctx(), size: wide }).width, 318); // thumbs + 18 for the padding
+  assert.equal(cellOf(row, sideCol, 0, { ...ctx(), size: wide }).width, partWidth(wide, "thumbs")); // one cell and the column's padding
   assert.equal(cellOf(row, sideCol, 0, { ...ctx((p) => p !== "thumbs"), size: wide }).width, 220);
 });
 
@@ -30,7 +32,7 @@ test("cellOf: the pages grow; parts with a size grow in a column without the pag
 test("cellOf: a part beside the pages keeps its size; a row of strips lets the Path grow", () => {
   const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }] };
   assert.equal(cellOf(r, r.c[0], 0, ctx()).width, 220);
-  assert.equal(cellOf(r, r.c[2], 2, ctx()).width, 110);
+  assert.equal(cellOf(r, r.c[2], 2, ctx()).width, THUMBS);
   assert.equal(cellOf(r, r.c[2], 2, ctx(() => false)).width, 0);
   const strip = { d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] };
   assert.deepEqual(cellOf(strip, strip.c[0], 0, ctx()), { share: 0, width: 0, grow: true, strip: true, mode: "grow" });
@@ -47,7 +49,7 @@ test("cellOf: shares a resize line gave win; over the pages, none", () => {
 
 test("weightsOf: a block not drawn keeps its weight, or its usual width, never 0 (#234 1)", () => {
   const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }] };
-  assert.deepEqual(weightsOf(r, [220, 800, 0], ctx()), [220, 800, 110]);
+  assert.deepEqual(weightsOf(r, [220, 800, 0], ctx()), [220, 800, THUMBS]);
   assert.deepEqual(weightsOf({ ...r, sz: [200, 700, 150] }, [220, 800, 0], ctx()), [220, 800, 150]);
   const c = { d: "col", c: [{ p: "pages" }, { p: "props" }] };
   assert.deepEqual(weightsOf(c, [500, 0], ctx()), [500, 200]);
@@ -81,7 +83,7 @@ test("buttonShown, menuSections, barGroups: the Menus choices", () => {
 test("minOf and moveShare: a resize line never crushes a part below its lowest width", () => {
   const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }] };
   assert.equal(minOf(r, r.c[0], ctx()), 160);
-  assert.equal(minOf(r, r.c[2], ctx()), 78); // 60 + the padding
+  assert.equal(minOf(r, r.c[2], ctx()), LOWEST); // the lowest size, as a part
   assert.equal(minOf(r, r.c[1], ctx()), 60);
   assert.equal(minOf(r, sideCol, ctx()), 160); // a box: its widest lowest part
   assert.equal(minOf(sideCol, sideCol.c[1], ctx()), 60); // heights: 60
@@ -106,7 +108,7 @@ test("dirOf, stripRow, resizes, widest, hasPart", () => {
   assert.equal(stripRow(row, ctx()), false);
   assert.equal(resizes(row, sideCol, ctx()), true);
   assert.equal(resizes(row, { p: "side", o: "drawer" }, ctx()), false);
-  assert.equal(widest({ d: "col", c: [{ p: "side", o: "drawer" }, { p: "thumbs" }] }, ctx()), 110);
+  assert.equal(widest({ d: "col", c: [{ p: "side", o: "drawer" }, { p: "thumbs" }] }, ctx()), THUMBS);
   assert.equal(widest({ d: "col", c: [{ p: "props" }] }, ctx((p) => p !== "props")), 0);
   assert.equal(hasPart(row, "pages"), true);
   assert.equal(hasPart(sideCol, "pages"), false);
@@ -122,7 +124,7 @@ test("minOf: a part not shown adds nothing; the Path in a row of strips keeps 12
 
 test("weightsOf: shares not matching the blocks are not used (#235 review 4)", () => {
   const r = { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "thumbs" }], sz: [500, 900] };
-  assert.deepEqual(weightsOf(r, [220, 800, 0], ctx()), [220, 800, 110]);
+  assert.deepEqual(weightsOf(r, [220, 800, 0], ctx()), [220, 800, THUMBS]);
 });
 
 test("drawnIn: the top menu, blocks over the pages and boxes with nothing drawn are not drawn", () => {
@@ -140,4 +142,13 @@ test("dockedBars and barKey: the docked toolbars with their places, not the top 
   const tree = { d: "col", c: [{ bar: ["brand", "documents"] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ bar: ["zoom"] }, { p: "pages" }, { bar: ["prev"], o: "float" }] }] }, { bar: ["export"] }] };
   assert.deepEqual(dockedBars({ tree }).map((b) => [b.key, b.bar.bar]), [["bar:1.1.0", ["zoom"]], ["bar:2", ["export"]]]);
   assert.equal(barKey([]), "bar:");
+});
+
+test("Thumbnails: one rule for the box, the cell, the part and what the stylesheet is given (#244 review)", () => {
+  assert.deepEqual(thumbBox(210), { width: 210, height: 297 }); // an A4 page
+  assert.deepEqual(thumbBox(100), { width: 100, height: 141 });
+  assert.equal(thumbCell(100), 100 + 2 * (THUMB.pad + THUMB.line)); // the box, its padding and its border
+  assert.equal(partWidth({ thumbs: 100 }, "thumbs"), thumbCell(100) + THUMB.col); // beside other parts: the column's padding too
+  assert.equal(partWidth({ side: 220 }, "side"), 220); // other parts: their size
+  assert.deepEqual(thumbVars(100), { "--t-cell": `${thumbCell(100)}px`, "--t-pad": `${THUMB.pad}px`, "--t-line": `${THUMB.line}px`, "--t-col": `${THUMB.col}px` });
 });

@@ -1086,7 +1086,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        so the folder tree, the Path, search and rename keep their state. The PDF's document
        (react-pdf) wraps only the parts that draw pages. Folding the folder tree hides its
        part (no empty column). Fixes #234 3, 4, and the remount of 5d.
-     - **C. Thumbnails.** Every thumbnail the same box; the page fitted inside it, centred;
+     - **C. Thumbnails** (pull request open, [#244 (viewer thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/244); **not built yet:** floating Thumbnails in the lab's nine places, #234 5, its own pull request after this one). Every thumbnail the same box; the page fitted inside it, centred;
        the current page's outline drawn on the box, never on the page. When the Thumbnails
        area is wide enough, the thumbnails sit side by side, as many per row as fit (a
        wrapping grid; added 2026-12-20, maintainer). Approved 2026-12-20 (maintainer):

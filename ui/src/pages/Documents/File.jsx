@@ -8,7 +8,7 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf, dockedBars } from "../../layout/schema";
+import { allOf, dockedBars, THUMB, thumbBox, thumbVars } from "../../layout/schema";
 import { Fill, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
@@ -133,24 +133,32 @@ function saveView(view) {
   }
 }
 
-// the thumbnails column: every page small, drawn when near; a click shows that page
-function Thumbnails({ source, pages, shownPages, rotation, onPage }) {
+// Thumbnails (LAB step 5f C): every page in the same box, an A4 page (210 by 297) `width`
+// px wide, the page fitted and centred inside it, as the document has it (not turned by the
+// viewer's rotation); drawn when near; a click shows that page; the current page's outline
+// on the box. When the part is wide enough, the boxes sit side by side, as many per row as
+// fit. Every width comes from the one rule in schema.js (`thumbBox`, `thumbVars`).
+function Thumbnails({ source, pages, shownPages, width = THUMB.plain, onPage }) {
   const column = useRef(null);
   const first = usePageInfo(source, 1);
-  const size = first && pageSize(first.view, first.rotate + rotation);
-  const zoom = size ? 96 / shown(size, 1).width : null; // 96 px wide
-  const near = useNear(column, [source, pages, !!zoom]);
+  const estimate = first && pageSize(first.view, first.rotate);
+  const box = thumbBox(width);
+  const near = useNear(column, [source, pages, !!estimate]);
   const marked = shownPages[0];
+  // the current page's thumbnail stays in view: when the page changes, and when the
+  // thumbnails change size (the rows move)
   useEffect(() => {
-    column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [marked, !!zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+    column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [marked, !!estimate, width]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={column} className={viewer.thumbs} data-testid="viewer-thumbnails" aria-label="Thumbnails">
-      {zoom && Array.from({ length: pages }, (_, i) => (
+    <div ref={column} className={viewer.thumbs} style={thumbVars(width)} data-testid="viewer-thumbnails" aria-label="Thumbnails">
+      {estimate && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
           aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
-          <PdfPage source={source} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} text={false} />
-          <span>{i + 1}</span>
+          <span className={viewer.tbox} style={box} data-testid="thumb-box">
+            <PdfPage source={source} n={i + 1} inside={box} estimate={estimate} near={near.has(i + 1)} text={false} />
+          </span>
+          <span className={viewer.tnum}>{i + 1}</span>
         </button>
       ))}
     </div>
@@ -378,7 +386,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
   // with the lab's layout, the thumbnails are a part of their own (LAB step 5c)
-  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />;
+  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} width={lab ? lab.size.thumbs : undefined} onPage={goto} />;
   // with the lab's layout: the page drawn once (LAB step 5f B) draws the Thumbnails part
   // only while it is shown here (not over the pages)
   const host = useLayoutHost();
