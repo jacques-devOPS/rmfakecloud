@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
 
@@ -36,12 +36,20 @@ const UI={fit:'page',layout:'two',rot:0,thumbs:true,props:true,page:1,side:false
 const KEY='rmf-ui-lab-3';
 // a lab state from outside (storage): its view settings, then the layout, checked
 function clean(src){
-  const o={...clone(DEF),...cleanLayout(src)};if(!src||typeof src!=='object')return o;
+  const o={...clone(DEF),...cleanLayout(src)};
+  // the other views' layouts (LAB step 5e: one layout per kind of screen, one theme)
+  o.views=src&&src.views?cleanSettings({theme:o.theme,views:src.views}).views:settingsOf(o).views;
+  if(!src||typeof src!=='object')return o;
   if(['viewer','library'].includes(src.screen))o.screen=src.screen;
   if(['desktop','tablet','phone'].includes(src.vp))o.vp=src.vp;
   if(typeof src.edit==='boolean')o.edit=src.edit;
   return o;
 }
+// the settings being edited: the view shown (S, with the theme) and the others (S.views)
+const settings=()=>withView({theme:S.theme,views:S.views},S.vp,S);
+// another kind of screen: the one shown kept in the settings, the other's layout shown (the
+// desktop one for a view never made)
+function showView(vp){const set=settings();S={...S,...layoutFor(set,vp),views:set.views,vp};picked=null}
 const $=id=>document.getElementById(id);
 // text into HTML strings
 const esc=t=>String(t).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
@@ -125,8 +133,10 @@ function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const
 const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
 
 /* ---------- state ---------- */
-let S=clone(DEF),hist=[],picked=null;
+let S=clean(null),hist=[],picked=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
+// opened on a phone: its Phone view, as the app picks it (LAB step 5e, #239)
+if(viewOf(window.innerWidth)==='phone'&&S.vp!=='phone')showView('phone');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML=''}};
 const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
@@ -748,9 +758,9 @@ ctl.addEventListener('click',e=>{
   const li=e.target.closest('#items .it');if(li){flash(li.dataset.id);return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.s)return change(()=>S.screen=b.dataset.s);
-  if(b.dataset.v)return change(()=>S.vp=b.dataset.v);
+  if(b.dataset.v)return change(()=>showView(b.dataset.v));
   if(b.dataset.p){const p=b.dataset.p;change(()=>S.theme={...PRESET[p]});const c=$('presets').querySelector(`[data-p="${p}"]`);if(c)c.focus();return} // the cards are drawn again: focus back on the one picked
-  if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clone(DEF);S.vp=vp;S.screen=sc;picked=null});
+  if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clean(null);S.vp=vp;S.screen=sc;picked=null});
   if(b.id==='newblock')return newBlock();
   if(b.id==='newmenu')return newMenu();
   if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
@@ -761,7 +771,7 @@ ctl.addEventListener('click',e=>{
 const pmsg=t=>{$('pmsg').textContent=t};
 $('savep').addEventListener('click',()=>{
   const name=$('pname').value.trim().replace(/[^A-Za-z0-9 ._-]/g,'')||'preset';
-  const url=URL.createObjectURL(new Blob([JSON.stringify(presetOf(S),null,2)],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify(presetOf(settings()),null,2)],{type:'application/json'}));
   const a=Object.assign(document.createElement('a'),{href:url,download:name+'.json'});
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
   pmsg('Saved as '+name+'.json');
@@ -769,7 +779,7 @@ $('savep').addEventListener('click',()=>{
 $('loadp').addEventListener('click',()=>$('presetfile').click());
 // the app in this browser uses this layout (#165 step 3); the account menu switches back
 $('useapp').addEventListener('click',()=>{
-  pmsg(useInApp(S)?'The app in this browser now uses this layout: open or reload it. Account menu → Layout switches back to the default.':'Could not save in this browser (storage refused).');
+  pmsg(useInApp(settings())?'The app in this browser now uses this layout: open or reload it. Account menu → Layout switches back to the default.':'Could not save in this browser (storage refused).');
 });
 $('presetfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -777,11 +787,15 @@ $('presetfile').addEventListener('change',async e=>{
   // only known keys with allowed values are taken (schema.js); anything else keeps its default
   const r=fromPreset(p);
   if(!r)return pmsg('Not a preset of this lab ('+PRESET_FORMAT+').');
-  change(()=>{S={...S,...r.layout}});
+  change(()=>{S={...S,...layoutFor(r.settings,S.vp),views:r.settings.views}});
   pmsg('Loaded '+f.name+(r.v1?' (an older preset: its theme and menus; the layout is the default)':''));
 });
 
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
+// on a phone the controls open over the preview (LAB step 5e, #239)
+const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};
+$('ctltoggle').addEventListener('click',()=>ctlOpen(true));
+$('ctlclose').addEventListener('click',()=>ctlOpen(false));
 $('labbuild').textContent=BUILD;
 ro.observe($('frame'));
 sortBars(S.tree,S.align);render();

@@ -1010,7 +1010,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      items, as in the lab). Library from the layout: list or grid, action bar at the top or bottom, card
      size, selection bar (`lib`), on `FileList` and `ActionBar`; folder tree and Path
      placed by the same tree as in the viewer.
-   - 5e (redesigned 2026-12-21, maintainer; proposed, not approved). One layout per kind of
+   - 5e (redesigned 2026-12-21, maintainer; approved 2026-12-21; built 2026-12-21, its pull
+     request). One layout per kind of
      screen, one theme ([#227](https://github.com/jacques-devOPS/rmfakecloud/issues/227)),
      and the lab usable on a phone ([#239](https://github.com/jacques-devOPS/rmfakecloud/issues/239)).
      Facts, read in the code at `9e2832b`: a layout is one object (`tree`, `size`, `groups`,

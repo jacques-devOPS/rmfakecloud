@@ -16,7 +16,7 @@ import { ACCEPTED } from "./upload";
 import NameTag from "./NameTag"
 import { toast } from "react-toastify";
 import useAppLayout from "../../layout/useAppLayout";
-import { useInApp } from "../../layout/store";
+import { keepView } from "../../layout/store";
 import { Fill } from "./LayoutTree";
 
 // true for the Trash and any folder inside it
@@ -28,10 +28,10 @@ const isInTrash = (node) => {
 export default function Folder({ selection, lead, entries, onSelect, onUpdate, onDrop, uploading, lastViewed }) {
   const [listStyle, setListStyle] = useState("list");
   // with the lab's layout in use (LAB step 5d): its library settings (`lib`) and its tree
-  const { use, layout } = useAppLayout();
+  const { use, layout, kind } = useAppLayout();
   const lab = use === "lab" ? layout : null;
   const view = lab ? lab.lib.view : listStyle;
-  const setView = (v) => (lab ? useInApp({ ...lab, lib: { ...lab.lib, view: v } }) : setListStyle(v));
+  const setView = (v) => (lab ? keepView(kind, { ...lab, lib: { ...lab.lib, view: v } }) : setListStyle(v));
   const [folderName, setFolderName] = useState("");
   const [showCreateFileModal, setShowCreateFolder] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);

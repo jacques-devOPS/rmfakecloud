@@ -122,7 +122,8 @@ export const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u00
 
 // the file format of presets; /1 presets (lab step 1) carry no tree; /2 presets (before
 // LAB step 3) have the top menu as one part
-export const PRESET_FORMAT = "rmfakecloud-ui-lab/3";
+export const PRESET_FORMAT = "rmfakecloud-ui-lab/4";
+const PRESET_V3 = "rmfakecloud-ui-lab/3";
 const PRESET_V2 = "rmfakecloud-ui-lab/2";
 const PRESET_V1 = "rmfakecloud-ui-lab/1";
 
@@ -441,17 +442,47 @@ export function menuGroups(layout) {
   return barGroups(layout, ids);
 }
 
-// a layout as a preset (the file the lab saves, and what the lab hands to the app)
-export const presetOf = (layout) => ({ format: PRESET_FORMAT, tree: layout.tree, size: layout.size, groups: layout.groups, lib: layout.lib, align: layout.align, menus: layout.menus, theme: layout.theme });
+// One layout per kind of screen, one theme (LAB step 5e, #227). The saved settings:
+// { theme, views: { desktop, tablet?, phone? } }, each view a layout without its theme. A
+// view never made shows the desktop layout; it gets its own once edited in that view.
+export const VIEWS = ["desktop", "tablet", "phone"];
+// the kind of screen for a width, the same rule in the lab and the app
+export const viewOf = (width) => (width < 768 ? "phone" : width < 1200 ? "tablet" : "desktop");
+// a layout without its theme (what a view holds)
+const layoutOnly = (l) => ({ tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus });
+// settings read from outside: the theme once, each view's layout checked (cleanLayout)
+export function cleanSettings(src) {
+  const s = obj(src), v = obj(s.views);
+  const out = { theme: cleanLayout({ theme: s.theme }).theme, views: { desktop: layoutOnly(cleanLayout(v.desktop)) } };
+  for (const k of ["tablet", "phone"]) if (v[k] && typeof v[k] === "object") out.views[k] = layoutOnly(cleanLayout(v[k]));
+  return out;
+}
+// settings holding one layout (with its theme) for every view: an older preset, the default
+export const settingsOf = (layout) => ({ theme: clone(layout.theme), views: { desktop: layoutOnly(clone(layout)) } });
+// what is drawn for a kind of screen: its layout (or the desktop one) with the theme
+export const layoutFor = (set, kind) => ({ ...clone(set.views[kind] || set.views.desktop), theme: clone(set.theme) });
+// the settings with a view's layout changed (its theme is everyone's); a view never made
+// stays so while its layout is the desktop one
+export function withView(set, kind, layout) {
+  const out = { theme: clone(layout.theme), views: clone(set.views) };
+  const mine = layoutOnly(clone(layout));
+  if (kind === "desktop" || out.views[kind] || JSON.stringify(mine) !== JSON.stringify(out.views.desktop)) out.views[kind] = mine;
+  return out;
+}
 
-// a preset read from outside: { layout, v1 } when it is one, null when it is not
+// settings as a preset (the file the lab saves, and what the lab hands to the app)
+export const presetOf = (set) => ({ format: PRESET_FORMAT, theme: set.theme, views: set.views });
+
+// a preset read from outside: { settings, v1 } when it is one, null when it is not; an older
+// preset's one layout becomes the desktop one (the other views show it until edited)
 export function fromPreset(p) {
   if (!p || typeof p !== "object" || !p.theme) return null;
-  if (p.format === PRESET_FORMAT || p.format === PRESET_V2) return { layout: cleanLayout(p), v1: false };
+  if (p.format === PRESET_FORMAT) return { settings: cleanSettings(p), v1: false };
+  if (p.format === PRESET_V3 || p.format === PRESET_V2) return { settings: settingsOf(cleanLayout(p)), v1: false };
   if (p.format === PRESET_V1) {
     // a step 1 preset: its theme, menus, sizes, library and toolbar groups; the default layout
     const zone = p.zone && typeof p.zone === "object" && !Array.isArray(p.zone) ? p.zone : undefined;
-    return { layout: cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone }), v1: true };
+    return { settings: settingsOf(cleanLayout({ size: p.size, groups: p.groups, lib: p.lib, theme: p.theme, align: zone })), v1: true };
   }
   return null;
 }

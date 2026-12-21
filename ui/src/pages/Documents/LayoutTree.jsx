@@ -1,9 +1,9 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { cellOf, drawnIn, minOf, moveShare, resizes, weightsOf } from "../../layout/schema";
+import { cellOf, dirOf, drawnIn, minOf, moveShare, resizes, viewOf, weightsOf } from "../../layout/schema";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
-import { useInApp } from "../../layout/store";
+import { keepView } from "../../layout/store";
 import { viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 
@@ -24,8 +24,9 @@ const isTop = (n) => n.bar && n.bar.includes("brand");
 const drawn = (k, slots, layout, bars) => drawnIn(k, (p) => slots[p], (b) => !!bars && viewerIds(layout, b).length > 0);
 
 // the sizing rule's context in the app: the layout's sizes, a block over the pages has
-// `o`, a part is shown when it has an element; no phone screen yet (LAB step 5e)
-const ctxOf = (layout, slots) => ({ size: layout.size, over: (n) => !!n.o, shown: (p) => !!slots[p], narrow: false });
+// `o`, a part is shown when it has an element; on a phone screen rows are stacked as
+// columns, as in the lab's Phone view (LAB step 5e)
+const ctxOf = (layout, slots) => ({ size: layout.size, over: (n) => !!n.o, shown: (p) => !!slots[p], narrow: viewOf(window.innerWidth) === "phone" });
 
 // a resize line between two blocks of `box`: dragged, or moved 16 px by the arrow keys
 function Split({ box, dir, label, ctx, onMove }) {
@@ -72,7 +73,7 @@ function Node({ n, path, layout, slots, bars, onSizes }) {
   if (n.bar) return drawn(n, slots, layout, bars) ? bars(n, path) : null;
   if (n.p) return slots[n.p] ?? null;
   const ctx = ctxOf(layout, slots);
-  const dir = n.d === "row" ? "row" : "col";
+  const dir = dirOf(n, ctx) === "row" ? "row" : "col"; // a row is a column on a phone screen
   const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars));
   if (!kids.length) return null;
   const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
@@ -106,7 +107,7 @@ export default function LayoutTree({ layout, slots, bars }) {
   const onSizes = (path, sz) => {
     const next = JSON.parse(JSON.stringify(layout));
     path.reduce((n, i) => n.c[i], next.tree).sz = sz;
-    useInApp(next);
+    keepView(viewOf(window.innerWidth), next); // in this kind of screen's layout
   };
   return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} onSizes={onSizes} /></div>;
 }

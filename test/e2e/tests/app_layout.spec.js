@@ -232,6 +232,24 @@ test("one page, one tree: with a PDF the tree fills the page; the Path is not re
   // the tree reaches the bottom of the page: no empty band under it
   const tree = await page.getByTestId("layout-tree").boundingBox(), content = await page.getByTestId("content").boundingBox();
   expect(Math.abs(tree.y + tree.height - (content.y + content.height))).toBeLessThan(2);
+// LAB step 5e: the app shows the layout of the screen's kind
+test("one layout per kind of screen: the library is a list on a wide screen, a grid on a phone, one theme", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  const desktop = { tree: PARTS.tree, lib: { view: "list", bar: "top", card: 130, sel: "bar" } };
+  const phone = { tree: PARTS.tree, lib: { view: "grid", bar: "top", card: 130, sel: "bar" } };
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })),
+    { format: "rmfakecloud-ui-lab/4", theme: { ac: "#aa3311" }, views: { desktop, phone } });
+  await page.reload();
+  await inFolder(page, n("5e"));
+  await uploadPdf(page, n("5e-doc"), pdfPages(1));
+  await expect(page.locator(".filelist-item").first()).toBeVisible();
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
+  await expect(page.locator(".filelist-item")).toHaveCount(0);
+  // tablet: never made, so the desktop layout
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(page.locator(".filelist-item").first()).toBeVisible();
 });
 
 // LAB step 5d: the library from the layout
