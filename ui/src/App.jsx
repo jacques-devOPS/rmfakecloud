@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Route, Switch } from "react-router-dom";
 import { ToastContainer } from 'react-toastify';
 
 import apiService from "./services/api.service";
-import { AuthProvider } from "./common/useAuthContext";
+import { AuthProvider, useAuthState } from "./common/useAuthContext";
 import Role from "./common/Role";
 import { PrivateRoute } from "./components/PrivateRoute";
 import Navigationbar from "./components/Navigation";
@@ -24,6 +24,14 @@ import "react-toastify/dist/ReactToastify.css";
 import frame from "./Frame.module.scss";
 import useAppLayout from "./layout/useAppLayout";
 import { applyTheme, clearTheme } from "./layout/applyTheme";
+import useSettingsSync from "./layout/useSettingsSync";
+
+// the settings follow the signed-in user's account (LAB step 5g)
+function SettingsSync() {
+  const { state } = useAuthState();
+  useSettingsSync(state.user ? state.user.UserID : null);
+  return null;
+}
 
 import { pdfjs } from "react-pdf";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -49,6 +57,7 @@ export default function App() {
   return (
     <>
       <AuthProvider>
+        <SettingsSync />
         <Router>
           <div className={frame.app}>
             <Navigationbar />

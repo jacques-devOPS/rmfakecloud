@@ -1041,6 +1041,19 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: unit (the settings checked; old presets read; the view for a width; the phone
      rules; keepView), browser (the library's view and the phone rules at each width,
      767/768 px; the lab's views, Undo across them; the lab on a phone screen).
+   - 5g (maintainer, 2026-12-21: "they need to be carried over"; built 2026-12-21,
+     [#242](https://github.com/jacques-devOPS/rmfakecloud/pull/242)). The settings follow the account: the server keeps one settings file per user
+     (`<data>/users/<user id>/.ui-settings.json`, outside the library, `GET` and `PUT
+     /ui/api/ui-settings`, a JSON object of at most 256 KiB, kept as given; the web app checks
+     every value when it reads it). Every change made in a browser (the lab's "Use in the
+     app", the account menu's Layout, a resize line, List or Grid) is marked pending and sent
+     by the app; at the start of a signed-in session the app takes the account's settings
+     unless this browser has a change not sent yet. The lab page makes no requests: the app
+     sends what it saved. Before this step the settings were kept per browser only, so a
+     phone never saw what the desktop's lab saved. Settings kept in a browser before this step are carried
+     over to an account that has none; the copy in a browser is tied to its user and removed
+     at sign-out; one sync at a time; the account's settings are taken again when the app
+     comes back to the front or online. The last change wins (whole settings).
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
