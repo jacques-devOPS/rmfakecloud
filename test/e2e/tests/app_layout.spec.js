@@ -291,3 +291,42 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
   await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
   await expect(page.locator(".filelist-item")).toHaveCount(0);
 });
+
+// LAB step 5f C: thumbnails
+test("thumbnails: every box an A4 page of the layout's width, pages of other sizes fitted inside, not turned by the rotation; the outline on the box; side by side when wide (#220, #221, #233)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), { ...PARTS, size: { side: 220, thumbs: 100, props: 240 } });
+  await page.reload();
+  await inFolder(page, n("5fc"));
+  const name = n("5fc-doc");
+  // page 2 wide, page 3 tall and narrow
+  await uploadPdf(page, name, pdfPages(4, (i) => (i === 2 ? 600 : i === 3 ? 200 : 300), (i) => (i === 3 ? 600 : 400)));
+  await row(page, name).getByText(name).click();
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  const boxes = page.getByTestId("thumb-box");
+  await expect(boxes).toHaveCount(4);
+  const sizes = [];
+  for (let i = 0; i < 4; i++) { const b = await boxes.nth(i).boundingBox(); sizes.push([Math.round(b.width), Math.round(b.height)]); }
+  expect(sizes.every(([w, h]) => w === 100 && Math.abs(h - 141) <= 1)).toBe(true); // 100 x 100*297/210
+  // each page fitted inside its box
+  for (let i = 0; i < 4; i++) {
+    const b = await boxes.nth(i).boundingBox(), p = await boxes.nth(i).locator("[data-page]").boundingBox();
+    expect(p.width).toBeLessThanOrEqual(b.width + 1);
+    expect(p.height).toBeLessThanOrEqual(b.height + 1);
+  }
+  // the outline: on the current page's box
+  const current = page.locator('[aria-current="page"]').getByTestId("thumb-box");
+  await expect(current).toHaveCount(1);
+  expect(await current.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  // the viewer turned: the thumbnails are not
+  const before = await boxes.nth(1).locator("[data-page]").boundingBox();
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Rotate" }).click();
+  const after = await boxes.nth(1).locator("[data-page]").boundingBox();
+  expect(Math.round(after.width)).toBe(Math.round(before.width));
+  // wide: side by side
+  const line = page.getByRole("separator", { name: "Resize Pages and Thumbnails" });
+  await line.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Math.round((await boxes.nth(1).boundingBox()).y) === Math.round((await boxes.nth(0).boundingBox()).y)).toBe(true);
+});

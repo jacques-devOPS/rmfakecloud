@@ -142,10 +142,14 @@ function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
 // one page at a zoom and rotation; `near` false draws only its box (continuous,
 // thumbnails: pages far from the window), sized from `estimate` until its own size is known;
 // `text` false leaves out the selectable text layer (thumbnails)
-export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, text = true, className, onSettled, ...props }) {
+// `fit` ({ width, height }, px): the page fitted inside that box, whatever its size (a
+// thumbnail, LAB step 5f C); else drawn at `zoom`
+export function PdfPage({ source, n, zoom: z, fit, rotation = 0, near = true, estimate, text = true, className, onSettled, ...props }) {
   const info = usePageInfo(source, n, near);
   const turn = info ? (info.rotate + rotation) % 360 : rotation;
   const size = info ? pageSize(info.view, turn) : estimate;
+  const one = fit && size && shown(size, 1);
+  const zoom = one ? Math.min(fit.width / one.width, fit.height / one.height) : z;
   const px = size && shown(size, zoom);
   const box = px && { width: Math.floor(px.width), height: Math.floor(px.height) };
   return (

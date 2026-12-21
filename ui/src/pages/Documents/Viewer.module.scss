@@ -183,10 +183,16 @@
   padding-bottom: .5rem;
 }
 
+// the boxes in rows: one per row in a narrow part, side by side when it is wide
 .thumbs {
   flex: none;
   width: 7.5rem;
   overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  column-gap: .25rem;
   padding-right: .5rem;
   margin-right: .5rem;
   border-right: var(--app-line) solid var(--bs-border-color);
@@ -194,7 +200,7 @@
 
 .thumb {
   display: block;
-  width: 100%;
+  width: calc(var(--tw, 96px) + .5rem + 4px);
   margin-bottom: .5rem;
   padding: .25rem;
   background: none;
@@ -203,8 +209,9 @@
   color: inherit;
   font-size: .8em;
 
-  &[aria-current] {
-    border-color: var(--app-accent);
+  // the current page's outline on its box, never on the page or the number (LAB step 5f C)
+  &[aria-current] .tbox {
+    box-shadow: 0 0 0 2px var(--app-accent);
   }
 
   // hover and focus like every button (App.scss, #141)
@@ -217,10 +224,20 @@
     box-shadow: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
   }
 
-  span {
-    display: block;
-    text-align: center;
-  }
+}
+
+// a thumbnail's page number, under its box
+.tnum {
+  display: block;
+  text-align: center;
+}
+
+// a thumbnail's box: the A4 shape, the page fitted and centred inside it
+.tbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
 }
 
 // The pages (PageView.jsx): scroll when larger than the room; a page smaller than the room
@@ -497,6 +514,7 @@
 
   > .thumbs {
     display: flex;
+    flex-wrap: nowrap; // a strip: one row
     overflow-x: auto;
     overflow-y: hidden;
     gap: .5rem;
