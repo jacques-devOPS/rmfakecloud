@@ -1057,7 +1057,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI"). The
-     lab first (rule 9 below, START-HERE rule 9). The lab's faults are fixed before more
+     lab first (rule 9 above, START-HERE rule 9). The lab's faults are fixed before more
      work on the app's look or layout, in this order, each with a short design approved
      before code:
      1. The Phone view: the top menu's items never overlap. This is what
