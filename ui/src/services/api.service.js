@@ -1,4 +1,5 @@
 import constants from "../common/constants";
+import { forgetSettings } from "../layout/store";
 import { jwtDecode } from "jwt-decode";
 
 class ApiServices {
@@ -35,6 +36,7 @@ class ApiServices {
   }
   logout() {
     removeUser();
+    forgetSettings(); // the next user of this browser never sees them (LAB step 5g)
     fetch(`${constants.ROOT_URL}/logout`);
   }
 
