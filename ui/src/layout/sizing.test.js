@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
+import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, partStrip, stripOf, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -140,4 +140,21 @@ test("dockedBars and barKey: the docked toolbars with their places, not the top 
   const tree = { d: "col", c: [{ bar: ["brand", "documents"] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ bar: ["zoom"] }, { p: "pages" }, { bar: ["prev"], o: "float" }] }] }, { bar: ["export"] }] };
   assert.deepEqual(dockedBars({ tree }).map((b) => [b.key, b.bar.bar]), [["bar:1.1.0", ["zoom"]], ["bar:2", ["export"]]]);
   assert.equal(barKey([]), "bar:");
+});
+
+test("partStrip, stripOf: a part lies across its box in a row of strips, in a column holding the Pages, in any column on a phone (LAB step 5i)", () => {
+  assert.equal(partStrip("strip", false, false), true);
+  assert.equal(partStrip("col", true, false), true);
+  assert.equal(partStrip("col", false, false), false);
+  assert.equal(partStrip("col", false, true), true);
+  assert.equal(partStrip("row", true, true), false);
+  const withPages = { d: "col", c: [{ p: "thumbs" }, { p: "pages" }] };
+  assert.equal(stripOf(withPages, withPages.c[0], ctx()), true);
+  assert.equal(stripOf(withPages, withPages.c[1], ctx()), false); // the Pages never
+  assert.equal(stripOf(sideCol, sideCol.c[1], ctx()), false); // beside the pages: a column
+  assert.equal(stripOf(sideCol, sideCol.c[1], { ...ctx(), narrow: true }), true); // on a phone: a strip
+  const r = { d: "row", c: [{ p: "thumbs" }, { p: "pages" }] };
+  assert.equal(stripOf(r, r.c[0], ctx()), false);
+  assert.equal(stripOf(r, r.c[0], { ...ctx(), narrow: true }), true); // the row is stacked on a phone
+  assert.equal(stripOf(r, { bar: ["zoom"] }, ctx()), false); // a toolbar is not a part
 });

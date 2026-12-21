@@ -96,7 +96,7 @@ export const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(
 export function Bar({ layout, bar, v, floating }) {
   const g = barGroups(layout, viewerIds(layout, bar));
   return (
-    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : viewer.bar}`} data-testid={floating ? "layout-float" : "layout-toolbar"}>
+    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : viewer.bar}`} data-testid={floating ? "layout-float" : "layout-toolbar"} data-bar={viewerIds(layout, bar).join(" ")}>
       {["left", "center", "right"].map((k) => g[k].length > 0 && (
         <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} /></div>
       ))}

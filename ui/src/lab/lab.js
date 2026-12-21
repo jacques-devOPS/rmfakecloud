@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,partStrip} from '../layout/schema.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
 
@@ -212,7 +212,7 @@ function barHTML(n,vertical,cls){
   cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
   const name=esc(barName(n)),rm=n.bar.includes('brand')?'':removeBtn(k,barName(n));
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-bar="${ids.join(' ')}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -263,7 +263,7 @@ function ovHTML(n){
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
 function leafHTML(n,dir,withPages,sized,ovCls,pw=0){
   const p=n.p;if(!live(p))return '';
-  const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
+  const k=LEAF.push(n)-1,strip=partStrip(dir,withPages,narrow()),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
   // share the column's width (the widest block's size, set on the column): cellOf decides
   let style='';

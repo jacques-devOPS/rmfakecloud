@@ -331,6 +331,14 @@ export function widest(n, ctx) {
 }
 // a row of strips only (the Path, toolbars, menus): it sets no height of its own
 export const stripRow = (n, ctx) => dirOf(n, ctx) === "row" && !sizable(n, ctx.over);
+// A part drawn as a strip (lying across, as wide as its box) and not as a column (LAB step
+// 5i, shared by the lab and the app): in a row of strips; or stacked in a column that holds
+// the Pages; or stacked in any column on a phone screen. `dir`: "strip", "row" or "col",
+// how the part's box lays its blocks out
+export const partStrip = (dir, withPages, narrow) => dir === "strip" || (dir === "col" && (withPages || !!narrow));
+// the same for block `k` of row or column `n`
+export const stripOf = (n, k, ctx) => !!k.p && k.p !== "pages" && partStrip(stripRow(n, ctx) ? "strip" : dirOf(n, ctx), hasPart(n, "pages"), ctx.narrow);
+
 // a block whose share of its box a resize line changes: a sizable one, or any block of a
 // row of strips beside another
 // (none on a phone screen: blocks are stacked, shares are not used)
