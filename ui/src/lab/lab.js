@@ -1,7 +1,8 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn} from '../layout/schema.js';
+import {hideStep,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
 
@@ -209,10 +210,11 @@ const barName=n=>n.bar.includes('brand')?'Top menu':'Toolbar';
 function barHTML(n,vertical,cls){
   const ids=n.bar.filter(shown);if(!ids.length&&n.bar.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
+  const hide=cls&&hidesOn(n,narrow())?' data-hide="col"':''; // over the pages: the block itself folds (reading.js)
   cls=(cls||'')+menu;
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
   const name=esc(barName(n)),rm=n.bar.includes('brand')?'':removeBtn(k,barName(n));
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"${hide}><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -253,6 +255,7 @@ function live(p){
 const ovOf=n=>overOn(n,narrow()); // the phone's rule, shared with the app (schema.js)
 let OVL=[]; // blocks drawn over the pages, collected on every render
 let FLOATS=[]; // the floating blocks, as listed in the controls
+let HIDES=[]; // the blocks that can hide while reading, as listed in the controls
 function ovHTML(n){
   const o=ovOf(n);
   if(n.bar)return barHTML(n,false,'ov ov-float');
@@ -269,7 +272,7 @@ function leafHTML(n,dir,withPages,sized,ovCls,pw=0){
   let style='';
   if(pw)style=`width:${pw}px`; // the part's own width, from the sizing rule (cellOf, schema.js)
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}" style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${ovCls&&hidesOn(n,narrow())?' data-hide="col"':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
@@ -305,8 +308,9 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0){
     const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0);if(!inner)return;
     const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:${k.p?'120px':'max-content'};`:mine&&d==='row'?`min-width:${minOf(n,k,SCTX())}px;`:'');
-    out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${st?` style="${st}"`:''}>${inner}</div>`});
+    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
+    const hide=hidesOn(k,narrow())?` data-hide="${d==='row'?'row':'col'}"`:''; // hide while reading (schema.js, reading.js)
+    out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${hide}${st?` style="${st}"`:''}>${inner}</div>`});
   });
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
   return out.map((o,j)=>{
@@ -344,6 +348,7 @@ function render(){
   $('frame').className='frame '+S.vp;
   app.className='app'+(narrow()?' narrow':'')+(t.style!=='outline'?' '+t.style:'')+(S.edit?' edit':'')+(drag&&drag.on?' dragging':'');
   LEAF=[];BOX=[];OVL=[];
+  if(S.edit)app.dataset.viewerBars='shown'; // Edit shows every block (hide while reading, #251)
   app.innerHTML=`<div class="box b-${dirOf(S.tree)} b-grow" style="height:100%">${nodeHTML(S.tree,null,true)}</div>`;
   const pl=app.querySelector('.pagesleaf');
   if(pl){
@@ -651,6 +656,9 @@ function controls(){
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
+  // hide while reading: every part but the pages, every toolbar (the property: schema.js hidesOn)
+  const hs=[];const each=n=>{if((n.p&&n.p!=='pages')||n.bar)hs.push(n);(n.c||[]).forEach(each)};each(S.tree);HIDES=hs;
+  $('hides').innerHTML=hs.map((n,i)=>`<div class="row"><label for="hw${i}">${n.p?NAMES[n.p]:esc(barName(n))+(n.bar.includes('brand')?'':' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')')}</label><input type="checkbox" id="hw${i}" data-hw="${i}"${hidesOn(n,narrow())?' checked':''}></div>`).join('');
   const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
   $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${n.p?NAMES[n.p]:esc(barName(n))+' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')'}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
   $('tray').innerHTML=ALLBTN.filter(id=>!barOf(id)&&!menuOf(id)).map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${ITEMS[id]}: hidden, drag into a toolbar to show">${ITEMS[id]}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
@@ -748,6 +756,7 @@ ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
+  if(d.hw!==undefined){const n=HIDES[+d.hw];return change(()=>{n.hide=el.checked})}
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(d.b&&el.value==='in')return; // already in its dropdown
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
@@ -795,6 +804,19 @@ $('presetfile').addEventListener('change',async e=>{
   pmsg('Loaded '+f.name+(r.v1?' (an older preset: its theme and menus; the layout is the default)':'')+(p.format!==PRESET_FORMAT?'. One layout: it is now the Desktop view; Tablet and Phone show it until edited (Undo brings back the views before).':''));
 });
 
+/* ---------- hide while reading (#251): in Try, scrolling the pages folds the blocks ---------- */
+installHideStyle();
+let reading={last:null,run:0};
+const setReading=h=>{app.dataset.viewerBars=h?'hidden':'shown'};
+setReading(false);
+app.addEventListener('scroll',e=>{
+  if(!e.target.classList||!e.target.classList.contains('pages'))return;
+  if(S.edit){reading={last:null,run:0};return setReading(false)}
+  reading=hideStep(reading,e.target.scrollTop);
+  if(reading.hide!==null)setReading(reading.hide);
+},true);
+// a tap on the pages, or going back to Edit, brings them back
+app.addEventListener('click',e=>{if(e.target.closest('.pages')&&app.dataset.viewerBars==='hidden'){reading={last:null,run:0};setReading(false)}});
 const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
 // on a phone the controls open over the preview (LAB step 5e, #239)
 const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};

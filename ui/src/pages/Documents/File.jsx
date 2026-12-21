@@ -8,7 +8,8 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf, dockedBars } from "../../layout/schema";
+import { allOf, dockedBars, findPart, hidesOn } from "../../layout/schema";
+import { hideStep } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
@@ -16,22 +17,20 @@ import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
 import { saveBlob } from "../../common/download";
-import { isWide } from "../../common/layout";
 import { pdfjs, Document } from "react-pdf";
 
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
 
-// Phone sizes (#180): while reading, the bars above the pages (top menu, path, toolbar)
-// slide away when the reader scrolls the pages down, and come back when they scroll up,
-// reach the top, tap the pages or press Tab. Phone sizes: the narrow layout, or a touch
-// screen (a wide touch tablet too). Only the reader's own scrolling counts (wheel, touch,
-// keys in the page area, the scroll bar): a scroll the viewer makes itself (next page,
-// zoom, a page typed in, a thumbnail) moves no bar. Hiding them makes the page area taller,
-// which can refit the page and move the scroll: no move within QUIET ms of a change counts.
-const SLACK = 24; // px of scrolling in one direction before the bars move
+// Hide while reading (#180, #251): the blocks of the layout that carry the choice (hidesOn,
+// schema.js; their elements carry data-hide, reading.js) fold away when the reader scrolls
+// the pages down, and come back when they scroll up, reach the top, tap the pages or press
+// Tab. Which blocks, on which kind of screen, is the layout's say (the lab); this hook only
+// tells when. Only the reader's own scrolling counts (wheel, touch, keys in the page area,
+// the scroll bar): a scroll the viewer makes itself (next page, zoom, a page typed in, a
+// thumbnail) moves no block. Hiding them makes the page area taller, which can refit the
+// page and move the scroll: no move within QUIET ms of a change counts.
 const QUIET = 400;
 const HANDS = 1500; // ms a gesture's scrolling may go on after it (a fling)
-const phoneSize = () => !isWide() || !!window.matchMedia?.("(pointer: coarse)").matches;
 function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal draws it a render later: LAB step 5f B)
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -41,13 +40,12 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
   }, [hidden]);
   useEffect(() => {
     if (!viewerEl) return;
-    let phone = phoneSize();
-    let last = null, run = 0, quietUntil = 0, handsUntil = 0, isHidden = false;
+    let step = { last: null, run: 0 }, quietUntil = 0, handsUntil = 0, isHidden = false;
     const inArea = (t) => !!t?.closest?.('[data-testid="viewer-page"]');
     const set = (h) => {
       if (h === isHidden) return;
       isHidden = h;
-      run = 0;
+      step.run = 0;
       quietUntil = performance.now() + QUIET;
       setHidden(h);
     };
@@ -55,16 +53,10 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
     const onScroll = (e) => {
       const area = e.target;
       if (!(area instanceof Element) || area.dataset.testid !== "viewer-page") return;
-      const top = area.scrollTop;
-      const delta = last === null ? 0 : top - last;
-      last = top;
-      const now = performance.now();
-      if (!phone) return set(false);
-      if (now < quietUntil || now > handsUntil) { run = 0; return; }
-      if (top <= 0) return set(false);
-      run = Math.sign(delta) === Math.sign(run) ? run + delta : delta;
-      if (run > SLACK) set(true);
-      else if (run < -SLACK) set(false);
+      const top = area.scrollTop, now = performance.now();
+      if (now < quietUntil || now > handsUntil) { step = { last: top, run: 0 }; return; }
+      step = hideStep(step, top); // the rule shared with the lab (reading.js)
+      if (step.hide !== null) set(step.hide);
     };
     // a tap on the pages (not a drag, no text selected) brings them back
     let down = null;
@@ -87,21 +79,18 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
       if (SCROLL_KEYS.includes(e.key)) hands(e);
       else handsUntil = 0; // another key (next page, zoom) scrolls on the viewer's behalf
     };
-    const onResize = () => { phone = phoneSize(); if (!phone) set(false); };
     const opts = { passive: true, capture: true };
     viewerEl.addEventListener("scroll", onScroll, true);
     for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.addEventListener(t, hands, opts);
     viewerEl.addEventListener("pointerdown", onDown);
     viewerEl.addEventListener("pointerup", onUp);
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("resize", onResize);
     return () => {
       viewerEl.removeEventListener("scroll", onScroll, true);
       for (const t of ["wheel", "touchstart", "touchmove", "touchend"]) viewerEl.removeEventListener(t, hands, opts);
       viewerEl.removeEventListener("pointerdown", onDown);
       viewerEl.removeEventListener("pointerup", onUp);
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("resize", onResize);
     };
   }, [viewerEl]);
   return hidden;
@@ -370,10 +359,11 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  const { use, layout: labLayout } = useAppLayout();
+  const { use, layout: labLayout, kind: screen } = useAppLayout();
+  const narrow = screen === "phone";
   const lab = use === "lab" ? labLayout : null;
   const [viewerEl, viewerRef] = useState(null); // a callback ref: the element once drawn
-  const barsHidden = useHidingBars(viewerEl);
+  useHidingBars(viewerEl);
 
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
@@ -416,7 +406,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   };
   // the top line: the sidebar's button, back to the folder, the Path (the document's name)
   const topline = (
-    <div className={`${styles.topline} ${viewer.bar}`}>
+    <div className={styles.topline} data-hide={!lab && hidesOn({ p: "crumbs" }, narrow) ? "col" : undefined}>
       {lead}
       <div className={styles.backslot}>
         <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
@@ -456,10 +446,10 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       <>
         {!overThumbs && thumbsEl && <Fill name="thumbs"><div className={viewer.lthumbs}>{thumbsEl}</div></Fill>}
         <Fill name="pages">
-          <div ref={viewerRef} className={viewer.stage} data-bars={barsHidden ? "hidden" : "shown"}>
+          <div ref={viewerRef} className={viewer.stage}>
             <div className={viewer.body}>{shows}</div>
-            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`}>{thumbsEl}</div>}
-            <FloatingBars layout={lab} v={bar} />
+            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "col" : undefined}>{thumbsEl}</div>}
+            <FloatingBars layout={lab} v={bar} narrow={narrow} />
           </div>
         </Fill>
       </>
@@ -479,10 +469,10 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
 
   // The viewer: the top line, the toolbar, then the thumbnails (when shown) and the pages.
   return (
-    <div ref={viewerRef} className={viewer.viewer} data-bars={barsHidden ? "hidden" : "shown"}>
+    <div ref={viewerRef} className={viewer.viewer}>
       {topline}
 
-      <ViewerToolbar {...bar} />
+      <ViewerToolbar {...bar} hide={hidesOn({ bar: [] }, narrow) ? "col" : undefined} />
 
       {pagesArea}
     </div>

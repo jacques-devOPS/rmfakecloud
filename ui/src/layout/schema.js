@@ -198,6 +198,7 @@ function cleanTreeAdding(t, menus) {
       const o = { p: n.p };
       if (OVER[n.p] && typeof n.o === "string" && Object.hasOwn(OVER[n.p], n.o)) o.o = n.o;
       if (o.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
+      if (n.p !== "pages" && typeof n.hide === "boolean") o.hide = n.hide; // hide while reading (#251)
       return o;
     }
     if (Array.isArray(n.bar)) {
@@ -211,6 +212,7 @@ function cleanTreeAdding(t, menus) {
       const o = { bar: ids };
       if (n.o === "float") o.o = "float";
       if (n.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
+      if (typeof n.hide === "boolean") o.hide = n.hide; // hide while reading (#251)
       if (name) return { d: "col", name, c: ids.length ? [o] : [] };
       if (!ids.length) return null;
       return o;
@@ -317,6 +319,12 @@ export const hasPart = (n, p) => n.p === p || (n.c || []).some((k) => hasPart(k,
 // on a phone screen (LAB step 5e, shared by the lab and the app): the folder tree is a drawer
 // and Properties a cover over the pages, whatever the layout says; else the block's own
 export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narrow && n.p === "props" ? "cover" : n.o || null);
+// hide while reading (#251, reading.js; shared by the lab and the app): a part (never the
+// pages) or a toolbar folds away while the reader scrolls the pages down. The block's own
+// choice (`hide`); with none, on a phone screen the docked toolbars (the top menu is one)
+// and the Path hide, as the app did before the choice existed (#180)
+export const hidesOn = (n, narrow) => (!(n.p || n.bar) || n.p === "pages" ? false
+  : typeof n.hide === "boolean" ? n.hide : !!narrow && (!!n.bar || n.p === "crumbs") && !n.o);
 // on a phone screen Thumbnails beside the pages are not drawn (no room)
 export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";
 // a row turns into a column on the phone screen

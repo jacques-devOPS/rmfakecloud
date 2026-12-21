@@ -106,10 +106,10 @@ export default function ViewerToolbar({
   loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
   fit, onFit, margin, onMargin, layout, onLayout, onRotate, thumbnails, onThumbnails,
-  onDownloadPdf, onDownloadRmdoc,
+  onDownloadPdf, onDownloadRmdoc, hide,
 }) {
   return (
-    <div className={`${viewer.toolbar} ${viewer.bar}`} data-testid="viewer-toolbar">
+    <div className={viewer.toolbar} data-testid="viewer-toolbar" data-hide={hide}>
       <div className={viewer.strip} data-testid="viewer-strip">
         {/* one group: previous, next, the page box and "/ n", joined, one height */}
         <InputGroup size="sm" className={viewer.pagesgroup} aria-label="Pages" role="group">

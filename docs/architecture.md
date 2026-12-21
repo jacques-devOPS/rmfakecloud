@@ -195,20 +195,29 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     then 7 with a fine pointer and 0 on a touch screen, #181), manual zoom,
     rotation and thumbnails (per document: `File` is keyed by the document id). One pdf.js
     worker per open document, destroyed when the viewer closes.
-  - Phone sizes (the narrow layout, or a touch screen, a wide touch tablet included; #180):
-    `useHidingBars` in `File.jsx` hides the top menu, the path line and the toolbar while
-    the reader scrolls the page area down (24 px in one direction), and shows them again on
-    scrolling up, at the top, on a tap on the pages (no drag, no text selected) or on Tab.
-    Only the reader's scrolling counts: a wheel or touch in the page area, a scrolling key
+  - Hide while reading (#180, #251): a block of the layout (any part but the pages, any
+    toolbar, the top menu and floating ones included) may carry `hide` in the layout's tree,
+    per kind of screen. `hidesOn` (`ui/src/layout/schema.js`) is the one rule, read by the
+    lab and the app: the block's own choice; with none, on a phone screen the docked
+    toolbars (the top menu is one) and the Path hide, nothing elsewhere. The element of such
+    a block carries `data-hide` (`col`: it folds its height; `row`: its width): the cell of
+    the layout's tree (`LayoutTree.jsx`), a floating toolbar or Thumbnails, the top menu
+    (`Navigation.jsx`), and in the default layout the Path line and the toolbar. One style
+    rule folds them (`HIDE_CSS`, `ui/src/layout/reading.js`, added once by
+    `installHideStyle` in the app and in the lab) while an ancestor carries
+    `data-viewer-bars="hidden"`: `<html>` in the app, the mock in the lab. A cell's lowest
+    width is written as `min-width: var(--hmin, …)` so it gives way while folded. When: in
+    the app `useHidingBars` in `File.jsx`; in the lab's Try, scrolling the mock's pages;
+    both through `hideStep` (`reading.js`): 24 px in one direction folds or shows, the top
+    always shows; also shown on a tap on the pages (no drag, no text selected) or on Tab.
+    In the app only the reader's scrolling counts: a wheel or touch in the page area, a scrolling key
     with the focus there, or a press on its scroll bar, opens 1.5 s in which scrolls count,
     ended by a press outside the page area or another key; scrolls the viewer makes itself
-    (next page, zoom, a typed page, thumbnails) move no bar. Hidden: `data-bars="hidden"` on
-    the viewer (`Viewer.module.scss`, `.bar`) and `data-viewer-bars` on `<html>` (`shown` or
-    `hidden`, only while the viewer is open) for the top menu (`Frame.module.scss`); they
-    fold up and fade over 200 ms (height, padding, opacity; then `visibility: hidden`, so no
+    (next page, zoom, a typed page, thumbnails) move no block. They
+    fold and fade over 200 ms (height or width, padding, opacity; then `visibility: hidden`, so no
     hidden control takes the focus), with no motion under `prefers-reduced-motion`. Hiding
     makes the area taller and can refit the page: no scroll within 400 ms of a change
-    counts, the top included. Desktop with a mouse: always shown.
+    counts, the top included. A screen whose layout has no block with the choice shows everything, always.
   - While a document is open (`data-viewer-open` on `<html>`, set by `File.jsx`), only the
     page area's text, fields, dialogs and toasts can be selected (`App.scss`, #184): Select
     all, from the keyboard or a phone's selection menu, takes the document's text, not the

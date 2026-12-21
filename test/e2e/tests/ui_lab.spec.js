@@ -1135,3 +1135,33 @@ test("settings follow the account: Use in the app on one browser, another browse
   await login(page);
   await noSettings(page);
 });
+
+test("hide while reading: a block's choice in the lab; in Try, scrolling the pages folds it (#251)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/ui-lab.html");
+  await page.locator("summary", { hasText: "Hide while reading" }).click();
+  const rows = page.locator("#hides .row");
+  await expect(rows.first()).toBeVisible();
+  // a desktop screen: nothing hides until chosen
+  await expect(page.locator("#hides input:checked")).toHaveCount(0);
+  await rows.filter({ hasText: "Folder tree" }).locator("input").check();
+  await rows.filter({ hasText: "Path" }).locator("input").check();
+  await expect(page.locator('#app [data-hide="row"]')).toHaveCount(1); // the folder tree: beside the rest
+  const kept = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("rmf-ui-lab-3"))));
+  expect(kept).toContain('"hide":true');
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  const side = page.locator('#app [data-part="side"]'), path = page.locator('#app [data-part="crumbs"]');
+  await expect(side).toBeVisible();
+  await page.locator("#app .pages").evaluate((el) => { const d = document.createElement("div"); d.style.cssText = "height:3000px;flex:none;width:1px"; el.appendChild(d); el.scrollTo(0, 10); });
+  await page.waitForTimeout(80);
+  await page.locator("#app .pages").evaluate((el) => el.scrollTo(0, 300));
+  await expect(side).toBeHidden();
+  await expect(path).toBeHidden();
+  await expect(page.locator("#app .topmenu")).toBeVisible(); // not chosen: it stays
+  await page.waitForTimeout(80);
+  await page.locator("#app .pages").evaluate((el) => el.scrollTo(0, 200));
+  await expect(side).toBeVisible();
+  // the Phone screen: the top menu, the Path and the toolbar hide unless the choice says no
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(page.locator("#hides input:checked")).not.toHaveCount(0);
+});

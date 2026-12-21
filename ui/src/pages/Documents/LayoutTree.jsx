@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { cellOf, dirOf, drawnIn, hiddenOn, minOf, moveShare, overOn, resizes, weightsOf } from "../../layout/schema";
+import { cellOf, dirOf, drawnIn, hiddenOn, hidesOn, minOf, moveShare, overOn, resizes, weightsOf } from "../../layout/schema";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
 import { viewerIds } from "./LayoutBars";
@@ -92,10 +92,13 @@ function Node({ n, path, layout, slots, bars, kind, onSizes }) {
     // the rule's order, as the lab: a share, grows, a width, or the content's size
     const style = { share: { flex: `${c.share} 1 0` }, grow: { flex: "1 1 0" }, width: { width: c.width, flex: "none" }, content: { flex: "none" } }[c.mode];
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    if (strip && !ctx.narrow) style.minWidth = o.k.p ? 120 : "max-content";
+    // (`--hmin`: the lowest width gives way while the block is folded, reading.js)
+    if (strip && !ctx.narrow) style.minWidth = `var(--hmin, ${o.k.p ? "120px" : "max-content"})`;
     // a share in a row: never under its parts' lowest width, however narrow the window
-    else if (c.share && dir === "row") style.minWidth = minOf(n, o.k, ctx);
-    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i}>
+    else if (c.share && dir === "row") style.minWidth = `var(--hmin, ${minOf(n, o.k, ctx)}px)`;
+    // hide while reading (schema.js hidesOn): in a row the cell folds its width, else its height
+    const hide = hidesOn(o.k, ctx.narrow) ? dir : undefined;
+    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i} data-hide={hide}>
       {c.mode === "grow" && o.k.p && c.width
         // a part that grows keeps its own width inside, as the lab draws it
         ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} /></div>
