@@ -1037,7 +1037,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        draws is one pure rule too (`drawnIn`). Fixes #233 part 3, #234 1, 2, 11, 14. Unit
        tests for the rule and for `buttonShown`, `menuSections`, `barGroups`, `sizable`,
        `moveShare` (#234 15).
-     - **B. One page, one tree.** The documents page (`index.jsx`) draws the layout's tree
+     - **B. One page, one tree** (built 2026-12-20, its pull request; the places are filled with
+       React portals, `Fill` and `Slot` in `LayoutTree.jsx`). The documents page (`index.jsx`) draws the layout's tree
        once; the folder (`Folder.jsx`) and the viewer (`File.jsx`) only fill its parts. The
        tree is not rebuilt when a PDF finishes loading or when a folder or a document opens,
        so the folder tree, the Path, search and rename keep their state. The PDF's document

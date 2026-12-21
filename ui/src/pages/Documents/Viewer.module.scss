@@ -382,6 +382,14 @@
   flex-direction: column;
 }
 
+.slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
 .lpart {
   display: flex;
   flex-direction: column;
@@ -501,9 +509,8 @@
   }
 }
 
-// the PDF document around the whole tree (LAB step 5c)
+// react-pdf's document holding the viewer's fills (LAB step 5f B): no box of its own in the
+// page (its children are portals drawn in the tree's places)
 .ldoc {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
+  display: contents;
 }

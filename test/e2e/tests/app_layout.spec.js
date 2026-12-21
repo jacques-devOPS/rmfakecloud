@@ -182,6 +182,58 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeLessThan(120);
 });
 
+// LAB step 5f B: one page, one tree
+test("one page, one tree: the folder tree is not rebuilt when a document opens and loads; folded, it leaves no empty column (#234)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.reload();
+  await inFolder(page, n("5fb"));
+  const name = n("5fb-doc");
+  await uploadPdf(page, name, pdfPages(3));
+  // a search typed in the folder tree, and a mark on its element
+  await page.getByRole("button", { name: "Search folders" }).click();
+  await page.getByRole("textbox", { name: "Folder name" }).fill("5fb");
+  await page.locator("#folders").evaluate((el) => { el.dataset.mark = "kept"; });
+  await row(page, name).getByText(name).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible(); // the PDF has loaded
+  await expect(page.locator("#folders")).toHaveAttribute("data-mark", "kept");
+  await expect(page.getByRole("textbox", { name: "Folder name" })).toHaveValue("5fb");
+  // back to the folder: still the same folder tree
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await expect(page.locator("#folders")).toHaveAttribute("data-mark", "kept");
+  // folded: no folder tree, no empty column; the pages' column starts at the left edge
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  await expect(page.locator("#folders")).toHaveCount(0);
+  expect((await page.getByTestId("folder-page").boundingBox()).x).toBeLessThan(20);
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  await expect(page.locator("#folders")).toBeVisible();
+});
+
+test("one page, one tree: with a PDF the tree fills the page; the Path is not rebuilt when the PDF finishes loading (#238 review)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p })), PARTS);
+  await page.reload();
+  await inFolder(page, n("5fb2"));
+  const name = n("5fb2-doc");
+  await uploadPdf(page, name, pdfPages(2));
+  // the PDF held back while the Path is marked
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(/\/ui\/api\/documents\/[0-9a-f-]+$/, async (route) => { await held; await route.continue(); }); // the PDF itself
+  await row(page, name).getByText(name).click();
+  const path = page.locator('[data-slot="crumbs"] > *').first();
+  await expect(path).toBeVisible();
+  await path.evaluate((el) => { el.dataset.mark = "kept"; });
+  release();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(page.locator('[data-slot="crumbs"] > *').first()).toHaveAttribute("data-mark", "kept");
+  // the tree reaches the bottom of the page: no empty band under it
+  const tree = await page.getByTestId("layout-tree").boundingBox(), content = await page.getByTestId("content").boundingBox();
+  expect(Math.abs(tree.y + tree.height - (content.y + content.height))).toBeLessThan(2);
+});
+
 // LAB step 5d: the library from the layout
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });

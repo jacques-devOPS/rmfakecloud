@@ -370,6 +370,21 @@ export function drawnIn(k, hasEl, barShown) {
   if (k.bar) return !!barShown(k);
   return (k.c || []).some((c) => drawnIn(c, hasEl, barShown));
 }
+// the place of a docked toolbar in the page drawn once (LAB step 5f B), by its path in the tree
+export const barKey = (path) => `bar:${path.join(".")}`;
+// the docked toolbars of a layout with their places, in the tree's order: not the top menu
+// (the app's own), not floating ones (drawn over the pages)
+export function dockedBars(layout) {
+  const out = [];
+  const walk = (n, path) => {
+    if (n.o || (n.bar && n.bar.includes("brand"))) return;
+    if (n.bar) out.push({ bar: n, key: barKey(path) });
+    (n.c || []).forEach((k, i) => walk(k, [...path, i]));
+  };
+  walk(layout.tree, []);
+  return out;
+}
+
 // the weights of a row's or column's blocks when a resize line is taken: as drawn now
 // (`measured`, px, 0 when not drawn); a block not drawn now keeps its weight, or gets its
 // usual width, so it never comes back squeezed to nothing (never 0 for a block that resizes)

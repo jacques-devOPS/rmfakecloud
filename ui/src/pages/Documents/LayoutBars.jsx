@@ -104,13 +104,6 @@ export function Bar({ layout, bar, v, floating }) {
   );
 }
 
-// the layout's toolbars that sit in the viewer (above the pages), in the tree's order
-export function DockedBars({ layout, v }) {
-  return allBars(layout.tree)
-    .filter((b) => !b.bar.includes("brand") && b.o !== "float" && viewerIds(layout, b).length)
-    .map((b, i) => <Bar key={i} layout={layout} bar={b} v={v} />);
-}
-
 // the floating toolbars: one stack per place over the pages (as in the lab)
 export function FloatingBars({ layout, v }) {
   const stacks = {};
