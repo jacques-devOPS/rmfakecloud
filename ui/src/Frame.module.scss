@@ -13,26 +13,5 @@
   overflow: auto;
 }
 
-// the document viewer on a phone size folds the top bar away while reading (#180), as it
-// does its own bars (Viewer.module.scss): 200 ms, none with reduced motion. Only while the
-// viewer is open (data-viewer-bars set): elsewhere the top bar has no height cap.
-:global(html[data-viewer-bars]) .app > nav {
-  max-height: 100vh;
-  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s;
-}
-
-:global(html[data-viewer-bars="hidden"]) .app > nav {
-  max-height: 0;
-  padding-block: 0;
-  opacity: 0;
-  overflow: hidden;
-  visibility: hidden;
-  transition: max-height .2s ease, opacity .2s ease, padding .2s ease, visibility 0s .2s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :global(html[data-viewer-bars]) .app > nav,
-  :global(html[data-viewer-bars="hidden"]) .app > nav {
-    transition: none;
-  }
-}
+// Hide while reading (#251): the top bar folds like every block that carries the choice
+// (data-hide; the one rule is in layout/reading.js).
