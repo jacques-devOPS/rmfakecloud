@@ -3,7 +3,7 @@
 // choices; without it, the toolbar of today. Steps 5c and 5d: the parts and the library.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, slot, showGrid } = require("./helpers");
+const { login, row, inFolder, upload, uploadPdf, pdfPages, n, perTest, slot, showGrid } = require("./helpers");
 
 perTest();
 
@@ -23,7 +23,7 @@ const PRESET = {
   theme: {},
 };
 
-async function openWith(page, preset) {
+async function openWith(page, preset, pages = 6) {
   await login(page);
   if (preset) {
     await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), preset);
@@ -31,7 +31,7 @@ async function openWith(page, preset) {
   }
   await inFolder(page, n("5b"));
   const name = n("5b-doc");
-  await uploadPdf(page, name, pdfPages(6));
+  await uploadPdf(page, name, pdfPages(pages));
   await row(page, name).getByText(name).click();
   await expect(slot(page, 1).locator("canvas")).toBeVisible();
 }
@@ -372,4 +372,57 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
   await page.reload();
   await expect(page.locator(".filegrid-file-item").first()).toBeVisible();
   await expect(page.locator(".filelist-item")).toHaveCount(0);
+});
+
+test("a long folder with the lab's layout: the list scrolls inside its place; the top menu, the Path and the action bar stay", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 700 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), PRESET);
+  await page.reload();
+  await inFolder(page, n("Long"));
+  const names = Array.from({ length: 45 }, (_, i) => n(`Item ${String(i).padStart(2, "0")}`));
+  await upload(page, ...names);
+  const list = page.getByTestId("list-scroll");
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // it scrolls by itself
+  const box = await list.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0); // the page did not grow
+  expect(await page.getByTestId("content").evaluate((el) => el.scrollTop)).toBe(0);
+  const upBtn = await page.getByRole("button", { name: "Create Folder" }).boundingBox(); // the action bar, whole
+  expect(upBtn.y).toBeGreaterThanOrEqual(0);
+  expect(upBtn.y + upBtn.height).toBeLessThanOrEqual(700);
+  await expect(page.locator("nav").first()).toBeInViewport({ ratio: 1 });
+  // the last item is reached by scrolling the list, not the page
+  await row(page, names[44]).scrollIntoViewIfNeeded();
+  await expect(row(page, names[44])).toBeInViewport();
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+});
+
+test("Thumbnails as a part with a long document: the column scrolls inside its place; the page, the toolbar and the folder tree stay", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await openWith(page, { ...PRESET, tree: { d: "col", c: [
+    { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
+    { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "prev", "next", "zoom"] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] },
+  ] } }, 60);
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Next page" }).click();
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  const thumbs = page.getByTestId("viewer-thumbnails");
+  await expect(thumbs).toBeVisible();
+  // the column is no taller than the window and scrolls by itself
+  const box = await thumbs.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  expect(await thumbs.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // nothing else moved out of view: the toolbar whole and at its full height, the folder
+  // tree, and the page with most of the window's height
+  const bar = await page.getByTestId("layout-toolbar").boundingBox();
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(800);
+  expect(bar.height).toBeGreaterThanOrEqual(await page.getByTestId("layout-toolbar").getByRole("button", { name: "Next page" }).evaluate((el) => el.getBoundingClientRect().height));
+  await expect(page.locator("#folders")).toBeInViewport({ ratio: 0.9 });
+  const pageArea = await page.getByTestId("viewer-page").boundingBox();
+  expect(pageArea.y).toBeGreaterThanOrEqual(0);
+  expect(pageArea.y + pageArea.height).toBeLessThanOrEqual(800);
+  expect(pageArea.height).toBeGreaterThan(400);
+  expect(await page.getByTestId("content").evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
 });
