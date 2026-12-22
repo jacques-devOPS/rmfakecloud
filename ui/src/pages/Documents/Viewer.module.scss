@@ -366,14 +366,6 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-
-  // what fills a place takes the place's size and no more, as a cell's own content does
-  // (.lcell > *): a long Thumbnails column scrolls inside its place instead of growing to
-  // its full height and pushing the page out of view
-  > * {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
 }
 
 .lpart {
@@ -388,7 +380,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
 
+// What fills a cell or a place (Slot) takes its size and no more: a long Thumbnails column
+// or a long list scrolls inside it instead of growing to its full height and pushing the
+// page out of view. A toolbar and the Path keep their own height.
+.lcell,
+.slot {
   > * {
     flex: 1 1 auto;
     min-height: 0;
