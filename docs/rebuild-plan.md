@@ -29,6 +29,8 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
    remove it; do not add an override on top.
 8. **One change, one purpose.** No pull request mixes features. Commit messages state
    cause, fix and tests.
+9. **The lab first.** The web app's look and layout are designed and built in the UI lab,
+   then drawn by the app (START-HERE rule 9 has the details).
 
 ## Order
 
@@ -780,7 +782,7 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
 
 ### In plain words
 
-- **The lab** is the page where the maintainer arranges the interface and its look on a
+- **The lab** is the page where any user (START-HERE, "What this is") arranges the interface and its look on a
   working copy of the app (a mock), then hands the result to the real app ("Use in the
   app", #189). Today it knows six parts: the top menu, the folder tree, the path, the
   pages, the thumbnails and Properties.
@@ -798,7 +800,7 @@ have their lines in `docs/START-HERE.md`, "Words" ("The lab and the layout").
 
 ### The design of 2026-12-14, in short
 
-Approved on #165 (Appearance editor), for the documents page only, per browser: (1) the
+Approved on #165 (Appearance editor), for the documents page only, per browser (per account since 5g): (1) the
 lab hands its layout to the app (#189); (2) the lab's theme colours the app (#190); (3)
 the viewer is drawn from the layout; (4) the library's action bar and menus follow it;
 (5) Properties follows it. Steps 1 and 2 are built and open.
@@ -832,7 +834,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
 3. **The top menu splits.** Each item is a block: name and version, Documents,
    Integrations, Connect, Screen Share, Admin, account menu. In the lab they can be
    placed anywhere (another strip, the side, a corner), like any block. In the app
-   they follow the layout once "Use in the app" is pressed in that browser.
+   they follow the layout once "Use in the app" is pressed (for the account since 5g).
    - The lab refuses a layout that leaves no way to reach a page or the account menu
      (sign out): those blocks can move, not disappear.
    - On a phone, the phone rules of the lab apply to them as to any block (strips and
@@ -1041,6 +1043,19 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: unit (the settings checked; old presets read; the view for a width; the phone
      rules; keepView), browser (the library's view and the phone rules at each width,
      767/768 px; the lab's views, Undo across them; the lab on a phone screen).
+   - 5j (maintainer, 2026-12-21; asked for on 2026-12-13 in
+     [#180 (phone: bars hide while reading)](https://github.com/jacques-devOPS/rmfakecloud/issues/180), whose approved proposal said "tried first in the UI lab as a
+     setting, then in the app"; [#183 (phone bars hide)](https://github.com/jacques-devOPS/rmfakecloud/pull/183) built it in the app only, fixed in code, and the
+     lab's layout then lost it for the Path and the toolbars:
+     [#251 (only the top menu hides)](https://github.com/jacques-devOPS/rmfakecloud/issues/251)). Hide while reading is a property of a block, set
+     in the lab: any part but the pages, any toolbar (the top menu, floating ones), per kind
+     of screen. One rule (`hidesOn`, `setHide`, `schema.js`), one look and one scroll rule
+     (`ui/src/layout/reading.js`: `HIDE_CSS`, `makeReader`), read by the lab and the app; the
+     two earlier style rules are removed. Lab first: a "Hide while reading" list in the
+     controls, and in Try scrolling the mock's pages folds the chosen blocks. With no choice
+     a phone screen hides the docked toolbars and the Path, as before. Changed: a wide touch
+     screen (a tablet) no longer hides them by itself; the Tablet screen's layout says so
+     ([#252 (after hide while reading)](https://github.com/jacques-devOPS/rmfakecloud/issues/252)).
    - 5g (maintainer, 2026-12-21: "they need to be carried over"; built 2026-12-21,
      [#242](https://github.com/jacques-devOPS/rmfakecloud/pull/242)). The settings follow the account: the server keeps one settings file per user
      (`<data>/users/<user id>/.ui-settings.json`, outside the library, `GET` and `PUT
@@ -1054,6 +1069,38 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      over to an account that has none; the copy in a browser is tied to its user and removed
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
+   - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI"). The
+     lab first (rule 9 above, START-HERE rule 9). The lab's faults are fixed before more
+     work on the app's look or layout, in this order, each with a short design approved
+     before code:
+     1. The Phone view: the top menu's items never overlap. This is what
+        [#240 (5e)](https://github.com/jacques-devOPS/rmfakecloud/pull/240) left open of
+        [#239 (lab on a phone)](https://github.com/jacques-devOPS/rmfakecloud/issues/239):
+        the lab's Phone view draws every top-menu item in one line, written over each other,
+        while the app folds its menu on a phone. Its other points (parts crushed, the
+        toolbar wrapping) are checked again once this is done.
+     2. A preset loads into the view shown. Proposed, not approved: it changes 5e, where a
+        one-layout preset replaces all views and becomes the Desktop view. Wanted: a
+        one-layout preset loaded while Phone is shown becomes the Phone view only, the
+        others stay; a `/4` preset (all views) still replaces all. Reason: today a view
+        cannot be given back its own layout from a file.
+     3. One kind of menu, every menu renamable (Account too), any item in any menu or
+        toolbar, items placed from the left panel:
+        [#236 (one kind of menu)](https://github.com/jacques-devOPS/rmfakecloud/issues/236)
+        and its comment of 2026-12-20.
+     4. Dragging: an item lands where it is dropped, in a floating toolbar and in a menu:
+        [#237 (dragging does not land)](https://github.com/jacques-devOPS/rmfakecloud/issues/237)
+        and its comment (the flaky drag test).
+     5. Resize limits: the Pages part keeps a useful width. Found 2026-12-21 in the
+        maintainer's settings: a row of Thumbnails, Pages and Properties with the shares
+        110, 60, 181, so the pages had the least room. Today a resize line stops at 60 px
+        for a block without a sized part (`minOf`, `schema.js`). The limit for Pages is to
+        be designed; no issue yet.
+     Waiting until then: the viewer's thumbnails
+     ([#244 (5f C)](https://github.com/jacques-devOPS/rmfakecloud/pull/244), its review's
+     findings open), the buttons (5f D, below), and the "Show hidden files" item of
+     [#213 (templates)](https://github.com/jacques-devOPS/rmfakecloud/issues/213), whose
+     lab part (a new item) comes first.
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
@@ -1112,7 +1159,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      it is now (the back arrow and rename belong to the Path and go with it), no new code;
      to look at again later.
    For all: the default layout gives today's app (screenshots compared, wide and phone);
-   "Use in the app" stays per browser; tests compare the lab and the app for the default
+   "Use in the app" stays per browser (changed by 5g: per account); tests compare the lab and the app for the default
    layout and the maintainer's layouts (where each block is, side by side or stacked).
 
 The resize report is settled in step 2 at the latest: once the maintainer's preset shows
