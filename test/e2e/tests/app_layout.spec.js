@@ -374,40 +374,61 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
   await expect(page.locator(".filelist-item")).toHaveCount(0);
 });
 
-test("the library's action bar floating: held at the bottom, the last items scroll above it; selection actions hidden (#232 review)", async ({ page }) => {
-  await page.setViewportSize({ width: 1300, height: 700 });
-  await login(page);
-  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })),
-    { ...PARTS, lib: { view: "list", bar: "float", card: 130, sel: "none" } });
-  await page.reload();
-  await inFolder(page, n("5d-float"));
-  // an empty folder: the bar at the bottom of the items' area, as the lab places it
-  {
-    const b = await page.getByTestId("library-bar").boundingBox(), area = await page.getByTestId("list-scroll").boundingBox();
-    expect(area.y + area.height - (b.y + b.height)).toBeLessThan(20);
-    expect(area.y + area.height - (b.y + b.height)).toBeGreaterThanOrEqual(0);
-  }
-  // more items than the screen holds
-  const parent = page.url().split("/documents/")[1];
-  await page.evaluate(async (pid) => {
-    for (let i = 0; i < 30; i++) {
-      const r = await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `f${String(i).padStart(2, "0")}`, parentId: pid }) });
-      if (!r.ok) throw new Error(`folder ${i}: ${r.status}`);
+// the library's action bar floating, as the lab places it, on each screen and in each view
+for (const c of [
+  { name: "desktop, list", w: 1300, h: 700, view: "list" },
+  { name: "desktop, grid", w: 1300, h: 420, view: "grid" }, // 60 cards fill a taller window without scrolling
+  { name: "phone, list", w: 396, h: 800, view: "list" },
+]) {
+  test(`the library's action bar floating (${c.name}): held at the bottom, the last items scroll above it; selection actions hidden (#232 review)`, async ({ page }) => {
+    await page.setViewportSize({ width: c.w, height: c.h });
+    await login(page);
+    const use = async (p) => {
+      await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), p);
+      await page.reload();
+    };
+    await use(PARTS); // the list view the helpers read, whatever the test before left (#247)
+    await inFolder(page, n(`5d-float ${c.name}`));
+    await use({ ...PARTS, lib: { view: c.view, bar: "float", card: 130, sel: "none" } });
+    try {
+    const bar = page.getByTestId("library-bar"), scroller = page.getByTestId("list-scroll");
+    const gap = async () => { const b = await bar.boundingBox(), a = await scroller.boundingBox(); return a.y + a.height - (b.y + b.height); };
+    // an empty folder: the bar at the bottom of the items' area, as the lab places it
+    expect(await gap()).toBeLessThan(20);
+    expect(await gap()).toBeGreaterThanOrEqual(0);
+    // more items than the screen holds
+    const parent = page.url().split("/documents/")[1];
+    await page.evaluate(async (pid) => {
+      for (let i = 0; i < 60; i++) {
+        const r = await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `f${String(i).padStart(2, "0")}`, parentId: pid }) });
+        if (!r.ok) throw new Error(`folder ${i}: ${r.status}`);
+      }
+    }, parent);
+    await page.reload();
+    await expect(bar).toBeVisible();
+    await expect(page.getByTestId("action-bar")).toHaveCount(0); // selection actions hidden
+    const items = scroller.getByText(/^f\d\d$/);
+    await expect(items).toHaveCount(60);
+    // not scrolled: the bar is held at the bottom of the area, over the items, inside the window
+    expect(await gap()).toBeLessThan(20);
+    expect(await gap()).toBeGreaterThanOrEqual(0);
+    const b0 = await bar.boundingBox();
+    expect(b0.x).toBeGreaterThanOrEqual(0);
+    expect(b0.x + b0.width).toBeLessThanOrEqual(c.w);
+    expect(b0.y + b0.height).toBeLessThanOrEqual(c.h);
+    expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    // scrolled to the end: the last item is above the bar, the bar still at the bottom
+    await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const last = await items.last().boundingBox(), b = await bar.boundingBox();
+    expect(last.y + last.height).toBeLessThanOrEqual(b.y + 1);
+    expect(await gap()).toBeGreaterThanOrEqual(0);
+    expect(await gap()).toBeLessThan(20);
+    await page.screenshot({ path: test.info().outputPath(`float-${c.view}-${c.w}.png`) });
+    } finally {
+      // the account's settings go back to the list view with the selection actions: the
+      // next test's sign-in and helpers read them (tests share the account's settings, #247)
+      await use(PARTS);
+      await expect(page.getByTestId("action-bar")).toBeVisible();
     }
-  }, parent);
-  await page.reload();
-  const bar = page.getByTestId("library-bar");
-  await expect(bar).toBeVisible();
-  await expect(page.getByTestId("action-bar")).toHaveCount(0); // selection actions hidden
-  await expect(page.locator(".filelist-item")).toHaveCount(30);
-  // not scrolled: the bar is held at the bottom of the area, over the items
-  const area = await page.getByTestId("list-scroll").boundingBox();
-  const b0 = await bar.boundingBox();
-  expect(area.y + area.height - (b0.y + b0.height)).toBeLessThan(20);
-  expect(await page.getByTestId("list-scroll").evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  // scrolled to the end: the last item is above the bar, the bar on the screen
-  await page.getByTestId("list-scroll").evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  const last = await page.locator(".filelist-item").last().boundingBox(), b = await bar.boundingBox();
-  expect(last.y + last.height).toBeLessThanOrEqual(b.y + 1);
-  expect(b.y + b.height).toBeLessThanOrEqual(area.y + area.height);
-});
+  });
+}
