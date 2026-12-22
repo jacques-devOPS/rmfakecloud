@@ -79,7 +79,8 @@ test("hide while reading, desktop: only the blocks with the choice fold; a colum
   main.c[1].c[2].hide = true; // the floating toolbar
   await openWith(page, p);
   await tall(page);
-  const side = page.locator('[data-hide="row"]'), float = page.getByTestId("layout-float").first();
+  const side = page.locator("[data-ci][data-hide]"), float = page.getByTestId("layout-float").first();
+  const line = page.locator("[data-ci][data-hide] + [data-split]"); // the resize line beside the folder tree
   const bar = page.getByTestId("layout-toolbar").first(), nav = page.locator("nav").first();
   await expect(side).toHaveCount(1);
   const before = (await page.getByTestId("viewer-page").boundingBox()).width;
@@ -87,6 +88,7 @@ test("hide while reading, desktop: only the blocks with the choice fold; a colum
   await readerScroll(page, 400);
   await expect(float).toBeHidden();
   await expect.poll(async () => (await side.boundingBox()).width).toBe(0);
+  await expect(line).toBeHidden(); // nothing to resize beside a folded block
   expect((await page.getByTestId("viewer-page").boundingBox()).width).toBeGreaterThan(before + 100);
   await expect(bar).toBeVisible(); // no choice on a desktop screen: they stay
   await expect(nav).toBeVisible();
@@ -94,6 +96,28 @@ test("hide while reading, desktop: only the blocks with the choice fold; a colum
   await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2); // a tap brings them back
   await expect(float).toBeVisible();
   await expect.poll(async () => (await side.boundingBox()).width).toBeGreaterThan(100);
+  await expect(line).toBeVisible();
+});
+
+test("hide while reading: the Path and a toolbar on one line give their height to the pages; a column whose blocks all hide gives its width (#251)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  const p = JSON.parse(JSON.stringify(PRESET));
+  const main = p.tree.c[1], right = main.c[1];
+  // the folder tree and a toolbar in one column; the Path and the other toolbar on one line
+  main.c[0] = { d: "col", c: [{ p: "side", hide: true }, { bar: ["rotate"], hide: true }] };
+  right.c = [{ d: "row", c: [{ p: "crumbs", hide: true }, { bar: ["thumbs", "zminus", "zoom", "zplus", "view", "export"], hide: true }] }, right.c[2], right.c[3]];
+  await openWith(page, p);
+  await tall(page);
+  const pages = page.getByTestId("viewer-page");
+  const before = await pages.boundingBox();
+  await readerScroll(page, 40);
+  await readerScroll(page, 400);
+  await expect(page.locator('[data-slot="crumbs"]')).toBeHidden();
+  await expect.poll(async () => (await pages.boundingBox()).height).toBeGreaterThan(before.height + 30);
+  await expect.poll(async () => (await pages.boundingBox()).width).toBeGreaterThan(before.width + 100);
+  const after = await pages.boundingBox();
+  expect(after.y).toBeLessThan(before.y - 30); // the line above is gone, not left empty
+  expect(after.x).toBeLessThan(before.x - 100);
 });
 
 test("with the lab's layout: its toolbars, order and groups; the page turn floats over the pages", async ({ page }) => {

@@ -1141,27 +1141,51 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: "Hide while reading" }).click();
   const rows = page.locator("#hides .row");
-  await expect(rows.first()).toBeVisible();
-  // a desktop screen: nothing hides until chosen
+  const box = (name) => rows.filter({ hasText: name }).locator("input");
+  const kept = () => page.evaluate(() => localStorage.getItem("rmf-ui-lab-3"));
+  // a desktop screen: nothing hides until chosen; the Phone screen hides its bars by itself
   await expect(page.locator("#hides input:checked")).toHaveCount(0);
-  await rows.filter({ hasText: "Folder tree" }).locator("input").check();
-  await rows.filter({ hasText: "Path" }).locator("input").check();
-  await expect(page.locator('#app [data-hide="row"]')).toHaveCount(1); // the folder tree: beside the rest
-  const kept = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("rmf-ui-lab-3"))));
-  expect(kept).toContain('"hide":true');
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(box("Top menu")).toBeChecked();
+  await expect(box("Path")).toBeChecked();
+  await expect(rows.filter({ hasText: "Folder tree" })).toHaveCount(0); // a drawer there: opened on demand
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  // a choice taken back leaves none: the Phone screen keeps what it does by itself
+  await box("Path").check();
+  expect(await kept()).toContain('"hide":true');
+  await box("Path").uncheck();
+  expect(await kept()).not.toContain('"hide"');
+  await box("Folder tree").check();
+  await box("Path").check();
+  await expect(page.locator("#app .box[data-hide]")).toHaveCount(2);
+
   await page.locator("#mode").getByRole("button", { name: "Try" }).click();
   const side = page.locator('#app [data-part="side"]'), path = page.locator('#app [data-part="crumbs"]');
+  const pages = page.locator("#app .pages");
+  const more = () => pages.evaluate((el) => { const d = document.createElement("div"); d.style.cssText = "height:3000px;flex:none;width:1px"; el.appendChild(d); });
+  const to = async (y) => { await pages.evaluate((el, y) => el.scrollTo(0, y), y); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
   await expect(side).toBeVisible();
-  await page.locator("#app .pages").evaluate((el) => { const d = document.createElement("div"); d.style.cssText = "height:3000px;flex:none;width:1px"; el.appendChild(d); el.scrollTo(0, 10); });
-  await page.waitForTimeout(80);
-  await page.locator("#app .pages").evaluate((el) => el.scrollTo(0, 300));
+  await more();
+  await to(10);
+  await to(300);
   await expect(side).toBeHidden();
   await expect(path).toBeHidden();
+  await expect(page.locator("#app .split[data-split]").first()).toBeHidden(); // the line beside the folder tree
   await expect(page.locator("#app .topmenu")).toBeVisible(); // not chosen: it stays
-  await page.waitForTimeout(80);
-  await page.locator("#app .pages").evaluate((el) => el.scrollTo(0, 200));
+  // the end of the document: the taller page area moves the scroll by itself; the blocks
+  // stay folded (they used to fold and come back for ever)
+  await to(1e6);
+  const marks = [];
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(120); marks.push(await page.locator("#app").getAttribute("data-viewer-bars")); }
+  expect(new Set(marks).size).toBe(1);
+  // a tap on the pages brings them back; so does leaving for the library
+  await pages.click({ position: { x: 5, y: 5 } });
   await expect(side).toBeVisible();
-  // the Phone screen: the top menu, the Path and the toolbar hide unless the choice says no
-  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
-  await expect(page.locator("#hides input:checked")).not.toHaveCount(0);
+  await more();
+  await page.waitForTimeout(450); // past the quiet time after a change (reading.js QUIET)
+  await to(10);
+  await to(300);
+  await expect(side).toBeHidden();
+  await page.locator("#screen").getByRole("button", { name: "Library" }).click();
+  await expect(page.locator('#app [data-part="side"]')).toBeVisible();
 });

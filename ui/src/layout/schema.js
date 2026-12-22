@@ -323,8 +323,22 @@ export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narr
 // pages) or a toolbar folds away while the reader scrolls the pages down. The block's own
 // choice (`hide`); with none, on a phone screen the docked toolbars (the top menu is one)
 // and the Path hide, as the app did before the choice existed (#180)
-export const hidesOn = (n, narrow) => (!(n.p || n.bar) || n.p === "pages" ? false
-  : typeof n.hide === "boolean" ? n.hide : !!narrow && (!!n.bar || n.p === "crumbs") && !n.o);
+// A row or column (a named block too) hides when every block in it does: else it would
+// keep its room, empty. A part opened on demand over the pages (drawer, card, cover) is not
+// part of the reading view and does not take the choice.
+export const hidesOn = (n, narrow) => {
+  if (n.c) return n.c.length > 0 && n.c.every((k) => hidesOn(k, narrow));
+  if (!(n.p || n.bar) || n.p === "pages") return false;
+  const over = overOn(n, narrow);
+  if (over && over !== "float") return false;
+  return typeof n.hide === "boolean" ? n.hide : !!narrow && (!!n.bar || n.p === "crumbs") && !over;
+};
+// the choice as kept in the tree: none when it equals what the screen does by itself, so a
+// screen that takes its layout from another keeps its own default
+export const setHide = (n, on, narrow) => {
+  delete n.hide;
+  if (hidesOn(n, narrow) !== on) n.hide = on;
+};
 // on a phone screen Thumbnails beside the pages are not drawn (no room)
 export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";
 // a row turns into a column on the phone screen

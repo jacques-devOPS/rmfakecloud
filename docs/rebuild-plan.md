@@ -1047,8 +1047,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      lab's layout then lost it for the Path and the toolbars:
      [#251 (only the top menu hides)](https://github.com/jacques-devOPS/rmfakecloud/issues/251)). Hide while reading is a property of a block, set
      in the lab: any part but the pages, any toolbar (the top menu, floating ones), per kind
-     of screen. One rule (`hidesOn`, `schema.js`), one look and one scroll rule
-     (`ui/src/layout/reading.js`: `HIDE_CSS`, `hideStep`), read by the lab and the app; the
+     of screen. One rule (`hidesOn`, `setHide`, `schema.js`), one look and one scroll rule
+     (`ui/src/layout/reading.js`: `HIDE_CSS`, `makeReader`), read by the lab and the app; the
      two earlier style rules are removed. Lab first: a "Hide while reading" list in the
      controls, and in Try scrolling the mock's pages folds the chosen blocks. With no choice
      a phone screen hides the docked toolbars and the Path, as before. Changed: a wide touch

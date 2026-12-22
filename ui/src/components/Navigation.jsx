@@ -30,7 +30,7 @@ const NavigationBar = () => {
   const menus = shownLayout.menus || {};
   // hide while reading (#251): the top menu is a toolbar of the layout, with its own choice
   const top = allBars(shownLayout.tree).find((b) => b.bar.includes("brand"));
-  const hide = top && hidesOn(top, kind === "phone") ? "col" : undefined;
+  const hide = top && hidesOn(top, kind === "phone") ? "" : undefined;
   const groups = menuGroups(shownLayout);
   // the menu items that open a page: their routes; their names come from the block list
   const PAGES = Object.fromEntries(Object.entries({ documents: "/documents", integrations: "/integrations", connect: "/connect", screenshare: "/screenshare", admin: "/admin", profile: "/profile" }).map(([i, to]) => [i, [to, ITEMS[i]]]));

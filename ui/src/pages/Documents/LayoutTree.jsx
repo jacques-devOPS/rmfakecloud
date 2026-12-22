@@ -36,8 +36,11 @@ const ctxOf = (layout, slots, kind) => {
 function Split({ box, dir, label, ctx, onMove }) {
   const line = useRef(null);
   // the box's weights as drawn now; the blocks beside the line
+  // (not while a block of this row or column is folded away, reading.js: its size as drawn
+  // then is not its size, and would be saved as such)
   const measure = () => {
     const el = line.current, axis = dir === "row" ? "width" : "height";
+    if (el.closest('[data-viewer-bars="hidden"]') && [...el.parentElement.children].some((c) => c.dataset.hide !== undefined)) return null;
     const seen = box.c.map(() => 0);
     [...el.parentElement.children].forEach((c) => { if (c.dataset.ci !== undefined) seen[+c.dataset.ci] = Math.max(1, Math.round(c.getBoundingClientRect()[axis])); });
     const a = +el.previousElementSibling.dataset.ci, b = +el.nextElementSibling.dataset.ci;
@@ -48,6 +51,7 @@ function Split({ box, dir, label, ctx, onMove }) {
   const down = (e) => {
     e.preventDefault();
     const m = measure(), start = dir === "row" ? e.clientX : e.clientY;
+    if (!m) return;
     m.el.setPointerCapture(e.pointerId);
     let sz = m.sz, moved = false;
     const mv = (ev) => { moved = true; sz = moveShare(m.sz, m.a, m.b, (dir === "row" ? ev.clientX : ev.clientY) - start, m.mins); apply(m.el, sz); };
@@ -66,9 +70,9 @@ function Split({ box, dir, label, ctx, onMove }) {
     if (!d || e.altKey || e.ctrlKey || e.metaKey) return; // browser keys keep working
     e.preventDefault();
     const m = measure();
-    onMove(moveShare(m.sz, m.a, m.b, d, m.mins));
+    if (m) onMove(moveShare(m.sz, m.a, m.b, d, m.mins));
   };
-  return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0}
+  return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0} data-split=""
     aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
 }
 
@@ -96,8 +100,8 @@ function Node({ n, path, layout, slots, bars, kind, onSizes }) {
     if (strip && !ctx.narrow) style.minWidth = `var(--hmin, ${o.k.p ? "120px" : "max-content"})`;
     // a share in a row: never under its parts' lowest width, however narrow the window
     else if (c.share && dir === "row") style.minWidth = `var(--hmin, ${minOf(n, o.k, ctx)}px)`;
-    // hide while reading (schema.js hidesOn): in a row the cell folds its width, else its height
-    const hide = hidesOn(o.k, ctx.narrow) ? dir : undefined;
+    // hide while reading (schema.js hidesOn; the look: reading.js)
+    const hide = hidesOn(o.k, ctx.narrow) ? "" : undefined;
     out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i} data-hide={hide}>
       {c.mode === "grow" && o.k.p && c.width
         // a part that grows keeps its own width inside, as the lab draws it
