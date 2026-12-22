@@ -44,10 +44,14 @@ test("without the lab's layout: the toolbar of today", async ({ page }) => {
 
 // Hide while reading (#251): the blocks that carry the choice fold while the reader scrolls
 // the pages down, wherever the layout puts them, on any kind of screen; the others stay.
-const readerScroll = async (page, y) => {
-  await page.getByTestId("viewer-page").evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
-  await page.waitForTimeout(80);
-};
+// one move of the reader's: a wheel, then the scroll; waits until the page has seen it (a
+// browser may hand over two quick moves as one, which is then no direction at all)
+const readerScroll = (page, y) => page.getByTestId("viewer-page").evaluate((el, y) => new Promise((done) => {
+  el.addEventListener("scroll", () => requestAnimationFrame(done), { once: true });
+  el.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+  el.scrollTo(0, y);
+  setTimeout(done, 1000); // already there: no scroll to wait for
+}), y);
 const tall = (page) => page.getByTestId("viewer-page").evaluate((el) => { // room to scroll, whatever the fit
   const d = document.createElement("div"); d.style.height = "3000px"; d.style.flex = "none"; el.appendChild(d);
 });
