@@ -398,6 +398,35 @@ test("a long folder with the lab's layout: the list scrolls inside its place; th
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
 });
 
+test("many folders with the lab's layout: the folder tree scrolls inside its place; the page does not scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 700 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), PRESET);
+  await page.reload();
+  await expect(page.getByTestId("layout-tree")).toBeVisible();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 40; i++) {
+      const r = await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `many ${String(i).padStart(2, "0")}`, parentId: "" }) });
+      if (!r.ok) throw new Error(`folder ${i}: ${r.status}`);
+    }
+  });
+  await page.reload();
+  const side = page.getByTestId("sidebar"), tree = side.locator(".documents-tree");
+  await expect(side.getByText("many 39")).toBeAttached();
+  // the column ends inside the window, and its folders scroll by themselves
+  const box = await side.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+  expect(await tree.evaluate((el) => el.parentElement.scrollHeight > el.parentElement.clientHeight)).toBe(true);
+  // the page itself has nothing to scroll
+  expect(await page.getByTestId("content").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  // the last folder is reached by scrolling the tree
+  await side.getByText("many 39").scrollIntoViewIfNeeded();
+  await expect(side.getByText("many 39")).toBeInViewport();
+  expect(await page.getByTestId("content").evaluate((el) => el.scrollTop)).toBe(0);
+  await page.screenshot({ path: test.info().outputPath("many-folders.png") });
+});
+
 test("Thumbnails as a part with a long document: the column scrolls inside its place; the page, the toolbar and the folder tree stay", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openWith(page, { ...PRESET, tree: { d: "col", c: [

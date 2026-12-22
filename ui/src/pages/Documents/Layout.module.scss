@@ -112,6 +112,15 @@
     }
   }
 
+  // In the lab's layout the column is a block in a cell of the layout's tree, often with
+  // other blocks above or under it: it takes the cell's height and its folders scroll
+  // inside (.tree). Kept at its own height (flex: none, above) a long list of folders made
+  // the column taller than its cell and the whole page scrolled.
+  :global(html[data-layout="lab"]) .sidebar {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
   .backdrop,
   .drawerclose {
     display: none;
