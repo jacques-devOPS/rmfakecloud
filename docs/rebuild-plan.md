@@ -1069,7 +1069,17 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      over to an account that has none; the copy in a browser is tied to its user and removed
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
-   - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI"). The
+   - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
+     **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
+     and the skeleton** (START-HERE, order of work;
+     [#261 (strengthening first)](https://github.com/jacques-devOPS/rmfakecloud/issues/261)
+     has each point's state). Points 3 and 4 are then built on the skeleton
+     ([#256](https://github.com/jacques-devOPS/rmfakecloud/issues/256), a function once,
+     controls that call it), with
+     [#255 (place, move or copy any entry from the controls)](https://github.com/jacques-devOPS/rmfakecloud/issues/255);
+     points 1, 2 and 5 do not depend on it and come first. Point 5 is now
+     [#260 (Pages keeps a useful width)](https://github.com/jacques-devOPS/rmfakecloud/issues/260).
+     The text below is unchanged. The
      lab first (rule 9 above, START-HERE rule 9). The lab's faults are fixed before more
      work on the app's look or layout, in this order, each with a short design approved
      before code:
