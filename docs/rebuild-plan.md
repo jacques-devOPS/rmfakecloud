@@ -1041,6 +1041,19 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Tests: unit (the settings checked; old presets read; the view for a width; the phone
      rules; keepView), browser (the library's view and the phone rules at each width,
      767/768 px; the lab's views, Undo across them; the lab on a phone screen).
+   - 5j (maintainer, 2026-12-21; asked for on 2026-12-13 in
+     [#180 (phone: bars hide while reading)](https://github.com/jacques-devOPS/rmfakecloud/issues/180), whose approved proposal said "tried first in the UI lab as a
+     setting, then in the app"; [#183 (phone bars hide)](https://github.com/jacques-devOPS/rmfakecloud/pull/183) built it in the app only, fixed in code, and the
+     lab's layout then lost it for the Path and the toolbars:
+     [#251 (only the top menu hides)](https://github.com/jacques-devOPS/rmfakecloud/issues/251)). Hide while reading is a property of a block, set
+     in the lab: any part but the pages, any toolbar (the top menu, floating ones), per kind
+     of screen. One rule (`hidesOn`, `setHide`, `schema.js`), one look and one scroll rule
+     (`ui/src/layout/reading.js`: `HIDE_CSS`, `makeReader`), read by the lab and the app; the
+     two earlier style rules are removed. Lab first: a "Hide while reading" list in the
+     controls, and in Try scrolling the mock's pages folds the chosen blocks. With no choice
+     a phone screen hides the docked toolbars and the Path, as before. Changed: a wide touch
+     screen (a tablet) no longer hides them by itself; the Tablet screen's layout says so
+     ([#252 (after hide while reading)](https://github.com/jacques-devOPS/rmfakecloud/issues/252)).
    - 5g (maintainer, 2026-12-21: "they need to be carried over"; built 2026-12-21,
      [#242](https://github.com/jacques-devOPS/rmfakecloud/pull/242)). The settings follow the account: the server keeps one settings file per user
      (`<data>/users/<user id>/.ui-settings.json`, outside the library, `GET` and `PUT

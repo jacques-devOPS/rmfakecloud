@@ -42,6 +42,88 @@ test("without the lab's layout: the toolbar of today", async ({ page }) => {
   await expect(page.getByTestId("layout-toolbar")).toHaveCount(0);
 });
 
+// Hide while reading (#251): the blocks that carry the choice fold while the reader scrolls
+// the pages down, wherever the layout puts them, on any kind of screen; the others stay.
+// one move of the reader's: a wheel, then the scroll; waits until the page has seen it (a
+// browser may hand over two quick moves as one, which is then no direction at all)
+const readerScroll = (page, y) => page.getByTestId("viewer-page").evaluate((el, y) => new Promise((done) => {
+  el.addEventListener("scroll", () => requestAnimationFrame(done), { once: true });
+  el.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+  el.scrollTo(0, y);
+  setTimeout(done, 1000); // already there: no scroll to wait for
+}), y);
+const tall = (page) => page.getByTestId("viewer-page").evaluate((el) => { // room to scroll, whatever the fit
+  const d = document.createElement("div"); d.style.height = "3000px"; d.style.flex = "none"; el.appendChild(d);
+});
+
+test("hide while reading, phone: the Path and the toolbar hide with the top menu, and come back (#251)", async ({ page }) => {
+  await page.setViewportSize({ width: 396, height: 800 });
+  await openWith(page, PRESET);
+  await tall(page);
+  const bar = page.getByTestId("layout-toolbar").first(), path = page.locator('[data-slot="crumbs"]'), nav = page.locator("nav").first();
+  await expect(bar).toBeVisible();
+  await readerScroll(page, 40);
+  await readerScroll(page, 400);
+  await expect(bar).toBeHidden();
+  await expect(path).toBeHidden();
+  await expect(nav).toBeHidden();
+  await expect(page.getByTestId("layout-float").first()).toBeVisible(); // floating: not by default
+  await page.waitForTimeout(450); // past the quiet time after a change
+  await readerScroll(page, 300);
+  await expect(bar).toBeVisible();
+  await expect(path).toBeVisible();
+  await expect(nav).toBeVisible();
+});
+
+test("hide while reading, desktop: only the blocks with the choice fold; a column gives its width to the pages (#251)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  const p = JSON.parse(JSON.stringify(PRESET));
+  const main = p.tree.c[1];
+  main.c[0].hide = true; // the folder tree
+  main.c[1].c[2].hide = true; // the floating toolbar
+  await openWith(page, p);
+  await tall(page);
+  const side = page.locator("[data-ci][data-hide]"), float = page.getByTestId("layout-float").first();
+  const line = page.locator("[data-ci][data-hide] + [data-split]"); // the resize line beside the folder tree
+  const bar = page.getByTestId("layout-toolbar").first(), nav = page.locator("nav").first();
+  await expect(side).toHaveCount(1);
+  const before = (await page.getByTestId("viewer-page").boundingBox()).width;
+  await readerScroll(page, 40);
+  await readerScroll(page, 400);
+  await expect(float).toBeHidden();
+  await expect.poll(async () => (await side.boundingBox()).width).toBe(0);
+  await expect(line).toBeHidden(); // nothing to resize beside a folded block
+  expect((await page.getByTestId("viewer-page").boundingBox()).width).toBeGreaterThan(before + 100);
+  await expect(bar).toBeVisible(); // no choice on a desktop screen: they stay
+  await expect(nav).toBeVisible();
+  const a = await page.getByTestId("viewer-page").boundingBox();
+  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2); // a tap brings them back
+  await expect(float).toBeVisible();
+  await expect.poll(async () => (await side.boundingBox()).width).toBeGreaterThan(100);
+  await expect(line).toBeVisible();
+});
+
+test("hide while reading: the Path and a toolbar on one line give their height to the pages; a column whose blocks all hide gives its width (#251)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  const p = JSON.parse(JSON.stringify(PRESET));
+  const main = p.tree.c[1], right = main.c[1];
+  // the folder tree and a toolbar in one column; the Path and the other toolbar on one line
+  main.c[0] = { d: "col", c: [{ p: "side", hide: true }, { bar: ["rotate"], hide: true }] };
+  right.c = [{ d: "row", c: [{ p: "crumbs", hide: true }, { bar: ["thumbs", "zminus", "zoom", "zplus", "view", "export"], hide: true }] }, right.c[2], right.c[3]];
+  await openWith(page, p);
+  await tall(page);
+  const pages = page.getByTestId("viewer-page");
+  const before = await pages.boundingBox();
+  await readerScroll(page, 40);
+  await readerScroll(page, 400);
+  await expect(page.locator('[data-slot="crumbs"]')).toBeHidden();
+  await expect.poll(async () => (await pages.boundingBox()).height).toBeGreaterThan(before.height + 30);
+  await expect.poll(async () => (await pages.boundingBox()).width).toBeGreaterThan(before.width + 100);
+  const after = await pages.boundingBox();
+  expect(after.y).toBeLessThan(before.y - 30); // the line above is gone, not left empty
+  expect(after.x).toBeLessThan(before.x - 100);
+});
+
 test("with the lab's layout: its toolbars, order and groups; the page turn floats over the pages", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openWith(page, PRESET);

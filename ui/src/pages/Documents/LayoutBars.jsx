@@ -4,7 +4,7 @@ import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
 
 import { ALLBTN } from "../../layout/blocks";
-import { allBars, barGroups, buttonShown, menuSections, placeOf } from "../../layout/schema";
+import { allBars, barGroups, buttonShown, hidesOn, menuSections, placeOf } from "../../layout/schema";
 import { percent } from "./zoom";
 import { PageBox, Choices } from "./ViewerToolbar";
 import viewer from "./Viewer.module.scss";
@@ -93,10 +93,10 @@ function Runs({ ids, layout, v }) {
 export const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i));
 
 // one toolbar of the layout
-export function Bar({ layout, bar, v, floating }) {
+export function Bar({ layout, bar, v, floating, narrow }) {
   const g = barGroups(layout, viewerIds(layout, bar));
   return (
-    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : viewer.bar}`} data-testid={floating ? "layout-float" : "layout-toolbar"}>
+    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : ""}`} data-testid={floating ? "layout-float" : "layout-toolbar"} data-hide={floating && hidesOn(bar, narrow) ? "" : undefined}>
       {["left", "center", "right"].map((k) => g[k].length > 0 && (
         <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} /></div>
       ))}
@@ -105,7 +105,7 @@ export function Bar({ layout, bar, v, floating }) {
 }
 
 // the floating toolbars: one stack per place over the pages (as in the lab)
-export function FloatingBars({ layout, v }) {
+export function FloatingBars({ layout, v, narrow }) {
   const stacks = {};
   allBars(layout.tree)
     .filter((b) => b.o === "float" && viewerIds(layout, b).length)
@@ -114,7 +114,7 @@ export function FloatingBars({ layout, v }) {
     const [vt, h] = at.split("-");
     return (
       <div key={at} className={`${viewer.fl} ${viewer["v_" + vt]} ${viewer["h_" + h]}`} data-at={at}>
-        {bars.map((b, i) => <Bar key={i} layout={layout} bar={b} v={v} floating />)}
+        {bars.map((b, i) => <Bar key={i} layout={layout} bar={b} v={v} floating narrow={narrow} />)}
       </div>
     );
   });
