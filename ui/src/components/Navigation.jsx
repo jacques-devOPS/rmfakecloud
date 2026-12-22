@@ -13,7 +13,7 @@ import styles from "./Navigation.module.scss";
 const NavigationBar = () => {
   const { state:{user}, dispatch } = useAuthState();
   // the layout chosen in the UI lab with "Use in the app" (#165 step 3): shown, and switched
-  // here, once the lab has handed one to this browser
+  // here, once the lab has handed one to the user's account
   const { use, layout } = useAppLayout();
 
   function handleLogout(e) {

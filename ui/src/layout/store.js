@@ -1,4 +1,5 @@
-// Where the app finds the layout chosen in the UI lab (#165 step 3): this browser's storage,
+// Where the app finds the layout chosen in the UI lab (#165 step 3): this browser's storage
+// (the copy the app sends to the user's account and takes from it, 5g, below),
 // shared by the lab and the app (same site). The lab writes it ("Use in the app"); the app
 // reads it, checked by the same rules as a preset file (schema.js), and the account menu
 // switches between it and the default. No React here: the lab uses it too.
@@ -44,7 +45,7 @@ function write(v, pending = true) {
 }
 
 // the lab's settings (one layout per kind of screen, one theme; LAB step 5e), to be used by
-// the app in this browser
+// the app, for the signed-in user (sent to the account: syncSettings)
 export const useInApp = (settings) => write({ use: "lab", preset: presetOf(settings) });
 
 // the app changed the layout it shows on this kind of screen (a resize line, List or Grid):
