@@ -794,9 +794,9 @@ $('savep').addEventListener('click',()=>{
   pmsg('Saved as '+name+'.json');
 });
 $('loadp').addEventListener('click',()=>$('presetfile').click());
-// the app in this browser uses this layout (#165 step 3); the account menu switches back
+// the user's account uses this layout (#165 step 3, 5g): kept here, sent by the app; the account menu switches back
 $('useapp').addEventListener('click',()=>{
-  pmsg(useInApp(settings())?'The app in this browser now uses this layout: open or reload it. Account menu → Layout switches back to the default.':'Could not save in this browser (storage refused).');
+  pmsg(useInApp(settings())?'Your account now uses this layout: open or reload the app in this browser to send it to your other devices. Account menu → Layout switches back to the default.':'Could not save in this browser (storage refused).');
 });
 $('presetfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;

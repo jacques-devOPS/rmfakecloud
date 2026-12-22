@@ -780,7 +780,7 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
 
 ### In plain words
 
-- **The lab** is the page where the maintainer arranges the interface and its look on a
+- **The lab** is the page where any user (START-HERE, "What this is") arranges the interface and its look on a
   working copy of the app (a mock), then hands the result to the real app ("Use in the
   app", #189). Today it knows six parts: the top menu, the folder tree, the path, the
   pages, the thumbnails and Properties.
@@ -798,7 +798,7 @@ have their lines in `docs/START-HERE.md`, "Words" ("The lab and the layout").
 
 ### The design of 2026-12-14, in short
 
-Approved on #165 (Appearance editor), for the documents page only, per browser: (1) the
+Approved on #165 (Appearance editor), for the documents page only, per browser (per account since 5g): (1) the
 lab hands its layout to the app (#189); (2) the lab's theme colours the app (#190); (3)
 the viewer is drawn from the layout; (4) the library's action bar and menus follow it;
 (5) Properties follows it. Steps 1 and 2 are built and open.
@@ -832,7 +832,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
 3. **The top menu splits.** Each item is a block: name and version, Documents,
    Integrations, Connect, Screen Share, Admin, account menu. In the lab they can be
    placed anywhere (another strip, the side, a corner), like any block. In the app
-   they follow the layout once "Use in the app" is pressed in that browser.
+   they follow the layout once "Use in the app" is pressed (for the account since 5g).
    - The lab refuses a layout that leaves no way to reach a page or the account menu
      (sign out): those blocks can move, not disappear.
    - On a phone, the phone rules of the lab apply to them as to any block (strips and
@@ -1125,7 +1125,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      it is now (the back arrow and rename belong to the Path and go with it), no new code;
      to look at again later.
    For all: the default layout gives today's app (screenshots compared, wide and phone);
-   "Use in the app" stays per browser; tests compare the lab and the app for the default
+   "Use in the app" stays per browser (changed by 5g: per account); tests compare the lab and the app for the default
    layout and the maintainer's layouts (where each block is, side by side or stacked).
 
 The resize report is settled in step 2 at the latest: once the maintainer's preset shows
