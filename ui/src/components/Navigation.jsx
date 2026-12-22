@@ -5,7 +5,7 @@ import { useAuthState } from "../common/useAuthContext";
 import { NavLink } from "react-router-dom";
 import useAppLayout from "../layout/useAppLayout";
 import { setUse } from "../layout/store";
-import { menuGroups, DEF_LAYOUT, isDropdown } from "../layout/schema";
+import { allBars, hidesOn, menuGroups, DEF_LAYOUT, isDropdown } from "../layout/schema";
 import { ITEMS } from "../layout/blocks";
 
 import styles from "./Navigation.module.scss";
@@ -13,8 +13,8 @@ import styles from "./Navigation.module.scss";
 const NavigationBar = () => {
   const { state:{user}, dispatch } = useAuthState();
   // the layout chosen in the UI lab with "Use in the app" (#165 step 3): shown, and switched
-  // here, once the lab has handed one to this browser
-  const { use, layout } = useAppLayout();
+  // here, once the lab has handed one to the user's account
+  const { use, layout, kind } = useAppLayout();
 
   function handleLogout(e) {
     logout(dispatch);
@@ -28,6 +28,9 @@ const NavigationBar = () => {
   // the layout in use: its dropdowns (LAB step 3) and what they hold
   const shownLayout = use === "lab" && layout ? layout : DEF_LAYOUT;
   const menus = shownLayout.menus || {};
+  // hide while reading (#251): the top menu is a toolbar of the layout, with its own choice
+  const top = allBars(shownLayout.tree).find((b) => b.bar.includes("brand"));
+  const hide = top && hidesOn(top, kind === "phone") ? "" : undefined;
   const groups = menuGroups(shownLayout);
   // the menu items that open a page: their routes; their names come from the block list
   const PAGES = Object.fromEntries(Object.entries({ documents: "/documents", integrations: "/integrations", connect: "/connect", screenshare: "/screenshare", admin: "/admin", profile: "/profile" }).map(([i, to]) => [i, [to, ITEMS[i]]]));
@@ -89,7 +92,7 @@ const NavigationBar = () => {
   const group = (ids, g, className) => ids.length > 0 && <Nav className={className}>{ids.map((i) => (isDropdown(i) || i === "account" ? dropdown(i, g) : items[i](g)))}</Nav>;
   return (
     // below the breakpoint (md, 800 px) the links fold into a menu button; a pick closes it
-    <Navbar expand="md" collapseOnSelect className={styles.topbar}>
+    <Navbar expand="md" collapseOnSelect className={styles.topbar} data-hide={hide}>
       <Container fluid>
         {(brandFirst || !user) && brand}
         {use === "lab" && <small className="navbar-text me-2" data-testid="layout-badge">lab layout</small>}
