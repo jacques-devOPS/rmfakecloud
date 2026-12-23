@@ -141,6 +141,7 @@
 
   .filegrid-file-item,
   .filegrid-folder-item {
+    position: relative; // its checkbox (absolute, below) stays in the card and scrolls with it (#263)
     display: inline-grid;
     min-width: 0; // a long name is cut, it does not widen the column
     padding: 0.5em;

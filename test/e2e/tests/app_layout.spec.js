@@ -377,18 +377,23 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
 // the library's action bar floating, as the lab places it, on each screen and in each view
 for (const c of [
   { name: "desktop, list", w: 1300, h: 700, view: "list" },
-  { name: "desktop, grid", w: 1300, h: 420, view: "grid" }, // 60 cards fill a taller window without scrolling
+  { name: "desktop, grid", w: 1300, h: 700, view: "grid", docs: 30 }, // folders are low tiles: documents make cards
   { name: "phone, list", w: 396, h: 800, view: "list" },
 ]) {
   test(`the library's action bar floating (${c.name}): held at the bottom, the last items scroll above it; selection actions hidden (#232 review)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: c.h });
     await login(page);
+    // the settings, and their arrival on the account (the next test reads them from there)
     const use = async (p) => {
       await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), p);
-      await page.reload();
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/ui/api/ui-settings") && r.request().method() === "PUT" && r.ok()),
+        page.reload(),
+      ]);
     };
     await use(PARTS); // the list view the helpers read, whatever the test before left (#247)
     await inFolder(page, n(`5d-float ${c.name}`));
+    if (c.docs) await upload(page, ...Array.from({ length: c.docs }, (_, i) => n(`doc ${String(i).padStart(2, "0")}`)));
     await use({ ...PARTS, lib: { view: c.view, bar: "float", card: 130, sel: "none" } });
     try {
     const bar = page.getByTestId("library-bar"), scroller = page.getByTestId("list-scroll");
@@ -407,8 +412,9 @@ for (const c of [
     await page.reload();
     await expect(bar).toBeVisible();
     await expect(page.getByTestId("action-bar")).toHaveCount(0); // selection actions hidden
-    const items = scroller.getByText(/^f\d\d$/);
-    await expect(items).toHaveCount(60);
+    await expect(scroller.getByText(/^f\d\d$/)).toHaveCount(60);
+    const items = scroller.locator(".filelist-item, .filegrid-folder-item, .filegrid-file-item"); // whole rows and cards, not their names
+    await expect(items).toHaveCount(60 + (c.docs || 0));
     // not scrolled: the bar is held at the bottom of the area, over the items, inside the window
     expect(await gap()).toBeLessThan(20);
     expect(await gap()).toBeGreaterThanOrEqual(0);
@@ -416,6 +422,10 @@ for (const c of [
     expect(b0.x).toBeGreaterThanOrEqual(0);
     expect(b0.x + b0.width).toBeLessThanOrEqual(c.w);
     expect(b0.y + b0.height).toBeLessThanOrEqual(c.h);
+    // a card as wide as its buttons on a desktop; the area's width on a phone
+    const area0 = await scroller.boundingBox();
+    if (c.w < 768) expect(b0.width).toBeGreaterThan(area0.width * 0.9);
+    else expect(b0.width).toBeLessThan(area0.width * 0.6);
     expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     // scrolled to the end: the last item is above the bar, the bar still at the bottom
     await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -423,12 +433,19 @@ for (const c of [
     expect(last.y + last.height).toBeLessThanOrEqual(b.y + 1);
     expect(await gap()).toBeGreaterThanOrEqual(0);
     expect(await gap()).toBeLessThan(20);
+    // scrolled: every checkbox is still inside its own row or card (#263: in the grid they
+    // stayed where they were while the cards scrolled away)
+    expect(await items.evaluateAll((els) => els.filter((el) => {
+      const box = el.querySelector(".filelist-checkbox"); if (!box) return true;
+      const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      return b.top < a.top - 1 || b.bottom > a.bottom + 1 || b.left < a.left - 1 || b.right > a.right + 1;
+    }).length)).toBe(0);
     await page.screenshot({ path: test.info().outputPath(`float-${c.view}-${c.w}.png`) });
     } finally {
       // the account's settings go back to the list view with the selection actions: the
-      // next test's sign-in and helpers read them (tests share the account's settings, #247)
-      await use(PARTS);
-      await expect(page.getByTestId("action-bar")).toBeVisible();
+      // next test's sign-in and helpers read them (tests share the account's settings, #247).
+      // A failure here is told, and does not replace the test's own.
+      await use(PARTS).catch((e) => console.error(`settings not put back: ${e.message}`));
     }
   });
 }
