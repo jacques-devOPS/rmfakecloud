@@ -398,6 +398,46 @@ test("a long folder with the lab's layout: the list scrolls inside its place; th
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
 });
 
+test("many folders with the lab's layout: the folder tree scrolls inside its place; the page does not scroll (#264)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 700 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), PRESET);
+  await page.reload();
+  await expect(page.getByTestId("layout-tree")).toBeVisible();
+  const tag = n("many"); // its own names: the folders stay in the account
+  await page.evaluate(async (tag) => {
+    for (let i = 0; i < 40; i++) {
+      const r = await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `${tag} ${String(i).padStart(2, "0")}`, parentId: "" }) });
+      if (!r.ok) throw new Error(`folder ${i}: ${r.status}`);
+    }
+  }, tag);
+  const nav = PRESET.tree.c[0], bar = PRESET.tree.c[1].c[1].c[1];
+  const beside = { d: "col", c: [nav, { d: "row", c: [{ d: "col", name: "Block", c: [{ p: "side" }, { p: "crumbs" }] }, { d: "col", c: [bar, { d: "row", c: [{ p: "pages" }, { p: "thumbs" }] }] }] }] };
+  for (const c of [
+    { name: "desktop, tree beside the rest", w: 1300, tree: PRESET.tree },
+    { name: "tablet width", w: 1000, tree: PRESET.tree },
+    { name: "desktop, tree in a named block with the Path", w: 1300, tree: beside },
+  ]) {
+    await page.setViewportSize({ width: c.w, height: 700 });
+    await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), { ...PRESET, tree: c.tree });
+    await page.reload();
+    const side = page.getByTestId("sidebar"), last = side.getByText(`${tag} 39`);
+    await expect(last, c.name).toBeAttached();
+    // the column ends inside the window and keeps most of its height; its folders scroll by themselves
+    const box = await side.boundingBox();
+    expect(box.y + box.height, c.name).toBeLessThanOrEqual(700);
+    expect(box.height, c.name).toBeGreaterThan(400);
+    expect(await side.locator(".documents-tree").evaluate((el) => el.parentElement.scrollHeight > el.parentElement.clientHeight), c.name).toBe(true);
+    // the page itself has nothing to scroll, and the list keeps its room
+    expect(await page.getByTestId("content").evaluate((el) => el.scrollHeight - el.clientHeight), c.name).toBeLessThanOrEqual(0);
+    expect((await page.getByTestId("list-scroll").boundingBox()).height, c.name).toBeGreaterThan(300);
+    // the last folder is reached by scrolling the tree
+    await last.scrollIntoViewIfNeeded();
+    await expect(last, c.name).toBeInViewport();
+    expect(await page.getByTestId("content").evaluate((el) => el.scrollTop), c.name).toBe(0);
+  }
+});
+
 test("Thumbnails as a part with a long document: the column scrolls inside its place; the page, the toolbar and the folder tree stay", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openWith(page, { ...PRESET, tree: { d: "col", c: [
