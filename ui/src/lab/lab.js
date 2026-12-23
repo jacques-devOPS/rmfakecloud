@@ -219,10 +219,9 @@ function barHTML(n,vertical,cls){
 }
 
 /* ---------- parts ---------- */
-// `ar`: the page's own shape (width/height), for the mock's pages of other sizes
-function pageHTML(n,w,rot,ar){
+function pageHTML(n,w,rot){
   const lines=[22,28,34,40,46,52,58,64,70].map((t,k)=>`<i class="ln" style="top:${t}%;right:${12+(k*7)%18}%"></i>`).join('');
-  return `<div class="pg" style="width:${w}px${ar?`;aspect-ratio:${ar}`:''}${rot&&UI.rot?`;transform:rotate(${UI.rot}deg)`:''}">${n===1?'<i class="tt"></i>':''}${lines}<span class="no">${n}</span></div>`;
+  return `<div class="pg" style="width:${w}px${rot&&UI.rot?`;transform:rotate(${UI.rot}deg)`:''}">${n===1?'<i class="tt"></i>':''}${lines}<span class="no">${n}</span></div>`;
 }
 function pagesHTML(){
   const box=app.querySelector('.pages');if(!box)return '';
@@ -241,8 +240,10 @@ function partInner(p,dir,withPages){
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
    // 60 thumbnails in three page shapes (A4, a long page, a wide page), each in the same box
-   // with its page fitted inside (LAB step 5k; the box: thumbBox, schema.js)
-   case 'thumbs':{const b=thumbBox(S.size.thumbs);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb">${pageHTML(n,Math.floor(w*f),0,`${w}/${h}`)}</span>${n}</div>`}).join('')}
+   // with its page fitted inside (LAB step 5k; the box: thumbBox, schema.js). A thumbnail's
+   // page is one element, its lines drawn by the stylesheet: the mock is drawn again on every
+   // change and while an item is dragged, so 60 of them must stay light
+   case 'thumbs':{const b=thumbBox(S.size.thumbs);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
