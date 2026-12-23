@@ -145,7 +145,9 @@ for (const side of SIDES) {
       const by = cells * (side.along ? high(2) - high(1) : wide(2) - wide(1));
       await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x + side.more[0] * by, y + side.more[1] * by, { steps: 6 });
+      // never past the window's edge: a pointer outside the window is not reported (Firefox)
+      const view = page.viewportSize(), within = (v, max) => Math.max(4, Math.min(max - 4, v));
+      await page.mouse.move(within(x + side.more[0] * by, view.width), within(y + side.more[1] * by, view.height), { steps: 6 });
       await page.mouse.up();
     };
     // less than half a thumbnail: nothing changes; a whole one: one more across
@@ -313,7 +315,9 @@ for (const side of SIDES) {
       const by = cells * (side.along ? high(2) - high(1) : wide(2) - wide(1));
       await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x + side.more[0] * by, y + side.more[1] * by, { steps: 6 });
+      // never past the window's edge: a pointer outside the window is not reported (Firefox)
+      const view = page.viewportSize(), within = (v, max) => Math.max(4, Math.min(max - 4, v));
+      await page.mouse.move(within(x + side.more[0] * by, view.width), within(y + side.more[1] * by, view.height), { steps: 6 });
       await page.mouse.up();
     };
     await drag(0.4);
