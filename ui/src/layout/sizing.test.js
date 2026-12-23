@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout, cleanTree, thumbBox, thumbCell, hugSize, thumbVars, hugs, runsAlong, stepsAt, moveSteps, acrossOf, findPart, linesOf, THUMB } from "./schema.js";
+import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout, cleanTree, thumbBox, thumbCell, hugSize, thumbVars, hugs, runsAlong, stepsAt, moveSteps, acrossOf, findPart, linesOf, runOf, THUMB } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -150,10 +150,15 @@ const under = { d: "col", c: [{ p: "pages" }, { p: "thumbs" }] };
 test("thumbnails: the box is an A4 page of the thumbnail size; the cell and the part are worked out from it", () => {
   assert.deepEqual(thumbBox(92), { width: 92, height: 130 });
   assert.deepEqual(thumbCell(92), { width: 104, height: 160 });
+  // along a row the size is the box's height: the side that sets the part's size
+  assert.deepEqual(thumbBox(92, true), { width: 65, height: 92 });
+  assert.deepEqual(thumbCell(92, true), { width: 77, height: 122 });
   assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, {}, false)), [80, 112, 200]); // one across
-  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, {}, true)), [123, 168, 293]); // one row
+  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, {}, true)), [98, 130, 218]); // one row: the size, 30 and 8
   assert.equal(hugSize(size, { across: 2 }, false), 216);
-  assert.equal(hugSize(size, { across: 2 }, true), 328);
+  assert.equal(hugSize(size, { across: 2 }, true), 252);
+  assert.equal(thumbVars(size, {}, true)["--t-h"], "92px");
+  assert.equal(thumbVars(size, {}, true)["--t-w"], "65px");
   assert.equal(hugSize(size, { across: 3 }, false, 15), 335); // the scroll bar's room is part of it
   assert.equal(acrossOf({ across: 9 }), 1);
   assert.equal(acrossOf({ across: "2" }), 1);
@@ -180,9 +185,9 @@ test("thumbnails beside the pages: a width, never a share, whatever shares the r
 test("thumbnails above or under the pages: one rule, a height of whole rows, never the full length (#266)", () => {
   assert.equal(runsAlong(under, ctx()), true);
   assert.equal(runsAlong(beside, ctx()), false);
-  assert.deepEqual(cellOf(under, under.c[1], 1, ctx()), { share: 0, width: 0, height: 168, grow: false, strip: false, mode: "height", hug: true });
+  assert.deepEqual(cellOf(under, under.c[1], 1, ctx()), { share: 0, width: 0, height: 130, grow: false, strip: false, mode: "height", hug: true });
   const above = { d: "col", c: [{ p: "thumbs", across: 2 }, { p: "pages" }], sz: [900, 100] };
-  assert.equal(cellOf(above, above.c[0], 0, ctx()).height, 328);
+  assert.equal(cellOf(above, above.c[0], 0, ctx()).height, 252);
   assert.equal(cellOf(above, above.c[0], 0, ctx()).share, 0);
   // stacked with the pages through a box of theirs too
   const deep = { d: "col", c: [{ d: "row", c: [{ p: "pages" }, { p: "props" }] }, { p: "thumbs" }] };
@@ -221,9 +226,9 @@ test("moveSteps: whole thumbnails, at least one, never more than half of the box
   assert.equal(moveSteps({}, 5000, size, false, 1648), THUMB.most);
   assert.equal(moveSteps({}, 5000, size, false, 700), 3); // (350 - 8) / 104
   assert.equal(moveSteps({}, 5000, size, false, 200), 1); // a box too small for more than one
-  assert.equal(moveSteps({}, 160, size, true, 742), 2); // rows: (371 - 8) / 160
+  assert.equal(moveSteps({}, 122, size, true, 742), 2); // rows of 122 px: (371 - 8) / 122
   assert.equal(moveSteps({}, 5000, size, true, 742), 2);
-  assert.equal(moveSteps({}, 5000, size, true, 742, 60), 1); // the scroll bar's room counts
+  assert.equal(moveSteps({}, 5000, size, true, 742, 130), 1); // the scroll bar's room counts
 });
 
 test("cleanTree: the number across is kept on Thumbnails only, from 2 to the most allowed", () => {
@@ -261,4 +266,15 @@ test("linesOf: one answer for each gap; a share line steps over Thumbnails, so t
   assert.deepEqual(linesOf(fixed, [0, 1], ctx()), [null]);
   // a phone screen: no lines
   assert.deepEqual(linesOf(dflt, [1, 2], { ...ctx(), narrow: true }), [null]);
+});
+
+test("runOf: which way Thumbnails run where the layout puts them: the drawing and the name of their size follow it", () => {
+  const t = { p: "thumbs" };
+  const tree = (inner) => ({ d: "col", c: [{ bar: ["zoom"] }, inner] });
+  assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, null, ctx()), false); // beside the pages: down, the size is a width
+  assert.equal(runOf(tree({ d: "col", c: [{ p: "pages" }, t] }), t, null, ctx()), true); // under them: along, the size is a height
+  assert.equal(runOf(tree({ d: "row", c: [{ d: "col", c: [{ p: "side" }, t] }, { p: "pages" }] }), t, null, ctx()), false); // in the folder tree's column
+  assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "float", ctx()), true); // floating: one row
+  assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "card", ctx()), false);
+  assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "cover", ctx()), false);
 });

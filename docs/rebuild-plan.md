@@ -1099,6 +1099,10 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        (a line that did was shown and dropped: it changed the size the lab had set). The
        same must hold with Thumbnails under the pages, in a row: one rule, not a case for
        one placement. "For now": he has not ruled out other things the line may do later.
+     - 2026-12-23, after testing the first build (`b8150f6`): when the thumbnails run along a
+       row, it is their height that matters, so the size must be their height there, and
+       its control must say so. The sliders added for the folder tree and Properties were
+       not asked for, and did nothing while they were moved.
 
      **Facts.** Measured on `rebuild` at `3712a60`, window 1900 by 900 px, scroll bars
      shown, a generated document of 60 pages in three sizes (A4, a long page, a wide page),
@@ -1109,7 +1113,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      | Thumbnails left of the pages, in a row saved with the shares 1000 and 760 | Part 932 px of a row of 1648 px; the pages 43 % | Part 730 px of 1285 px | Part 127 px: one thumbnail (112) and the scroll bar (15) |
      | The same row, never resized | Part 110 px; thumbnails scroll sideways inside it | Part 110 px | The same 127 px; nothing scrolls sideways |
      | Thumbnail boxes | 96 × 135, 96 × 201 and 135 × 96 px | 8 thumbnails, all 92 × 131 px | 60 boxes of 92 × 130 px, each page inside its box |
-     | Thumbnails under the pages | 10,848 px high, the pages 0 px | One row at 70 % | One row, 183 px high (168 and the scroll bar); the pages keep the rest |
+     | Thumbnails under the pages | 10,848 px high, the pages 0 px | One row at 70 % | One row, 145 px high (130 and the scroll bar); the pages keep the rest |
      | Folder tree above Thumbnails in one column | One thumbnail per row | The same | As many per row as fit the column |
 
      Causes before this change, each with its place in the code at `3712a60`:
@@ -1132,19 +1136,27 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      8. The lab could show none of it: 8 thumbnails of one shape (`lab.js:240`).
 
      **What the user sees**, in the lab and in the app alike:
-     1. **One box.** Every thumbnail is the same box, an A4 page as wide as the layout's
-        thumbnail size (60 to 180 px; 92 by default, which gives 92 × 130 px). The page is
+     1. **One box.** Every thumbnail is the same box, an A4 page. The layout's thumbnail
+        size (60 to 180 px, 92 by default) is the box's side across the way the thumbnails
+        run: its width when they run down a column (92 × 130 px), its height when they run
+        along a row (65 × 92 px). The page is
         drawn as large as fits inside it, centred, as the document has it: Rotate does not
         turn it. The page number sits under the box. The current page's outline is drawn
         around the box.
      2. **The thumbnail size is set in the lab, with a slider,** and nowhere else. The
-        folder tree's and Properties' widths are sliders too (one kind of control).
+        slider is live: the mock follows while it moves. Its label says which side it sets
+        where Thumbnails are now: "Thumbnails: width, px" beside the pages, as a card or as
+        a cover; "Thumbnails: height, px" above or under the pages and floating. The folder
+        tree's and Properties' widths stay typed, as before (the first build of this step
+        made them sliders, unasked: removed). A typed width wins over a dragged size also
+        when the part sits in a column of the resized row.
      3. **The part is as large as its thumbnails, on every side of the pages.** Left or
         right of the pages, thumbnails run down and the part is as wide as the thumbnails
         across: each one, 12 px of room around it, 8 px of edge, and the scroll bar's room
         where the system draws one. With the size 92: 112 px for one across, 216 for two,
         320 for three. Above or under the pages, thumbnails run along a row and the same
-        rule gives the height: 168 px for one row, 328 for two. Thumbnails never take a
+        rule gives the height: 130 px for one row (the size, 30 px for its room and its
+        number, 8 px of edge), 252 for two. Thumbnails never take a
         share: a layout saved with a share for them is read without it, and the other
         blocks keep theirs.
      4. **The line beside Thumbnails adds or removes whole thumbnails.** Dragged away from
@@ -1178,7 +1190,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        write none.
      - **Which blocks:** the block list (`ui/src/layout/blocks.js`) marks Thumbnails `hug`:
        as large as the items it holds. The rule names no part: it reads that mark.
-     - **Which way:** `runsAlong` (along a row when stacked with the pages, or on a phone).
+     - **Which way:** `runsAlong` (along a row when stacked with the pages, or on a phone);
+       `runOf` gives it for the block where the layout puts it, over the pages too: the
+       drawing and the name of the size both read it.
      - **No share:** `hugs` and `resizes`; `cellOf` gives such a block a width, or a height
        when its items run along a row (a new mode, "height"), and says it may not pass half
        of its box.
@@ -1227,14 +1241,16 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        steps one whole thumbnail, is kept after a reload, moves with the arrow keys, and
        stops at half of the box; the app's part is the lab's for the same layout. Also: the
        outline on the box; Rotate turns no thumbnail; the current thumbnail in view; the
-       sizes 60 and 180 from the slider; the folder tree's column; floating, card and
+       slider on five placements (its label, the side it sets, the mock following while it
+       moves, one Undo step); the typed widths of the folder tree and Properties; the folder tree's column; floating, card and
        cover; the default layout; the lab's Tablet and Phone views.
      - **Scroll bars shown:** Chromium runs that file twice, the second time with scroll
        bars that take room (project `chromium_bars`, `playwright.config.js`): the tests'
        browser hides them by default, which had hidden the 8 px fault.
      - **Seen to fail:** every new browser test was run once on `3712a60` and failed there
        (the part 730 px where 127 is expected, and so on).
-     - **Looked at:** the lab and the app, on each side of the pages, at 1900 by 900 px.
+     - **Looked at:** the lab and the app, on each side of the pages, at 1900 by 900 px;
+       the slider moved with the mouse to both ends, held, on seven placements.
 
      **Not in this change:** the number across typed in the lab's controls (the line and
      the arrow keys set it; no line on a phone); floating Thumbnails at the lab's nine

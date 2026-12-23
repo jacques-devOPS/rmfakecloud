@@ -8,7 +8,7 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf, boxOf, dockedBars, findPart, hidesOn, overOn, runsAlong, acrossOf, hugSize, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
+import { allOf, dockedBars, findPart, hidesOn, overOn, runOf, acrossOf, hugSize, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
@@ -112,7 +112,8 @@ function saveView(view) {
   }
 }
 
-// Thumbnails (LAB step 5k): every page in the same box, an A4 page `size` px wide, the page
+// Thumbnails (LAB step 5k): every page in the same box, an A4 page whose side across the way
+// they run is `size` px (its width down a column, its height along a row), the page
 // fitted and centred inside it, as the document has it (the viewer's rotation does not turn
 // it); the current page's outline on the box; a page is drawn when near; a click shows it.
 // They run down a column or along a row (`run`). Every size comes from the rule shared with
@@ -123,8 +124,8 @@ function Thumbnails({ source, pages, shownPages, size, block, run = "down", styl
   const column = useRef(null);
   const first = usePageInfo(source, 1);
   const estimate = first && pageSize(first.view, first.rotate);
-  const box = thumbBox(size), across = acrossOf(block);
-  const near = useNear(column, [source, pages, !!estimate, run], run === "along" ? "0px 100%" : "100% 0px");
+  const along = run === "along", box = thumbBox(size, along), across = acrossOf(block);
+  const near = useNear(column, [source, pages, !!estimate, run], along ? "0px 100%" : "100% 0px");
   const marked = shownPages[0];
   // the current page's thumbnail stays in view: when the page changes, and when the
   // thumbnails are laid out again (their size, how many across, which way they run)
@@ -132,7 +133,7 @@ function Thumbnails({ source, pages, shownPages, size, block, run = "down", styl
     column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [marked, !!estimate, size, across, run]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={column} className={viewer.thumbs} data-run={run} style={{ ...thumbVars({ thumbs: size }, block), ...style }}
+    <div ref={column} className={viewer.thumbs} data-run={run} style={{ ...thumbVars({ thumbs: size }, block, along), ...style }}
       data-testid="viewer-thumbnails" aria-label="Thumbnails">
       {estimate && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
@@ -375,13 +376,11 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
   const overThumbs = thumbsPart && thumbsPart.o;
   // Thumbnails (LAB step 5k): their size is the layout's; which way they run is the rule's
-  // (runsAlong, schema.js: along a row above or under the pages), over the pages a floating
-  // row or a column; the part's own width where no place of the layout gives it (the
-  // default layout's column; a card, with its border)
+  // (runOf, schema.js: along a row above or under the pages, and when they float; else down
+  // a column); the part's own width where no place of the layout gives it (the default
+  // layout's column; a card, with its border)
   const thumbSize = (lab || DEF_LAYOUT).size.thumbs;
-  const thumbsBox = thumbsPart && !overThumbs && boxOf(lab.tree, thumbsPart);
-  const thumbsRun = overThumbs ? (overThumbs === "float" ? "along" : "down")
-    : thumbsBox && runsAlong(thumbsBox, { narrow, over: (n) => !!overOn(n, narrow) }) ? "along" : "down";
+  const thumbsRun = thumbsPart && runOf(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) ? "along" : "down";
   const thumbsOwn = !lab || overThumbs === "card" ? { width: hugSize({ thumbs: thumbSize }, null, false, barWidth()) + (overThumbs ? 2 : 0) } : undefined;
   const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
     block={overThumbs ? null : thumbsPart} run={thumbsRun} style={thumbsOwn} onPage={goto} />;

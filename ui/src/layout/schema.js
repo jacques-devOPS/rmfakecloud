@@ -356,8 +356,10 @@ export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === 
 export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
 // Thumbnails (LAB step 5k): one rule for every place they are put, read by the lab and the
 // app; the stylesheets take these numbers (`thumbVars`) and write none of their own.
-// - The box: every thumbnail is drawn in the same box, an A4 page (210 by 297) as wide as
-//   the layout's thumbnail size (`size.thumbs`); the page is fitted inside it.
+// - The box: every thumbnail is drawn in the same box, an A4 page (210 by 297). The layout's
+//   thumbnail size (`size.thumbs`) is the box's side across the way the thumbnails run: its
+//   width when they run down a column, its height when they run along a row (`along`). The
+//   other side follows. The page is fitted inside the box.
 // - The cell: the box, `room` px around it (the current page's outline is drawn there) and
 //   its page number under it (`num` px).
 // - The part: whole cells across the way the thumbnails run, plus `edge` px on both sides
@@ -365,24 +367,32 @@ export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
 //   when they run along a row (above or under the pages). Never a share.
 // - `across` on the block: how many, kept with the layout (one when not kept).
 export const THUMB = { room: 6, num: 18, edge: 4, most: 6 };
-export const thumbBox = (w) => ({ width: w, height: Math.round((w * 297) / 210) });
-export const thumbCell = (w) => ({ width: w + 2 * THUMB.room, height: thumbBox(w).height + THUMB.num + 2 * THUMB.room });
+export const thumbBox = (s, along) => (along ? { width: Math.round((s * 210) / 297), height: s } : { width: s, height: Math.round((s * 297) / 210) });
+export const thumbCell = (s, along) => { const b = thumbBox(s, along); return { width: b.width + 2 * THUMB.room, height: b.height + THUMB.num + 2 * THUMB.room }; };
 export const acrossOf = (k) => (k && intIn(k.across, 1, THUMB.most) ? k.across : 1);
 // the part's size across the way its items run (`along`: they run along a row, so this is
 // a height); `bar`: the scroll bar's thickness where it is drawn (0 when none takes room)
 export const hugSize = (size, k, along, bar = 0) => {
-  const c = thumbCell(size.thumbs);
+  const c = thumbCell(size.thumbs, along);
   return acrossOf(k) * (along ? c.height : c.width) + 2 * THUMB.edge + bar;
 };
 // what the stylesheets read, for the lab and the app alike
-export const thumbVars = (size, k) => {
-  const b = thumbBox(size.thumbs), c = thumbCell(size.thumbs);
+export const thumbVars = (size, k, along) => {
+  const b = thumbBox(size.thumbs, along), c = thumbCell(size.thumbs, along);
   return { "--t-w": `${b.width}px`, "--t-h": `${b.height}px`, "--t-cw": `${c.width}px`, "--t-ch": `${c.height}px`,
     "--t-room": `${THUMB.room}px`, "--t-num": `${THUMB.num}px`, "--t-edge": `${THUMB.edge}px`, "--t-n": String(acrossOf(k)) };
 };
 // which way a hug part's items run in its box `n`: along a row when it is stacked with the
 // pages (above or under them) and on a phone screen; else down a column
 export const runsAlong = (n, ctx) => dirOf(n, ctx) === "col" && (hasPart(n, "pages") || !!ctx.narrow);
+// which way a hug part `k` runs where the layout `tree` puts it (true: along a row): over
+// the pages (`over`: how, or none), along a row when it floats, else down; in the layout,
+// by its box. One answer for the lab and the app: the drawing, and the size's name
+export function runOf(tree, k, over, ctx) {
+  if (over) return over === "float";
+  const b = boxOf(tree, k);
+  return !!b && runsAlong(b, ctx);
+}
 // a hug part sets its own size in its box `n`: its width in a row, its height when its
 // items run along a row. Stacked with other parts in a column without the pages, it fills
 // that column instead (as many items per row as fit) and shares the column's height
@@ -512,7 +522,7 @@ export function linesOf(n, drawn, ctx) {
 // items across, whole; at least one, at most THUMB.most, and never more than leaves the
 // other blocks half of the box (`room`, px, the box's size that way)
 export function moveSteps(k, delta, size, along, room, bar = 0) {
-  const c = thumbCell(size.thumbs), cell = along ? c.height : c.width;
+  const c = thumbCell(size.thumbs, along), cell = along ? c.height : c.width;
   const most = Math.max(1, Math.min(THUMB.most, Math.floor((room / 2 - 2 * THUMB.edge - bar) / cell)));
   return Math.max(1, Math.min(most, Math.round((acrossOf(k) * cell + delta) / cell)));
 }

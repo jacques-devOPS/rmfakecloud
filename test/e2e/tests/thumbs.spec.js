@@ -16,11 +16,12 @@ const { login, row, inFolder, uploadPdf, pdfPages, n, slot, view, perTest } = re
 perTest();
 
 // the rule's numbers, written again here on purpose (ui/src/layout/schema.js, THUMB): the
-// box, the cell around it (12 px wider, 30 px taller: the outline's room and the page
-// number), and the part's two edges (8 px)
-const box = (w) => [w, Math.round((w * 297) / 210)];
-const wide = (n, w = 92) => n * (w + 12) + 8; // the part's width for n thumbnails across
-const high = (n, w = 92) => n * (box(w)[1] + 30) + 8; // its height for n rows
+// box, an A4 page whose side across the way the thumbnails run is the thumbnail size (its
+// width down a column, its height along a row); the cell around it (12 px wider, 30 px
+// taller: the outline's room and the page number); the part's two edges (8 px)
+const box = (s, along) => (along ? [Math.round((s * 210) / 297), s] : [s, Math.round((s * 297) / 210)]);
+const wide = (n, s = 92) => n * (s + 12) + 8; // the part's width for n thumbnails across, down a column
+const high = (n, s = 92) => n * (s + 30) + 8; // its height for n rows, along a row
 
 // any script error on a page fails the test that caused it
 const pageErrors = new WeakMap();
@@ -76,9 +77,9 @@ const labThumbs = (page) => page.locator('#app [data-part="thumbs"]').evaluate((
     down: Math.max(0, Math.round(Math.max(...cells.map((c) => c.bottom)) - (r.top + t.clientTop + t.clientHeight))),
   };
 });
-const sameBox = (r, w) => {
+const sameBox = (r, s, along = false) => {
   expect(r.boxes.length).toBe(60);
-  expect([...new Set(r.boxes.map((b) => `${b.w}x${b.h}`))]).toEqual([box(w).join("x")]);
+  expect([...new Set(r.boxes.map((b) => `${b.w}x${b.h}`))]).toEqual([box(s, along).join("x")]);
   expect(r.boxes.filter((b) => !b.inside), "pages outside their box").toEqual([]);
 };
 const setSize = (page, part, value) => page.locator(`#s-${part}`).evaluate((el, v) => {
@@ -110,6 +111,69 @@ test("lab: 60 thumbnails in three page shapes, each in the same A4 box with its 
   }
 });
 
+// The size is the side across the way the thumbnails run, so the slider says which side it
+// sets where they are now, and it is live: the mock follows while it moves.
+for (const [name, inner, sideName, along] of [
+  ["left of the pages", [{ d: "row", c: [{ p: "thumbs" }, { p: "pages" }] }], "width", false],
+  ["under the pages", [{ p: "pages" }, { p: "thumbs" }], "height", true],
+  ["above the pages", [{ p: "thumbs" }, { p: "pages" }], "height", true],
+  ["floating over the pages", [{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: "float" }] }], "height", true],
+  ["as a card over the pages", [{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: "card" }] }], "width", false],
+]) {
+  test(`lab, the size slider with Thumbnails ${name}: it sets their ${sideName}, says so, and is live`, async ({ page }, info) => {
+    await openLab(page, info, layoutOf(inner));
+    const slider = page.locator("#s-thumbs");
+    await expect(page.locator('label[for="s-thumbs"]')).toHaveText(`Thumbnails: ${sideName}, px`);
+    await expect(slider).toHaveAttribute("type", "range");
+    // moved, not let go: the mock follows at once, and the slider is still the same element
+    await slider.evaluate((el) => { window.__slider = el; });
+    for (const s of [60, 180, 120]) {
+      await slider.evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }, s);
+      const r = await labThumbs(page);
+      sameBox(r, s, along);
+      if (name === "left of the pages") expect(r.width).toBe(wide(1, s) + r.bar[0]);
+      if (name === "under the pages" || name === "above the pages") expect(r.height).toBe(high(1, s) + r.bar[1]);
+      expect(await page.evaluate(() => window.__slider.isConnected && window.__slider === document.querySelector("#s-thumbs")), "the slider was drawn again while moving").toBe(true);
+      await expect(page.locator("#s-thumbs + output")).toHaveText(String(s));
+    }
+    // let go: kept, as one step; Undo gives the size before the slider moved
+    await slider.evaluate((el) => el.dispatchEvent(new Event("change", { bubbles: true })));
+    await page.reload();
+    sameBox(await labThumbs(page), 120, along);
+    await expect(page.locator("#s-thumbs")).toHaveValue("120");
+  });
+}
+
+test("lab: the slider's change is one step for Undo; the folder tree and Properties keep typed widths", async ({ page }, info) => {
+  await openLab(page, info);
+  const slider = page.locator("#s-thumbs");
+  for (const s of [70, 100, 150]) await slider.evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }, s);
+  await slider.evaluate((el) => el.dispatchEvent(new Event("change", { bubbles: true })));
+  sameBox(await labThumbs(page), 150);
+  await page.getByRole("button", { name: "Undo" }).click();
+  sameBox(await labThumbs(page), 92);
+  await expect(page.locator("#s-thumbs")).toHaveValue("92");
+  // not sliders: a width typed in, as before
+  for (const part of ["side", "props"]) await expect(page.locator(`#s-${part}`)).toHaveAttribute("type", "number");
+  await page.locator("#s-side").fill("300");
+  await page.locator("#s-side").dispatchEvent("change");
+  await expect.poll(async () => Math.round((await page.locator('#app [data-part="side"]').boundingBox()).width)).toBe(300);
+});
+
+test("lab: a typed width for the folder tree wins over a dragged size also when the tree sits in a column of the resized row", async ({ page }, info) => {
+  // the folder tree above Thumbnails in one column; the row of that column and the pages was resized
+  const tree = { d: "col", c: [NAV, { d: "row", sz: [500, 900], c: [{ d: "col", sz: [300, 400], c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
+  await openLab(page, info, { ...layoutOf([]), tree });
+  const side = page.locator('#app [data-part="side"]');
+  const before = await side.boundingBox();
+  expect(before.width).toBeGreaterThan(400); // the dragged share
+  await page.locator("#s-side").fill("300");
+  await page.locator("#s-side").dispatchEvent("change");
+  await expect.poll(async () => Math.round((await side.boundingBox()).width)).toBe(300);
+  // the column's own shares (heights) are kept
+  expect(Math.abs((await side.boundingBox()).height - before.height)).toBeLessThanOrEqual(2);
+});
+
 // one rule on every side of the pages: across (columns) beside them, rows above or under
 const SIDES = [
   { name: "left of the pages, in a row with saved shares", inner: [{ d: "row", sz: [1000, 760], c: [{ p: "thumbs" }, { p: "pages" }] }], along: false, more: [1, 0] },
@@ -129,7 +193,7 @@ for (const side of SIDES) {
       expect(r.run).toBe(side.along ? "along" : "down");
       expect(count(r), "thumbnails across").toBe(n);
       expect(side.along ? r.down : r.sideways, "scrolls across").toBe(0);
-      sameBox(r, 92);
+      sameBox(r, 92, side.along);
       return r;
     };
     await check(1);
@@ -205,7 +269,7 @@ for (const over of ["float", "card", "cover"]) {
   test(`lab: Thumbnails over the pages (${over}): the same box`, async ({ page }, info) => {
     await openLab(page, info, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over }] }]));
     const r = await labThumbs(page);
-    sameBox(r, 92);
+    sameBox(r, 92, over === "float");
     if (over === "float") expect(r.rows).toBe(1); // one row over the pages
     if (over === "float") expect(r.height).toBeLessThan(high(1) + r.bar[1] + 16);
     if (over === "card") expect(r.columns).toBe(1);
@@ -227,7 +291,7 @@ test("lab: the Tablet view draws Thumbnails as the Desktop view; the Phone view 
   expect(r.run).toBe("along");
   expect(r.rows).toBe(1);
   expect(r.down).toBe(0);
-  sameBox(r, 92);
+  sameBox(r, 92, true);
   await expect(page.locator("#app .split")).toHaveCount(0);
 });
 
@@ -291,7 +355,7 @@ for (const side of SIDES) {
       expect(r.run).toBe(side.along ? "along" : "down");
       expect(count(r), "thumbnails across").toBe(k);
       expect(side.along ? r.down : r.sideways, "scrolls across").toBe(0);
-      sameBox(r, 92);
+      sameBox(r, 92, side.along);
       return r;
     };
     const app = await check(1);
@@ -402,7 +466,7 @@ for (const over of ["float", "card", "cover"]) {
   test(`app: Thumbnails over the pages (${over}): the same box`, async ({ page }) => {
     await openApp(page, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over }] }]));
     const r = await appThumbs(page);
-    sameBox(r, 92);
+    sameBox(r, 92, over === "float");
     if (over === "float") expect(r.rows).toBe(1);
     if (over === "float") expect(r.down).toBe(0);
     if (over === "card") expect(r.columns).toBe(1);

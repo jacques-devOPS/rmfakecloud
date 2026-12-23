@@ -134,7 +134,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Library thumbnail | A small picture of page 1, shown in the library |
 | Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
 | Thumbnail box | The frame every page thumbnail is drawn in: the shape of an A4 page (210 wide by 297 tall), the same size for every page of every document. The page is drawn as large as fits inside it (plan step 5k) |
-| Thumbnail size | The width of the thumbnail box, in px: a size of the layout, from 60 to 180, 92 by default. Set in the lab only, with the slider "Thumbnails: width, px" |
+| Thumbnail size | The side of the thumbnail box across the way the thumbnails run, in px: its width when they run down a column, its height when they run along a row. A size of the layout, from 60 to 180, 92 by default. Set in the lab only, with a slider named for that side ("Thumbnails: width, px" or "Thumbnails: height, px") |
 | Across (thumbnails across) | How many thumbnails the Thumbnails part holds across the way they run: columns when they run down beside the pages, rows when they run along a row above or under the pages. One by default; kept on the Thumbnails block (plan step 5k) |
 | Stepping line | The line beside Thumbnails. Dragged, or moved with the arrow keys, it shows one whole thumbnail more or fewer across; it never changes the thumbnail size. A resize line changes shares; this one does not (plan step 5k) |
 | **Keeping and making ahead** | |
