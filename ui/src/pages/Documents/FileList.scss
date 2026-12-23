@@ -141,6 +141,7 @@
 
   .filegrid-file-item,
   .filegrid-folder-item {
+    position: relative; // its checkbox (absolute, below) stays in the card and scrolls with it (#263)
     display: inline-grid;
     min-width: 0; // a long name is cut, it does not widen the column
     padding: 0.5em;
@@ -196,4 +197,24 @@
 // the grid with the lab's card width (LAB step 5d)
 .filegrid-sized .filegrid {
   grid-template-columns: repeat(auto-fill, minmax(var(--card), 1fr));
+}
+
+// the lab's floating action bar (LAB step 5d): at the bottom of the items' area, as the lab
+// places it: with few items it sits at the bottom of the area, with many it stays there
+// while the items scroll, and the last items scroll above it
+.filelist-scroll-float {
+  display: flex;
+  flex-direction: column;
+}
+.filelist-float {
+  position: sticky;
+  bottom: .75rem;
+  z-index: 2;
+  margin-top: auto;
+  padding-top: .75rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; // only the bar itself takes clicks
+
+  > * { pointer-events: auto; }
 }

@@ -144,15 +144,18 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
   // items; its selection actions shown or hidden (as in the lab)
   const at = lab ? lab.lib.bar : "top";
   const showSel = !lab || lab.lib.sel === "bar";
+  // the lab's action bar below the items or floating over them (FileList: foot, floatFoot)
+  const libBar = (
+    <div className={`${styles.libfoot} ${at === "float" ? styles.libfloat : ""}`} data-testid="library-bar">
+      {folderbar}{showSel && selectionBar}
+    </div>
+  );
   const list = (
     <FileList
       top={lab ? (at === "top" ? folderbar : null) : <>{topline}{folderbar}</>}
       head={showSel && at === "top" ? selectionBar : null}
-      foot={at === "top" ? null : (
-        <div className={`${styles.libfoot} ${at === "float" ? styles.libfloat : ""}`} data-testid="library-bar">
-          {folderbar}{showSel && selectionBar}
-        </div>
-      )}
+      foot={at === "bottom" ? libBar : null}
+      floatFoot={at === "float" ? libBar : null}
       card={lab ? lab.lib.card : null}
       listStyle={view}
       files={children}
