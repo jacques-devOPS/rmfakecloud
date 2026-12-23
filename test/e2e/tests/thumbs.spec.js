@@ -229,3 +229,180 @@ test("lab: the Tablet view draws Thumbnails as the Desktop view; the Phone view 
   await expect(page.locator("#app .split")).toHaveCount(0);
 });
 
+// ---------------------------------------------------------------------------------------
+// The app: the same rule, with a document of real length and pages of three sizes.
+
+// 60 pages: an A4 page, a long page, a wide page, in turn (nothing personal: generated)
+const pageWidth = (i) => (i % 3 === 0 ? 842 : 595);
+const pageHeight = (i) => (i % 3 === 0 ? 595 : i % 3 === 2 ? 1250 : 842);
+
+const showThumbs = async (page) => {
+  const thumbs = page.getByTestId("viewer-thumbnails");
+  if (!(await thumbs.count())) {
+    const button = page.getByRole("button", { name: "Thumbnails", exact: true });
+    if (await button.count()) await button.first().click();
+    else await view(page, "Thumbnails"); // the default layout: in the View menu
+  }
+  await expect(thumbs).toBeVisible();
+  await expect(thumbs.locator("canvas").first()).toBeVisible();
+};
+// the 60-page document open with `preset` in use (null: the default layout), Thumbnails shown
+async function openApp(page, preset) {
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await login(page);
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify(p ? { use: "lab", preset: p, pending: true } : { use: "default", pending: true })), preset);
+  await page.reload();
+  await inFolder(page, n("5k"));
+  const name = n("5k-doc");
+  await uploadPdf(page, name, pdfPages(60, pageWidth, pageHeight));
+  await row(page, name).getByText(name).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await showThumbs(page);
+}
+// the app's Thumbnails as drawn (as labThumbs above; `drawn`: the page has been painted)
+const appThumbs = (page) => page.getByTestId("viewer-thumbnails").evaluate((t) => {
+  const r = t.getBoundingClientRect(), cs = getComputedStyle(t);
+  const boxes = [...t.querySelectorAll('[data-testid="thumb-box"]')].map((b) => {
+    const x = b.getBoundingClientRect(), g = b.firstElementChild.getBoundingClientRect();
+    return { w: Math.round(x.width), h: Math.round(x.height), page: `${Math.round(g.width)}x${Math.round(g.height)}`, drawn: !!b.querySelector("canvas"),
+      inside: g.left >= x.left - 0.5 && g.right <= x.right + 0.5 && g.top >= x.top - 0.5 && g.bottom <= x.bottom + 0.5 };
+  });
+  const cells = [...t.querySelectorAll("button")].map((d) => d.getBoundingClientRect());
+  return {
+    run: t.dataset.run, width: Math.round(r.width), height: Math.round(r.height),
+    bar: [t.offsetWidth - t.clientWidth - Math.round(parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)), t.offsetHeight - t.clientHeight - Math.round(parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth))],
+    boxes, columns: new Set(cells.map((c) => Math.round(c.left))).size, rows: new Set(cells.map((c) => Math.round(c.top))).size,
+    sideways: Math.max(0, Math.round(Math.max(...cells.map((c) => c.right)) - (r.left + t.clientLeft + t.clientWidth))),
+    down: Math.max(0, Math.round(Math.max(...cells.map((c) => c.bottom)) - (r.top + t.clientTop + t.clientHeight))),
+    failed: [...t.querySelectorAll('[data-testid="thumb-box"]')].filter((b) => /could not/i.test(b.textContent)).length,
+  };
+});
+
+for (const side of SIDES) {
+  test(`app, Thumbnails ${side.name}: as large as their thumbnails, never a share; the same size as in the lab; the line steps whole thumbnails`, async ({ page, context }, info) => {
+    await openApp(page, layoutOf(side.inner));
+    const size = (k) => (side.along ? high(k) : wide(k));
+    const count = (r) => (side.along ? r.rows : r.columns);
+    const check = async (k) => {
+      const r = await appThumbs(page);
+      expect(side.along ? r.height : r.width, "the part's size").toBe(size(k) + r.bar[side.along ? 1 : 0]);
+      expect(r.run).toBe(side.along ? "along" : "down");
+      expect(count(r), "thumbnails across").toBe(k);
+      expect(side.along ? r.down : r.sideways, "scrolls across").toBe(0);
+      sameBox(r, 92);
+      return r;
+    };
+    const app = await check(1);
+    // the pages get the rest, and are never pushed away (#266: 0 px before)
+    const pages = await page.getByTestId("viewer-page").boundingBox();
+    expect(side.along ? pages.height : pages.width).toBeGreaterThan(side.along ? 450 : 1000);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), "the whole page scrolls").toBe(0);
+    // the lab draws the same layout with the same part
+    const other = await context.newPage();
+    await openLab(other, info, layoutOf(side.inner));
+    const lab = await labThumbs(other);
+    expect(side.along ? lab.height - lab.bar[1] : lab.width - lab.bar[0], "the lab's part, without its scroll bar").toBe(side.along ? app.height - app.bar[1] : app.width - app.bar[0]);
+    expect(lab.run).toBe(app.run);
+    await other.close();
+    // one line beside them; a whole thumbnail more, kept after a reload; an arrow takes it away
+    const line = page.locator("[data-step]");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveAttribute("aria-label", "Thumbnails: more or fewer across");
+    const drag = async (cells) => {
+      const b = await line.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      const by = cells * (side.along ? high(2) - high(1) : wide(2) - wide(1));
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + side.more[0] * by, y + side.more[1] * by, { steps: 6 });
+      await page.mouse.up();
+    };
+    await drag(0.4);
+    await check(1);
+    await drag(1.1);
+    await check(2);
+    await page.reload();
+    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    await showThumbs(page);
+    await check(2);
+    await line.focus();
+    await page.keyboard.press(side.along ? (side.more[1] > 0 ? "ArrowUp" : "ArrowDown") : (side.more[0] > 0 ? "ArrowLeft" : "ArrowRight"));
+    await check(1);
+    await expect(line).toBeFocused();
+    await drag(20);
+    const far = await appThumbs(page);
+    const room = await line.evaluate((el, along) => el.parentElement.getBoundingClientRect()[along ? "height" : "width"], side.along);
+    expect(count(far)).toBeGreaterThan(1);
+    expect(side.along ? far.height : far.width).toBeLessThanOrEqual(room / 2);
+  });
+}
+
+test("app: every thumbnail in the same box with its page inside; the outline on the box; Rotate turns no thumbnail; the current one stays in view", async ({ page }) => {
+  await openApp(page, layoutOf([{ d: "row", c: [{ p: "thumbs" }, { p: "pages" }] }]));
+  const thumbs = page.getByTestId("viewer-thumbnails");
+  await expect.poll(async () => (await appThumbs(page)).boxes.filter((b) => b.drawn).length).toBeGreaterThan(5);
+  const before = await appThumbs(page);
+  sameBox(before, 92);
+  expect(before.failed, "thumbnails that could not be shown").toBe(0);
+  // the pages drawn first hold the three shapes: each fitted in the box in its own way
+  expect(new Set(before.boxes.filter((b) => b.drawn).slice(0, 6).map((b) => b.page)).size).toBe(3);
+  // the outline is the box's, not the page's and not the button's
+  const cur = await thumbs.locator('[aria-current] [data-testid="thumb-box"]').evaluate((b) => {
+    const s = getComputedStyle(b), x = b.getBoundingClientRect(), o = getComputedStyle(b.closest("button"));
+    return { style: s.outlineStyle, width: s.outlineWidth, box: `${Math.round(x.width)}x${Math.round(x.height)}`, button: o.borderTopWidth };
+  });
+  expect(cur).toEqual({ style: "solid", width: "2px", box: "92x130", button: "0px" });
+  // Rotate turns the page shown, and no thumbnail
+  const shown = await slot(page, 1).boundingBox();
+  await page.getByRole("button", { name: "Rotate", exact: true }).click();
+  await expect.poll(async () => { const b = await slot(page, 1).boundingBox(); return b.width > b.height; }).toBe(shown.width < shown.height);
+  const after = await appThumbs(page);
+  expect(after.boxes.slice(0, 6).map((b) => b.page)).toEqual(before.boxes.slice(0, 6).map((b) => b.page));
+  // a page far down: its thumbnail comes into view, marked
+  await page.getByRole("textbox", { name: "Page", exact: true }).fill("41");
+  await page.getByRole("textbox", { name: "Page", exact: true }).press("Enter");
+  await expect(thumbs.getByRole("button", { name: "Page 41", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(thumbs.getByRole("button", { name: "Page 41", exact: true })).toBeInViewport();
+});
+
+test("app, a thumbnail size from the lab: the box and the part follow it", async ({ page }) => {
+  await openApp(page, layoutOf([{ d: "row", c: [{ p: "thumbs" }, { p: "pages" }] }], { thumbs: 180 }));
+  const r = await appThumbs(page);
+  sameBox(r, 180);
+  expect(r.width).toBe(wide(1, 180) + r.bar[0]);
+  expect(r.sideways).toBe(0);
+});
+
+test("app, no design from the lab in use: the same box, the part as wide as one thumbnail", async ({ page }) => {
+  await openApp(page, null);
+  const r = await appThumbs(page);
+  sameBox(r, 92);
+  expect(r.width).toBe(wide(1) + r.bar[0]);
+  expect(r.columns).toBe(1);
+  expect(r.sideways).toBe(0);
+  expect((await page.getByTestId("viewer-page").boundingBox()).width).toBeGreaterThan(1000);
+  await expect(page.locator("[data-step]")).toHaveCount(0);
+});
+
+test("app: stacked under the folder tree, Thumbnails fill the column, as many per row as fit", async ({ page }) => {
+  const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
+  await openApp(page, { ...layoutOf([]), tree, size: { side: 260, thumbs: 92, props: 240 } });
+  const r = await appThumbs(page);
+  expect(Math.abs(r.width - 260)).toBeLessThanOrEqual(1);
+  expect(r.columns).toBe(2);
+  expect(r.sideways).toBe(0);
+  sameBox(r, 92);
+  await expect(page.locator("[data-step]")).toHaveCount(0);
+});
+
+for (const over of ["float", "card", "cover"]) {
+  test(`app: Thumbnails over the pages (${over}): the same box`, async ({ page }) => {
+    await openApp(page, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over }] }]));
+    const r = await appThumbs(page);
+    sameBox(r, 92);
+    if (over === "float") expect(r.rows).toBe(1);
+    if (over === "float") expect(r.down).toBe(0);
+    if (over === "card") expect(r.columns).toBe(1);
+    if (over === "card") expect(r.sideways).toBe(0);
+    if (over === "cover") expect(r.columns).toBeGreaterThan(4);
+  });
+}

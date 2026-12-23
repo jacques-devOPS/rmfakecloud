@@ -142,10 +142,14 @@ function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
 // one page at a zoom and rotation; `near` false draws only its box (continuous,
 // thumbnails: pages far from the window), sized from `estimate` until its own size is known;
 // `text` false leaves out the selectable text layer (thumbnails)
-export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, text = true, className, onSettled, ...props }) {
+// `inside` ({ width, height }, px): the page is drawn as large as fits inside that box,
+// whatever its own size (a thumbnail's box, LAB step 5k); else it is drawn at `zoom`
+export function PdfPage({ source, n, zoom: given, inside, rotation = 0, near = true, estimate, text = true, className, onSettled, ...props }) {
   const info = usePageInfo(source, n, near);
   const turn = info ? (info.rotate + rotation) % 360 : rotation;
   const size = info ? pageSize(info.view, turn) : estimate;
+  const one = inside && size && shown(size, 1);
+  const zoom = one ? Math.min(inside.width / one.width, inside.height / one.height) : given;
   const px = size && shown(size, zoom);
   const box = px && { width: Math.floor(px.width), height: Math.floor(px.height) };
   return (
@@ -158,8 +162,9 @@ export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, 
   );
 }
 
-// pages near the window of `root`: drawn while within one window's height of it
-export function useNear(root, deps = []) {
+// pages near the window of `root`: drawn while within one window's height of it (`margin`:
+// that room, as an IntersectionObserver margin; a row of thumbnails gives it sideways)
+export function useNear(root, deps = [], margin = "100% 0px") {
   const [near, setNear] = useState(() => new Set());
   useEffect(() => {
     if (!root.current) return;
@@ -173,7 +178,7 @@ export function useNear(root, deps = []) {
         }
         return next;
       });
-    }, { root: root.current, rootMargin: "100% 0px" });
+    }, { root: root.current, rootMargin: margin });
     root.current.querySelectorAll("[data-page]").forEach((el) => watcher.observe(el));
     return () => watcher.disconnect();
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps

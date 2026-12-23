@@ -249,19 +249,22 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   // Thumbnails, closed while the line moved, open at their size (not squeezed)
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
-  expect(Math.abs((await page.getByTestId("viewer-thumbnails").boundingBox()).width - 110)).toBeLessThan(12); // 92 + 18 of padding
+  // one thumbnail of 92 px: 112 px, and the scroll bar's room where one takes room (LAB step 5k)
+  const one = (await page.getByTestId("viewer-thumbnails").boundingBox()).width;
+  expect(one).toBeGreaterThanOrEqual(112);
+  expect(one).toBeLessThanOrEqual(132);
   // ArrowLeft brings the line back
   await line.focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
   await expect.poll(async () => (await page.locator("#folders").boundingBox()).width).toBeLessThan(w0 + 20);
-  // dragged far: Thumbnails kept at their lowest width (60 px and padding), not crushed
-  const tl = await page.getByRole("separator", { name: "Resize blocks and Thumbnails" }).boundingBox();
+  // the line beside Thumbnails steps whole thumbnails (LAB step 5k; its own tests:
+  // thumbs.spec.js): dragged as far as it goes towards them, one thumbnail stays, not crushed
+  const tl = await page.getByRole("separator", { name: "Thumbnails: more or fewer across" }).boundingBox();
   await page.mouse.move(tl.x + tl.width / 2, tl.y + 200);
   await page.mouse.down();
   await page.mouse.move(page.viewportSize().width - 4, tl.y + 200, { steps: 8 }); // to the window's edge, not past it (Firefox)
   await page.mouse.up();
-  await expect.poll(async () => (await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeGreaterThan(72);
-  expect((await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBeLessThan(120);
+  await expect.poll(async () => (await page.getByTestId("viewer-thumbnails").boundingBox()).width).toBe(one);
 });
 
 // LAB step 5f B: one page, one tree
