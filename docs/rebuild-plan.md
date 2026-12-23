@@ -1072,7 +1072,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
    - 5l (maintainer, 2026-12-23, in discussion after his test of `0418b87`, the build of 5k).
-     **Design written for approval. Not approved; nothing built.** One size rule for every
+     **Design approved by the maintainer on 2026-12-23, as written, once the checks of its
+     pull request had passed (they did, at `304d78d`). Nothing built.** One size rule for every
      block: what 5k settled for Thumbnails is the rule of every block ("the logic of block
      should apply to all elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
@@ -1180,14 +1181,16 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        to every mode. In the lab its control moves from Theme to the layout's controls; the
        app reads it from the mode's layout (`ui/src/layout/theme.js`).
 
-     **Proposed by the agent, not answered by the maintainer** (to approve or strike):
+     **Proposed by the agent in the discussion; approved with the design on 2026-12-23**
+     (the maintainer was asked to approve or strike them, and struck none):
      1. Card and floating Thumbnails stay open on a pick: the page stays visible beside
         them.
      2. The top of every slider is the room of the mode: never more than half of the row
         or column, as Thumbnails today.
      3. Thumbnails in a stack: the stack's slider sets the column or the row; Thumbnails
         show as many whole thumbnails as fit; their own slider still sets the size of one.
-     4. The text size moves with the control size (only the control size was answered).
+     4. The text size (`fs`) moves with the control size, in part C (in the discussion only
+        the control size had been answered).
 
      **Tests.** Unit: a number is never beaten by a share; a stack has one number and keeps
      its ratio; the height above and under the pages; an older layout's share read as a
