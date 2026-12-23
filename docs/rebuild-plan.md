@@ -1100,7 +1100,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
 
      | Case | App | Lab |
      |---|---|---|
-     | Thumbnails beside the pages, the row's resize line moved once | Part 932 px of a row of 1876 px; the pages get 708 px (38 %) | Part 730 px of 1505 px; the pages get 555 px |
+     | Thumbnails beside the pages, in a row saved with the shares 1000 and 760, as a moved resize line saves them | Part 932 px of a row of 1648 px; the pages get 708 px (43 %) | Part 730 px of a row of 1285 px; the pages get 555 px (43 %) |
      | The same row, never resized | Part 110 px; inside it the thumbnails scroll sideways (95 px shown of 141) | Part 110 px |
      | Thumbnail boxes | 96 × 135, 96 × 201 and 135 × 96 px | 8 thumbnails, all 92 × 131 px |
      | Thumbnails under the pages | Thumbnails 10,848 px high, the pages 0 px | One row, 122 px high, thumbnails at 70 % (64 × 91 px) |
@@ -1112,7 +1112,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
         `ui/src/layout/schema.js:368`; `resizes`, `:359`). The lab uses the same rule, so
         the lab is wrong in the same way.
      2. Page 1's zoom. The app draws every thumbnail at the zoom that makes page 1 96 px
-        wide (`ui/src/pages/Documents/File.jsx:118`), so a page of another size gets another
+        wide (`ui/src/pages/Documents/File.jsx:119`), so a page of another size gets another
         box, and a wider page does not fit the column (#203).
      3. The lab's Thumbnails size is not the app's. The lab draws its thumbnails at that
         size (`ui/src/lab/lab.js:240`); the app only makes the part wider with it
