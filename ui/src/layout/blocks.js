@@ -9,6 +9,9 @@
 // - resize: "fixed" (keeps its size: no resize line next to it), "fill" (takes the room
 //   left, shared with its neighbours by dragging) or [min, max] (a width in px, dragged).
 // - width: its width in the default layout (for [min, max] blocks).
+// - hug: the part is as large as the items it holds, across the way they run (Thumbnails:
+//   whole thumbnails, LAB step 5k). `resize` is then the range of one item's size, `width`
+//   that size by default. It takes no share of its row; the line beside it steps whole items.
 // - back: the side of the pages it comes back on when shown again after being hidden.
 // - over: how it may go over the pages instead of in the layout.
 // Where each block sits in the default layout is DEFTREE (schema.js): a place is a
@@ -18,7 +21,7 @@ export const BLOCKS = [
   { id: "side", kind: "part", page: "documents", name: "Folder tree", resize: [160, 360], width: 220, back: "left", over: { drawer: "Drawer over the pages" } },
   { id: "crumbs", kind: "part", page: "documents", name: "Path", resize: "fixed", back: "top" },
   { id: "pages", kind: "part", page: "documents", name: "Pages", resize: "fill" },
-  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, back: "left", over: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" } },
+  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, hug: true, back: "left", over: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" } },
   { id: "props", kind: "part", page: "documents", name: "Properties", resize: [180, 400], width: 240, back: "right", over: { card: "Card over the pages", cover: "Cover the pages" } },
   { id: "bar", kind: "toolbar", page: "documents", name: "Toolbar", resize: "fixed", over: { float: "Float over the pages" } },
   { id: "thumbs", kind: "button", page: "documents", name: "Thumbnails toggle" },
@@ -69,3 +72,5 @@ export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.over && b.kind !==
 export const BACK = Object.fromEntries(of("part").filter((b) => b.back).map((b) => [b.id, b.back]));
 // parts that keep their size: no resize line beside them
 export const FIXED = new Set(of("part").filter((b) => b.resize === "fixed").map((b) => b.id));
+// parts as large as the items they hold (hug, above)
+export const HUG = new Set(of("part").filter((b) => b.hug).map((b) => b.id));

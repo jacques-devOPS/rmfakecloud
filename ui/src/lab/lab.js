@@ -1,10 +1,11 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,resizes as resizesOf,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide} from '../layout/schema.js';
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf} from '../layout/schema.js';
+import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -218,9 +219,10 @@ function barHTML(n,vertical,cls){
 }
 
 /* ---------- parts ---------- */
-function pageHTML(n,w,rot){
+// `ar`: the page's own shape (width/height), for the mock's pages of other sizes
+function pageHTML(n,w,rot,ar){
   const lines=[22,28,34,40,46,52,58,64,70].map((t,k)=>`<i class="ln" style="top:${t}%;right:${12+(k*7)%18}%"></i>`).join('');
-  return `<div class="pg" style="width:${w}px${rot&&UI.rot?`;transform:rotate(${UI.rot}deg)`:''}">${n===1?'<i class="tt"></i>':''}${lines}<span class="no">${n}</span></div>`;
+  return `<div class="pg" style="width:${w}px${ar?`;aspect-ratio:${ar}`:''}${rot&&UI.rot?`;transform:rotate(${UI.rot}deg)`:''}">${n===1?'<i class="tt"></i>':''}${lines}<span class="no">${n}</span></div>`;
 }
 function pagesHTML(){
   const box=app.querySelector('.pages');if(!box)return '';
@@ -232,12 +234,15 @@ function pagesHTML(){
   return two?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
 }
 
+const SHAPES=[[842,595],[210,297],[595,1250]]; // the mock document's page shapes, by page number
 function partInner(p,dir,withPages){
   const lib=S.screen==='library',r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   switch(p){
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
-   case 'thumbs':{const strip=dir==='col'&&(withPages||narrow()),w=S.size.thumbs,tw=strip?Math.round(w*.7):w;return [1,2,3,4,5,6,7,8].map(n=>`<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}">${pageHTML(n,tw,0)}${n}</div>`).join('')}
+   // 60 thumbnails in three page shapes (A4, a long page, a wide page), each in the same box
+   // with its page fitted inside (LAB step 5k; the box: thumbBox, schema.js)
+   case 'thumbs':{const b=thumbBox(S.size.thumbs);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb">${pageHTML(n,Math.floor(w*f),0,`${w}/${h}`)}</span>${n}</div>`}).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
@@ -266,20 +271,25 @@ function ovHTML(n){
   return leafHTML(n,n.p==='thumbs'&&o==='float'?'strip':'ov',false,false,'ov ov-'+o);
 }
 const drawerOn=()=>{const n=findPart(S.tree,'side');return !!n&&ovOf(n)==='drawer'};
-function leafHTML(n,dir,withPages,sized,ovCls,pw=0){
+function leafHTML(n,dir,withPages,sized,ovCls,pw=0,ph=0){
   const p=n.p;if(!live(p))return '';
   const k=LEAF.push(n)-1,strip=dir==='strip'||(dir==='col'&&(withPages||narrow())),cls=p==='pages'?'':p;
   // a width only side by side with other blocks (in a row); stacked in a column, blocks
   // share the column's width (the widest block's size, set on the column): cellOf decides
   let style='';
   if(pw)style=`width:${pw}px`; // the part's own width, from the sizing rule (cellOf, schema.js)
+  if(ph)style=`height:${ph}px`; // its own height: Thumbnails that run along a row
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
+  // Thumbnails: which way they run, and the rule's numbers for the stylesheet (thumbVars);
+  // never larger than the room their box gives them
+  let run='';
+  if(HUG.has(p)){run=` data-run="${strip?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,ovCls?null:n)).map(([a,v])=>`${a}:${v}`).join(';')}
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
-const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow()});
-const partWidth=p=>partWidthOf(S.size,p);
+const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow(),bar:barWidth()});
+const partWidth=p=>partWidthOf(S.size,p,null,barWidth());
 // on the phone screen there is no room side by side: rows are stacked as columns
 const dirOf=n=>dirOfS(n,SCTX());
 // blocks whose size can be dragged: parts other than the top menu and the path, and
@@ -287,9 +297,8 @@ const dirOf=n=>dirOfS(n,SCTX());
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js), with the lab's own "over the pages"
 const stripRowOf=n=>stripRow(n,SCTX()); // a row of strips only (schema.js)
-const resizes=(n,k)=>resizesOf(n,k,SCTX()); // a block a resize line changes (schema.js)
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
-function nodeHTML(n,dir,withPages,sized,framed,pw=0){
+function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
   if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
     const k=LEAF.push(n)-1,name=esc(n.name),rm=removeBtn(k,n.name);
@@ -297,7 +306,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0){
     const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
     return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
   }
-  if(n.p)return leafHTML(n,dir,withPages,sized,'',pw);
+  if(n.p)return leafHTML(n,dir,withPages,sized,'',pw,ph);
   if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1;
   // a row of only toolbars, the top menu and the path sets no height of its own: it stays
@@ -307,19 +316,24 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0){
   n.c.forEach((k,i)=>{
     if(hiddenOn(n,k,SCTX()))return; // shared with the app (schema.js)
     const c=cellOf(n,k,i,SCTX()),mine=!!c.share; // the sizing rule (schema.js)
-    const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0);if(!inner)return;
+    const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0,k.p?c.height:0);if(!inner)return;
     const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
+    // a part as large as its items (Thumbnails) never takes more than half of its box
+    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(c.hug?(d==='row'?'max-width:50%;':'max-height:50%;'):'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
     const hide=hidesOn(k,narrow())?' data-hide':''; // hide while reading (schema.js, reading.js)
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${hide}${st?` style="${st}"`:''}>${inner}</div>`});
   });
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
+  // which line stands in each gap: a share line, a stepping line beside Thumbnails, or none
+  // (linesOf, schema.js; none on the phone)
+  const lines=linesOf(n,out.map(o=>o.i),SCTX());
   return out.map((o,j)=>{
-    const prev=out[j-1];
-    const split=prev&&resizes(n,prev.k)&&resizes(n,o.k) // none on the phone (schema.js)
-      ?`<div class="split s-${d}" data-split data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}" aria-label="Resize ${name(prev.k)} and ${name(o.k)}" title="Drag to resize"></div>`:'';
-    return split+o.html;
+    const ln=j?lines[j-1]:null,sep=`data-split data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}"`;
+    const line=!ln?'':ln.step!==undefined
+      ?`<div class="split s-${d} step" ${sep} data-step="${ln.step}" aria-label="${name(n.c[ln.step])}: more or fewer across" title="Drag to show more or fewer"></div>`
+      :`<div class="split s-${d}" ${sep} data-a="${ln.a}" data-b="${ln.b}" aria-label="Resize ${name(n.c[ln.a])} and ${name(n.c[ln.b])}" title="Drag to resize"></div>`;
+    return line+o.html;
   }).join('');
 }
 
@@ -654,7 +668,7 @@ function controls(){
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='edit')===S.edit));
   $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
   $('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${partChoices(p)}</select>${narrow()&&OVER[p]&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
-    (SIZES[p]?`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`:'')).join('');
+    (SIZES[p]?`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="1" value="${S.size[p]}"><output for="s-${p}">${S.size[p]}</output></span></div>`:'')).join('');
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
@@ -732,14 +746,30 @@ function measure(split){
   const seen=box.c.map(()=>0);
   [...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined)seen[+el.dataset.ci]=Math.max(1,Math.round(el.getBoundingClientRect()[axis]))});
   const sz=weightsOf(box,seen,SCTX()); // blocks not drawn now keep a weight (schema.js)
-  return {box,axis,sz,a:+split.previousElementSibling.dataset.ci,b:+split.nextElementSibling.dataset.ci};
+  return {box,axis,sz,a:+split.dataset.a,b:+split.dataset.b}; // the two blocks it shares between (linesOf)
 }
 // shared with the app (schema.js): no block made narrower than its parts' lowest width
 const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta,[minOf(m.box,m.box.c[m.a],SCTX()),minOf(m.box,m.box.c[m.b],SCTX())]);
+// the line beside Thumbnails steps whole thumbnails (moveSteps, schema.js): the block it
+// steps, which way, the box's room that way, and the side the line is on
+function stepOf(split){
+  const box=BOX[+split.dataset.box],i=split.dataset.step,k=box.c[+i],along=split.classList.contains('s-col');
+  const cell=[...split.parentElement.children].find(el=>el.dataset.ci===i);
+  return {k,along,cell,room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
+}
+const stepSize=(n,along)=>hugSize(S.size,{across:n},along,barWidth());
+const setAcross=(k,n)=>{if(n>1)k.across=n;else delete k.across};
 function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
 app.addEventListener('pointerdown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
   e.preventDefault();split.setPointerCapture(e.pointerId);split.classList.add('drag');
+  if(split.dataset.step!==undefined){ // beside Thumbnails: whole thumbnails, shown as the line moves
+    const s=stepOf(split),at=ev=>s.along?ev.clientY:ev.clientX,from=at(e),leaf=s.cell.querySelector('.leaf');let n=acrossOf(s.k);
+    const mv=ev=>{n=moveSteps(s.k,s.sign*(at(ev)-from),S.size,s.along,s.room,barWidth());leaf.style[s.along?'height':'width']=stepSize(n,s.along)+'px';leaf.style.setProperty('--t-n',n)};
+    const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);if(n!==acrossOf(s.k))change(()=>setAcross(s.k,n));else render()};
+    split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up);split.addEventListener('pointercancel',up);
+    return;
+  }
   const m=measure(split),start=m.axis==='width'?e.clientX:e.clientY;let sz=m.sz,moved=false;
   applyLive(split,m,sz);
   const mv=ev=>{moved=true;sz=moveSplit(m,(m.axis==='width'?ev.clientX:ev.clientY)-start);applyLive(split,m,sz)};
@@ -749,12 +779,20 @@ app.addEventListener('pointerdown',e=>{
 app.addEventListener('keydown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
   const k={ArrowLeft:-16,ArrowUp:-16,ArrowRight:16,ArrowDown:16}[e.key];if(!k||e.altKey||e.ctrlKey||e.metaKey)return; // browser keys keep working
-  e.preventDefault();const m=measure(split),bi=split.dataset.box,ci=split.nextElementSibling.dataset.ci;
+  if(split.dataset.step!==undefined){ // beside Thumbnails: one thumbnail more or fewer
+    e.preventDefault();const s=stepOf(split),bi=split.dataset.box,n=moveSteps(s.k,s.sign*Math.sign(k)*(stepSize(2,s.along)-stepSize(1,s.along)),S.size,s.along,s.room,barWidth());
+    if(n!==acrossOf(s.k))change(()=>setAcross(s.k,n));
+    const again=app.querySelector(`.split.step[data-box="${bi}"]`);if(again)again.focus();
+    return;
+  }
+  e.preventDefault();const m=measure(split),bi=split.dataset.box;
   change(()=>{m.box.sz=moveSplit(m,k)});
-  const again=[...app.querySelectorAll(`.split[data-box="${bi}"]`)].find(x=>x.nextElementSibling&&x.nextElementSibling.dataset.ci===ci);if(again)again.focus();
+  const again=app.querySelector(`.split[data-box="${bi}"][data-a="${m.a}"][data-b="${m.b}"]`);if(again)again.focus();
 });
 
 const ctl=document.querySelector('.ctl');
+// a size slider shows its value while it moves; the size is taken when it is let go
+ctl.addEventListener('input',e=>{const el=e.target;if(el.dataset.sz&&el.nextElementSibling)el.nextElementSibling.textContent=el.value});
 const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
 ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
@@ -764,8 +802,9 @@ ctl.addEventListener('change',e=>{
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(d.b&&el.value==='in')return; // already in its dropdown
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
-  // a width typed in wins over dragged sizes: the row or column holding that part goes back to widths
-  if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
+  // a width set here wins over dragged sizes: the row or column holding that part goes back to
+  // widths (not for Thumbnails: they hold no share, the others keep theirs)
+  if(d.sz)return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f&&!HUG.has(d.sz)){const pf=parentOf(S.tree,f);if(pf)delete pf[0].sz}});
   if(d.g)return change(()=>S.groups[d.g]=el.value);
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}
