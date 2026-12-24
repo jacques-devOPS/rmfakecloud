@@ -34,7 +34,7 @@ grew from 276 to 724 lines; the browser tests (`scripts/e2e`) never run on GitHu
 
 ## Order
 
-Since 2026-12-22 the order of the work in hand is in START-HERE, Status, "Order of work": guards, then the skeleton, before more features ([#261](https://github.com/jacques-devOPS/rmfakecloud/issues/261), strengthening first). The table below is the order in which the plan's items were taken up, and stays as the record.
+Since 2026-12-22 the order of the work in hand is in START-HERE, Status, "Order of work": guards, then the skeleton, before more features ([#261](https://github.com/jacques-devOPS/rmfakecloud/issues/261), strengthening first). Changed on 2026-12-23 (maintainer): the viewer's thumbnails come before both (LAB step 5k). The table below is the order in which the plan's items were taken up, and stays as the record.
 
 | Step | Item | Why first |
 |---|---|---|
@@ -1071,6 +1071,270 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      over to an account that has none; the copy in a browser is tied to its user and removed
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
+   - 5k (maintainer, 2026-12-23: the viewer's thumbnails come first, before the guards and
+     the skeleton). **Design settled with the maintainer on 2026-12-23, in discussion with
+     mockups; "let's do that for now". Built in this step's pull request, the lab first.
+     Merged on 2026-12-24, after the maintainer's first tests of `9e56fc2`.**
+     Every thumbnail in one box, and a Thumbnails part as large as its thumbnails on every
+     side of the pages, where they sit directly beside, above or under them (not inside a
+     row or a block of their own with other blocks: "Known limits"). Reviewed on 2026-12-23,
+     its findings answered on 2026-12-24 ("After the independent review"). It replaces 5f C
+     below;
+     [#244 (thumbnails, one A4 box each)](https://github.com/jacques-devOPS/rmfakecloud/pull/244)
+     is not merged. Issues:
+     [#233 (thumbnails, outline, parts moving)](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
+     [#220 (current-page outline)](https://github.com/jacques-devOPS/rmfakecloud/issues/220),
+     [#221 (thumbnails per page size)](https://github.com/jacques-devOPS/rmfakecloud/issues/221),
+     [#203 (thumbnail cut at the column's edge)](https://github.com/jacques-devOPS/rmfakecloud/issues/203),
+     and the Thumbnails row of
+     [#266 (parts stacked with the pages grow)](https://github.com/jacques-devOPS/rmfakecloud/issues/266),
+     for Thumbnails directly above or under the pages.
+
+     **What the maintainer said:**
+     - 2026-12-20: every thumbnail is an A4 page (210 wide by 297 tall), scaled to the
+       thumbnails' width, for every document; the page fitted and centred inside it; the
+       current page's outline on the box; thumbnails not turned by the viewer's rotation.
+     - 2026-12-20 and 21: thumbnails keep a lowest width, so they are never crushed; when
+       the width is large enough, thumbnails sit side by side.
+     - 2026-12-23: the Thumbnails part takes a few pixels more than the thumbnails' width
+       when they run down a column, or than their height when they run along a row. It
+       never takes a share of the row.
+     - 2026-12-23, on the mockups: the thumbnail size is set in the lab, with a slider. The
+       line beside Thumbnails shows more thumbnails of that size; it does not set the size
+       (a line that did was shown and dropped: it changed the size the lab had set). The
+       same must hold with Thumbnails under the pages, in a row: one rule, not a case for
+       one placement. "For now": he has not ruled out other things the line may do later.
+     - 2026-12-23, after testing the first build (`b8150f6`): when the thumbnails run along a
+       row, it is their height that matters, so the size must be their height there, and
+       its control must say so. The sliders added for the folder tree and Properties were
+       not asked for, and did nothing while they were moved.
+
+     **Facts.** Measured on `rebuild` at `3712a60`, window 1900 by 900 px, scroll bars
+     shown, a generated document of 60 pages in three sizes (A4, a long page, a wide page),
+     and again with this change.
+
+     | Case | App before | Lab before | App and lab now |
+     |---|---|---|---|
+     | Thumbnails left of the pages, in a row saved with the shares 1000 and 760 | Part 932 px of a row of 1648 px; the pages 43 % | Part 730 px of 1285 px | Part 127 px: one thumbnail (112) and the scroll bar (15) |
+     | The same row, never resized | Part 110 px; thumbnails scroll sideways inside it | Part 110 px | The same 127 px; nothing scrolls sideways |
+     | Thumbnail boxes | 96 × 135, 96 × 201 and 135 × 96 px | 8 thumbnails, all 92 × 131 px | 60 boxes of 92 × 130 px, each page inside its box |
+     | Thumbnails under the pages | 10,848 px high, the pages 0 px | One row at 70 % | One row, 145 px high (130 and the scroll bar); the pages keep the rest |
+     | Folder tree above Thumbnails in one column | One thumbnail per row | The same | As many per row as fit the column |
+
+     Causes before this change, each with its place in the code at `3712a60`:
+     1. A share. Once a resize line of a row was moved, every block of that row that can be
+        resized was sized by its saved share, Thumbnails too (`cellOf`,
+        `ui/src/layout/schema.js:368`; `resizes`, `:359`), in the lab as in the app.
+     2. Page 1's zoom. The app drew every thumbnail at the zoom that makes page 1 96 px
+        wide (`ui/src/pages/Documents/File.jsx:119`), so a page of another size got another
+        box, and a wider page did not fit the column (#203).
+     3. The lab's thumbnail size was not the app's: the app only made the part wider with
+        it (`partWidth`, `schema.js:347`) and kept 96 px.
+     4. The viewer's rotation was handed to the thumbnails (`File.jsx:118`, `:130`).
+     5. The outline was on the button, as wide as the part, not on the page's box
+        (`ui/src/pages/Documents/Viewer.module.scss:184`).
+     6. Under or above the pages, the app sized Thumbnails by all they hold, with no limit;
+        the lab drew one row at 70 % of the size (`ui/src/lab/lab.js:240`): a drawing rule
+        that only the lab had.
+     7. The widths were written five times: four in the stylesheet
+        (`Viewer.module.scss:166`, `:462`, `:470`, `:490`) and 18 px in `partWidth`.
+     8. The lab could show none of it: 8 thumbnails of one shape (`lab.js:240`).
+
+     **What the user sees**, in the lab and in the app alike:
+     1. **One box.** Every thumbnail is the same box, an A4 page. The layout's thumbnail
+        size (60 to 180 px, 92 by default) is the box's side across the way the thumbnails
+        run: its width when they run down a column (92 × 130 px), its height when they run
+        along a row (65 × 92 px). The page is
+        drawn as large as fits inside it, centred, as the document has it: Rotate does not
+        turn it. The page number sits under the box. The current page's outline is drawn
+        around the box.
+     2. **The thumbnail size is set in the lab, with a slider,** and nowhere else. The
+        slider is live: the mock follows while it moves. Its label says which side it sets
+        where Thumbnails are now: "Thumbnails: width, px" beside the pages, as a card or as
+        a cover; "Thumbnails: height, px" above or under the pages and floating. The folder
+        tree's and Properties' widths stay typed, as before (the first build of this step
+        made them sliders, unasked: removed). A typed width wins over a dragged size also
+        when the part sits in a column of the resized row.
+     3. **The part is as large as its thumbnails, on every side of the pages.** Left or
+        right of the pages, thumbnails run down and the part is as wide as the thumbnails
+        across: each one, 12 px of room around it, 8 px of edge, and the scroll bar's room
+        where the system draws one. With the size 92: 112 px for one across, 216 for two,
+        320 for three. Above or under the pages, thumbnails run along a row and the same
+        rule gives the height: 130 px for one row (the size, 30 px for its room and its
+        number, 8 px of edge), 252 for two. Thumbnails never take a
+        share: a layout saved with a share for them is read without it, and the other
+        blocks keep theirs. This holds where Thumbnails sit directly in the row or column
+        of the pages; held in a row or a block of their own with other blocks, it does not
+        ("Known limits").
+     4. **The line beside Thumbnails adds or removes whole thumbnails.** Dragged away from
+        Thumbnails (towards the pages) it shows one more across, then one more; the part
+        jumps from one whole number to the next and follows while the line moves. Across
+        means columns beside the pages and rows above or under them; with two rows, pages
+        run down first, then sideways. The line never changes the thumbnail size. The
+        arrow keys move it one thumbnail. The number is kept on the Thumbnails block, for
+        each kind of screen. Never more across than half of the row or column, and never
+        more than six.
+     5. **The blocks around Thumbnails still resize.** A resize line next to Thumbnails
+        changes the shares of the blocks on both sides of them (a column on their left and
+        the pages on their right, for example); Thumbnails keep their size.
+     6. **In a wider place.** Stacked with another part in a column without the pages (the
+        folder tree above Thumbnails), the column is as wide as its widest part, as before,
+        and the thumbnails fill it: as many per row as fit. The line between the two shares
+        the column's height, as before. A number across kept from another place does not
+        count there: no line could set it back, so it must not widen the column.
+     7. **Over the pages** (floating, card, cover): the same box and the same room around
+        the thumbnails in the lab and the app (the rule's edge); none has a width of its
+        own. Floating is one row; a card is as wide as one thumbnail, its border included;
+        a number across kept from another place does not count.
+     8. **Phone:** unchanged. Thumbnails beside the pages are not drawn there (5e); in a
+        column they are one row, whatever number across the layout keeps (a Phone view
+        never edited shows the Desktop layout, 5e); no line.
+     9. **With no design from the lab in use** (the default layout): the same box at 92 px
+        and the same part width.
+     10. **The lab's mock** holds 60 thumbnails in three page shapes.
+
+     **Approach.** One rule, written once in `ui/src/layout/schema.js` and read by the lab
+     and the app:
+     - **The numbers:** `THUMB` (the room around a box, the page number's height, the
+       part's edge, the most across); `thumbBox`, `thumbCell`, `hugSize` (the part's size
+       across the way its thumbnails run); `thumbVars` hands them to both stylesheets, which
+       write none.
+     - **Which blocks:** the block list (`ui/src/layout/blocks.js`) marks Thumbnails `hug`:
+       as large as the items it holds. The rule names no part: it reads that mark.
+     - **Which way, and how many across:** `runsAlong` (along a row when stacked with the
+       pages, or on a phone); `hugAt` gives both for the block where the layout puts it,
+       over the pages too: the lab's and the app's drawing and the name of the size read
+       that one answer. `acrossIn`: the number kept on the block counts only where a
+       stepping line can change it (the part sets its own size, and the screen is not a
+       phone's); everywhere else one.
+     - **No share:** `hugs` and `resizes`; `cellOf` gives such a block a width, or a height
+       when its items run along a row (a new mode, "height"), and says it may not pass half
+       of its box.
+     - **The lines:** `linesOf` says, for each gap between two drawn blocks, whether a
+       share line, a stepping line or no line stands there, and which blocks a share line
+       changes; `moveSteps` says how many across a stepping line gives. The lab and the app
+       each draw the line and follow the pointer; neither decides anything.
+     - **The scroll bar's room:** `ui/src/layout/scrollbar.js` measures its thickness once
+       where the page is drawn; the rule adds it to the part, and the thumbnails' scroll bar
+       is always there, so the thumbnails never lose room to it.
+     - **The number across** is `across` on the Thumbnails block in the layout's tree (2 to
+       6; one is not kept); `cleanTree` checks it.
+     - **Lab:** the mock (point 10), its drawing by the rule, the stepping line, the
+       sliders. **App:** `Thumbnails` (`File.jsx`) draws the boxes with the layout's size
+       and without the viewer's rotation; `PdfPage` (`PageView.jsx`) fits a page inside a
+       box; `LayoutTree.jsx` applies the rule's sizes and draws the lines.
+     - **Kept from #244:** the page fitted inside a box, the box as its own element with
+       the outline, and the test of three page sizes. Its review's findings: 1, 2 and 3
+       (widths written several times) are answered by the one rule; 4 (names) and 5 (the
+       current thumbnail stays in view) are done; 6 by the tests below; 7 by "Not in this
+       change". Its open point (a visible scroll bar made the column scroll sideways by
+       8 px) is the scroll bar's room above.
+
+     **Files:** `ui/src/layout/blocks.js`, `schema.js`, `scrollbar.js` (new),
+     `sizing.test.js`; `ui/src/lab/lab.js`, `ui/ui-lab.html`;
+     `ui/src/pages/Documents/File.jsx`, `PageView.jsx`, `LayoutTree.jsx`,
+     `Viewer.module.scss`; `test/e2e/tests/thumbs.spec.js` (new), `ui_lab.spec.js`,
+     `app_layout.spec.js`, `playwright.config.js`, `serve.sh`; `docs/architecture.md`,
+     `docs/START-HERE.md`.
+
+     **Removed:** the page-1 zoom of the thumbnails; the rotation handed to them; the
+     stylesheet's four widths and the 18 px of `partWidth`; the lab's 70 % row; Thumbnails'
+     share of a row or column; the share line beside them (the stepping line stands there).
+
+     **Tests** (the guards of
+     [#259](https://github.com/jacques-devOPS/rmfakecloud/issues/259) applied by hand):
+     - **Data:** the lab's 60 mock thumbnails; in the app a generated document of 60 pages
+       in three sizes. Nothing personal.
+     - **Unit** (`sizing.test.js`): the box, the cell and the part's size for the sizes 60,
+       92 and 180; no share beside, above or under the pages, with saved shares; the fill
+       in a column without the pages; where the stepping line stands; whole steps and the
+       half-of-the-box limit; the share line that steps over Thumbnails; `across` checked.
+     - **Browser** (`thumbs.spec.js`), the lab then the app, for Thumbnails left, right,
+       above and under the pages: every box the same and every page inside its box; the
+       part's size to the pixel; nothing scrolls across; the pages keep the rest; the line
+       steps one whole thumbnail, is kept after a reload, moves with the arrow keys, and
+       stops at half of the box; the app's part is the lab's for the same layout. Also: the
+       outline on the box; Rotate turns no thumbnail; the current thumbnail in view; the
+       slider on five placements (its label, the side it sets, the mock following while it
+       moves, one Undo step); the typed widths of the folder tree and Properties; the folder tree's column; floating, card and
+       cover; the default layout; the lab's Tablet and Phone views.
+     - **Scroll bars shown:** Chromium runs that file twice, the second time with scroll
+       bars that take room (project `chromium_bars`, `playwright.config.js`, a job of its
+       own in the workflow): the tests' browser hides them by default, which had hidden the
+       8 px fault. The first test checks that each run has the scroll bars it is meant to.
+     - **Seen to fail:** every new browser test was run once on `3712a60` and failed there
+       (the part 730 px where 127 is expected, and so on). Several of them look for
+       elements only this change draws, so their failing there proves less than a size
+       that differs; the sizes measured on `3712a60` are in the table above.
+     - **Looked at:** the lab and the app, on each side of the pages, at 1900 by 900 px;
+       the slider moved with the mouse to both ends, held, on seven placements.
+
+     **After the independent review** (2026-12-23, on `0418b87`; its report and the answer
+     to each finding are on this step's pull request). The maintainer, 2026-12-24: fix this
+     step's own faults; the placements the rule does not reach wait for step 5l, with no
+     patch inside the special case.
+     - **A phone showed several rows** (a number across kept by the layout, 374 px where
+       one row is 130). **A kept number across widened the folder tree's column** (320 px
+       instead of 220) with nothing there to set it back. Both: `acrossIn`, points 6 to 8.
+     - **The slider lost the keyboard after one arrow press**, and its end was caught with
+       a timer. Now: the controls, drawn again, give the focus back to the control that had
+       it (`controls`, `lab.js`); a slide ends in one function, on the pointer let go or
+       taken away, a key, or the focus leaving (`slideEnd`), with no timer.
+     - **The lab and the app differed over the pages** (10 and 12 px around the thumbnails
+       in the lab, 4 in the app; a card wider in the app than in the lab; a height limit in
+       the lab only). Now the rule's edge in both, the card's width on the card itself.
+     - **Worked out twice:** which way the thumbnails run (the lab had its own test),
+       where a block sits (`parentOf`, now the shared one), the card's width (`partWidth`
+       in both).
+     - **The stepping line** says its value (how many across, of how many).
+     - **Tests:** the app at a phone's and a tablet's width; a kept number across in the
+       folder tree's column, over the pages and on a phone; the slider with the keyboard;
+       how a slide ends; the room around the thumbnails over the pages, lab and app; a drag
+       test that could not fail now drags to two first. The scroll-bar run no longer holds
+       back the `chromium` tests when it fails. Each of these tests was run on `0418b87`:
+       ten failed there (95 expected and 93 read after three key presses; three rows on a
+       phone; a column 75 px too wide; and so on); three of the six over-the-pages tests
+       passed there, as they should (those already had the rule's room).
+     - **Looked at, at three screen sizes:** the lab's Desktop, Tablet and Phone views and
+       the app at 1900, 900 and 390 px wide, Thumbnails under the pages with three across
+       kept: three rows, three rows, one row.
+
+     **Not in this change:** the number across typed in the lab's controls (the line and
+     the arrow keys set it; no line on a phone); floating Thumbnails at the lab's nine
+     places in the app (#234 5, approved in 5f C); the Thumbnails button's icon and the
+     doubled edge
+     ([#230](https://github.com/jacques-devOPS/rmfakecloud/issues/230), Thumbnails button
+     and column edge); the Pages part's lowest width against Properties and the folder tree
+     ([#260](https://github.com/jacques-devOPS/rmfakecloud/issues/260), Pages keeps a useful
+     width: smaller now, since Thumbnails take no share); the folder tree and Properties
+     stacked with the pages (#266, with
+     [#249](https://github.com/jacques-devOPS/rmfakecloud/pull/249), app draws what the lab
+     shows); "This page could not be shown" in a thumbnail whose page the page area shows
+     (#220: not seen with the 60-page document, cause not found); library thumbnails (T1).
+
+     **Known limits:** the rule holds where Thumbnails sit directly in the row or column
+     of the pages. It does not when they are held with other blocks in a row or a block of
+     their own (found by the review, read at `0418b87`): in a row with Properties or a
+     toolbar under the pages, the pages are pushed away (0 px, as before this change); in a
+     block made in the lab, above or under the pages, Thumbnails are squeezed to a few px;
+     a block made in the lab, or a column of a toolbar and Thumbnails, beside the pages can
+     still take a share. The rule was written for one placement, not for every block:
+     [#272 (design of step 5l: one size rule for every block)](https://github.com/jacques-devOPS/rmfakecloud/pull/272)
+     replaces it, and no patch is added here (maintainer, 2026-12-24). Also: in the lab's Edit mode the handle's label ("Thumbnails ×") is cut
+     when the part is narrower than the label (a thumbnail size under about 80 px); with a
+     scroll bar that takes room, a folder tree column of 220 px holds one thumbnail of 92
+     per row, not two; in a window too low for the rows kept, the rows past half of the
+     column are cut until the line is moved.
+
+     **Checked against the care list of**
+     [#261 (strengthening first)](https://github.com/jacques-devOPS/rmfakecloud/issues/261):
+     the thumbnail size and the number across are properties of the layout and of the
+     block, per kind of screen; showing and hiding Thumbnails stays one function with its
+     toggle button as the control; the lab part was built and looked at first; #244 is not
+     merged; nothing is built on an unmerged pull request. Still twice in the code: the
+     drawing itself, in the lab and in the app (the known gap of
+     [#256](https://github.com/jacques-devOPS/rmfakecloud/issues/256), skeleton check);
+     this change adds no number and no decision to either copy.
    - 5l (maintainer, 2026-12-23, in discussion after his test of `0418b87`, the build of 5k).
      **Design approved by the maintainer on 2026-12-23. Reviewed the same day: not good to
      build as written. Revised on 2026-12-24 after that review; the revision awaits his
@@ -1078,7 +1342,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Thumbnails is the rule of every block ("the logic of block should apply to all
      elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
-     not merged when this was written) and settles
+     merged on 2026-12-24) and settles
      [#266 (parts stacked with the pages grow)](https://github.com/jacques-devOPS/rmfakecloud/issues/266)
      for the folder tree and Properties.
 
@@ -1112,7 +1376,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      - 2026-12-24, on the review of #270: 5k keeps the placements it reaches; the others
        wait for this step, with no patch inside 5k's special case.
 
-     **Facts**, read in the code at `9e56fc2` (the branch of #270, after its review):
+     **Facts**, read in the code at `9e56fc2` (the head of #270 as merged):
      - A dragged line beats a block's number: in a row, a stored share is used before the
        block's own width (`cellOf`, `ui/src/layout/schema.js:440`). A layout of the
        maintainer kept the folder tree at 360 and Properties at 323, in one column drawn
@@ -1297,7 +1561,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Properties in the app waits for #155; the ready-made themes in part C; the tests; the
      words "stack", "block with a size", "control size" and "kind of screen" in START-HERE.
 
-     **Order:** the maintainer's call. After #270 is merged; before or after #219.
+     **Order:** the maintainer's call: before or after #219. #270, which this step builds
+     on, is merged.
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
      **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
      and the skeleton** (START-HERE, order of work;
@@ -1335,11 +1600,10 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
         110, 60, 181, so the pages had the least room. Today a resize line stops at 60 px
         for a block without a sized part (`minOf`, `schema.js`). The limit for Pages is to
         be designed; no issue yet.
-     Waiting until then: the viewer's thumbnails
-     ([#244 (5f C)](https://github.com/jacques-devOPS/rmfakecloud/pull/244), its review's
-     findings open), the buttons (5f D, below), and the "Show hidden files" item of
+     Waiting until then: the buttons (5f D, below), and the "Show hidden files" item of
      [#213 (templates)](https://github.com/jacques-devOPS/rmfakecloud/issues/213), whose
-     lab part (a new item) comes first.
+     lab part (a new item) comes first. No longer waiting (maintainer, 2026-12-23): the
+     viewer's thumbnails, which come first; their design is 5k above.
    - 5f (approved 2026-12-20). Fixes of the review of 5b and 5c
      ([#234](https://github.com/jacques-devOPS/rmfakecloud/issues/234)) and of the
      maintainer's findings ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233),
@@ -1372,7 +1636,10 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        so the folder tree, the Path, search and rename keep their state. The PDF's document
        (react-pdf) wraps only the parts that draw pages. Folding the folder tree hides its
        part (no empty column). Fixes #234 3, 4, and the remount of 5d.
-     - **C. Thumbnails.** Every thumbnail the same box; the page fitted inside it, centred;
+     - **C. Thumbnails.** **Replaced by 5k above (2026-12-23)**, which keeps what was
+       approved here and adds the part's size; the text below is the record of 5f C, built
+       in [#244](https://github.com/jacques-devOPS/rmfakecloud/pull/244) (thumbnails, one
+       A4 box each; not merged). Every thumbnail the same box; the page fitted inside it, centred;
        the current page's outline drawn on the box, never on the page. When the Thumbnails
        area is wide enough, the thumbnails sit side by side, as many per row as fit (a
        wrapping grid; added 2026-12-20, maintainer). Approved 2026-12-20 (maintainer):

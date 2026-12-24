@@ -6,6 +6,11 @@ module.exports = defineConfig({
   retries: 0,
   use: { baseURL: "http://127.0.0.1:3000", trace: "retain-on-failure" },
   projects: [
+    // Chromium once more, with scroll bars that take room, as a desktop shows them (the tests'
+    // browser hides them by default): the Thumbnails tests (LAB step 5k). A project and a job
+    // of its own (.github/workflows), so a failure here does not keep the chromium tests
+    // from running; thumbs.spec.js checks that this run does draw such scroll bars.
+    { name: "chromium_bars", testMatch: /thumbs\.spec\.js/, use: { ...devices["Desktop Chrome"], launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } } },
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },

@@ -636,30 +636,41 @@ test("the line between two blocks resizes them; the sizes are kept", async ({ pa
   await expect.poll(async () => Math.abs((await side.boundingBox()).height - kept)).toBeLessThanOrEqual(2);
 });
 
-test("resizing keeps closed parts, fractional drags and typed widths working", async ({ page }) => {
+// a row with no Thumbnails in it: the folder tree, the pages, Properties
+const PLAIN_ROW = {
+  format: "rmfakecloud-ui-lab/3",
+  tree: { d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { d: "row", c: [{ p: "side" }, { p: "pages" }, { p: "props" }] }] },
+  size: { side: 220, thumbs: 92, props: 240 },
+  groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
+  align: {}, theme: {},
+};
+test("resizing keeps closed parts, fractional drags and set widths working", async ({ page }, info) => {
   await page.goto("/ui-lab.html");
-  const thumbs = page.locator('#app [data-part="thumbs"]');
-  const line = page.locator('#app .split[aria-label="Resize Thumbnails and Pages"]');
+  const file = info.outputPath("plain.json");
+  require("fs").writeFileSync(file, JSON.stringify(PLAIN_ROW));
+  await page.locator("#presetfile").setInputFiles(file);
+  const props = page.locator('#app [data-part="props"]');
+  const line = page.locator('#app .split[aria-label="Resize Pages and Properties"]');
   // a drag by a fraction of a pixel is still kept after a reload
   const b = await line.boundingBox();
   await page.mouse.move(b.x + 4.3, b.y + b.height / 2);
   await page.mouse.down();
-  await page.mouse.move(b.x + 60.7, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.move(b.x - 60.7, b.y + b.height / 2, { steps: 4 });
   await page.mouse.up();
-  const dragged = (await thumbs.boundingBox()).width;
+  const dragged = (await props.boundingBox()).width;
+  expect(dragged).toBeGreaterThan(280);
   await page.reload();
-  await expect.poll(async () => Math.abs((await thumbs.boundingBox()).width - dragged)).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs((await props.boundingBox()).width - dragged)).toBeLessThanOrEqual(2);
   // a part closed while its row is resized comes back at a usable size
   await page.locator('#app [data-part="props"] [aria-label="Close properties"]').click();
-  await expect(page.locator('#app [data-part="props"]')).toHaveCount(0);
-  await line.focus();
+  await expect(props).toHaveCount(0);
+  await page.locator('#app .split[aria-label="Resize Folder tree and Pages"]').focus();
   await page.keyboard.press("ArrowRight");
   await page.reload();
-  await expect.poll(async () => (await page.locator('#app [data-part="props"]').boundingBox()).width).toBeGreaterThan(150);
-  // a typed width wins over dragged sizes
-  await page.locator("#s-thumbs").fill("60");
-  await page.locator("#s-thumbs").dispatchEvent("change");
-  await expect.poll(async () => (await thumbs.boundingBox()).width).toBeLessThan(100);
+  await expect.poll(async () => (await props.boundingBox()).width).toBeGreaterThan(150);
+  // a width typed in its box wins over dragged sizes
+  await page.locator("#s-props").evaluate((el) => { el.value = "200"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+  await expect.poll(async () => Math.abs((await props.boundingBox()).width - 200)).toBeLessThanOrEqual(2);
 });
 
 test("a row of only toolbars and the top menu stays one strip; the top menu stays visible; a layout from before step 3 reads", async ({ page }) => {
@@ -977,7 +988,7 @@ const STACKED = {
   align: { props: "right", export: "right" },
   theme: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
 };
-for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Resize Thumbnails and Pages", "Resize Pages and Properties"]], ["a stacked layout", ["Resize blocks and Toolbar", "Resize Folder tree and Properties", "Resize blocks and Thumbnails", "Resize Thumbnails and Pages"]]]) {
+for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Thumbnails: more or fewer across", "Resize Pages and Properties"]], ["a stacked layout", ["Resize blocks and Toolbar", "Resize Folder tree and Properties", "Resize blocks and Pages", "Thumbnails: more or fewer across"]]]) {
   test(`${name}: each resize line moves the blocks beside it`, async ({ page }, info) => {
     await page.goto("/ui-lab.html");
     if (name !== "the default layout") {
@@ -989,12 +1000,14 @@ for (const [name, lines] of [["the default layout", ["Resize Folder tree and blo
     expect([...found].sort()).toEqual([...lines].sort());
     // the line between the top menu and path column and the toolbar starts at its limit (the
     // toolbar as narrow as its buttons): it moves the other way, tested in "a row of strips"
-    for (const label of lines.filter((l) => l !== "Resize blocks and Toolbar")) {
+    // the line beside Thumbnails steps whole thumbnails: its own tests (thumbs.spec.js)
+    for (const label of lines.filter((l) => l !== "Resize blocks and Toolbar" && !l.startsWith("Thumbnails:"))) {
       const line = page.locator(`#app .split[aria-label="${label}"]`);
       const b = await line.boundingBox();
       const across = b.width < b.height; // a line between side-by-side blocks moves sideways
-      // the two blocks the line stands between: widths for side by side, heights for stacked
-      const sizes = () => line.evaluate((el, across) => [el.previousElementSibling, el.nextElementSibling].map((x) => Math.round(across ? x.getBoundingClientRect().width : x.getBoundingClientRect().height)), across);
+      // the two blocks the line shares between (not always its neighbours: Thumbnails standing
+      // between them are stepped over): widths for side by side, heights for stacked
+      const sizes = () => line.evaluate((el, across) => [el.dataset.a, el.dataset.b].map((i) => [...el.parentElement.children].find((x) => x.dataset.ci === i)).map((x) => Math.round(across ? x.getBoundingClientRect().width : x.getBoundingClientRect().height)), across);
       const before = await sizes();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();
