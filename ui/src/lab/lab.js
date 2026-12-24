@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,runOf} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB} from '../layout/schema.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
@@ -61,7 +61,7 @@ const narrow=()=>S.vp==='phone';
 
 /* ---------- the tree: find, take out, put in ---------- */
 const has=hasPart; // shared (schema.js)
-function parentOf(root,node){for(let i=0;i<(root.c||[]).length;i++){const k=root.c[i];if(k===node)return [root,i];const f=parentOf(k,node);if(f)return f}return null}
+// where a block sits (its row or column, its place there): parentOf, shared with the app (schema.js)
 function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
 function putAt(target,edge,node){
   const f=parentOf(S.tree,target);if(!f)return;
@@ -234,7 +234,7 @@ function pagesHTML(){
 }
 
 const SHAPES=[[842,595],[210,297],[595,1250]]; // the mock document's page shapes, by page number
-function partInner(p,dir,withPages){
+function partInner(p,dir,withPages,along){
   const lib=S.screen==='library',r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   switch(p){
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
@@ -243,7 +243,7 @@ function partInner(p,dir,withPages){
    // with its page fitted inside (LAB step 5k; the box: thumbBox, schema.js). A thumbnail's
    // page is one element, its lines drawn by the stylesheet: the mock is drawn again on every
    // change and while an item is dragged, so 60 of them must stay light
-   case 'thumbs':{const b=thumbBox(S.size.thumbs,dir==='strip'||(dir==='col'&&(withPages||narrow())));return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
+   case 'thumbs':{const b=thumbBox(S.size.thumbs,along);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
@@ -281,16 +281,17 @@ function leafHTML(n,dir,withPages,sized,ovCls,pw=0,ph=0){
   if(pw)style=`width:${pw}px`; // the part's own width, from the sizing rule (cellOf, schema.js)
   if(ph)style=`height:${ph}px`; // its own height: Thumbnails that run along a row
   if(ovCls&&p!=='props'&&!(p==='thumbs'&&ovCls!=='ov ov-card')||ovCls==='ov ov-card')style=`width:${partWidth(p)}px`; // Thumbnails floating or covering: their own size
-  // Thumbnails: which way they run, and the rule's numbers for the stylesheet (thumbVars);
+  // Thumbnails: which way they run and how many across (the rule's one answer, shared with
+  // the app: hugAt, schema.js), and the rule's numbers for the stylesheet (thumbVars);
   // never larger than the room their box gives them
-  let run='';
-  if(HUG.has(p)){run=` data-run="${strip?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,ovCls?null:n,strip)).map(([a,v])=>`${a}:${v}`).join(';')}
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages)}</div>`;
+  let run='',at=null;
+  if(HUG.has(p)){at=hugAt(S.tree,n,ovCls?ovOf(n):null,SCTX());run=` data-run="${at.along?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,at.across,at.along)).map(([a,v])=>`${a}:${v}`).join(';')}
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages,!!at&&at.along)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
 const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow(),bar:barWidth()});
-const partWidth=p=>partWidthOf(S.size,p,null,barWidth());
+const partWidth=p=>partWidthOf(S.size,p,1,barWidth());
 // on the phone screen there is no room side by side: rows are stacked as columns
 const dirOf=n=>dirOfS(n,SCTX());
 // blocks whose size can be dragged: parts other than the top menu and the path, and
@@ -332,7 +333,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
   return out.map((o,j)=>{
     const ln=j?lines[j-1]:null,sep=`data-split data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}"`;
     const line=!ln?'':ln.step!==undefined
-      ?`<div class="split s-${d} step" ${sep} data-step="${ln.step}" aria-label="${name(n.c[ln.step])}: more or fewer across" title="Drag to show more or fewer"></div>`
+      ?`<div class="split s-${d} step" ${sep} data-step="${ln.step}" aria-label="${name(n.c[ln.step])}: more or fewer across" aria-valuenow="${acrossOf(n.c[ln.step])}" aria-valuemin="1" aria-valuemax="${THUMB.most}" aria-valuetext="${acrossOf(n.c[ln.step])} across" title="Drag to show more or fewer"></div>`
       :`<div class="split s-${d}" ${sep} data-a="${ln.a}" data-b="${ln.b}" aria-label="Resize ${name(n.c[ln.a])} and ${name(n.c[ln.b])}" title="Drag to resize"></div>`;
     return line+o.html;
   }).join('');
@@ -662,8 +663,12 @@ function presetsHTML(){
   return ['dark','light'].map(kind=>`<h3>${kind==='dark'?'Dark':'Light'}</h3><div class="grid">${Object.keys(PRESET_NAMES).filter(k=>PRESET_NAMES[k][1]===kind).map(card).join('')}</div>`).join('');
 }
 // the side a hug part's size sets in the view shown: its height when its items run along a row
-const sizeSide=p=>{const n=findPart(S.tree,p);return n&&runOf(S.tree,n,ovOf(n),SCTX())?'height':'width'};
+const sizeSide=p=>{const n=findPart(S.tree,p);return n&&hugAt(S.tree,n,ovOf(n),SCTX()).along?'height':'width'};
+// the control that has the keyboard focus, by its id: drawn again, the controls give the
+// focus back to it, so a key pressed on a control is followed by the next one
+const focusKey=()=>{const a=document.activeElement;return a&&a.id&&ctl.contains(a)?a.id:null};
 function controls(){
+  const had=focusKey();
   $('presets').innerHTML=presetsHTML();
   document.querySelectorAll('#screen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.screen));
   document.querySelectorAll('#vp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.vp));
@@ -673,7 +678,7 @@ function controls(){
   // not while a size slider moves: drawn again, the slider would lose the pointer
   if(!sliding)$('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${partChoices(p)}</select>${narrow()&&OVER[p]&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
     // a part's size: a width, typed; Thumbnails: a slider, named for the side it sets where
-    // they are now (their width down a column, their height along a row: runOf, schema.js)
+    // they are now (their width down a column, their height along a row: hugAt, schema.js)
     (!SIZES[p]?'':HUG.has(p)
       ?`<div class="row"><label for="s-${p}">${NAMES[p]}: ${sizeSide(p)}, px</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="1" value="${S.size[p]}"><output for="s-${p}">${S.size[p]}</output></span></div>`
       :`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`)).join('');
@@ -703,6 +708,7 @@ function controls(){
    sel('style','Buttons',{outline:'Outlined',filled:'Filled',ghost:'No border'})+sel('lines','Dividing lines',{1:'Shown',0:'None'})+sel('shadow','Page shadow',{0:'None',1:'Soft'})+num('hov','Hover fill, %',0,40)+num('ring','Focus ring, px',1,5);
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
+  if(had&&focusKey()!==had){const el=document.getElementById(had);if(el&&ctl.contains(el))el.focus({preventScroll:true})}
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
 function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
@@ -765,7 +771,7 @@ function stepOf(split){
   const cell=[...split.parentElement.children].find(el=>el.dataset.ci===i);
   return {k,along,cell,room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
 }
-const stepSize=(n,along)=>hugSize(S.size,{across:n},along,barWidth());
+const stepSize=(n,along)=>hugSize(S.size,n,along,barWidth());
 const setAcross=(k,n)=>{if(n>1)k.across=n;else delete k.across};
 function applyLive(split,m,sz){[...split.parentElement.children].forEach(el=>{if(el.dataset.ci!==undefined&&sz[+el.dataset.ci])el.style.flex=`${sz[+el.dataset.ci]} 1 0`})}
 app.addEventListener('pointerdown',e=>{
@@ -800,16 +806,22 @@ app.addEventListener('keydown',e=>{
 
 const ctl=document.querySelector('.ctl');
 // The Thumbnails size slider is live: the mock follows while it moves. The controls are not
-// drawn again meanwhile (`sliding`), so the slider keeps the pointer; let go, the change is
-// kept as one step (one Undo). `sliding`: the part and its size before the slider moved.
+// drawn again meanwhile (`sliding`), so the slider keeps the pointer. The slide ends when the
+// pointer lets go or is taken away, when a key has moved it, or when it loses the focus:
+// the change is then kept as one step (one Undo), or nothing is kept when the slider is back
+// where it started. `sliding`: the part and its size before the slider moved.
 let sliding=null;
+const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
 ctl.addEventListener('input',e=>{const el=e.target,p=el.dataset.sz;if(!p||el.type!=='range')return;
   if(!sliding)sliding={p,was:S.size[p]};
   S.size[p]=clampNum(el);if(el.nextElementSibling)el.nextElementSibling.textContent=el.value;render()});
-// let go where it started (no change follows): the controls are drawn again
-const slideEnd=()=>setTimeout(()=>{if(sliding){sliding=null;render()}},0);
-ctl.addEventListener('pointerup',slideEnd);ctl.addEventListener('focusout',slideEnd);
-const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
+function slideEnd(){
+  if(!sliding)return;
+  const {p,was}=sliding,now=S.size[p];sliding=null;
+  if(now===was)return render();
+  S.size[p]=was;change(()=>{S.size[p]=now});
+}
+['pointerup','pointercancel','focusout'].forEach(t=>ctl.addEventListener(t,slideEnd));
 ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
@@ -822,7 +834,8 @@ ctl.addEventListener('change',e=>{
   // back to widths: the nearest row above it, also when the part sits in a column of that row
   // (the column's own shares are heights and are kept). Not for Thumbnails: they hold no
   // share, the others keep theirs
-  if(d.sz){if(sliding){S.size[sliding.p]=sliding.was;sliding=null}return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f&&!HUG.has(d.sz)){let k=f,pf;while((pf=parentOf(S.tree,k))){if(pf[0].d==='row'){delete pf[0].sz;break}k=pf[0]}}});}
+  if(el.type==='range'&&d.sz)return slideEnd(); // a slider: its slide ends here (a key moved it)
+  if(d.sz){return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f&&!HUG.has(d.sz)){let k=f,pf;while((pf=parentOf(S.tree,k))){if(pf[0].d==='row'){delete pf[0].sz;break}k=pf[0]}}});}
   if(d.g)return change(()=>S.groups[d.g]=el.value);
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}

@@ -486,11 +486,16 @@
   box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
 }
 
-// a column as wide as one thumbnail (its width: the rule's, File.jsx)
+// a column as wide as one thumbnail: the card's own width, border included, is the rule's
+// (partWidth, set in File.jsx, as the lab's card); the thumbnails fill it
 .tover_card {
   top: .75rem;
   left: .75rem;
   bottom: .75rem;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
 }
 
 // over all the pages: as many per row as fit

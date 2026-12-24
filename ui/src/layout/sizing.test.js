@@ -2,7 +2,7 @@
 // the lab and the app (schema.js, LAB steps 5b, 5c, 5f A)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout, cleanTree, thumbBox, thumbCell, hugSize, thumbVars, hugs, runsAlong, stepsAt, moveSteps, acrossOf, findPart, linesOf, runOf, THUMB } from "./schema.js";
+import { cellOf, minOf, weightsOf, drawnIn, dockedBars, barKey, dirOf, stripRow, resizes, widest, hasPart, sizable, moveShare, buttonShown, menuSections, barGroups, cleanLayout, cleanTree, thumbBox, thumbCell, hugSize, thumbVars, hugs, runsAlong, stepsAt, moveSteps, acrossOf, acrossIn, hugAt, parentOf, boxOf, partWidth, findPart, linesOf, runOf, THUMB } from "./schema.js";
 
 const size = { side: 220, thumbs: 92, props: 240 };
 const ctx = (shown = () => true) => ({ size, over: (n) => !!n.o, shown, narrow: false });
@@ -153,17 +153,17 @@ test("thumbnails: the box is an A4 page of the thumbnail size; the cell and the 
   // along a row the size is the box's height: the side that sets the part's size
   assert.deepEqual(thumbBox(92, true), { width: 65, height: 92 });
   assert.deepEqual(thumbCell(92, true), { width: 77, height: 122 });
-  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, {}, false)), [80, 112, 200]); // one across
-  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, {}, true)), [98, 130, 218]); // one row: the size, 30 and 8
-  assert.equal(hugSize(size, { across: 2 }, false), 216);
-  assert.equal(hugSize(size, { across: 2 }, true), 252);
-  assert.equal(thumbVars(size, {}, true)["--t-h"], "92px");
-  assert.equal(thumbVars(size, {}, true)["--t-w"], "65px");
-  assert.equal(hugSize(size, { across: 3 }, false, 15), 335); // the scroll bar's room is part of it
+  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, 1, false)), [80, 112, 200]); // one across
+  assert.deepEqual([60, 92, 180].map((w) => hugSize({ thumbs: w }, 1, true)), [98, 130, 218]); // one row: the size, 30 and 8
+  assert.equal(hugSize(size, 2, false), 216);
+  assert.equal(hugSize(size, 2, true), 252);
+  assert.equal(thumbVars(size, 1, true)["--t-h"], "92px");
+  assert.equal(thumbVars(size, 1, true)["--t-w"], "65px");
+  assert.equal(hugSize(size, 3, false, 15), 335); // the scroll bar's room is part of it
   assert.equal(acrossOf({ across: 9 }), 1);
   assert.equal(acrossOf({ across: "2" }), 1);
-  assert.equal(thumbVars(size, { across: 2 })["--t-n"], "2");
-  assert.equal(thumbVars(size, {})["--t-cw"], "104px");
+  assert.equal(thumbVars(size, 2)["--t-n"], "2");
+  assert.equal(thumbVars(size, 1)["--t-cw"], "104px");
 });
 
 test("thumbnails beside the pages: a width, never a share, whatever shares the row has saved (#233)", () => {
@@ -277,4 +277,55 @@ test("runOf: which way Thumbnails run where the layout puts them: the drawing an
   assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "float", ctx()), true); // floating: one row
   assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "card", ctx()), false);
   assert.equal(runOf(tree({ d: "row", c: [t, { p: "pages" }] }), t, "cover", ctx()), false);
+});
+
+// Review of the pull request of step 5k: a number across set in one place changed other
+// places, where no line could set it back. It counts only where a stepping line stands.
+test("acrossIn: the kept number across counts only where a stepping line can change it", () => {
+  const t = { p: "thumbs", across: 3 };
+  const beside = { d: "row", c: [t, { p: "pages" }] }, under = { d: "col", c: [{ p: "pages" }, t] };
+  const inTree = { d: "col", c: [{ p: "side" }, t] };
+  assert.equal(acrossIn(beside, t, ctx()), 3);
+  assert.equal(acrossIn(under, t, ctx()), 3);
+  assert.equal(acrossIn(under, t, { ...ctx(), narrow: true }), 1); // a phone screen: no line, one row
+  assert.equal(acrossIn(inTree, t, ctx()), 1); // in a column it fills: as many per row as fit
+  assert.equal(acrossIn(beside, { ...t, o: "cover" }, ctx()), 1); // over the pages
+  assert.equal(acrossIn(null, t, ctx()), 1);
+});
+
+test("cellOf: on a phone screen Thumbnails under the pages are one row, whatever number across the layout keeps", () => {
+  const t = { p: "thumbs", across: 3 }, under = { d: "col", c: [{ p: "pages" }, t] };
+  assert.equal(cellOf(under, t, 1, ctx()).height, 3 * 122 + 8); // a wide screen: three rows
+  const phone = cellOf(under, t, 1, { ...ctx(), narrow: true });
+  assert.equal(phone.mode, "height");
+  assert.equal(phone.height, hugSize(size, 1, true)); // 130: one row
+});
+
+test("cellOf: a number across kept on Thumbnails does not widen the folder tree's column", () => {
+  const t = { p: "thumbs", across: 3 }, col = { d: "col", c: [{ p: "side" }, t] };
+  const r = { d: "row", c: [col, { d: "col", c: [{ p: "pages" }] }] };
+  assert.equal(cellOf(r, col, 0, ctx()).width, 220); // the folder tree's width, not three thumbnails (320)
+  assert.equal(widest(col, ctx()), 220);
+  assert.equal(partWidth(size, "thumbs"), 112); // one across unless its place counts more
+  assert.equal(partWidth(size, "thumbs", 3), 320);
+});
+
+test("hugAt: which way Thumbnails run and how many across, one answer for the lab and the app", () => {
+  const t = { p: "thumbs", across: 2 };
+  const tree = (inner) => ({ d: "col", c: [{ bar: ["zoom"] }, inner] });
+  assert.deepEqual(hugAt(tree({ d: "row", c: [t, { p: "pages" }] }), t, null, ctx()), { along: false, across: 2 });
+  assert.deepEqual(hugAt(tree({ d: "col", c: [{ p: "pages" }, t] }), t, null, ctx()), { along: true, across: 2 });
+  assert.deepEqual(hugAt(tree({ d: "col", c: [{ p: "pages" }, t] }), t, null, { ...ctx(), narrow: true }), { along: true, across: 1 });
+  assert.deepEqual(hugAt(tree({ d: "row", c: [{ d: "col", c: [{ p: "side" }, t] }, { p: "pages" }] }), t, null, ctx()), { along: false, across: 1 });
+  for (const over of ["float", "card", "cover"]) assert.deepEqual(hugAt(tree({ d: "row", c: [t, { p: "pages" }] }), t, over, ctx()), { along: over === "float", across: 1 });
+  assert.deepEqual(hugAt(tree({ p: "pages" }), t, null, ctx()), { along: false, across: 1 }); // not in the tree
+});
+
+test("parentOf: where a block sits, for the lab and the app; boxOf is its row or column", () => {
+  const t = { p: "thumbs" }, col = { d: "col", c: [{ p: "side" }, t] }, tree = { d: "row", c: [col, { p: "pages" }] };
+  assert.deepEqual(parentOf(tree, t), [col, 1]);
+  assert.deepEqual(parentOf(tree, col), [tree, 0]);
+  assert.equal(parentOf(tree, { p: "props" }), null);
+  assert.equal(boxOf(tree, t), col);
+  assert.equal(boxOf(tree, tree), null);
 });

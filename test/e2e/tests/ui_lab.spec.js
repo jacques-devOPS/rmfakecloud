@@ -668,7 +668,7 @@ test("resizing keeps closed parts, fractional drags and set widths working", asy
   await page.keyboard.press("ArrowRight");
   await page.reload();
   await expect.poll(async () => (await props.boundingBox()).width).toBeGreaterThan(150);
-  // a width set with its slider wins over dragged sizes
+  // a width typed in its box wins over dragged sizes
   await page.locator("#s-props").evaluate((el) => { el.value = "200"; el.dispatchEvent(new Event("change", { bubbles: true })); });
   await expect.poll(async () => Math.abs((await props.boundingBox()).width - 200)).toBeLessThanOrEqual(2);
 });

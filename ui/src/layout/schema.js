@@ -143,15 +143,18 @@ export function findPart(n, p) {
   return null;
 }
 
-// the row or column that holds block `k` in the tree `n` (null: none)
-export function boxOf(n, k) {
-  for (const c of n.c || []) {
-    if (c === k) return n;
-    const f = boxOf(c, k);
+// where block `k` sits in the tree `n`: [the row or column that holds it, its place there]
+// (null: nowhere). One function for the lab and the app
+export function parentOf(n, k) {
+  for (let i = 0; i < (n.c || []).length; i++) {
+    if (n.c[i] === k) return [n, i];
+    const f = parentOf(n.c[i], k);
     if (f) return f;
   }
   return null;
 }
+// the row or column that holds block `k` in the tree `n` (null: none)
+export const boxOf = (n, k) => (parentOf(n, k) || [null])[0];
 
 // every node of a tree that passes test, in drawing order
 export function allOf(n, test, out = []) {
@@ -365,44 +368,58 @@ export const dirOf = (n, ctx) => (ctx.narrow && n.d === "row" ? "col" : n.d);
 // - The part: whole cells across the way the thumbnails run, plus `edge` px on both sides
 //   and the scroll bar's room. Across: columns when they run down (beside the pages), rows
 //   when they run along a row (above or under the pages). Never a share.
-// - `across` on the block: how many, kept with the layout (one when not kept).
+// - `across` on the block: how many, kept with the layout (one when not kept). The kept
+//   number counts only where a stepping line can change it (`acrossIn`): everywhere else
+//   the part is one across.
 export const THUMB = { room: 6, num: 18, edge: 4, most: 6 };
 export const thumbBox = (s, along) => (along ? { width: Math.round((s * 210) / 297), height: s } : { width: s, height: Math.round((s * 297) / 210) });
 export const thumbCell = (s, along) => { const b = thumbBox(s, along); return { width: b.width + 2 * THUMB.room, height: b.height + THUMB.num + 2 * THUMB.room }; };
+// the number across kept on the block (one when none is kept)
 export const acrossOf = (k) => (k && intIn(k.across, 1, THUMB.most) ? k.across : 1);
-// the part's size across the way its items run (`along`: they run along a row, so this is
-// a height); `bar`: the scroll bar's thickness where it is drawn (0 when none takes room)
-export const hugSize = (size, k, along, bar = 0) => {
+// the part's size across the way its items run, for `across` of them (`along`: they run
+// along a row, so this is a height); `bar`: the scroll bar's thickness where it is drawn
+// (0 when none takes room)
+export const hugSize = (size, across, along, bar = 0) => {
   const c = thumbCell(size.thumbs, along);
-  return acrossOf(k) * (along ? c.height : c.width) + 2 * THUMB.edge + bar;
+  return across * (along ? c.height : c.width) + 2 * THUMB.edge + bar;
 };
 // what the stylesheets read, for the lab and the app alike
-export const thumbVars = (size, k, along) => {
+export const thumbVars = (size, across, along) => {
   const b = thumbBox(size.thumbs, along), c = thumbCell(size.thumbs, along);
   return { "--t-w": `${b.width}px`, "--t-h": `${b.height}px`, "--t-cw": `${c.width}px`, "--t-ch": `${c.height}px`,
-    "--t-room": `${THUMB.room}px`, "--t-num": `${THUMB.num}px`, "--t-edge": `${THUMB.edge}px`, "--t-n": String(acrossOf(k)) };
+    "--t-room": `${THUMB.room}px`, "--t-num": `${THUMB.num}px`, "--t-edge": `${THUMB.edge}px`, "--t-n": String(across) };
 };
 // which way a hug part's items run in its box `n`: along a row when it is stacked with the
 // pages (above or under them) and on a phone screen; else down a column
 export const runsAlong = (n, ctx) => dirOf(n, ctx) === "col" && (hasPart(n, "pages") || !!ctx.narrow);
-// which way a hug part `k` runs where the layout `tree` puts it (true: along a row): over
-// the pages (`over`: how, or none), along a row when it floats, else down; in the layout,
-// by its box. One answer for the lab and the app: the drawing, and the size's name
-export function runOf(tree, k, over, ctx) {
-  if (over) return over === "float";
-  const b = boxOf(tree, k);
-  return !!b && runsAlong(b, ctx);
-}
 // a hug part sets its own size in its box `n`: its width in a row, its height when its
 // items run along a row. Stacked with other parts in a column without the pages, it fills
 // that column instead (as many items per row as fit) and shares the column's height
 export const hugs = (n, k, ctx) => !!k.p && HUG.has(k.p) && !ctx.over(k) && (dirOf(n, ctx) === "row" || runsAlong(n, ctx));
-// the width a part takes beside others (`k`: its block, for a hug part's number across)
-export const partWidth = (size, p, k, bar = 0) => (HUG.has(p) ? hugSize(size, k, false, bar) : size[p] || 0);
-// a block's width beside others: its widest part drawn now, not over the pages
+// how many across are in effect for the hug part `k` in its box `n`: the number kept on
+// the block only where a stepping line can change it, that is where the part sets its own
+// size and the screen is not a phone's (no line there). Everywhere else one: on a phone,
+// in a column the part fills, over the pages. So a number set in one place never changes
+// another place, where nothing could set it back
+export const acrossIn = (n, k, ctx) => (n && !ctx.narrow && hugs(n, k, ctx) ? acrossOf(k) : 1);
+// how a hug part `k` is drawn where the layout `tree` puts it: which way its items run
+// (`along`: along a row) and how many across. Over the pages (`over`: how, or none): along
+// a row when it floats, else down, one across; in the layout: by its box. One answer for
+// the lab and the app: the drawing, and the size's name
+export function hugAt(tree, k, over, ctx) {
+  if (over) return { along: over === "float", across: 1 };
+  const b = boxOf(tree, k);
+  return { along: !!b && runsAlong(b, ctx), across: b ? acrossIn(b, k, ctx) : 1 };
+}
+export const runOf = (tree, k, over, ctx) => hugAt(tree, k, over, ctx).along;
+// the width a part takes beside others, and as a card over the pages (a hug part: for
+// `across` items, one unless its place counts more)
+export const partWidth = (size, p, across = 1, bar = 0) => (HUG.has(p) ? hugSize(size, across, false, bar) : size[p] || 0);
+// a block's width beside others: its widest part drawn now, not over the pages (a hug part
+// inside the block fills it: one across)
 export function widest(n, ctx) {
   if (ctx.over(n)) return 0;
-  if (n.p) return SIZES[n.p] && ctx.shown(n.p) ? partWidth(ctx.size, n.p, n, ctx.bar) : 0;
+  if (n.p) return SIZES[n.p] && ctx.shown(n.p) ? partWidth(ctx.size, n.p, 1, ctx.bar) : 0;
   return Math.max(0, ...(n.c || []).map((k) => widest(k, ctx)));
 }
 // a row of strips only (the Path, toolbars, menus): it sets no height of its own
@@ -426,8 +443,8 @@ export function cellOf(n, k, i, ctx) {
   const share = sz && !ctx.narrow && resizes(n, k, ctx) ? Math.max(1, sz[i] || 0) : 0;
   const width = share || !row || strip ? 0
     : k.c ? (hasPart(k, "pages") ? 0 : widest(k, ctx))
-    : k.p && ctx.shown(k.p) ? partWidth(ctx.size, k.p, k, ctx.bar) : 0;
-  const height = hug && !row ? hugSize(ctx.size, k, true, ctx.bar) : 0;
+    : k.p && ctx.shown(k.p) ? partWidth(ctx.size, k.p, acrossIn(n, k, ctx), ctx.bar) : 0;
+  const height = hug && !row ? hugSize(ctx.size, acrossIn(n, k, ctx), true, ctx.bar) : 0;
   const grow = !hug && (!!share || hasPart(k, "pages")
     || (strip ? FIXED.has(k.p) : !ctx.narrow && !hasPart(n, "pages") && (!!k.c || Object.hasOwn(SIZES, k.p || ""))));
   // how the block is drawn, in this order for the lab and the app: its share; else it grows
@@ -440,7 +457,7 @@ export function cellOf(n, k, i, ctx) {
 // width (the lab's limits, SIZES; a hug part: one item of its smallest size), so none is
 // crushed; otherwise, or with no such part, 60 px
 export function minOf(n, k, ctx) {
-  const low = (x) => (ctx.over(x) ? 0 : x.p ? (SIZES[x.p] && ctx.shown(x.p) ? partWidth({ [x.p]: SIZES[x.p][0] }, x.p, null, ctx.bar) : 0)
+  const low = (x) => (ctx.over(x) ? 0 : x.p ? (SIZES[x.p] && ctx.shown(x.p) ? partWidth({ [x.p]: SIZES[x.p][0] }, x.p, 1, ctx.bar) : 0)
     : Math.max(0, ...(x.c || []).map(low)));
   if (dirOf(n, ctx) !== "row") return 60;
   // in a row of strips the Path never goes under 120 px (a toolbar: its buttons, measured
@@ -482,7 +499,7 @@ export function weightsOf(n, measured, ctx) {
     if (measured[i] > 0) return measured[i];
     const sz = sharesOf(n);
     if (sz && sz[i] > 0) return sz[i];
-    const w = dirOf(n, ctx) === "row" && k.p ? partWidth(ctx.size, k.p, k, ctx.bar) : 0;
+    const w = dirOf(n, ctx) === "row" && k.p ? partWidth(ctx.size, k.p, acrossIn(n, k, ctx), ctx.bar) : 0;
     return w || 200;
   });
 }

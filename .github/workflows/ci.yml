@@ -63,6 +63,8 @@ jobs:
         # project: the Playwright project; browser: the engine it installs
         include:
           - { project: chromium, browser: chromium }
+          # Chromium with scroll bars that take room: the Thumbnails tests (playwright.config.js)
+          - { project: chromium_bars, browser: chromium }
           - { project: firefox, browser: firefox }
           - { project: webkit, browser: webkit }
           - { project: phone_chromium, browser: chromium }

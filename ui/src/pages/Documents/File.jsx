@@ -8,7 +8,7 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf, dockedBars, findPart, hidesOn, overOn, runOf, acrossOf, hugSize, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
+import { allOf, dockedBars, findPart, hidesOn, overOn, hugAt, partWidth, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
@@ -117,14 +117,14 @@ function saveView(view) {
 // fitted and centred inside it, as the document has it (the viewer's rotation does not turn
 // it); the current page's outline on the box; a page is drawn when near; a click shows it.
 // They run down a column or along a row (`run`). Every size comes from the rule shared with
-// the lab (`thumbBox`, `thumbVars`, schema.js); the stylesheet writes none. `block`: the
-// layout's Thumbnails block (its number across); `style`: the part's own size, where no
-// place of the layout gives it.
-function Thumbnails({ source, pages, shownPages, size, block, run = "down", style, onPage }) {
+// the lab (`thumbBox`, `thumbVars`, schema.js); the stylesheet writes none. `across`: how
+// many across where the layout puts them (the rule's: `hugAt`); `style`: the part's own
+// size, where no place of the layout gives it.
+function Thumbnails({ source, pages, shownPages, size, across = 1, run = "down", style, onPage }) {
   const column = useRef(null);
   const first = usePageInfo(source, 1);
   const estimate = first && pageSize(first.view, first.rotate);
-  const along = run === "along", box = thumbBox(size, along), across = acrossOf(block);
+  const along = run === "along", box = thumbBox(size, along);
   const near = useNear(column, [source, pages, !!estimate, run], along ? "0px 100%" : "100% 0px");
   const marked = shownPages[0];
   // the current page's thumbnail stays in view: when the page changes, and when the
@@ -133,7 +133,7 @@ function Thumbnails({ source, pages, shownPages, size, block, run = "down", styl
     column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [marked, !!estimate, size, across, run]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={column} className={viewer.thumbs} data-run={run} style={{ ...thumbVars({ thumbs: size }, block, along), ...style }}
+    <div ref={column} className={viewer.thumbs} data-run={run} style={{ ...thumbVars({ thumbs: size }, across, along), ...style }}
       data-testid="viewer-thumbnails" aria-label="Thumbnails">
       {estimate && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
@@ -375,15 +375,16 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const host = useLayoutHost();
   const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
   const overThumbs = thumbsPart && thumbsPart.o;
-  // Thumbnails (LAB step 5k): their size is the layout's; which way they run is the rule's
-  // (runOf, schema.js: along a row above or under the pages, and when they float; else down
-  // a column); the part's own width where no place of the layout gives it (the default
-  // layout's column; a card, with its border)
+  // Thumbnails (LAB step 5k): their size is the layout's; which way they run and how many
+  // across are the rule's (hugAt, schema.js: along a row above or under the pages, and when
+  // they float; else down a column). Where no place of the layout gives the part its width
+  // (the default layout's column, a card over the pages), it is the rule's too (partWidth,
+  // as in the lab): on the part in the default layout, on the card itself over the pages
   const thumbSize = (lab || DEF_LAYOUT).size.thumbs;
-  const thumbsRun = thumbsPart && runOf(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) ? "along" : "down";
-  const thumbsOwn = !lab || overThumbs === "card" ? { width: hugSize({ thumbs: thumbSize }, null, false, barWidth()) + (overThumbs ? 2 : 0) } : undefined;
+  const thumbsAt = thumbsPart ? hugAt(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) : { along: false, across: 1 };
+  const thumbsOwn = !lab || overThumbs === "card" ? { width: partWidth({ thumbs: thumbSize }, "thumbs", 1, barWidth()) } : undefined;
   const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
-    block={overThumbs ? null : thumbsPart} run={thumbsRun} style={thumbsOwn} onPage={goto} />;
+    across={thumbsAt.across} run={thumbsAt.along ? "along" : "down"} style={lab ? undefined : thumbsOwn} onPage={goto} />;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
   // update returns the same state when nothing changes, so the page does not render again
@@ -458,7 +459,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         <Fill name="pages">
           <div ref={viewerRef} className={viewer.stage}>
             <div className={viewer.body}>{shows}</div>
-            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "" : undefined}>{thumbsEl}</div>}
+            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} style={thumbsOwn} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "" : undefined}>{thumbsEl}</div>}
             <FloatingBars layout={lab} v={bar} narrow={narrow} />
           </div>
         </Fill>

@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveShare, moveSteps, overOn, weightsOf } from "../../layout/schema";
+import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveShare, moveSteps, overOn, weightsOf } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
@@ -90,7 +90,7 @@ function StepLine({ box, i, dir, label, ctx, onAcross }) {
     return { el, cell, room: el.parentElement.getBoundingClientRect()[along ? "height" : "width"], sign: el.previousElementSibling === cell ? 1 : -1 };
   };
   const show = (cell, v) => {
-    cell.style[along ? "height" : "width"] = `${hugSize(ctx.size, { across: v }, along, ctx.bar)}px`;
+    cell.style[along ? "height" : "width"] = `${hugSize(ctx.size, v, along, ctx.bar)}px`;
     cell.querySelector("[data-run]")?.style.setProperty("--t-n", v);
   };
   const down = (e) => {
@@ -113,12 +113,14 @@ function StepLine({ box, i, dir, label, ctx, onAcross }) {
     const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
     if (!d || e.altKey || e.ctrlKey || e.metaKey) return; // browser keys keep working
     e.preventDefault();
-    const s = at(), one = hugSize(ctx.size, { across: 2 }, along) - hugSize(ctx.size, { across: 1 }, along);
+    const s = at(), one = hugSize(ctx.size, 2, along) - hugSize(ctx.size, 1, along);
     const v = moveSteps(k, s.sign * d * one, ctx.size, along, s.room, ctx.bar);
     if (v !== acrossOf(k)) onAcross(v);
   };
+  // a separator that takes the keyboard says its value: how many across now, of how many
   return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0} data-split="" data-step=""
-    aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} title="Drag to show more or fewer" onPointerDown={down} onKeyDown={key} />;
+    aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} aria-valuenow={acrossOf(k)} aria-valuemin={1} aria-valuemax={THUMB.most}
+    aria-valuetext={`${acrossOf(k)} across`} title="Drag to show more or fewer" onPointerDown={down} onKeyDown={key} />;
 }
 
 function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {

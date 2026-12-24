@@ -8,7 +8,8 @@
 //
 // Chromium runs this file twice: with scroll bars hidden (the tests' browser by default)
 // and with scroll bars that take room, as a desktop shows them (project chromium_bars,
-// playwright.config.js). Every expected size is worked out with the bar's own thickness.
+// playwright.config.js, a job of its own). Every expected size is worked out with the bar's
+// own thickness, and the first test checks that each run has the scroll bars it is meant to.
 const { test, expect } = require("@playwright/test");
 
 const { login, row, inFolder, uploadPdf, pdfPages, n, slot, view, perTest } = require("./helpers");
@@ -60,7 +61,8 @@ async function openLab(page, info, preset) {
 // the lab's Thumbnails as drawn: the part, its scroll bars' thickness, every box with its
 // page, how many columns and rows of thumbnails it holds, and what scrolls
 const labThumbs = (page) => page.locator('#app [data-part="thumbs"]').evaluate((t) => {
-  const r = t.getBoundingClientRect();
+  const r = t.getBoundingClientRect(), cs = getComputedStyle(t), first = t.querySelector(".tb").getBoundingClientRect();
+  const edge = (a, b) => Math.round(parseFloat(cs[a]) + parseFloat(cs[b]));
   const boxes = [...t.querySelectorAll(".tb")].map((b) => {
     const x = b.getBoundingClientRect(), g = b.querySelector(".pg").getBoundingClientRect();
     return { w: Math.round(x.width), h: Math.round(x.height), page: `${Math.round(g.width)}x${Math.round(g.height)}`,
@@ -69,8 +71,11 @@ const labThumbs = (page) => page.locator('#app [data-part="thumbs"]').evaluate((
   const cells = [...t.querySelectorAll(":scope > div")].map((d) => d.getBoundingClientRect());
   return {
     run: t.dataset.run, width: Math.round(r.width), height: Math.round(r.height),
-    bar: [t.offsetWidth - t.clientWidth, t.offsetHeight - t.clientHeight], boxes,
+    bar: [t.offsetWidth - t.clientWidth - edge("borderLeftWidth", "borderRightWidth"), t.offsetHeight - t.clientHeight - edge("borderTopWidth", "borderBottomWidth")], boxes,
     columns: new Set(cells.map((c) => Math.round(c.left))).size, rows: new Set(cells.map((c) => Math.round(c.top))).size,
+    // over the pages the part is its own panel: its size, border included, and where the
+    // first box stands in it
+    panel: [Math.round(r.width), Math.round(r.height)], first: [Math.round(first.left - r.left), Math.round(first.top - r.top)],
     // how far the thumbnails reach past the part's own room, sideways and down (the lab's
     // handle, drawn over the part's corner, is not a thumbnail and is not counted)
     sideways: Math.max(0, Math.round(Math.max(...cells.map((c) => c.right)) - (r.left + t.clientLeft + t.clientWidth))),
@@ -92,6 +97,9 @@ test("lab: 60 thumbnails in three page shapes, each in the same A4 box with its 
   await openLab(page, info);
   let r = await labThumbs(page);
   sameBox(r, 92);
+  // the two Chromium runs differ by this alone: scroll bars that take room, or none
+  if (info.project.name === "chromium_bars") expect(r.bar[0], "this run must draw scroll bars that take room").toBeGreaterThan(0);
+  if (info.project.name === "chromium") expect(r.bar[0], "this run must hide its scroll bars").toBe(0);
   expect(new Set(r.boxes.map((b) => b.page)).size).toBe(3); // an A4 page, a long page, a wide page
   // the current page's outline is drawn on the box, whatever the page's own shape
   await page.locator('#app [data-part="thumbs"] > div').nth(2).click(); // page 3: a wide page
@@ -158,6 +166,43 @@ test("lab: the slider's change is one step for Undo; the folder tree and Propert
   await page.locator("#s-side").fill("300");
   await page.locator("#s-side").dispatchEvent("change");
   await expect.poll(async () => Math.round((await page.locator('#app [data-part="side"]').boundingBox()).width)).toBe(300);
+});
+
+// Review of this step: the controls were drawn again after each key, and the slider lost the
+// keyboard after one press.
+test("lab: the size slider takes the keyboard: each arrow press moves it one step, and the focus stays on it", async ({ page }, info) => {
+  await openLab(page, info);
+  const slider = page.locator("#s-thumbs");
+  await slider.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("95");
+  await expect(slider).toBeFocused();
+  sameBox(await labThumbs(page), 95);
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("94");
+  await expect(slider).toBeFocused();
+});
+
+// A slide ends when the pointer lets go, or is taken away by the browser, with no timer:
+// back where it started, nothing is kept; else the change is one step.
+test("lab: a slide that comes back where it started keeps nothing; one the browser takes away is kept as one step", async ({ page }, info) => {
+  await openLab(page, info);
+  const slider = page.locator("#s-thumbs"), undo = page.getByRole("button", { name: "Undo" });
+  const slide = (v) => slider.evaluate((el, x) => { el.value = String(x); el.dispatchEvent(new Event("input", { bubbles: true })); }, v);
+  await expect(undo).toBeDisabled();
+  await slide(140);
+  sameBox(await labThumbs(page), 140);
+  await slide(92);
+  await slider.dispatchEvent("pointerup");
+  await expect(undo).toBeDisabled();
+  await expect(page.locator('label[for="s-thumbs"]')).toHaveText("Thumbnails: width, px");
+  await slide(140);
+  await slider.dispatchEvent("pointercancel");
+  sameBox(await labThumbs(page), 140);
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  sameBox(await labThumbs(page), 92);
+  await expect(undo).toBeDisabled();
 });
 
 test("lab: a typed width for the folder tree wins over a dragged size also when the tree sits in a column of the resized row", async ({ page }, info) => {
@@ -237,8 +282,10 @@ for (const side of SIDES) {
   });
 }
 
-test("lab: stacked under the folder tree, Thumbnails fill the column, as many per row as fit; an ordinary line shares its height", async ({ page }, info) => {
-  const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
+// (their block keeps a number across from another place, three: it does not count here, where
+// no line could set it back, and the column stays as wide as the folder tree)
+test("lab: stacked under the folder tree, Thumbnails fill the column, as many per row as fit, whatever number across they keep; an ordinary line shares its height", async ({ page }, info) => {
+  const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs", across: 3 }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
   await openLab(page, info, { ...layoutOf([]), tree, size: { side: 260, thumbs: 92, props: 240 } });
   const r = await labThumbs(page);
   expect(Math.abs(r.width - 260)).toBeLessThanOrEqual(1); // the column: its widest part
@@ -266,30 +313,39 @@ test("lab: a line beside a block next to Thumbnails still resizes that block aga
 });
 
 for (const over of ["float", "card", "cover"]) {
-  test(`lab: Thumbnails over the pages (${over}): the same box`, async ({ page }, info) => {
-    await openLab(page, info, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over }] }]));
+  test(`lab: Thumbnails over the pages (${over}): the same box, the rule's room around it, one across`, async ({ page }, info) => {
+    await openLab(page, info, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over, across: 3 }] }]));
     const r = await labThumbs(page);
     sameBox(r, 92, over === "float");
-    if (over === "float") expect(r.rows).toBe(1); // one row over the pages
-    if (over === "float") expect(r.height).toBeLessThan(high(1) + r.bar[1] + 16);
+    // the first box stands 10 px inside the panel (the part's edge, 4, and the outline's
+    // room, 6), as in the app; sideways a cover centres its thumbnails
+    expect(r.first[1]).toBe(10);
+    if (over !== "cover") expect(r.first[0]).toBe(10);
+    if (over === "float") expect(r.rows).toBe(1); // one row over the pages, whatever number across is kept
+    if (over === "float") expect(r.panel[1]).toBe(high(1) + r.bar[1]);
+    if (over === "card") expect(r.panel[0]).toBe(wide(1) + r.bar[0]); // the card itself, border included
     if (over === "card") expect(r.columns).toBe(1);
     if (over === "card") expect(r.sideways).toBe(0);
     if (over === "cover") expect(r.columns).toBeGreaterThan(4); // as many per row as fit the pages
   });
 }
 
-test("lab: the Tablet view draws Thumbnails as the Desktop view; the Phone view draws them in one row, with no line", async ({ page }, info) => {
-  await openLab(page, info, layoutOf([{ p: "pages" }, { p: "thumbs" }]));
+// (the layout keeps two across: the Phone view has no line to change that number, so there
+// it does not count. Review of this step: a phone showed as many rows as the layout kept)
+test("lab: the Tablet view draws Thumbnails as the Desktop view; the Phone view draws them in one row, with no line, whatever number across the layout keeps", async ({ page }, info) => {
+  await openLab(page, info, layoutOf([{ p: "pages" }, { p: "thumbs", across: 2 }]));
   await page.locator("#vp").getByRole("button", { name: "Tablet" }).click();
   let r = await labThumbs(page);
   expect(r.run).toBe("along");
-  expect(r.height).toBe(high(1) + r.bar[1]);
-  expect(r.rows).toBe(1);
+  expect(r.height).toBe(high(2) + r.bar[1]);
+  expect(r.rows).toBe(2);
   await expect(page.locator("#app .split.step")).toHaveCount(1);
+  await expect(page.locator("#app .split.step")).toHaveAttribute("aria-valuenow", "2");
   await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
   r = await labThumbs(page);
   expect(r.run).toBe("along");
   expect(r.rows).toBe(1);
+  expect(r.height).toBe(high(1) + r.bar[1]);
   expect(r.down).toBe(0);
   sameBox(r, 92, true);
   await expect(page.locator("#app .split")).toHaveCount(0);
@@ -313,8 +369,8 @@ const showThumbs = async (page) => {
   await expect(thumbs.locator("canvas").first()).toBeVisible();
 };
 // the 60-page document open with `preset` in use (null: the default layout), Thumbnails shown
-async function openApp(page, preset) {
-  await page.setViewportSize({ width: 1900, height: 900 });
+async function openApp(page, preset, window = { width: 1900, height: 900 }) {
+  await page.setViewportSize(window);
   await login(page);
   await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify(p ? { use: "lab", preset: p, pending: true } : { use: "default", pending: true })), preset);
   await page.reload();
@@ -327,7 +383,9 @@ async function openApp(page, preset) {
 }
 // the app's Thumbnails as drawn (as labThumbs above; `drawn`: the page has been painted)
 const appThumbs = (page) => page.getByTestId("viewer-thumbnails").evaluate((t) => {
-  const r = t.getBoundingClientRect(), cs = getComputedStyle(t);
+  const r = t.getBoundingClientRect(), cs = getComputedStyle(t), first = t.querySelector('[data-testid="thumb-box"]').getBoundingClientRect();
+  // over the pages the part sits in a panel that carries the border
+  const panel = /tover/.test(t.parentElement.className) ? t.parentElement.getBoundingClientRect() : r;
   const boxes = [...t.querySelectorAll('[data-testid="thumb-box"]')].map((b) => {
     const x = b.getBoundingClientRect(), g = b.firstElementChild.getBoundingClientRect();
     return { w: Math.round(x.width), h: Math.round(x.height), page: `${Math.round(g.width)}x${Math.round(g.height)}`, drawn: !!b.querySelector("canvas"),
@@ -341,6 +399,7 @@ const appThumbs = (page) => page.getByTestId("viewer-thumbnails").evaluate((t) =
     sideways: Math.max(0, Math.round(Math.max(...cells.map((c) => c.right)) - (r.left + t.clientLeft + t.clientWidth))),
     down: Math.max(0, Math.round(Math.max(...cells.map((c) => c.bottom)) - (r.top + t.clientTop + t.clientHeight))),
     failed: [...t.querySelectorAll('[data-testid="thumb-box"]')].filter((b) => /could not/i.test(b.textContent)).length,
+    panel: [Math.round(panel.width), Math.round(panel.height)], first: [Math.round(first.left - panel.left), Math.round(first.top - panel.top)],
   };
 });
 
@@ -451,8 +510,8 @@ test("app, no design from the lab in use: the same box, the part as wide as one 
   await expect(page.locator("[data-step]")).toHaveCount(0);
 });
 
-test("app: stacked under the folder tree, Thumbnails fill the column, as many per row as fit", async ({ page }) => {
-  const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
+test("app: stacked under the folder tree, Thumbnails fill the column, as many per row as fit, whatever number across they keep", async ({ page }) => {
+  const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs", across: 3 }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
   await openApp(page, { ...layoutOf([]), tree, size: { side: 260, thumbs: 92, props: 240 } });
   const r = await appThumbs(page);
   expect(Math.abs(r.width - 260)).toBeLessThanOrEqual(1);
@@ -462,11 +521,42 @@ test("app: stacked under the folder tree, Thumbnails fill the column, as many pe
   await expect(page.locator("[data-step]")).toHaveCount(0);
 });
 
+// The other kinds of screen (review of this step: no app test ran at a phone's or a tablet's
+// width, and a phone showed as many rows as the layout kept). The layout is the Desktop one,
+// which a Tablet or Phone never edited shows too (LAB step 5e).
+test("app at a phone's width: Thumbnails under the pages are one row whatever number across the layout keeps, with no line, and the pages keep the rest", async ({ page }) => {
+  await openApp(page, layoutOf([{ p: "pages" }, { p: "thumbs", across: 3 }]), { width: 390, height: 800 });
+  const r = await appThumbs(page);
+  expect(r.run).toBe("along");
+  expect(r.rows).toBe(1);
+  expect(r.height).toBe(high(1) + r.bar[1]);
+  expect(r.down).toBe(0);
+  sameBox(r, 92, true);
+  await expect(page.locator("[data-step]")).toHaveCount(0);
+  expect((await page.getByTestId("viewer-page").boundingBox()).height).toBeGreaterThan(2 * r.height);
+});
+
+test("app at a tablet's width: the number across the layout keeps counts, and the line that steps it is there", async ({ page }) => {
+  await openApp(page, layoutOf([{ p: "pages" }, { p: "thumbs", across: 2 }]), { width: 900, height: 1100 });
+  const r = await appThumbs(page);
+  expect(r.run).toBe("along");
+  expect(r.rows).toBe(2);
+  expect(r.height).toBe(high(2) + r.bar[1]);
+  sameBox(r, 92, true);
+  await expect(page.locator("[data-step]")).toHaveCount(1);
+  await expect(page.locator("[data-step]")).toHaveAttribute("aria-valuenow", "2");
+  expect((await page.getByTestId("viewer-page").boundingBox()).height).toBeGreaterThan(r.height);
+});
+
 for (const over of ["float", "card", "cover"]) {
-  test(`app: Thumbnails over the pages (${over}): the same box`, async ({ page }) => {
-    await openApp(page, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over }] }]));
+  test(`app: Thumbnails over the pages (${over}): the same box, the rule's room around it as in the lab, one across`, async ({ page }) => {
+    await openApp(page, layoutOf([{ d: "row", c: [{ p: "pages" }, { p: "thumbs", o: over, across: 3 }] }]));
     const r = await appThumbs(page);
     sameBox(r, 92, over === "float");
+    expect(r.first[1]).toBe(10); // as the lab's panel: see its test
+    if (over !== "cover") expect(r.first[0]).toBe(10);
+    if (over === "float") expect(r.panel[1]).toBe(high(1) + r.bar[1]);
+    if (over === "card") expect(r.panel[0]).toBe(wide(1) + r.bar[0]); // the card itself, border included: the lab's width
     if (over === "float") expect(r.rows).toBe(1);
     if (over === "float") expect(r.down).toBe(0);
     if (over === "card") expect(r.columns).toBe(1);
