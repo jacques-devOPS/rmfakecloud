@@ -1561,10 +1561,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      Properties in the app waits for #155; the ready-made themes in part C; the tests; the
      words "stack", "block with a size", "control size" and "kind of screen" in START-HERE.
 
-     **Order, for the maintainer to decide.** This step can be built before the lab's left
-     panel is reorganised (#219), or after it. Built before, its new sliders go into the
-     panel as it is today, and are moved once more when the panel is reorganised. Built
-     after, they are placed once, but this step waits for #219. #270, which this step
+     **Order, decided by the maintainer on 2026-12-24:** this step is built before the
+     lab's left panel is reorganised (#219). Its new sliders go into the panel as it is
+     today, and are moved once more when the panel is reorganised. #270, which this step
      builds on, is merged.
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
      **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
