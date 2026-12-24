@@ -1337,8 +1337,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      this change adds no number and no decision to either copy.
    - 5l (maintainer, 2026-12-23, in discussion after his test of `0418b87`, the build of 5k).
      **Design approved by the maintainer on 2026-12-23. Reviewed the same day: not good to
-     build as written. Revised on 2026-12-24 after that review; the revision awaits his
-     approval. Nothing built.** One size rule for every block: what 5k settled for
+     build as written. Revised on 2026-12-24 after that review; point 4 changed the same
+     day on his word, after a mockup (a stack that holds Thumbnails snaps to whole
+     thumbnails). The revision awaits his approval. Nothing built.** One size rule for every block: what 5k settled for
      Thumbnails is the rule of every block ("the logic of block should apply to all
      elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
@@ -1436,9 +1437,16 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      4. **Thumbnails.**
         - Alone beside, above or under the pages: 5k, unchanged. As large as their whole
           thumbnails; the line shows one more or fewer; the slider sets the size of one.
-        - In a stack with the folder tree or Properties: they fill the room the stack
-          gives them, as many whole thumbnails as fit. The number across is not used
-          there, and the stack is never smaller than one thumbnail.
+        - In a stack with the folder tree or Properties (decided by the maintainer on
+          2026-12-24, on a mockup of three ways to fit them; this one is "stack snaps"):
+          the stack is drawn as large as the whole thumbnails that fit in its number,
+          beside, above and under the pages alike. The number is kept as set; the drawing
+          gives up the room left over, so the stack's size moves in steps of one thumbnail,
+          when its number moves and when the size of one thumbnail changes. The number
+          across is not used there. The stack is never smaller than one thumbnail, and may
+          be as small as one: the lower limits of the folder tree and Properties do not
+          hold it open (number 180, thumbnails of 92 beside the pages: one across, the
+          stack and the folder tree in it drawn 112 px wide; from 216 on, two across).
         - In a stack without the folder tree and Properties (with a toolbar, or alone in a
           block made in the lab): the stack is as large as its whole thumbnails, as if
           they stood alone, with the same line.
@@ -1449,12 +1457,14 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
         px"; "Folder tree and Properties: width, px"; "Properties: height, px"), live while
         it moves, one Undo step, taking the keyboard. On the page, the line on the side of
         the block or stack that faces the pages. Both move the same number, so the line and
-        the slider never disagree.
+        the slider never disagree. Where the stack holds Thumbnails, the drawing follows
+        that number in steps of one thumbnail (point 4).
      6. **Limits.** A number stays within its block's limits (a stack: the limits all its
         blocks allow). The drawing never gives a block or a stack more than half of its row
         or column (as Thumbnails in 5k), so on a small screen it can be drawn smaller than
         its number. The number is kept, and the lab's slider says so ("drawn at 195: half
-        of the row").
+        of the row"). The same where a stack snaps to whole thumbnails (point 4): the
+        number is kept, and the slider says what is drawn ("drawn at 216: 2 thumbnails").
      7. **Over the pages.** As a drawer or a card, the slider sets the panel's width (on a
         phone the folder tree is a drawer: its slider sets the drawer's width). As a cover,
         the folder tree's and Properties' sliders are off and say why. Thumbnails over the
@@ -1472,8 +1482,10 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
          of a row or column on the way to the pages is (toolbars, a block with a size, a
          stack) and gives its size. `cellOf` reads it, for a width in a row and a height
          in a column; `resizes` gives none of them a share; `linesOf` puts the line on the
-         side that faces the pages; `runsAlong` reads the side of the pages. Inside a stack
-         nothing changes.
+         side that faces the pages; `runsAlong` reads the side of the pages. A stack that
+         holds Thumbnails with the folder tree or Properties is drawn at the size of the
+         whole thumbnails that fit in its number (`hugSize` for that count). Inside a
+         stack nothing else changes.
        - What of 5k goes: the handling of Thumbnails as a direct child only (`hugs`, in
          `cellOf` and `resizes`), and the share line that steps over Thumbnails (5k, point
          5): no share line is left in a row or column on the way to the pages. What stays:
@@ -1518,7 +1530,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
         smaller of the two.
      3. Thumbnails in a stack: kept, and **made exact in point 4** (the number across is
         not used; the stack is never smaller than one thumbnail; a stack without the folder
-        tree and Properties; which way they run).
+        tree and Properties; which way they run). **Changed by the maintainer on
+        2026-12-24:** the room left over beside whole thumbnails is given up, so the stack
+        snaps to them (point 4); before, the stack kept its size and the room stayed empty.
      4. The text size moves with the control size: unchanged (part C).
 
      **Tests.**
@@ -1526,7 +1540,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        never beaten by a share, beside the pages and above or under them; a stack has one
        number, within the limits its blocks share, and keeps its ratio; a stack with a
        toolbar or the Path, one inside another, a block made in the lab; Thumbnails in each
-       kind of stack; which way they run; an older layout's shares read as numbers (and
+       kind of stack; a stack with Thumbnails drawn at whole thumbnails for each number
+       and each thumbnail size, never under one; which way they run; an older layout's shares read as numbers (and
        read twice: the same); the control size and the text size per kind of screen and
        from an older file.
      - Browser, as a grid: each block with a size and each kind of stack, on each
@@ -1535,7 +1550,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        folder tree and Thumbnails. For each: the slider at both ends **and the block's
        drawn size read after each**; the line dragged, then the slider moved, and the
        block follows both; the same sizes in the lab and the app; with scroll bars that
-       take room. Part B: a pick in a cover closes it, in a card or a floating panel does
+       take room. A stack with Thumbnails: no room left over beside them, at both ends of
+       both sliders, on each placement. Part B: a pick in a cover closes it, in a card or a floating panel does
        not. Part C: a size set in one view does not change another; a theme picked changes
        no size.
      - Two accounts with different layouts keep their own.
@@ -1544,7 +1560,9 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        keyboard, held at both ends, on every placement, in the three views (not done for
        `b8150f6`, which is how its faults got through).
 
-     **Not in this change:** the copy of a layout's block order to another mode (wanted, to
+     **Not in this change:** thumbnails that stretch to fill a stack at its smallest size
+     (the maintainer, 2026-12-24: liked on the mockup, left for later so that the rule
+     stays one); the copy of a layout's block order to another mode (wanted, to
      design); the lab's left panel, "Use in the app" and the switcher (#219, with
      [#217 (resize the controls panel)](https://github.com/jacques-devOPS/rmfakecloud/issues/217));
      the phone's fixed drawer and cover and the folder tree's forms over the pages (listed
