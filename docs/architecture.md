@@ -229,6 +229,25 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
     page area's text, fields, dialogs and toasts can be selected (`App.scss`, #184): Select
     all, from the keyboard or a phone's selection menu, takes the document's text, not the
     top menu, folder tree, path or toolbar.
+  - Touch gestures in the page area (#153, step 1), one page and two pages only (continuous:
+    the finger scrolls). `gestures.js`, pure, unit-tested (`gestures.test.js`, in CI), is the
+    rule: `read` takes what one touch did and names a function of the viewer, or none. A tap
+    (one finger, moved less than 10 px, lifted before 450 ms; not while text is selected,
+    not while the page still scrolls) calls the function of its zone: `ZONES`, the zone map
+    (rows, columns, one function per cell), today one row of three, "prev", "show", "next";
+    the zones are those of the page area as seen, not of the page. A swipe (one finger, 50 px
+    or more sideways, twice as far sideways as up or down, not started within 20 px of a
+    side of the window) calls "next" to the left and "prev" to the right; a page larger than
+    the area moves under the finger first (the browser's own scrolling) and the swipe turns
+    it only when the page was within 8 px of the edge it pulls away from. Two fingers are the
+    browser's. `usePageGestures.js` follows the fingers (touch events, passive, on the
+    viewer's element; a mouse sends none and keeps its meaning) and calls the function:
+    "prev" and "next" are `actions` of `File.jsx`, the page turns of the buttons and keys (no
+    second copy); "show" is the bars' `show` (`useHidingBars`, which leaves a finger's tap on
+    one page or two to the zones). After a turn the hook tells the bars that the scroll that
+    follows is the viewer's (`turned`), so hidden bars stay hidden, as after a button. The
+    page area has `touch-action: manipulation` (`Viewer.module.scss`): no double-tap zoom, so
+    two quick taps are two turns. Step 2, the zones chosen in the lab: #278.
   - `zoom.js`, pure, unit-tested (`zoom.test.js`, `node --test`, in CI). Sizes in PDF units
     (1/72 inch); zoom 1 (100 %) is the real size, as in PDF readers: one unit is `UNIT` =
     96/72 CSS px, and react-pdf gets `zoom × UNIT`. The server writes notebook pages at the

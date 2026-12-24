@@ -251,6 +251,9 @@
   scrollbar-gutter: stable;
   outline: none;
   background-color: var(--app-canvas); // behind the pages (a theme's; none by default)
+  // a finger moves the page and pinches as before; no double-tap zoom, so that two quick
+  // taps on a tap zone are two page turns (#153)
+  touch-action: manipulation;
 }
 
 // one page or two side by side
