@@ -237,6 +237,94 @@ test("Thumbnails float over the pages, as a card or covering them", async ({ pag
   await expect(page.locator("#out")).toContainText("Thumbnails (cover the pages)");
 });
 
+// #237: where a dragged item would land was read from the preview, which draws the item at
+// its new place and so moves the blocks under the pointer. Held still on a menu's name, the
+// item was first drawn in the menu and then, at the next move of the pointer, beside it.
+// The lab now reads the place from the layout as it was when the drag began. Each test holds
+// an item on one kind of landing place, moves the pointer by one px to and fro, and checks
+// that the place does not change, while held and once let go.
+async function holdItem(page, from, to) {
+  await from.scrollIntoViewIfNeeded();
+  const a = await from.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2, { steps: 2 });
+  const [x, y] = await to();
+  await page.mouse.move(x, y, { steps: 8 });
+  return async () => { for (let i = 0; i < 8; i++) await page.mouse.move(x + (i % 2), y); };
+}
+const editLab = async (page) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+};
+
+test("an item held on a menu's name stays in that menu while the pointer moves a little, and when let go (#237)", async ({ page }) => {
+  await editLab(page);
+  await make(page, "#newmenu", "Go");
+  const wiggle = await holdItem(page, page.locator('#app .it[data-id="connect"]'), at(page, '#app .it[data-id="dd1"]'));
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect]");
+  await wiggle();
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect]");
+  await page.mouse.up();
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect]");
+});
+
+test("an item held on a place inside a menu's open list stays at that place (#237)", async ({ page }) => {
+  await editLab(page);
+  await make(page, "#newmenu", "Go");
+  for (const id of ["connect", "integrations"]) await dragItem(page, page.locator(`#app .it[data-id="${id}"]`), at(page, '#app .it[data-id="dd1"]'));
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations]");
+  // Admin onto the menu's name: its list opens, Admin at the end; then up to the first place
+  await holdItem(page, page.locator('#app .it[data-id="admin"]'), at(page, '#app .it[data-id="dd1"]'));
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Integrations, Admin]");
+  const first = await page.locator('#app .ddl[data-menu="dd1"] .it[data-id="connect"]').boundingBox();
+  const x = first.x + first.width / 2, y = first.y + 3;
+  await page.mouse.move(x, y, { steps: 6 });
+  await expect(page.locator("#out")).toContainText("Go ▾[Admin, Connect, Integrations]");
+  for (let i = 0; i < 8; i++) await page.mouse.move(x + (i % 2), y);
+  await expect(page.locator("#out")).toContainText("Go ▾[Admin, Connect, Integrations]");
+  await page.mouse.up();
+  await expect(page.locator("#out")).toContainText("Go ▾[Admin, Connect, Integrations]");
+});
+
+test("an item held on a floating toolbar stays in it, though the toolbar grows and moves under the pointer (#237)", async ({ page }, info) => {
+  await editLab(page);
+  const file = info.outputPath("floating.json");
+  require("fs").writeFileSync(file, JSON.stringify(FLOATING));
+  await page.locator("#presetfile").setInputFiles(file);
+  await expect(page.locator("#pmsg")).toContainText("Loaded floating.json");
+  const inFloat = page.locator('#app .fl .bar.ov-float .it[data-id="rotate"]');
+  await expect(inFloat).toHaveCount(0);
+  for (const where of ["start", "end"]) {
+    const wiggle = await holdItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#app .fl .bar.ov-float", where));
+    await expect(inFloat).toHaveCount(1);
+    await wiggle();
+    await expect(inFloat).toHaveCount(1);
+    await page.mouse.up();
+    await expect(inFloat).toHaveCount(1);
+    await page.getByRole("button", { name: "Undo" }).click(); // back in its toolbar, for the other end
+    await expect(inFloat).toHaveCount(0);
+  }
+});
+
+test("an item held on the hidden buttons, or on a block made in the lab, stays there (#237)", async ({ page }) => {
+  await editLab(page);
+  let wiggle = await holdItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#tray"));
+  await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(0);
+  await wiggle();
+  await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('#tray .it[data-id="rotate"]')).toHaveCount(1);
+  await make(page, "#newblock", "Tools");
+  const inBlock = page.locator('#app .nbox[data-name="Tools"] .it[data-id="export"]');
+  wiggle = await holdItem(page, page.locator('#app .it[data-id="export"]'), at(page, '#app .nbox[data-name="Tools"]'));
+  await expect(inBlock).toHaveCount(1);
+  await wiggle();
+  await expect(inBlock).toHaveCount(1);
+  await page.mouse.up();
+  await expect(inBlock).toHaveCount(1);
+});
+
 test("dropdowns: a new menu and the account menu take items; the app draws them", async ({ page }) => {
   await login(page);
   await page.goto("/ui-lab.html");

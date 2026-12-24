@@ -1596,7 +1596,19 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
         and its comment of 2026-12-20.
      4. Dragging: an item lands where it is dropped, in a floating toolbar and in a menu:
         [#237 (dragging does not land)](https://github.com/jacques-devOPS/rmfakecloud/issues/237)
-        and its comment (the flaky drag test).
+        and its comment (the flaky drag test). **Fixed on 2026-12-24** (maintainer: "fix 237
+        first"; its pull request). The cause, shown without chance: the place was read from
+        the preview, which draws the item at its new place and so moves the blocks under the
+        pointer; an item held on a menu's name was drawn in the menu and, at the next move of
+        the pointer by one px, beside it. Now the place is read from the layout as it was
+        when the drag began (`mapPlaces`, `placeAt`, `ui/src/lab/lab.js`); the preview on
+        screen is unchanged. Also: the pointer can go from a menu's name down into the list
+        the preview opened (the 4 px between them used to close the list). Lab only; the app
+        has no dragging of items. Tests: an item held on each kind of landing place (a menu's
+        name, a place in its list, a floating toolbar, the hidden buttons, a block made in
+        the lab) while the pointer moves one px to and fro; the first two fail on the code
+        before. Known limit: the places are those of the layout before the drag, so where
+        the preview has moved a block, the pointer aims at where the block was.
      5. Resize limits: the Pages part keeps a useful width. Found 2026-12-21 in the
         maintainer's settings: a row of Thumbnails, Pages and Properties with the shares
         110, 60, 181, so the pages had the least room. Today a resize line stops at 60 px
