@@ -54,6 +54,10 @@ async function openLab(page, info, preset) {
     const file = info.outputPath("layout.json");
     require("fs").writeFileSync(file, JSON.stringify(preset));
     await page.locator("#presetfile").setInputFiles(file);
+    // the lab reads the file after that call returns: wait until it says the layout is in.
+    // Measured before, the lab still shows the layout from before, or a part that is just
+    // being drawn again (seen on GitHub in Firefox: a part 0 px wide)
+    await expect(page.locator("#pmsg")).toContainText("Loaded layout.json");
   }
   await expect(page.locator('#app [data-part="pages"]')).toBeVisible();
 }
