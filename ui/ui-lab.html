@@ -52,6 +52,7 @@ button,select,input{font:inherit}
 .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:4px 0}
 .row select,.row input[type=number]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;min-height:36px;max-width:150px}
 .row input[type=number]{width:84px}
+.row .rng{display:flex;align-items:center;gap:8px}.row input[type=range]{width:110px;accent-color:#EE7B30}.row output{min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
 .row input[type=color]{width:48px;height:32px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
 .row.sel{background:color-mix(in srgb,#EE7B30 14%,transparent);border-radius:6px;padding-inline:6px;margin-inline:-6px}
 .items{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}
@@ -157,10 +158,14 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .menu button:hover{background:var(--hov)}.menu hr{border:0;border-top:1px solid color-mix(in srgb,var(--f2) 25%,transparent);margin:5px 0}
 .body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 .brow{flex:1;display:flex;min-height:0;gap:10px}
-.thumbs{flex:none;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:2px 6px 2px 2px}
-.thumbs.bottom{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln)}
-.thumbs>div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.8em;color:var(--f2);cursor:pointer;flex:none}
-.thumbs .cur .pg{box-shadow:0 0 0 2px var(--ac)}
+/* Thumbnails (LAB step 5k): every thumbnail in the same box, its page fitted inside; the
+   current page's outline on the box. Every size comes from the shared rule (thumbVars,
+   schema.js): this stylesheet writes none. One pixel of the part's edge is left spare. */
+.leaf.thumbs{display:grid;align-content:start;justify-content:center;padding:calc(var(--t-edge) - 1px);box-sizing:border-box}
+.thumbs>div{width:var(--t-cw);height:var(--t-ch);box-sizing:border-box;padding:var(--t-room);display:flex;flex-direction:column;align-items:center;font-size:.8em;line-height:var(--t-num);color:var(--f2);cursor:pointer}
+.thumbs .tb{flex:none;width:var(--t-w);height:var(--t-h);display:flex;align-items:center;justify-content:center}
+.thumbs .cur .tb{outline:2px solid var(--ac);outline-offset:2px}
+.thumbs .pg{display:block;box-sizing:border-box;padding:14% 12%;background:repeating-linear-gradient(transparent 0 6px,#d9d9d9 6px 8px) content-box,#fff;transition:none}
 .pages{flex:1;overflow:auto;scrollbar-gutter:stable;/* room kept for a scroll bar, as in the app: the page does not move when one appears */display:flex;gap:10px;align-items:flex-start;justify-content:center;min-width:0;background:var(--cv);border-radius:var(--rad);padding:8px}
 .pages.cont{flex-direction:column;align-items:center}
 .pg{background:#fff;color:#222;aspect-ratio:178/254;position:relative;overflow:hidden;flex:none;transition:transform .2s;box-shadow:var(--sh)}
@@ -231,7 +236,11 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
 .side.l-strip{width:auto!important;max-height:200px;border-bottom-width:var(--ln)}
 .side.l-col{border-right-width:var(--ln)}
-.thumbs.l-col{flex-direction:column}.thumbs.l-strip{flex-direction:row;padding:8px 2px 2px;border-top-width:var(--ln);overflow-x:auto;overflow-y:hidden}
+/* down a column: as many per row as fit the part's width; along a row: the part's rows.
+   The scroll bar is always there (overflow: scroll), so its room is the one the rule adds
+   to the part (barWidth, scrollbar.js): the thumbnails never lose room to it */
+.thumbs[data-run=down]{grid-template-columns:repeat(auto-fill,var(--t-cw));overflow:hidden scroll}
+.thumbs[data-run=along]{grid-auto-flow:column;grid-template-rows:repeat(var(--t-n),var(--t-ch));grid-auto-columns:var(--t-cw);justify-content:start;overflow:scroll hidden}
 .props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
 .props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
 .edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
@@ -274,12 +283,13 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
 .fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
 .fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
-.fl .leaf.thumbs.ov.ov-float{height:auto;max-height:45vh;border-radius:calc(var(--rad) + 8px)}
+/* Thumbnails over the pages: the room around them is the rule's (--t-edge, thumbVars), as in the app, where a 1 px border takes one of those px; no height limit of the stylesheet's own */
+.fl .leaf.thumbs.ov.ov-float{height:auto;gap:0;padding:var(--t-edge);border-radius:calc(var(--rad) + 8px)}
 .flgrid{position:absolute;inset:0;z-index:10;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);pointer-events:none}
 .flgrid span{border:1px dashed color-mix(in srgb,var(--ac) 45%,transparent)}.flgrid span.on{background:color-mix(in srgb,var(--ac) 22%,transparent)}
 .nbox.nb-floats{flex:0 0 auto;min-height:0;padding-top:0}.edit .nbox.nb-floats{min-height:20px}.app:not(.edit) .nbox.nb-floats{display:none}
-.leaf.thumbs.ov.ov-card{right:auto;left:10px}
-.leaf.thumbs.ov.ov-cover{flex-direction:row;flex-wrap:wrap;align-content:flex-start;padding:12px}
+.leaf.thumbs.ov.ov-card{right:auto;left:10px;padding:calc(var(--t-edge) - 1px)}
+.leaf.thumbs.ov.ov-cover{padding:var(--t-edge)}
 .tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
 #tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
 #tray.over{outline:2px solid #EE7B30}

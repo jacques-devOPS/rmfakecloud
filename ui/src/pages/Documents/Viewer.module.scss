@@ -161,28 +161,73 @@
   padding-bottom: .5rem;
 }
 
+// Thumbnails (File.jsx, LAB step 5k): every thumbnail in the same box, its page fitted
+// inside; the current page's outline on the box. Every size comes from the rule shared with
+// the lab (thumbVars, schema.js): this stylesheet writes none. One pixel of the part's edge
+// is left spare. Down a column: as many per row as fit the part's width. Along a row: the
+// part's rows. The scroll bar is always there (overflow: scroll), so its room is the one
+// the rule adds to the part (barWidth, scrollbar.js): thumbnails never lose room to it.
 .thumbs {
   flex: none;
-  width: 7.5rem;
-  overflow-y: auto;
-  padding-right: .5rem;
+  display: grid;
+  align-content: start;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: calc(var(--t-edge) - 1px);
+
+  &[data-run="down"] {
+    grid-template-columns: repeat(auto-fill, var(--t-cw));
+    overflow: hidden scroll;
+  }
+
+  &[data-run="along"] {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--t-n), var(--t-ch));
+    grid-auto-columns: var(--t-cw);
+    justify-content: start;
+    overflow: scroll hidden;
+  }
+}
+
+// the default layout: a line between the thumbnails and the pages
+.body > .thumbs {
   margin-right: .5rem;
   border-right: var(--app-line) solid var(--bs-border-color);
 }
 
-.thumb {
+.tbox {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--t-w);
+  height: var(--t-h);
+  overflow: hidden;
+}
+
+.tnum {
   display: block;
-  width: 100%;
-  margin-bottom: .5rem;
-  padding: .25rem;
+  text-align: center;
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--t-cw);
+  height: var(--t-ch);
+  padding: var(--t-room);
   background: none;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--bs-border-radius);
   color: inherit;
   font-size: .8em;
+  line-height: var(--t-num);
 
-  &[aria-current] {
-    border-color: var(--app-accent);
+  &[aria-current] .tbox {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
   }
 
   // hover and focus like every button (App.scss, #141)
@@ -193,11 +238,6 @@
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
-  }
-
-  span {
-    display: block;
-    text-align: center;
   }
 }
 
@@ -425,15 +465,13 @@
   border-top: var(--app-line) solid var(--bs-border-color);
 }
 
-// the thumbnails as a part, and over the pages (card, cover, float)
+// the thumbnails as a part, and over the pages (card, cover, float): the same thumbnails
+// (.thumbs above), with no size of their own here
 .lthumbs {
   display: flex;
 
   > .thumbs {
     flex: 1 1 auto;
-    width: auto;
-    margin-right: 0;
-    border-right: 0;
   }
 }
 
@@ -441,55 +479,42 @@
   position: absolute;
   z-index: 4;
   display: flex;
+  overflow: hidden;
   background: var(--app-b2, #{$body-bg});
   border: 1px solid var(--bs-border-color);
   border-radius: calc(var(--app-radius, .375rem) + .25rem);
   box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
-
-  > .thumbs {
-    flex: 1 1 auto;
-    width: auto;
-    margin: 0;
-    padding: .5rem;
-    border: 0;
-  }
 }
 
+// a column as wide as one thumbnail: the card's own width, border included, is the rule's
+// (partWidth, set in File.jsx, as the lab's card); the thumbnails fill it
 .tover_card {
   top: .75rem;
   left: .75rem;
   bottom: .75rem;
-  width: 8.5rem;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
 }
 
+// over all the pages: as many per row as fit
 .tover_cover {
   inset: 0;
 
   > .thumbs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    align-content: start;
-    gap: .5rem;
+    flex: 1 1 auto;
   }
 }
 
+// one row, as high as its thumbnails
 .tover_float {
   left: .75rem;
   right: .75rem;
   bottom: .75rem;
-  max-height: 45%;
 
   > .thumbs {
-    display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: .5rem;
-
-    > * {
-      flex: none;
-      width: 6.5rem;
-      margin: 0;
-    }
+    flex: 1 1 auto;
   }
 }
 

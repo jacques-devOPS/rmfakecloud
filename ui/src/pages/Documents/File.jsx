@@ -8,11 +8,12 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
-import { allOf, dockedBars, findPart, hidesOn, DEF_LAYOUT } from "../../layout/schema";
+import { allOf, dockedBars, findPart, hidesOn, overOn, hugAt, partWidth, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
+import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
-import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, shown, step, viewStart, zoomIn, zoomOut } from "./zoom";
+import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
@@ -111,24 +112,36 @@ function saveView(view) {
   }
 }
 
-// the thumbnails column: every page small, drawn when near; a click shows that page
-function Thumbnails({ source, pages, shownPages, rotation, onPage }) {
+// Thumbnails (LAB step 5k): every page in the same box, an A4 page whose side across the way
+// they run is `size` px (its width down a column, its height along a row), the page
+// fitted and centred inside it, as the document has it (the viewer's rotation does not turn
+// it); the current page's outline on the box; a page is drawn when near; a click shows it.
+// They run down a column or along a row (`run`). Every size comes from the rule shared with
+// the lab (`thumbBox`, `thumbVars`, schema.js); the stylesheet writes none. `across`: how
+// many across where the layout puts them (the rule's: `hugAt`); `style`: the part's own
+// size, where no place of the layout gives it.
+function Thumbnails({ source, pages, shownPages, size, across = 1, run = "down", style, onPage }) {
   const column = useRef(null);
   const first = usePageInfo(source, 1);
-  const size = first && pageSize(first.view, first.rotate + rotation);
-  const zoom = size ? 96 / shown(size, 1).width : null; // 96 px wide
-  const near = useNear(column, [source, pages, !!zoom]);
+  const estimate = first && pageSize(first.view, first.rotate);
+  const along = run === "along", box = thumbBox(size, along);
+  const near = useNear(column, [source, pages, !!estimate, run], along ? "0px 100%" : "100% 0px");
   const marked = shownPages[0];
+  // the current page's thumbnail stays in view: when the page changes, and when the
+  // thumbnails are laid out again (their size, how many across, which way they run)
   useEffect(() => {
-    column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [marked, !!zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+    column.current?.querySelector(`[data-page="${marked}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [marked, !!estimate, size, across, run]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={column} className={viewer.thumbs} data-testid="viewer-thumbnails" aria-label="Thumbnails">
-      {zoom && Array.from({ length: pages }, (_, i) => (
+    <div ref={column} className={viewer.thumbs} data-run={run} style={{ ...thumbVars({ thumbs: size }, across, along), ...style }}
+      data-testid="viewer-thumbnails" aria-label="Thumbnails">
+      {estimate && Array.from({ length: pages }, (_, i) => (
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
           aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
-          <PdfPage source={source} n={i + 1} zoom={zoom} rotation={rotation} estimate={size} near={near.has(i + 1)} text={false} />
-          <span>{i + 1}</span>
+          <span className={viewer.tbox} data-testid="thumb-box">
+            <PdfPage source={source} n={i + 1} inside={box} estimate={estimate} near={near.has(i + 1)} text={false} />
+          </span>
+          <span className={viewer.tnum}>{i + 1}</span>
         </button>
       ))}
     </div>
@@ -357,12 +370,21 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;
   // with the lab's layout, the thumbnails are a part of their own (LAB step 5c)
-  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} rotation={rotation} onPage={goto} />;
   // with the lab's layout: the page drawn once (LAB step 5f B) draws the Thumbnails part
   // only while it is shown here (not over the pages)
   const host = useLayoutHost();
   const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
   const overThumbs = thumbsPart && thumbsPart.o;
+  // Thumbnails (LAB step 5k): their size is the layout's; which way they run and how many
+  // across are the rule's (hugAt, schema.js: along a row above or under the pages, and when
+  // they float; else down a column). Where no place of the layout gives the part its width
+  // (the default layout's column, a card over the pages), it is the rule's too (partWidth,
+  // as in the lab): on the part in the default layout, on the card itself over the pages
+  const thumbSize = (lab || DEF_LAYOUT).size.thumbs;
+  const thumbsAt = thumbsPart ? hugAt(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) : { along: false, across: 1 };
+  const thumbsOwn = !lab || overThumbs === "card" ? { width: partWidth({ thumbs: thumbSize }, "thumbs", 1, barWidth()) } : undefined;
+  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
+    across={thumbsAt.across} run={thumbsAt.along ? "along" : "down"} style={lab ? undefined : thumbsOwn} onPage={goto} />;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
   // update returns the same state when nothing changes, so the page does not render again
@@ -437,7 +459,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         <Fill name="pages">
           <div ref={viewerRef} className={viewer.stage}>
             <div className={viewer.body}>{shows}</div>
-            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "" : undefined}>{thumbsEl}</div>}
+            {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} style={thumbsOwn} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "" : undefined}>{thumbsEl}</div>}
             <FloatingBars layout={lab} v={bar} narrow={narrow} />
           </div>
         </Fill>
