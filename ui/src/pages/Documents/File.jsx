@@ -13,6 +13,7 @@ import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
+import usePageGestures from "./usePageGestures";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
@@ -29,9 +30,12 @@ const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
 // tells when. Only the reader's own scrolling counts (wheel, touch, keys in the page area,
 // the scroll bar): a scroll the viewer makes itself (next page, zoom, a page typed in, a
 // thumbnail) moves no block. The scroll rule and its quiet time: makeReader, reading.js.
+// Returns what the touch gestures need (usePageGestures.js), in a ref: `show`, and `turned`
+// (a gesture turned the page: the scroll that follows is the viewer's doing).
 const HANDS = 1500; // ms a gesture's scrolling may go on after it (a fling)
 function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal draws it a render later: LAB step 5f B)
   const [hidden, setHidden] = useState(false);
+  const api = useRef({ show() {}, turned() {} });
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.viewerBars = hidden ? "hidden" : "shown";
@@ -41,6 +45,7 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
     if (!viewerEl) return;
     let handsUntil = 0;
     const reader = makeReader(setHidden); // the rule shared with the lab (reading.js)
+    api.current = { show: reader.show, turned: () => { handsUntil = 0; } };
     const inArea = (t) => !!t?.closest?.('[data-testid="viewer-page"]');
     const hands = (e) => { if (inArea(e.target)) handsUntil = performance.now() + HANDS; };
     const onScroll = (e) => {
@@ -48,8 +53,10 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
       if (!(area instanceof Element) || area.dataset.testid !== "viewer-page") return;
       reader.scroll(area.scrollTop, performance.now() <= handsUntil);
     };
-    // a tap on the pages (not a drag, no text selected) brings them back
+    // a tap on the pages (not a drag, no text selected) brings them back. A finger's tap on
+    // one page or two belongs to the tap zones (usePageGestures.js), which call `show`
     let down = null;
+    const zones = (e) => e.pointerType === "touch" && e.target?.closest?.('[data-testid="viewer-page"]')?.dataset.layout !== "continuous";
     const onDown = (e) => {
       // a press on the page area's own scroll bar (beside its content) is the reader's
       const t = e.target;
@@ -60,7 +67,7 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
       down = inArea(e.target) ? { x: e.clientX, y: e.clientY } : null;
     };
     const onUp = (e) => {
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && !String(window.getSelection?.() || "")) reader.show();
+      if (down && !zones(e) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && !String(window.getSelection?.() || "")) reader.show();
       down = null;
     };
     const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " ", "Home", "End"];
@@ -83,7 +90,7 @@ function useHidingBars(viewerEl) { // the viewer's element, once drawn (a portal
       window.removeEventListener("keydown", onKey, true);
     };
   }, [viewerEl]);
-  return hidden;
+  return api;
 }
 
 // fit, layout and the Width margin are kept in the browser; zoom, rotation and
@@ -365,7 +372,8 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const narrow = screen === "phone";
   const lab = use === "lab" ? labLayout : null;
   const [viewerEl, viewerRef] = useState(null); // a callback ref: the element once drawn
-  useHidingBars(viewerEl);
+  const bars = useHidingBars(viewerEl);
+  usePageGestures(viewerEl, actions, bars); // after the bars' own listeners: a turn has the last word on whose scroll comes next
 
   // the thumbnails (when shown) and the pages; the same for both sources
   const loading = <p className={viewer.status}>Loading {kind}…</p>;

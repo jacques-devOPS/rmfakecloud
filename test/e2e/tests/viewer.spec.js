@@ -500,3 +500,165 @@ test("Select all takes only the document's text, not the menus, folders or bars 
   await expect(pageArea(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.hasAttribute("data-viewer-open"))).toBe(false);
 });
+
+// Touch gestures in the page area (#153, step 1): taps by zone and swipes call the page
+// turns of the buttons. The phone projects have a touch screen; taps are the browser's own
+// (touchscreen.tap), swipes are touch events sent to the page area.
+const third = async (page, which) => {
+  const a = await pageArea(page).boundingBox();
+  return { x: a.x + (a.width * { left: 1, middle: 3, right: 5 }[which]) / 6, y: a.y + a.height / 2 };
+};
+const tap = async (page, which) => {
+  const at = await third(page, which);
+  await page.touchscreen.tap(at.x, at.y);
+};
+async function drag(page, from, to, { hold = 0, fingers = 1 } = {}) {
+  const area = pageArea(page);
+  const at = (x, y) => Array.from({ length: fingers }, (_, i) => ({ identifier: i, clientX: x + 30 * i, clientY: y }));
+  const send = (type, touches, changed = touches) => area.dispatchEvent(type, { touches, changedTouches: changed, targetTouches: touches });
+  await send("touchstart", at(from.x, from.y));
+  for (let i = 1; i <= 4; i++) await send("touchmove", at(from.x + ((to.x - from.x) * i) / 4, from.y + ((to.y - from.y) * i) / 4));
+  if (hold) await page.waitForTimeout(hold);
+  await send("touchend", [], at(to.x, to.y));
+}
+const swipe = async (page, dx, dy = 0, from = "middle", opts) => {
+  const at = await third(page, from);
+  await drag(page, at, { x: at.x + dx, y: at.y + dy }, opts);
+};
+// what stays the same is checked after a moment, so that a late page turn would be seen
+const stays = async (page, value) => {
+  await page.waitForTimeout(250);
+  await expect(pageBox(page)).toHaveValue(value);
+};
+
+test("touch: a tap on the right or the left third turns the page, the middle does not; a hold and two fingers do nothing (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12);
+  await expect(pageArea(page)).toHaveAttribute("data-layout", "single");
+  await tap(page, "right");
+  await tap(page, "right"); // two quick taps are two turns, not a double-tap zoom
+  await expect(pageBox(page)).toHaveValue("3");
+  await expect(slot(page, 3)).toBeVisible();
+  await tap(page, "left");
+  await expect(pageBox(page)).toHaveValue("2");
+  await tap(page, "middle");
+  await stays(page, "2");
+  const right = await third(page, "right");
+  await drag(page, right, right, { hold: 600 }); // held: a text selection's start, not a tap
+  await stays(page, "2");
+  await drag(page, right, right, { fingers: 2 });
+  await stays(page, "2");
+  // the ends: nothing past the first and the last page
+  await tap(page, "left");
+  await tap(page, "left");
+  await stays(page, "1");
+});
+
+test("touch: a swipe to the left is the next page, to the right the previous; short, up or down, two fingers and the window's side do nothing (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12);
+  await swipe(page, -120);
+  await expect(pageBox(page)).toHaveValue("2");
+  await swipe(page, -120, 30, "left"); // from the "previous" zone, a little askew: still next
+  await expect(pageBox(page)).toHaveValue("3");
+  await swipe(page, 120);
+  await expect(pageBox(page)).toHaveValue("2");
+  await swipe(page, -30); // too short, and too far for a tap
+  await swipe(page, -60, 60); // as much down as sideways
+  await swipe(page, 0, -200); // up
+  await swipe(page, -120, 0, "middle", { fingers: 2 });
+  const a = await pageArea(page).boundingBox();
+  await drag(page, { x: 5, y: a.y + a.height / 2 }, { x: 200, y: a.y + a.height / 2 }); // from the window's side: the phone's "back"
+  await stays(page, "2");
+});
+
+test("touch, two pages: a swipe and a tap turn by two (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12);
+  await view(page, "Two pages");
+  await expect(slot(page, 2)).toBeVisible();
+  await swipe(page, -120);
+  await expect(slot(page, 3)).toBeVisible();
+  await expect(slot(page, 4)).toBeVisible();
+  await tap(page, "right");
+  await expect(slot(page, 5)).toBeVisible();
+  await tap(page, "left");
+  await expect(slot(page, 3)).toBeVisible();
+});
+
+test("touch, a page larger than the area: a swipe turns only from the edge it pulls away from; taps still turn (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12);
+  for (let i = 0; i < 12 && (await sideways(page)) < 150; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  expect(await sideways(page)).toBeGreaterThan(150);
+  const to = async (where) => {
+    await pageArea(page).evaluate((el, w) => el.scrollTo(w === "middle" ? (el.scrollWidth - el.clientWidth) / 2 : w === "right" ? el.scrollWidth : 0, 0), where);
+    await page.waitForTimeout(200); // the page is still again
+  };
+  await to("middle");
+  await swipe(page, -120);
+  await swipe(page, 120);
+  await stays(page, "1");
+  await to("left");
+  await swipe(page, -120); // the page moves under the finger: no turn
+  await stays(page, "1");
+  await to("right");
+  await swipe(page, 120);
+  await stays(page, "1");
+  await swipe(page, -120); // at the right edge, pulling further: the next page
+  await expect(pageBox(page)).toHaveValue("2");
+  await page.waitForTimeout(200);
+  await to("middle");
+  await tap(page, "right");
+  await expect(pageBox(page)).toHaveValue("3");
+  // a tap that lands while the page still scrolls only stops it
+  await pageArea(page).evaluate((el) => el.scrollTo(40, 0));
+  await tap(page, "right");
+  await stays(page, "3");
+});
+
+test("touch, continuous: the finger scrolls; no tap or swipe turns a page (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12);
+  await view(page, "Continuous");
+  await expect(pageArea(page).locator("[data-page]")).toHaveCount(12);
+  await tap(page, "right");
+  await swipe(page, -120);
+  await stays(page, "1");
+  expect(await pageArea(page).evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("touch, bars hidden while reading: a tap that turns the page leaves them hidden, a tap in the middle brings them back (#153)", async ({ page }, info) => {
+  test.skip(!isPhone(info), "touch screens");
+  await openDocument(page, 12, 300, 900); // tall pages: at Width they scroll on every phone
+  await view(page, "Width");
+  const toolbar = page.getByTestId("viewer-toolbar");
+  await expect.poll(() => pageArea(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(60);
+  // the reader's scrolling, as in the test of #180
+  for (const y of [30, 60]) {
+    await pageArea(page).evaluate((el, y) => { el.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); el.scrollTo(0, y); }, y);
+    await page.waitForTimeout(80);
+  }
+  await expect(toolbar).toBeHidden();
+  await page.waitForTimeout(450); // past the quiet time after a change
+  await tap(page, "right");
+  await expect(slot(page, 2)).toBeVisible();
+  await page.waitForTimeout(450);
+  await expect(toolbar).toBeHidden();
+  await tap(page, "middle");
+  await expect(toolbar).toBeVisible();
+  await expect(pageBox(page)).toHaveValue("2");
+});
+
+test("mouse: a click on the right of the page, or a drag across it, turns no page (#153)", async ({ page }, info) => {
+  test.skip(isPhone(info), "desktop size");
+  await page.setViewportSize(WIDE);
+  await openDocument(page, 12);
+  const right = await third(page, "right"), left = await third(page, "left");
+  await page.mouse.click(right.x, right.y);
+  await page.mouse.move(right.x, right.y);
+  await page.mouse.down();
+  await page.mouse.move(left.x, left.y, { steps: 5 });
+  await page.mouse.up();
+  await stays(page, "1");
+});

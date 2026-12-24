@@ -72,6 +72,8 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | E-ink preview filter | #13 |
 | EPUB | #14 |
 | Notebooks: the viewer asks only for the pages it shows; display copies kept and made after a sync (design: `docs/rebuild-plan.md`, DC) | #192 |
+| Touch gestures: swipe and tap zones turn pages (step 1); pinch to zoom the page | #153 |
+| Tap zones chosen by the reader in the lab: number of zones, a function for each, per kind of screen | #278 |
 
 ## D. Page operations
 
