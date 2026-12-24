@@ -1072,10 +1072,11 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      at sign-out; one sync at a time; the account's settings are taken again when the app
      comes back to the front or online. The last change wins (whole settings).
    - 5l (maintainer, 2026-12-23, in discussion after his test of `0418b87`, the build of 5k).
-     **Design approved by the maintainer on 2026-12-23, as written, once the checks of its
-     pull request had passed (they did, at `304d78d`). Nothing built.** One size rule for every
-     block: what 5k settled for Thumbnails is the rule of every block ("the logic of block
-     should apply to all elements"). It follows 5k
+     **Design approved by the maintainer on 2026-12-23. Reviewed the same day: not good to
+     build as written. Revised on 2026-12-24 after that review; the revision awaits his
+     approval. Nothing built.** One size rule for every block: what 5k settled for
+     Thumbnails is the rule of every block ("the logic of block should apply to all
+     elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
      not merged when this was written) and settles
      [#266 (parts stacked with the pages grow)](https://github.com/jacques-devOPS/rmfakecloud/issues/266)
@@ -1108,109 +1109,195 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      - "Use in the app" and the Desktop, Tablet, Phone switcher were rushed, and the lab's
        left panel needs polishing and cleaning up
        ([#219 (order and grouping of the controls panel)](https://github.com/jacques-devOPS/rmfakecloud/issues/219)).
+     - 2026-12-24, on the review of #270: 5k keeps the placements it reaches; the others
+       wait for this step, with no patch inside 5k's special case.
 
-     **Facts**, read in the code at `0418b87` (the branch of #270):
+     **Facts**, read in the code at `9e56fc2` (the branch of #270, after its review):
      - A dragged line beats a block's number: in a row, a stored share is used before the
-       block's own width (`cellOf`, `ui/src/layout/schema.js:423`). A layout of the
+       block's own width (`cellOf`, `ui/src/layout/schema.js:440`). A layout of the
        maintainer kept the folder tree at 360 and Properties at 323, in one column drawn
        from the row's shares (233 to 1292): neither number showed.
      - Two blocks in one column: the column takes the widest number (`widest`,
-       `ui/src/layout/schema.js:403`), so the other block's number does nothing.
+       `ui/src/layout/schema.js:420`), so the other block's number does nothing.
      - Above or under the pages the folder tree and Properties have no number: the lab caps
-       them at 200 and 240 px (`ui/ui-lab.html:237`, `:244`), the app does not (#266).
-     - Only Thumbnails set their own size (`hug`, `ui/src/layout/blocks.js:24`; `hugs`,
-       `ui/src/layout/schema.js:399`): a special kind of block.
+       them at 200 and 240 px (`ui/ui-lab.html:237`, `:244`); the app draws the folder tree
+       there with no limit (#266) and does not draw Properties at all yet
+       ([#155 (properties panel in the viewer)](https://github.com/jacques-devOPS/rmfakecloud/issues/155);
+       `ui/src/pages/Documents/index.jsx:214`).
+     - Only Thumbnails set their own size (`hug`, `ui/src/layout/blocks.js:24`), and only
+       where they are a direct child of the row or column of the pages (`hugs`,
+       `ui/src/layout/schema.js:398`). Held with other blocks in a row or a block of their
+       own, the rule does not reach them: the review of #270 measured the pages at 0 px,
+       Thumbnails at 6 px, and a share taken (5k, "Known limits").
      - The numbers and their limits: folder tree 220 (160 to 360), Thumbnails 92 (60 to
-       180), Properties 240 (180 to 400) (`ui/src/layout/blocks.js:21`, `:24`, `:25`).
+       180), Properties 240 (180 to 400) (`ui/src/layout/blocks.js:21`, `:24`, `:25`). A
+       number outside its block's limits is put back to the block's usual size when a
+       layout is read (`cleanLayout`).
      - In the lab the Thumbnails size is a slider; the folder tree's and Properties' widths
        are typed numbers.
      - A pick in Thumbnails only goes to the page (`goto`,
        `ui/src/pages/Documents/File.jsx:250`). The folder-tree drawer of a phone already
-       closes after a pick (`ui/src/pages/Documents/Sidebar.jsx:14`).
+       closes after a pick (`ui/src/pages/Documents/index.jsx:87`). The lab's mock
+       thumbnails already take a click.
      - The control size (`h`) and the text size (`fs`) are kept in the theme, one for the
-       three modes (5e); the app takes the control size from it
-       (`ui/src/layout/theme.js:46`). Two presets of the maintainer, the second with a
-       phone layout, differ by it (35 and 24): the lower one holds on every mode.
+       three kinds of screen (5e); the app takes them from it (`ui/src/layout/theme.js:46`).
+       Every ready-made theme carries its own (`PRESET`, `ui/src/layout/schema.js:26`: 32
+       and 14, 34 and 14, 36 and 15), so picking a theme changes them. Two presets of the
+       maintainer, the second with a phone layout, differ by the control size (35 and 24):
+       the lower one holds on every kind of screen.
+     - A kind of screen never edited shows the Desktop layout, and gets a layout of its own
+       at its first edit (`layoutFor`, `ui/src/layout/schema.js:608`; 5e).
 
-     **The rule, as the user sees it:**
-     1. **One size, never a share.** A block with a size (folder tree, Properties,
-        Thumbnails) has one number. It is the side that decides the block's size where it
-        sits: its width beside the pages, its height above or under them. The pages have no
-        number: they take what is left. The Path, the toolbars and the top menu are as high
-        as their controls.
-     2. **Two handles, one number.** In the lab, a slider named for that side ("Folder tree:
-        width, px", "Properties: height, px"), live while it moves, one Undo step. On the
-        page, the line beside the block. Both move the same number, so the line and the
-        slider never disagree. Thumbnails keep 5k: the line shows one whole thumbnail more
-        or fewer, the slider sets the size of one.
-     3. **A stack.** Blocks stacked in one column beside the pages, or side by side in one
-        row above or under them, have one slider, named for all of them ("Folder tree and
-        Properties: width, px"). The line between the stacked blocks is dragged as today
-        and keeps its ratio.
-     4. **Over the pages.** As a drawer or a card, the slider sets the panel's width. As a
-        cover the block fills the pages' room: the folder tree's and Properties' sliders
-        are off and say why; the Thumbnails slider still sets the size of one thumbnail.
-        The same on a phone, as long as the drawer and the cover are fixed there.
-     5. **A cover closes on a pick.** A block that covers the pages closes when something
+     **The rule, as the user sees it** (revised 2026-12-24):
+     1. **Where a block stands.** Follow the layout from the whole window down to the
+        pages. At each row or column on the way, the other blocks of that row or column
+        stand beside the pages (in a row) or above or under them (in a column). Each of
+        them is one of three things:
+        - toolbars, the Path or the top menu: as high as their controls, as today;
+        - a **block with a size**, alone: the folder tree, Properties or Thumbnails;
+        - a **stack**: a row or column of its own that holds at least one block with a
+          size, alone or with other blocks. A plain row or column, one inside another and
+          a block made in the lab are all stacks.
+
+        Every block with a size is one of these or inside one: there is no other place.
+     2. **One size, never a share.** A block with a size standing alone, and a stack, have
+        one number: the width beside the pages, the height above or under them. The pages
+        take what is left. No resize line gives such a block or stack a share, beside the
+        pages or above or under them.
+     3. **A stack's number.** One number for the stack, kept in the folder tree and in
+        Properties when it holds them (the same value in both), within the limits they all
+        allow (both together: 180 to 360). Inside the stack, the lines between its blocks
+        are resize lines, as today, and keep their ratio; a toolbar or the Path inside it
+        keeps its own height.
+     4. **Thumbnails.**
+        - Alone beside, above or under the pages: 5k, unchanged. As large as their whole
+          thumbnails; the line shows one more or fewer; the slider sets the size of one.
+        - In a stack with the folder tree or Properties: they fill the room the stack
+          gives them, as many whole thumbnails as fit. The number across is not used
+          there, and the stack is never smaller than one thumbnail.
+        - In a stack without the folder tree and Properties (with a toolbar, or alone in a
+          block made in the lab): the stack is as large as its whole thumbnails, as if
+          they stood alone, with the same line.
+        - Which way they run: along a row when they, or their stack, are above or under
+          the pages; down a column when beside them. Nothing else decides it.
+     5. **Two handles, one number.** In the lab, one slider for each block with a size
+        standing alone and one for each stack, named for what it sets ("Folder tree: width,
+        px"; "Folder tree and Properties: width, px"; "Properties: height, px"), live while
+        it moves, one Undo step, taking the keyboard. On the page, the line on the side of
+        the block or stack that faces the pages. Both move the same number, so the line and
+        the slider never disagree.
+     6. **Limits.** A number stays within its block's limits (a stack: the limits all its
+        blocks allow). The drawing never gives a block or a stack more than half of its row
+        or column (as Thumbnails in 5k), so on a small screen it can be drawn smaller than
+        its number. The number is kept, and the lab's slider says so ("drawn at 195: half
+        of the row").
+     7. **Over the pages.** As a drawer or a card, the slider sets the panel's width (on a
+        phone the folder tree is a drawer: its slider sets the drawer's width). As a cover,
+        the folder tree's and Properties' sliders are off and say why. Thumbnails over the
+        pages: the slider sets the size of one thumbnail, its height when they float, its
+        width as a card or a cover.
+     8. **A cover closes on a pick.** A block that covers the pages closes when something
         is picked in it; its button opens it again.
-     6. **Per view mode.** Every number and every ratio is kept in the layout of the mode
-        it was set in (5e). The control size joins them.
+     9. **Per kind of screen.** Every number and every ratio is kept in the layout of the
+        kind of screen it was set in (5e; the maintainer's "view mode"). The control size
+        and the text size join them.
 
      **Three parts, each its own pull request, the lab first in each:**
-     - **A, the size rule** (1 to 4). The shared rule (`ui/src/layout/schema.js`: `cellOf`,
-       `widest`, `resizes`, `minOf`, `linesOf`) treats every block with a size as it
-       treats Thumbnails today: its own size in its box, a width in a row, a height when
-       stacked with the pages; no share is read or written for it beside the pages. A stack
-       is a row or column holding only blocks with a size; its slider writes the same
-       number in each of them (`size.side`, `size.props`), so the layout gets no new field.
-       The line between a block or a stack and the pages writes that number, within the
-       block's limits; the line inside a stack writes shares, as today. A layout saved
-       before: the share kept for such a block in a row with the pages is read once as its
-       number (the lab stored the width it measured, in px), within its limits. The lab
-       (`ui/src/lab/lab.js`, `ui/ui-lab.html`): one slider per block or per stack in
-       "Parts: shown or hidden, sizes", named by the rule that draws (`runOf`, for every
-       block), off with its reason where it sets nothing. The app
-       (`ui/src/pages/Documents/LayoutTree.jsx`, `Sidebar.jsx`, `File.jsx`, their
-       stylesheets) draws from the same rule. **Removed, not stacked on (rule 6):** `hug`
-       as the one kind of block that sets its own size; shares for blocks with a size
-       beside the pages; the lab's caps of 200 and 240 px; the typed width boxes.
-     - **B, a cover closes on a pick** (5). One rule in `ui/src/layout/schema.js`, read by
-       the lab (its mock thumbnails take a click) and by the app (`File.jsx`).
-     - **C, the control size per view mode** (6). `h` moves from `theme` to each mode's
-       layout; the preset format becomes `/5`, and an older preset gives its control size
-       to every mode. In the lab its control moves from Theme to the layout's controls; the
-       app reads it from the mode's layout (`ui/src/layout/theme.js`).
+     - **A, the size rule** (1 to 7).
+       - The shared rule (`ui/src/layout/schema.js`): one function says what each block
+         of a row or column on the way to the pages is (toolbars, a block with a size, a
+         stack) and gives its size. `cellOf` reads it, for a width in a row and a height
+         in a column; `resizes` gives none of them a share; `linesOf` puts the line on the
+         side that faces the pages; `runsAlong` reads the side of the pages. Inside a stack
+         nothing changes.
+       - What of 5k goes: the handling of Thumbnails as a direct child only (`hugs`, in
+         `cellOf` and `resizes`), and the share line that steps over Thumbnails (5k, point
+         5): no share line is left in a row or column on the way to the pages. What stays:
+         the mark `hug` in the block list (a block counted in whole items), the stepping
+         line, the number across and where it counts (`acrossIn`).
+       - A layout saved before: when it is read (`cleanLayout`; the result is the same
+         however often it is read), in a row or column on the way to the pages that keeps
+         shares, a block with a size or a stack whose share is above 0 takes it as its
+         number, rounded and brought within its limits (the lab stored the size it
+         measured, in px); the shares of that row or column are then dropped. A share of 0
+         or none leaves the number as it is. The layout is stored in the new form the next
+         time it is saved. The maintainer's layout above becomes: folder tree and
+         Properties, one stack, 233 px.
+       - The lab (`ui/src/lab/lab.js`, `ui/ui-lab.html`): the sliders of point 5 in "Parts:
+         shown or hidden, sizes", named by the rule that draws, off with their reason where
+         they set nothing.
+       - The app (`ui/src/pages/Documents/LayoutTree.jsx`, `Sidebar.jsx`, `File.jsx`, their
+         stylesheets) draws the folder tree and Thumbnails from the same rule. Properties:
+         in the lab only, until the app draws it (#155); the rule is the shared one, so
+         nothing is left to decide then.
+       - **Removed, not stacked on (rule 6):** the lab's caps of 200 and 240 px; the typed
+         width boxes; shares in rows and columns on the way to the pages.
+     - **B, a cover closes on a pick** (8). One rule in `ui/src/layout/schema.js`, read by
+       the lab (its mock thumbnails take a click today) and by the app (`File.jsx`).
+     - **C, the control size and the text size per kind of screen** (9). `h` and `fs` move
+       from `theme` to each kind of screen's layout. The ready-made themes stop carrying
+       them: picking one changes colours, font, corners and button style, no size. The
+       preset format becomes `/5`; an older file or stored setting gives its theme's two
+       sizes to every layout it holds. A page drawn with no design from the lab in use
+       keeps the app's own sizes. Changing a size in a Tablet or Phone view never edited
+       gives that view its own layout from then on (5e). In the lab the two controls move
+       from Theme to the layout's controls; the app reads them from the layout
+       (`ui/src/layout/theme.js`).
 
-     **Proposed by the agent in the discussion; approved with the design on 2026-12-23**
-     (the maintainer was asked to approve or strike them, and struck none):
-     1. Card and floating Thumbnails stay open on a pick: the page stays visible beside
-        them.
-     2. The top of every slider is the room of the mode: never more than half of the row
-        or column, as Thumbnails today.
-     3. Thumbnails in a stack: the stack's slider sets the column or the row; Thumbnails
-        show as many whole thumbnails as fit; their own slider still sets the size of one.
-     4. The text size (`fs`) moves with the control size, in part C (in the discussion only
-        the control size had been answered).
+     **The four proposals approved with the design on 2026-12-23, after the review:**
+     1. Card and floating Thumbnails stay open on a pick (the page stays visible beside
+        them): unchanged.
+     2. "The top of every slider is the room of the mode" is **restated as point 6**. The
+        review showed that the room of a mode cannot be known: a kind of screen covers many
+        widths, and the lab's mock is not the real screen. So the number keeps fixed
+        limits, the drawing keeps the half, and the slider says when the drawing is the
+        smaller of the two.
+     3. Thumbnails in a stack: kept, and **made exact in point 4** (the number across is
+        not used; the stack is never smaller than one thumbnail; a stack without the folder
+        tree and Properties; which way they run).
+     4. The text size moves with the control size: unchanged (part C).
 
-     **Tests.** Unit: a number is never beaten by a share; a stack has one number and keeps
-     its ratio; the height above and under the pages; an older layout's share read as a
-     number; the control size per mode and from an older preset. Browser, as a grid: each
-     block with a size, on each placement (left, right, above, under the pages; a stack in
-     a column; a stack in a row; each form over the pages), in the lab's Desktop, Tablet
-     and Phone views and in the app at the three widths: the slider at both ends, the line
-     dragged and the slider's number compared, the same sizes in the lab and the app. Two
-     accounts with different layouts keep their own. By hand before handing over: every
-     slider taken with the mouse and held at both ends on every placement (not done for
-     `b8150f6`, which is how its faults got through).
+     **Tests.**
+     - Unit: what each block of a row or column on the way to the pages is; a number is
+       never beaten by a share, beside the pages and above or under them; a stack has one
+       number, within the limits its blocks share, and keeps its ratio; a stack with a
+       toolbar or the Path, one inside another, a block made in the lab; Thumbnails in each
+       kind of stack; which way they run; an older layout's shares read as numbers (and
+       read twice: the same); the control size and the text size per kind of screen and
+       from an older file.
+     - Browser, as a grid: each block with a size and each kind of stack, on each
+       placement (left, right, above, under the pages; each form over the pages), in the
+       lab's Desktop, Tablet and Phone views, and in the app at the three widths for the
+       folder tree and Thumbnails. For each: the slider at both ends **and the block's
+       drawn size read after each**; the line dragged, then the slider moved, and the
+       block follows both; the same sizes in the lab and the app; with scroll bars that
+       take room. Part B: a pick in a cover closes it, in a card or a floating panel does
+       not. Part C: a size set in one view does not change another; a theme picked changes
+       no size.
+     - Two accounts with different layouts keep their own.
+     - Each test of a fault is run once on the code before the change and seen to fail.
+     - By hand before handing over: every slider taken with the mouse and with the
+       keyboard, held at both ends, on every placement, in the three views (not done for
+       `b8150f6`, which is how its faults got through).
 
      **Not in this change:** the copy of a layout's block order to another mode (wanted, to
      design); the lab's left panel, "Use in the app" and the switcher (#219, with
      [#217 (resize the controls panel)](https://github.com/jacques-devOPS/rmfakecloud/issues/217));
      the phone's fixed drawer and cover and the folder tree's forms over the pages (listed
-     in START-HERE, "Not there yet"); which mode a screen gets
+     in START-HERE, "Not there yet"); Properties in the app (#155); which mode a screen gets
      ([#271 (research: which layout a screen gets; folding phones)](https://github.com/jacques-devOPS/rmfakecloud/issues/271)).
 
-     **Order:** the maintainer's call. After his test of #270; before or after #219.
+     **After the independent review** (2026-12-23, on `ec886ea`; the report and the answer
+     to each finding are on this step's pull request). What it changed here: where a block
+     stands is defined for every placement (point 1), so a stack with a toolbar, one inside
+     another and a block made in the lab are covered; a stack's limits (point 3); shares
+     are gone above and under the pages too (point 2); Thumbnails in a stack (point 4); the
+     two limits no longer contradict each other (point 6); floating Thumbnails and a card
+     of Thumbnails (point 7); how an older layout is read; what of 5k goes and stays;
+     Properties in the app waits for #155; the ready-made themes in part C; the tests; the
+     words "stack", "block with a size", "control size" and "kind of screen" in START-HERE.
+
+     **Order:** the maintainer's call. After #270 is merged; before or after #219.
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
      **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
      and the skeleton** (START-HERE, order of work;
