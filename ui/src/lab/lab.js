@@ -539,9 +539,11 @@ function stepPlace(node,key){
 let drag=null;
 // the items' places on screen, by id
 function placesOf(){const r={};app.querySelectorAll('.it[data-id]').forEach(e=>{r[e.dataset.id]=e.getBoundingClientRect()});return r}
-// draw the preview again; the items glide from where they were
-function slide(f){
+// draw the preview again; the items glide from where they were. `drawn`: called once the
+// preview is drawn and before anything glides, when every place is where it will stay
+function slide(f,drawn){
   const was=placesOf();f();render();
+  if(drawn)drawn();
   app.querySelectorAll('.it[data-id]').forEach(e=>{
     const a=was[e.dataset.id];if(!a)return;
     const b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)return;
@@ -555,28 +557,63 @@ function placeItem(id,bar,g,i){
   if(g==='left')delete S.align[id];else S.align[id]=g;
   bar.bar=Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).concat(off);
 }
+// Where a dragged item would land is read from the places as they were when the drag began
+// (`drag.map`), never from the preview. The preview draws the item at its new place, so the
+// blocks move under the pointer: read from it, the landing place changed while the pointer
+// stayed still, and an item held on a menu's name ended beside the menu (#237).
+// The places: the hidden buttons' tray; every toolbar with its groups and their items, a
+// floating one before the others (it is drawn over them); every dropdown's name; every block
+// made in the lab; a dropdown's list that is open. A list the preview opens (an item held on
+// its name) is added as it is first drawn, and kept while the item stays in that menu; the
+// few px between the name and that list belong to the menu too.
+const rectOf=e=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}};
+const itemsIn=e=>[...e.querySelectorAll('.it')].map(i=>({id:i.dataset.id,...rectOf(i)}));
+function mapPlaces(){
+  const bars=allBars(S.tree),named=allNamed(S.tree);
+  return {
+    tray:rectOf($('tray')),
+    lists:[...app.querySelectorAll('.ddl')].map(l=>({menu:l.dataset.menu,...rectOf(l),its:itemsIn(l)})),
+    names:[...app.querySelectorAll('.it')].filter(e=>isMenu(e.dataset.id)&&!e.closest('.ddl')).map(e=>({id:e.dataset.id,...rectOf(e)})),
+    bars:[...app.querySelectorAll('.bar[data-leaf]')].map(b=>{const nb=b.closest('.nbox');return {...rectOf(b),n:bars.indexOf(LEAF[+b.dataset.leaf]),v:b.classList.contains('v'),over:b.classList.contains('ov'),
+      ...(nb?{inBox:named.indexOf(LEAF[+nb.dataset.leaf])}:{}),
+      zones:[...b.querySelectorAll('.bz')].map(z=>({g:z.dataset.g,...rectOf(z),its:[...z.querySelectorAll('.it')].filter(i=>!i.closest('.ddl')).map(i=>({id:i.dataset.id,...rectOf(i)}))}))}}),
+    boxes:[...app.querySelectorAll('.nbox')].map(nb=>({box:named.indexOf(LEAF[+nb.dataset.leaf]),...rectOf(nb)})),
+  };
+}
+// the list the preview has just opened for the menu `id`: its place, as drawn now
+function noteList(id){
+  const l=app.querySelector(`.ddl[data-menu="${id}"]`),m=drag.map;if(!l||!m)return;
+  m.lists=m.lists.filter(x=>x.menu!==id).concat({menu:id,...rectOf(l),its:itemsIn(l)});
+}
 // where the item would go under the pointer: a toolbar, a group, a place; null outside toolbars
 function placeAt(x,y){
-  const el=document.elementFromPoint(x,y);if(!el)return null;
-  if(el.closest('#tray'))return MENU.includes(drag.id)||isMenu(drag.id)?null:{tray:true}; // menu items are never hidden
+  const m=drag.map;if(!m)return null;
+  const hit=b=>x>=b.l&&x<b.r&&y>=b.t&&y<b.b,other=e=>e.id!==drag.id;
+  if(hit(m.tray))return MENU.includes(drag.id)||isMenu(drag.id)?null:{tray:true}; // menu items are never hidden
   // into a dropdown: on its list, at the place under the pointer; on its name, at the end
   const intoMenu=!isMenu(drag.id)&&drag.id!=='brand';
-  const list=el.closest('#app .ddl');
-  if(list&&intoMenu){const its=[...list.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id);let i=its.findIndex(e=>{const r=e.getBoundingClientRect();return y<(r.top+r.bottom)/2});if(i<0)i=its.length;return {menu:list.dataset.menu,i}}
-  const on=el.closest('#app .it');
-  if(on&&intoMenu&&isMenu(on.dataset.id)&&!on.closest('.ddl'))return {menu:on.dataset.id,i:((S.menus[on.dataset.id]||{}).items||[]).filter(x=>x!==drag.id).length};
-  const bar=el.closest('#app .bar[data-leaf]');
-  if(!bar){const nb=el.closest('#app .nbox');return nb?{box:allNamed(S.tree).indexOf(LEAF[+nb.dataset.leaf])}:null} // into a block made in the lab
-  const v=bar.classList.contains('v'),mid=r=>v?(r.top+r.bottom)/2:(r.left+r.right)/2,p=v?y:x;
-  let bz=el.closest('.bz');
-  if(!bz){let best=Infinity;bar.querySelectorAll('.bz').forEach(z=>{const d=Math.abs(p-mid(z.getBoundingClientRect()));if(d<best){best=d;bz=z}})}
+  const list=m.lists.find(l=>hit(l)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
+  if(list&&intoMenu){const its=list.its.filter(other);let i=its.findIndex(e=>y<(e.t+e.b)/2);if(i<0)i=its.length;return {menu:list.menu,i}}
+  const name=intoMenu&&!list&&m.names.find(hit);
+  if(name)return {menu:name.id,i:((S.menus[name.id]||{}).items||[]).filter(i=>i!==drag.id).length};
+  // between a menu's name and the list the preview opened for it (the list hangs a few px
+  // under the name): still that menu, at the same place, so the pointer can go from the
+  // name down into the list
+  const cur=intoMenu&&drag.at&&drag.at.menu,ol=cur&&m.lists.find(l=>l.menu===cur),on=cur&&m.names.find(n=>n.id===cur);
+  if(ol&&on&&x>=Math.min(ol.l,on.l)&&x<Math.max(ol.r,on.r)&&((y>=on.b&&y<ol.t)||(y>=ol.b&&y<on.t)))return drag.at;
+  // a toolbar: the one whose list the pointer is on, else the one under the pointer
+  const holds=id=>m.bars.find(b=>b.zones.some(z=>z.its.some(e=>e.id===id)));
+  const bar=(list&&holds(list.menu))||m.bars.filter(hit).sort((a,b)=>b.over-a.over)[0];
+  if(!bar){const nb=m.boxes.filter(hit).pop();return nb?{box:nb.box}:null} // into a block made in the lab (the innermost)
+  const mid=r=>bar.v?(r.t+r.b)/2:(r.l+r.r)/2,p=bar.v?y:x;
+  let bz=bar.zones.find(hit);
+  if(!bz){let best=Infinity;bar.zones.forEach(z=>{const d=Math.abs(p-mid(z));if(d<best){best=d;bz=z}})}
   if(!bz)return null;
-  const its=[...bz.querySelectorAll('.it')].filter(e=>e.dataset.id!==drag.id&&!e.closest('.ddl'));
-  let i=its.findIndex(e=>p<mid(e.getBoundingClientRect()));if(i<0)i=its.length;
-  // the toolbar by its place among all toolbars: the preview is rebuilt from a copy on each move
-  // inBox: the block made in the lab holding it (its toolbar may exist only in the preview)
-  const nb=bar.closest('#app .nbox');
-  return {n:allBars(S.tree).indexOf(LEAF[+bar.dataset.leaf]),g:bz.dataset.g,i,...(nb?{inBox:allNamed(S.tree).indexOf(LEAF[+nb.dataset.leaf])}:{})};
+  const its=bz.its.filter(other);
+  let i=its.findIndex(e=>p<mid(e));if(i<0)i=its.length;
+  // the toolbar by its place among all toolbars, as when the drag began: the preview is rebuilt
+  // from a copy of that layout on each move. inBox: the block made in the lab holding it
+  return {n:bar.n,g:bz.g,i,...(bar.inBox!==undefined?{inBox:bar.inBox}:{})};
 }
 const back=()=>{S.tree=clone(drag.snap.tree);S.align=clone(drag.snap.align);S.menus=clone(drag.snap.menus)};
 // the dragged item where the pointer says
@@ -612,15 +649,21 @@ document.addEventListener('pointermove',e=>{
     const r=it.getBoundingClientRect();
     drag.on=true;drag.snap={tree:clone(S.tree),align:clone(S.align),menus:clone(S.menus)};drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;
     drag.ghost=document.createElement('div');drag.ghost.className='dragcopy';drag.ghost.setAttribute('style',app.getAttribute('style')||'');drag.ghost.innerHTML=it.outerHTML;document.body.appendChild(drag.ghost);
-    drag.at=placeAt(drag.x,drag.y);slide(()=>{});
+    // the places are recorded now, from the layout as it is (drawn with every group shown)
+    slide(()=>{},()=>{drag.map=mapPlaces()});drag.at=placeAt(drag.x,drag.y);
   }
   Object.assign(drag.ghost.style,{position:'fixed',left:e.clientX-drag.dx+'px',top:e.clientY-drag.dy+'px'});
+  // the page scrolled or changed size under the drag: the places are recorded again, from
+  // the layout as it was when the drag began
+  if(drag.stale){drag.stale=false;slide(back,()=>{drag.map=mapPlaces()});drag.at=undefined}
   const at=placeAt(e.clientX,e.clientY),same=(a,b)=>a===b||(a&&b&&JSON.stringify(a)===JSON.stringify(b));
   if(same(at,drag.at))return;
+  const opens=at&&at.menu&&!(drag.at&&drag.at.menu===at.menu)&&openDD!==at.menu; // the preview opens that menu's list
   drag.at=at;
-  slide(()=>{back();if(at)dropItem(drag.id,at)});
+  slide(()=>{back();if(at)dropItem(drag.id,at)},()=>{if(opens)noteList(at.menu)});
   $('tray').classList.toggle('over',!!(at&&at.tray));
 });
+['scroll','resize'].forEach(t=>window.addEventListener(t,()=>{if(drag&&drag.on)drag.stale=true},true));
 document.addEventListener('pointerup',()=>endDrag(true));
 document.addEventListener('pointercancel',()=>endDrag(false));
 // the keyboard way: arrow keys move the focused item one place, across its toolbar's groups;
