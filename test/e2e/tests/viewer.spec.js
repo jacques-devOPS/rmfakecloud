@@ -630,7 +630,7 @@ test("touch, continuous: the finger scrolls; no tap or swipe turns a page (#153)
 
 test("touch, bars hidden while reading: a tap that turns the page leaves them hidden, a tap in the middle brings them back (#153)", async ({ page }, info) => {
   test.skip(!isPhone(info), "touch screens");
-  await openDocument(page, 12);
+  await openDocument(page, 12, 300, 900); // tall pages: at Width they scroll on every phone
   await view(page, "Width");
   const toolbar = page.getByTestId("viewer-toolbar");
   await expect.poll(() => pageArea(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(60);
