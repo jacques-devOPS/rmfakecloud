@@ -1345,7 +1345,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      answered: Thumbnails in a stack; a block stops at half of its row or column; a block
      above or under the pages keeps its height; a theme changes no size; the control size
      and the text size per kind of screen ("Yes, if the revised design is what we were
-     talking about now"). Part A built on 2026-12-25 (PRLINK); parts B and C not built.**
+     talking about now"). Part A built on 2026-12-25 ([#282 (step 5l A: one size rule for every block, lab and app)](https://github.com/jacques-devOPS/rmfakecloud/pull/282)); parts B and C not built.**
      One size rule for every block: what 5k settled for
      Thumbnails is the rule of every block ("the logic of block should apply to all
      elements"). It follows 5k
@@ -1598,7 +1598,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      today, and are moved once more when the panel is reorganised. #270, which this step
      builds on, is merged.
 
-     **Part A as built** (2026-12-25, PRLINK; the lab first, then the app from the same
+     **Part A as built** (2026-12-25, [#282 (step 5l A: one size rule for every block, lab and app)](https://github.com/jacques-devOPS/rmfakecloud/pull/282); the lab first, then the app from the same
      rule; `docs/architecture.md` has the functions).
      - Points 1 to 7 of the rule, on every placement, in the lab's three views and in the
        app for the folder tree and Thumbnails.
