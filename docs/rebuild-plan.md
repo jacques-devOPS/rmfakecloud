@@ -1340,7 +1340,12 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      build as written. Revised on 2026-12-24 after that review; point 4 changed the same
      day on his word, after a mockup (a stack that holds Thumbnails snaps to whole
      thumbnails), and on 2026-12-25 after a second one (at the stack's lower limit the
-     thumbnails stretch to fill it). The revision awaits his approval. Nothing built.** One size rule for every block: what 5k settled for
+     thumbnails stretch to fill it). The revision was approved by him on
+     2026-12-25, after each point the review changed was shown to him as a mockup and
+     answered: Thumbnails in a stack; a block stops at half of its row or column; a block
+     above or under the pages keeps its height; a theme changes no size; the control size
+     and the text size per kind of screen ("Yes, if the revised design is what we were
+     talking about now"). Nothing built.** One size rule for every block: what 5k settled for
      Thumbnails is the rule of every block ("the logic of block should apply to all
      elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
