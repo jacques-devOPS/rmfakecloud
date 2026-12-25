@@ -1608,21 +1608,38 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
           ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233), parts moving).
           The other reading (the stack goes back to its plain number while they are
           closed) moved the pages by up to one thumbnail at each opening.
-       2. A row or column that holds Thumbnails and toolbars only, lying the same way as
-          the row or column it is in (a toolbar above Thumbnails above the pages), has no
-          size of its own: Thumbnails stand in it as if they were in the row or column
-          above. Lying the other way (a toolbar above Thumbnails beside the pages) it is
-          the stack of point 4, as large as its whole thumbnails. This covers 5k's "Known
-          limits".
+       2. A block made in the lab that holds Thumbnails, alone or with a toolbar, is the
+          stack of point 4, third case. Beside the pages it is as wide as its whole
+          thumbnails. Above or under them it is as high as what it holds (the toolbar's
+          height and the rows of thumbnails). On every placement the stepping line stands
+          beside the block, on its side that faces the pages, and the block never takes
+          more than half (point 6). This covers 5k's "Known limits".
        3. The half of point 6 is half of the row or column that holds the pages.
        4. The slider's note is shown only when what is drawn is not the number. A slider
           is also off, and says why, for a part taken out of the layout ("hidden") and for
-          one closed with its button ("closed").
+          one closed with its button ("closed"); the Thumbnails slider too, also where a
+          phone does not draw them.
+       5. The number of a stack whose two blocks kept different sizes (a layout from
+          before, or a block moved into a stack): the larger of the two, because a stack
+          was drawn as wide as its widest part. It is then kept in every folder tree and
+          Properties of the stack, drawn now or not, so a part closed, or one the app does
+          not draw yet (Properties), changes nothing and loses nothing.
      - Known limits (not built, none hidden by a workaround):
-       - Thumbnails that share the stack's size with another block (side by side with the
-         folder tree in a row beside the pages, or stacked with it in a column above or
-         under them): they fill the room they get, the stack keeps its plain number and
-         does not snap; above or under the pages they show one row.
+       - Blocks that share the stack's size (side by side with the folder tree in a row
+         beside the pages; stacked with it in a column above or under them; a toolbar
+         beside Thumbnails inside a stack with the folder tree): the stack's number is
+         split between them by the line inside. The stack does not snap; the folder tree
+         can be drawn under its own lower limit (a stack of 160 split in two: 80 px); the
+         thumbnails are cut off where their room is smaller than one of them; above or
+         under the pages they show one row. The design gives such a stack one number and
+         does not say how it is split: to design.
+       - A block is held to half of the row or column each on its own. Two blocks on both
+         sides of the pages, each at its largest, can leave the pages very little room on
+         a small window
+         ([#260 (Pages keeps a useful width)](https://github.com/jacques-devOPS/rmfakecloud/issues/260)).
+       - While a block is drawn at half, smaller than its number, its line and the arrow
+         keys move the number first: nothing is seen to move until the number is under
+         what is drawn.
        - While a size line is dragged, a stack's thumbnails that stretch are drawn at
          their new size only when the line is let go.
        - Properties in the app (#155): the rule is the shared one; the lab draws them.
@@ -1638,6 +1655,20 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
        now fills it too).
      - Checks: see the pull request (unit tests, the browser grid of
        `test/e2e/tests/block_size.spec.js`, each new test run once on the code before).
+     - **After the independent review** (2026-12-25, on `2604126`: not good to merge; the
+       report and the answer to each finding are on the pull request). Fixed: a block made
+       in the lab that holds Thumbnails had no line and no half limit above or under the
+       pages, and could push the pages out of view (point 2 above, as it is now); a
+       stack's number was read from its first block drawn and written only to the blocks
+       drawn, so the lab and the app could differ and a move made while Properties were
+       closed was lost (point 5); a stack saved before with two sizes and no shares was
+       drawn at the first, not the wider; a phone's layout read shares carried over from
+       the desktop's as the drawer's width; the Thumbnails slider was never off; the
+       slider's note did not follow the window; a slider did not point to its note. Its
+       tests: a block made in the lab on four placements, lab against app, a part closed
+       and opened again, the keys that would turn a page. Listed as they are, not fixed:
+       the three known limits above that begin "Blocks that share", "A block is held"
+       and "While a block is drawn".
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
      **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
      and the skeleton** (START-HERE, order of work;

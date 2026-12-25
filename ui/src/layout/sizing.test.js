@@ -379,16 +379,25 @@ test("5l: one size, never a share, beside the pages and above or under them", ()
   }
 });
 
-test("5l: a stack has one number, within the limits its blocks share, read from the folder tree", () => {
+test("5l: a stack has one number, within the limits its blocks share, kept in each of them, drawn now or not", () => {
   const stack = { d: "col", c: [{ p: "side" }, { p: "props" }], sz: [3, 1] }, box = { d: "row", c: [stack, { p: "pages" }] }, tree = T(box);
   assert.deepEqual(limitsOf(stack, at(tree)), [180, 360]); // folder tree 160 to 360, Properties 180 to 400
   assert.deepEqual(limitsOf(stack.c[0], at(tree)), [160, 360]);
-  assert.equal(numberOf(stack, at(tree)), 220);
-  assert.equal(numberOf(stack, { ...at(tree), size: { ...size, side: 160 } }), 180); // brought within the stack's limits
-  assert.equal(cellOf(box, stack, 0, at(tree)).width, 220);
+  // should the two sizes differ (a layout from before), the larger: the stack was as wide as its widest part
+  assert.equal(numberOf(stack, at(tree)), 240);
+  assert.equal(numberOf(stack, { ...at(tree), size: { ...size, side: 160, props: 170 } }), 180); // brought within the stack's limits
+  assert.equal(cellOf(box, stack, 0, at(tree)).width, 240);
+  // the order of the two in the stack changes nothing; nor does a part closed, or not drawn (the app: Properties)
+  const other = { d: "col", c: [{ p: "props" }, { p: "side" }] }, box2 = { d: "row", c: [other, { p: "pages" }] }, tree2 = T(box2);
+  for (const shown of [() => true, (p) => p !== "props", (p) => p !== "side"]) {
+    const c = { ...ctx(shown), tree: tree2, size: { ...size, side: 220, props: 340 } };
+    assert.equal(cellOf(box2, other, 0, c).width, 340);
+    assert.deepEqual(limitsOf(other, c), [180, 360]);
+    assert.deepEqual(numbersFor(other, 252, c), { props: 252, side: 252 });
+  }
   assert.deepEqual(numbersFor(stack, 301.4, at(tree)), { side: 301, props: 301 }); // kept in both
   assert.deepEqual(numbersFor(stack, 999, at(tree)), { side: 360, props: 360 });
-  assert.deepEqual(moveNumber(stack, -100, at(tree)), { side: 180, props: 180 });
+  assert.deepEqual(moveNumber(stack, -100, at(tree)), { side: 180, props: 180 }); // from 240
   assert.deepEqual(moveNumber(stack.c[0], 30, at(tree)), { side: 250 });
   assert.deepEqual(numbersFor({ p: "thumbs" }, 100, at(tree)), {}); // Thumbnails: no number of px
   // inside the stack the line keeps its ratio, as before
@@ -396,7 +405,7 @@ test("5l: a stack has one number, within the limits its blocks share, read from 
   assert.deepEqual(linesOf(stack, [0, 1], at(tree)), [{ a: 0, b: 1 }]);
   // side by side in one row above the pages: one height
   const rowStack = { d: "row", c: [{ p: "side" }, { p: "props" }] }, above = { d: "col", c: [rowStack, { p: "pages" }] }, t2 = T(above);
-  assert.deepEqual([cellOf(above, rowStack, 0, at(t2)).mode, cellOf(above, rowStack, 0, at(t2)).height], ["height", 220]);
+  assert.deepEqual([cellOf(above, rowStack, 0, at(t2)).mode, cellOf(above, rowStack, 0, at(t2)).height], ["height", 240]);
 });
 
 test("5l: a stack with Thumbnails is as large as the whole thumbnails that fit in its number, on every placement", () => {
@@ -443,16 +452,20 @@ test("5l: Thumbnails with a toolbar, no folder tree and no Properties: as large 
   assert.deepEqual(linesOf(box, [0, 1], at(tree)), [{ step: 0 }]);
   assert.equal(sizeIn(box, st, at(tree)).hug, t);
   assert.deepEqual(hugAt(tree, t, null, ctx()), { along: false, across: 2, size: 92 });
-  // a toolbar above Thumbnails above the pages, in a column of their own: the column has no
-  // size, Thumbnails stand as if they were in the column above (5k's known limit)
-  const pass = { d: "col", c: [{ bar: ["zoom"] }, t] }, up = { d: "col", c: [pass, { p: "pages" }] }, t2 = T(up);
-  assert.equal(standsAs(up, pass, at(t2)), "pass");
-  assert.equal(cellOf(up, pass, 0, at(t2)).mode, "content");
-  assert.deepEqual([cellOf(pass, t, 1, at(t2)).mode, cellOf(pass, t, 1, at(t2)).height], ["height", 252]);
-  assert.deepEqual(hugAt(t2, t, null, ctx()), { along: true, across: 2, size: 92 });
-  assert.deepEqual(linesOf(pass, [0, 1], at(t2)), [null]); // the line faces the pages: under them, in the column above
-  const pass2 = { d: "col", c: [t, { bar: ["zoom"] }] }, up2 = { d: "col", c: [pass2, { p: "pages" }] }, t3 = T(up2);
-  assert.deepEqual(linesOf(pass2, [0, 1], at(t3)), [{ step: 0 }]);
+  // a block made in the lab, a toolbar above Thumbnails in it, above the pages: as high as
+  // what it holds (Thumbnails keep their rows, the toolbar its height); the stepping line
+  // stands beside the block, on its side that faces the pages, and the block takes the
+  // half limit (`hug`): it is still the stack of the design
+  for (const inner of [[{ bar: ["zoom"] }, t], [t, { bar: ["zoom"] }], [t]]) for (const first of [true, false]) {
+    const pass = { d: "col", name: "Mine", c: inner }, up = { d: "col", c: first ? [pass, { p: "pages" }] : [{ p: "pages" }, pass] }, t2 = T(up), i = first ? 0 : 1, ti = inner.indexOf(t);
+    assert.equal(standsAs(up, pass, at(t2)), "pass");
+    assert.deepEqual([cellOf(up, pass, i, at(t2)).mode, cellOf(up, pass, i, at(t2)).hug], ["content", true]);
+    assert.deepEqual([cellOf(pass, t, ti, at(t2)).mode, cellOf(pass, t, ti, at(t2)).height], ["height", 252]);
+    assert.deepEqual(hugAt(t2, t, null, ctx()), { along: true, across: 2, size: 92 });
+    assert.deepEqual(linesOf(up, [0, 1], at(t2)), [{ step: i }]);
+    assert.equal(sizeIn(up, pass, at(t2)).hug, t);
+    assert.deepEqual(linesOf(pass, inner.map((_, x) => x), at(t2)), inner.slice(1).map(() => null)); // none inside
+  }
   // a block made in the lab holding only Thumbnails, beside the pages
   const named = { d: "col", name: "Mine", c: [t] }, b2 = { d: "row", c: [{ p: "pages" }, named] }, t4 = T(b2);
   assert.deepEqual([cellOf(b2, named, 1, at(t4)).mode, cellOf(b2, named, 1, at(t4)).width], ["width", 216]);
@@ -475,5 +488,18 @@ test("5l: a layout saved before reads its shares as numbers, once", () => {
   // Thumbnails keep no number of px: their share is dropped, their size stays
   const th = cleanLayout({ tree: { d: "row", sz: [300, 900], c: [{ p: "thumbs" }, { p: "pages" }] }, size: { thumbs: 120 } });
   assert.deepEqual([th.size.thumbs, th.tree.c ? th.tree.sz : undefined], [120, undefined]);
+  // a stack with no shares was as wide as its widest part: both take the larger size
+  for (const [side, props, want] of [[220, 240, 240], [180, 380, 360], [300, 200, 300]]) {
+    const st = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand"] }, { d: "row", c: [{ d: "col", c: [{ p: "props" }, { p: "side" }] }, { p: "pages" }] }] }, size: { side, props } });
+    assert.deepEqual([st.size.side, st.size.props], [want, want], `${side} and ${props}`);
+    assert.deepEqual(cleanLayout(st), st);
+  }
+  // blocks that are not one stack keep their own sizes (the default layout: the folder tree and Properties on both sides)
+  const two = cleanLayout({ size: { side: 300, props: 200 } });
+  assert.deepEqual([two.size.side, two.size.props], [300, 200]);
+  // a phone's layout: the folder tree is a drawer there; shares carried over from the desktop's are not its width
+  const ph = { tree: { d: "col", c: [{ bar: ["brand"] }, { d: "row", sz: [330, 900], c: [{ p: "side" }, { p: "pages" }] }] }, size: { side: 220 } };
+  assert.equal(cleanLayout(ph, true).size.side, 220);
+  assert.equal(cleanLayout(ph, false).size.side, 330);
   assert.equal(DEF_LAYOUT.size.side, 220);
 });

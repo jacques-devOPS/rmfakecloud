@@ -207,7 +207,7 @@ for (const place of [PLACES[0], PLACES[3]]) {
   });
 }
 
-for (const place of [PLACES[0], PLACES[1], PLACES[3]]) {
+for (const place of PLACES) {
   test(`lab: the folder tree and Thumbnails in one stack ${place.name}: as large as the whole thumbnails that fit; at its lower limit they stretch to fill it`, async ({ page }, info) => {
     const along = !place.row, stack = { d: place.row ? "col" : "row", c: [{ p: "side" }, { p: "thumbs", across: 3 }] }, sideOf = place.row ? "width" : "height";
     await openLab(page, info, preset(place.of(stack)));
@@ -250,14 +250,44 @@ test("lab: Thumbnails with a toolbar in a column of their own beside the pages: 
   expect(o.thumbs.columns).toBe(3);
 });
 
-test("lab: a toolbar above Thumbnails above the pages, in a column of their own: Thumbnails are as high as their rows (5k left this out)", async ({ page }, info) => {
-  const own = { d: "col", c: [{ bar: ["zoom"] }, { p: "thumbs", across: 2 }] };
-  await openLab(page, info, preset({ d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, BAR, own, { p: "pages" }] }] }));
-  const o = await labOwn(page, "thumbs");
-  expect(o.thumbs.run).toBe("along");
-  expect(o.thumbs.height).toBe(2 * 122 + 8 + o.bar[1]);
-  expect(o.thumbs.rows).toBe(2);
-});
+// A block made in the lab ("+ New block") that holds Thumbnails, alone or under a toolbar.
+// Beside the pages it is as wide as its thumbnails. Above or under them it is as high as
+// what it holds (the toolbar and the rows of thumbnails). On every placement it has the
+// stepping line on its side that faces the pages and never takes more than half of the row
+// or column (review of this step: above or under the pages it had neither, and the pages
+// could be pushed out of view).
+const MINE = [
+  { name: "Thumbnails alone", inner: () => [{ p: "thumbs", across: 4 }] },
+  { name: "a toolbar above Thumbnails", inner: () => [{ bar: ["zoom"] }, { p: "thumbs", across: 4 }] },
+];
+for (const mine of MINE) for (const place of PLACES) {
+  test(`lab: a block made in the lab with ${mine.name}, ${place.name}: the stepping line beside it, never more than half`, async ({ page }, info) => {
+    const block = { d: "col", name: "Mine", c: mine.inner() };
+    await openLab(page, info, preset(place.of(block), { thumbs: 180 }));
+    const read = () => page.evaluate(() => {
+      const t = document.querySelector('#app .leaf[data-part="thumbs"]'), b = t.closest(".nbox").closest("[data-ci]"), g = document.querySelector('#app [data-part="pages"]');
+      const r = b.getBoundingClientRect(), room = b.parentElement.getBoundingClientRect(), pg = g.getBoundingClientRect(), cells = [...t.querySelectorAll(":scope > div")].map((d) => d.getBoundingClientRect());
+      return { block: [Math.round(r.width), Math.round(r.height)], room: [Math.round(room.width), Math.round(room.height)], pages: [Math.round(pg.width), Math.round(pg.height)],
+        across: [new Set(cells.map((c) => Math.round(c.left))).size, new Set(cells.map((c) => Math.round(c.top))).size], run: t.dataset.run,
+        bar: [t.offsetWidth - t.clientWidth, t.offsetHeight - t.clientHeight] };
+    });
+    const i = place.row ? 0 : 1, o = await read();
+    expect(o.run).toBe(place.row ? "down" : "along");
+    expect(o.block[i], `the block takes ${o.block[i]} of ${o.room[i]}`).toBeLessThanOrEqual(Math.floor(o.room[i] / 2) + 1);
+    expect(o.pages[i], "the pages keep room").toBeGreaterThan(o.room[i] / 4);
+    // one stepping line, beside the block; none inside it
+    const line = page.locator("#app .split.step");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveAttribute("aria-valuenow", "4");
+    // it steps the Thumbnails in the block: away from the pages, one fewer, and never more
+    // than fit in half of the row or column (thumbnails of 180: a cell is 192 wide, 210 high)
+    const most = Math.max(1, Math.floor((o.room[i] / 2 - 8 - o.bar[i]) / cellOf(180, !place.row)));
+    await line.focus();
+    await page.keyboard.press({ "left of the pages": "ArrowLeft", "right of the pages": "ArrowRight", "above the pages": "ArrowUp", "under the pages": "ArrowDown" }[place.name]);
+    await expect(page.locator("#app .split.step")).toHaveAttribute("aria-valuenow", String(Math.min(3, most)));
+    await expect(page.locator("#app .split.step")).toBeFocused();
+  });
+}
 
 test("lab: a layout saved before reads its shares as numbers: the maintainer's stack of the folder tree and Properties is 233 px wide, and stays so", async ({ page }, info) => {
   const old = preset({ d: "row", sz: [233, 1292], c: [{ d: "col", sz: [2, 1], c: [{ p: "side" }, { p: "props" }] }, MAIN({ p: "pages" })] }, { side: 360, thumbs: 91, props: 323 });
@@ -313,9 +343,16 @@ for (const place of PLACES) {
     await expect(page.locator("[data-size]")).toHaveAttribute("aria-valuenow", "220");
     o = await appCell(page, '[data-testid="sidebar"]');
     expect(Math.abs(o[sideOf] - 220)).toBeLessThanOrEqual(1);
-    // the arrows pressed on the line moved the line only: the page shown is still the first
-    // (found here: an arrow on a line of the layout also turned the page)
-    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    // arrows pressed on the line move the line only (found here: they also turned the page).
+    // ArrowRight turns to the next page when the viewer takes it: two of them, then two
+    // ArrowLeft, leave the number where it was and the page box at 1 all along
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("[data-size]")).toHaveAttribute("aria-valuenow", "220");
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
     await page.reload();
     await expect(slot(page, 1).locator("canvas")).toBeVisible();
     await expect(page.locator("[data-size]")).toHaveAttribute("aria-valuenow", "220");
@@ -344,9 +381,9 @@ for (const number of [160, 215, 290]) {
   });
 }
 
-test("app: the folder tree and Thumbnails side by side in one stack under the pages: as high as the whole rows that fit; both fill the stack", async ({ page }) => {
+for (const place of [PLACES[3], PLACES[2]]) test(`app: the folder tree and Thumbnails side by side in one stack ${place.name}: as high as the whole rows that fit; both fill the stack`, async ({ page }) => {
   const stack = { d: "row", c: [{ p: "side" }, { p: "thumbs", across: 3 }] };
-  await openApp(page, preset(MAIN({ p: "pages" }, stack), { side: 290 }), { thumbs: true });
+  await openApp(page, preset(place.of(stack), { side: 290 }), { thumbs: true });
   const r = await page.evaluate(() => {
     const t = document.querySelector('[data-testid="viewer-thumbnails"]'), s = document.querySelector('[data-testid="sidebar"]'), cells = [...t.querySelectorAll("button")].map((d) => d.getBoundingClientRect());
     const tr = t.getBoundingClientRect(), sr = s.getBoundingClientRect(), row = t.closest("[data-ci]").parentElement.getBoundingClientRect();
@@ -373,4 +410,107 @@ test("app at a tablet's width and in a low window: the folder tree keeps its num
   const o = await appCell(page, '[data-testid="sidebar"]');
   expect(o.height).toBeLessThan(300);
   expect(Math.abs(o.height - Math.floor(o.room[1] / 2))).toBeLessThanOrEqual(1);
+});
+
+// ---- after the independent review of this step ----
+
+for (const place of [PLACES[2], PLACES[3]]) {
+  test(`app: a block made in the lab with a toolbar and Thumbnails ${place.name}: the stepping line beside it, never more than half; the pages keep their room`, async ({ page }) => {
+    const block = { d: "col", name: "Mine", c: [{ bar: ["zoom"] }, { p: "thumbs", across: 4 }] };
+    await openApp(page, preset(place.of(block), { thumbs: 180 }), { thumbs: true });
+    const o = await page.evaluate(() => {
+      const t = document.querySelector('[data-testid="viewer-thumbnails"]'), g = document.querySelector('[data-slot="pages"]');
+      let cell = t.closest("[data-ci]");
+      while (!cell.parentElement.contains(g)) cell = cell.parentElement.closest("[data-ci]"); // the block's cell: in the column that holds the pages
+      return { block: Math.round(cell.getBoundingClientRect().height), room: Math.round(cell.parentElement.getBoundingClientRect().height), pages: Math.round(g.getBoundingClientRect().height), run: t.dataset.run };
+    });
+    expect(o.run).toBe("along");
+    expect(o.block, `the block takes ${o.block} of ${o.room}`).toBeLessThanOrEqual(Math.floor(o.room / 2) + 1);
+    expect(o.pages).toBeGreaterThan(o.room / 4);
+    await expect(page.locator("[data-step]")).toHaveCount(1);
+    await expect(page.locator("[data-step]")).toHaveAttribute("aria-valuenow", "4");
+  });
+}
+
+test("lab and app: a stack with Properties above the folder tree has one number, the larger of the two kept before, in both; a line moved in the app is the lab's number too", async ({ page }, info) => {
+  const stack = { d: "col", c: [{ p: "props" }, { p: "side" }] }, p = preset({ d: "row", c: [stack, MAIN({ p: "pages" })] }, { side: 220, props: 340 });
+  await openLab(page, info, p);
+  expect((await labOwn(page, "side")).width).toBe(340);
+  await expect(slider(page, "props")).toHaveValue("340"); // the first in the stack carries the slider
+  expect([await slider(page, "props").getAttribute("min"), await slider(page, "props").getAttribute("max")]).toEqual(["180", "360"]);
+  // the app does not draw Properties: the same number and limits all the same
+  await openApp(page, p);
+  expect((await appCell(page, '[data-testid="sidebar"]')).width).toBe(340);
+  const line = page.locator("[data-size]");
+  await expect(line).toHaveAttribute("aria-valuemin", "180");
+  await line.focus();
+  await page.keyboard.press("ArrowLeft"); // away from the pages: 16 px less
+  await expect(page.locator("[data-size]")).toHaveAttribute("aria-valuenow", "324");
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("rmfakecloud.layout")));
+  const sizes = (kept.preset.views ? kept.preset.views.desktop : kept.preset).size;
+  expect([sizes.side, sizes.props]).toEqual([324, 324]); // kept in both
+});
+
+test("lab: Properties closed, the stack's slider moved, Properties opened again: the stack keeps the number", async ({ page }, info) => {
+  const stack = { d: "col", c: [{ p: "side" }, { p: "props" }] };
+  await openLab(page, info, preset({ d: "row", c: [stack, MAIN({ p: "pages" })] }, { side: 240, props: 240 }));
+  await page.locator('#app [data-part="props"] [aria-label="Close properties"]').click();
+  await expect(page.locator('#app [data-part="props"]')).toHaveCount(0);
+  await expect(labelOf(page, "side")).toHaveText("Folder tree: width, px");
+  await expect(slider(page, "props")).toBeDisabled();
+  await expect(page.locator("#sn-props")).toHaveText("closed: its width is set with Folder tree");
+  await setSlider(page, "side", 360);
+  expect((await labOwn(page, "side")).width).toBe(360);
+  await page.reload(); // the lab shows every part again
+  await expect(page.locator('#app [data-part="props"]')).toBeVisible();
+  await expect(slider(page, "side")).toHaveValue("360");
+  expect((await labOwn(page, "props")).width).toBe(360);
+});
+
+test("lab: a stack saved before, with two different sizes and no shares, is as wide as its wider block, as it was drawn before", async ({ page }, info) => {
+  for (const [side, props, want] of [[220, 240, 240], [180, 380, 360]]) {
+    await openLab(page, info, preset({ d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }] }, MAIN({ p: "pages" })] }, { side, props }));
+    expect((await labOwn(page, "side")).width, `folder tree ${side}, Properties ${props}`).toBe(want);
+    await expect(slider(page, "side")).toHaveValue(String(want));
+  }
+});
+
+test("lab: the Thumbnails slider is off and says why when Thumbnails are hidden, and when a phone does not draw them; every slider points to its note", async ({ page }, info) => {
+  await openLab(page, info, preset({ d: "row", c: [{ p: "side" }, MAIN({ d: "row", c: [{ p: "thumbs" }, { p: "pages" }] })] }));
+  await expect(slider(page, "thumbs")).toBeEnabled();
+  for (const p of ["side", "thumbs"]) await expect(slider(page, p)).toHaveAttribute("aria-describedby", `sn-${p}`);
+  await expect(page.locator("#sn-thumbs")).toHaveAttribute("aria-live", "polite");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await expect(slider(page, "thumbs")).toBeDisabled();
+  await expect(page.locator("#sn-thumbs")).toHaveText("not drawn beside the pages on a phone");
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  await page.locator("#pt-thumbs").selectOption("off");
+  await expect(slider(page, "thumbs")).toBeDisabled();
+  await expect(page.locator("#sn-thumbs")).toHaveText("hidden: no size to set");
+});
+
+test("lab: the slider's note follows the window: made lower, the folder tree above the pages stops at half of the column and the slider says so", async ({ page }, info) => {
+  await openLab(page, info, preset(MAIN({ p: "side" }, { p: "pages" }), { side: 360 }));
+  expect((await labOwn(page, "side")).height).toBe(360);
+  await expect(page.locator("#sn-side")).toHaveText("");
+  await page.setViewportSize({ width: 1900, height: 550 });
+  await expect.poll(async () => (await labOwn(page, "side")).height).toBeLessThan(360);
+  const o = await labOwn(page, "side");
+  await expect(page.locator("#sn-side")).toHaveText(`drawn at ${o.height}: half of the column`);
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await expect(page.locator("#sn-side")).toHaveText("");
+});
+
+test("lab: Properties as a card over the pages: the slider sets the card's width, taken with the mouse; one Undo step", async ({ page }, info) => {
+  await openLab(page, info, preset({ d: "row", c: [{ p: "side" }, MAIN({ p: "pages" }), { p: "props", o: "card" }] }));
+  await expect(labelOf(page, "props")).toHaveText("Properties: card width, px");
+  const s = slider(page, "props"), b = await s.boundingBox(), y = b.y + b.height / 2;
+  await page.mouse.move(b.x + b.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 1, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(slider(page, "props")).toHaveValue("400");
+  await expect.poll(async () => Math.round((await page.locator('#app [data-part="props"]').boundingBox()).width)).toBe(400);
+  await page.locator("#undo").click();
+  await expect(slider(page, "props")).toHaveValue("240");
 });

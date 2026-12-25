@@ -128,14 +128,16 @@ function SizeLine({ box, i, dir, label, ctx, onNumbers }) {
 // place in `box`.
 function StepLine({ box, i, dir, label, ctx, onAcross }) {
   const line = useRef(null);
-  const k = sizeIn(box, box.c[i], ctx).hug, along = dir === "col";
+  const own = sizeIn(box, box.c[i], ctx), k = own.hug, along = dir === "col";
   // the part's cell, the box's room that way, and the side of the part the line is on
   const at = () => {
     const el = line.current, cell = [...el.parentElement.children].find((c) => c.dataset.ci === String(i));
     return { el, cell, room: el.parentElement.getBoundingClientRect()[along ? "height" : "width"], sign: el.previousElementSibling === cell ? 1 : -1 };
   };
   const show = (cell, v) => {
-    cell.style[along ? "height" : "width"] = `${hugSize(ctx.size, v, along, ctx.bar)}px`;
+    // a block as large as what it holds (a toolbar above Thumbnails): the Thumbnails in it follow
+    const el = own.pass ? cell.querySelector("[data-run]")?.closest("[data-ci]") || cell : cell;
+    el.style[along ? "height" : "width"] = `${hugSize(ctx.size, v, along, ctx.bar)}px`;
     cell.querySelector("[data-run]")?.style.setProperty("--t-n", v);
   };
   const down = (e) => {
@@ -213,6 +215,9 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross, onNumbers
     // the pages (inside a column of its own above it, there is no half to take)
     // (a class, not a style of its own: folded away while reading, the block gives that up; reading.js)
     const half = c.hug && hasPart(n, "pages") ? ` ${viewer["lhalf_" + dir]}` : "";
+    // inside a block as large as what it holds, a block with its own size gives way when
+    // that block is held to half
+    if (c.hug && !hasPart(n, "pages")) style.flex = "0 1 auto";
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     // (`--hmin`: the lowest width gives way while the block is folded, reading.js)
     if (strip && !ctx.narrow) style.minWidth = `var(--hmin, ${o.k.p ? "120px" : "max-content"})`;

@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,sizeIn,moveNumber,pathTo} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,sizeIn,moveNumber,numbersFor,pathTo} from '../layout/schema.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
@@ -328,7 +328,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
     // (a class, not a style of its own: folded away while reading, the block gives that up; reading.js)
     const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:h?`height:${h}px;`:'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
     const hide=hidesOn(k,narrow())?' data-hide':''; // hide while reading (schema.js, reading.js)
-    out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}${c.hug&&has(n,'pages')?' half-'+d:''}" data-ci="${i}"${c.hug?' data-own':''}${hide}${st?` style="${st}"`:''}>${inner}</div>`});
+    out.push({i,k,html:`<div class="${grow?'b-grow':c.hug&&!has(n,'pages')?'b-give':'b-fix'} box b-${k.c?dirOf(k):d}${c.hug&&has(n,'pages')?' half-'+d:''}" data-ci="${i}"${c.hug?' data-own':''}${hide}${st?` style="${st}"`:''}>${inner}</div>`});
   });
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
   // which line stands in each gap: a share line, a stepping line beside Thumbnails, or none
@@ -724,23 +724,41 @@ function ownOf(p){
   for(let j=1;j<path.length;j++){const own=sizeIn(path[j-1],path[j],SCTX());if(own)return {box:path[j-1],k:path[j],own}}
   return null;
 }
-const partsOf=k=>{const ps=[];const each=x=>{if(ovOf(x))return;if(x.p&&SIZES[x.p]&&!HUG.has(x.p)&&live(x.p))ps.push(x.p);(x.c||[]).forEach(each)};each(k);return ps};
+// the block or stack of part `p` on the way to the pages, with its size, also when `p`
+// itself is closed (its stack still stands by its other blocks); or none
+function stackOf(p){
+  const n=findPart(S.tree,p);if(!n||ovOf(n))return null;
+  const path=pathTo(S.tree,n)||[];
+  for(let j=1;j<path.length;j++){const own=sizeIn(path[j-1],path[j],SCTX());if(own&&!own.pass)return {box:path[j-1],k:path[j],own}}
+  return null;
+}
 function sizeRow(p){
-  const n=findPart(S.tree,p),ov=n?ovOf(n):null,rng=(label,min,max,v,also,off)=>`<div class="row"><label for="s-${p}">${label}</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}"${also?` data-also="${also}"`:''} min="${min}" max="${max}" step="1" value="${v}"${off?' disabled':''}><output for="s-${p}">${off?'':v}</output></span></div><div class="row"><span class="note" id="sn-${p}">${off||''}</span></div>`;
-  if(!n)return rng(`${NAMES[p]}: size`,SIZES[p][0],SIZES[p][1],S.size[p],'','hidden: no size to set');
-  if(!live(p))return rng(`${NAMES[p]}: size`,SIZES[p][0],SIZES[p][1],S.size[p],'','closed: open it to set its size');
-  if(ov==='cover')return rng(`${NAMES[p]}: size`,SIZES[p][0],SIZES[p][1],S.size[p],'','covers the pages: no size to set');
+  const n=findPart(S.tree,p),ov=n?ovOf(n):null;
+  // the slider points to its note (the reason it is off, or what is drawn), which is read out when it changes
+  const rng=(label,min,max,v,also,off)=>`<div class="row"><label for="s-${p}">${label}</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}"${also?` data-also="${also}"`:''} aria-describedby="sn-${p}" min="${min}" max="${max}" step="1" value="${v}"${off?' disabled':''}><output for="s-${p}">${off?'':v}</output></span></div><div class="row"><span class="note" id="sn-${p}" aria-live="polite">${off||''}</span></div>`;
+  const off=why=>rng(`${NAMES[p]}: size`,SIZES[p][0],SIZES[p][1],S.size[p],'',why);
+  if(!n)return off('hidden: no size to set');
+  if(HUG.has(p)){ // Thumbnails: the size of one thumbnail, named for the side it sets where they are now (hugAt, schema.js)
+    if(!live(p))return off('closed: open it to set its size');
+    const up=parentOf(S.tree,n);
+    if(!ov&&up&&hiddenOn(up[0],n,SCTX()))return off('not drawn beside the pages on a phone');
+    return rng(`${NAMES[p]}: ${sizeSide(p)}, px`,SIZES[p][0],SIZES[p][1],S.size[p]);
+  }
+  if(ov==='cover')return off('covers the pages: no size to set');
   if(ov)return rng(`${NAMES[p]}: ${ov} width, px`,SIZES[p][0],SIZES[p][1],S.size[p]);
-  const o=ownOf(p);if(!o)return '';
-  const ps=partsOf(o.k),side=o.own.along?'height':'width';
+  const o=stackOf(p);
+  if(!o||!o.own.lim)return live(p)?'':off('closed: open it to set its size');
+  // the number is kept in every folder tree and Properties of the stack, drawn now or not
+  const all=Object.keys(numbersFor(o.k,o.own.number,SCTX())),ps=all.filter(q=>live(q)),side=o.own.along?'height':'width';
+  if(!live(p))return off(`closed: its ${side} is set with ${NAMES[ps[0]]}`);
   if(ps[0]!==p)return `<div class="row"><span class="note">${NAMES[p]}: ${side} set with ${NAMES[ps[0]]}</span></div>`;
-  return rng(`${ps.map(q=>NAMES[q]).join(' and ')}: ${side}, px`,o.own.lim[0],o.own.lim[1],o.own.number,ps.slice(1).join(','));
+  return rng(`${ps.map(q=>NAMES[q]).join(' and ')}: ${side}, px`,o.own.lim[0],o.own.lim[1],o.own.number,all.filter(q=>q!==p).join(','));
 }
 // what is drawn when it is not the number: the whole thumbnails of a stack, or half of the
 // row or column on a small screen (measured where it is drawn)
 function sizeNotes(){
   for(const p of PARTS){
-    const el=$('sn-'+p);if(!el)continue;
+    const el=$('sn-'+p),sl=$('s-'+p);if(!el||!sl||sl.disabled)continue; // off: the note is its reason
     const n=findPart(S.tree,p);if(!n||!live(p)||ovOf(n))continue;
     const o=ownOf(p);if(!o){el.textContent='';continue}
     const leaf=app.querySelector(`.leaf[data-part="${p}"]`),cell=leaf&&leaf.closest('[data-own]');
@@ -762,11 +780,8 @@ function controls(){
   $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
   // not while a size slider moves: drawn again, the slider would lose the pointer
   if(!sliding)$('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${partChoices(p)}</select>${narrow()&&OVER[p]&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
-    // a part's size: a width, typed; Thumbnails: a slider, named for the side it sets where
-    // they are now (their width down a column, their height along a row: hugAt, schema.js)
-    (!SIZES[p]?'':HUG.has(p)
-      ?`<div class="row"><label for="s-${p}">${NAMES[p]}: ${sizeSide(p)}, px</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="1" value="${S.size[p]}"><output for="s-${p}">${S.size[p]}</output></span></div>`
-      :sizeRow(p))).join('');
+    // a part's size: a slider (sizeRow), named for what it sets where the part is now
+    (!SIZES[p]?'':sizeRow(p))).join('');
   sizeNotes();
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
@@ -855,7 +870,7 @@ const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta,[minOf(m.box,m.box.c[m.a
 function stepOf(split){
   const box=BOX[+split.dataset.box],i=split.dataset.step,blk=box.c[+i],k=sizeIn(box,blk,SCTX()).hug,along=split.classList.contains('s-col');
   const cell=[...split.parentElement.children].find(el=>el.dataset.ci===i);
-  return {k,along,cell,el:blk.c?cell:cell.querySelector('.leaf'),room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
+  return {k,along,cell,el:sizeIn(box,blk,SCTX()).pass?cell.querySelector('.leaf.thumbs'):blk.c?cell:cell.querySelector('.leaf'),room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
 }
 // the line beside a block with a number (the folder tree, Properties, a stack): the block,
 // which way its size runs, the element that has it, and the side the line is on
@@ -987,7 +1002,7 @@ app.addEventListener('scroll',e=>{
 },true);
 // a tap on the pages brings them back
 app.addEventListener('click',e=>{if(e.target.closest('.pages'))reader.show()});
-const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
+const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML();sizeNotes()}); // the sliders' notes too: what is drawn changes with the room
 // on a phone the controls open over the preview (LAB step 5e, #239)
 const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};
 $('ctltoggle').addEventListener('click',()=>{ctlOpen(true);$('ctlclose').focus()});

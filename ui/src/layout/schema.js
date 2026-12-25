@@ -282,7 +282,7 @@ function keepMenu(r, missing) {
 
 // a layout from outside (storage, a preset file): only known keys with allowed values are
 // taken; anything else keeps its default
-export function cleanLayout(src) {
+export function cleanLayout(src, narrow = false) {
   const o = clone(DEF_LAYOUT);
   if (!src || typeof src !== "object") return o;
   let added = [...MENU]; // no tree: the default one, every menu item added
@@ -304,21 +304,28 @@ export function cleanLayout(src) {
     else if (THEME_NUM[k]) { if (intIn(v, ...THEME_NUM[k])) o.theme[k] = v; }
     else if (THEME_SET[k]) { if (THEME_SET[k].includes(v)) o.theme[k] = v; }
   }
-  sharesToNumbers(o);
+  oneNumber(o, narrow);
   sortBars(o.tree, o.align);
   return o;
 }
-// A layout saved before LAB step 5l: a row or column on the way to the pages kept shares
-// (the sizes the lab measured, in px). They are read as numbers: a block with a size or a
-// stack whose share is above 0 takes it as its number, within its limits; the shares of
-// that row or column are then dropped. Read again, the result is the same.
-function sharesToNumbers(o) {
-  const ctx = { size: o.size, over: (n) => !!n.o, shown: () => true, narrow: false, tree: o.tree };
+// One number for each block with a size and each stack on the way to the pages (LAB step
+// 5l A), also in a layout saved before:
+// - such a layout kept shares in a row or column on the way to the pages (the sizes the
+//   lab measured, in px): a block or a stack whose share is above 0 takes it as its
+//   number, within its limits; the shares of that row or column are then dropped;
+// - a stack was drawn as wide as its widest part: the folder tree and Properties of one
+//   stack take the larger of their two sizes (numberOf), so the stack is drawn as before.
+// Read again, the result is the same. `narrow`: the layout of a phone screen, where the
+// folder tree and Properties are over the pages and keep their own sizes.
+function oneNumber(o, narrow) {
+  const ctx = { size: o.size, over: (n) => !!overOn(n, narrow), shown: () => true, narrow, tree: o.tree };
   const walk = (n) => {
     if (!n.c) return;
     if (axisOf(n, ctx)) {
-      if (Array.isArray(n.sz) && n.sz.length === n.c.length) n.c.forEach((k, i) => {
-        if (n.sz[i] > 0 && sizeIn(n, k, ctx)) Object.assign(o.size, numbersFor(k, n.sz[i], ctx));
+      const sz = Array.isArray(n.sz) && n.sz.length === n.c.length ? n.sz : null;
+      n.c.forEach((k, i) => {
+        const as = kindOn(axisOf(n, ctx).row, k, ctx); // not the block that holds the pages
+        if ((as === "block" || as === "stack") && limitsOf(k, ctx)) Object.assign(o.size, numbersFor(k, sz && sz[i] > 0 ? sz[i] : numberOf(k, ctx), ctx));
       });
       delete n.sz;
     }
@@ -415,8 +422,11 @@ export const thumbVars = (size, across, along) => {
 // - "block": a block with a size, alone: the folder tree, Properties or Thumbnails;
 // - "stack": a row or column of its own that holds at least one block with a size;
 // - "pass": a row or column that holds Thumbnails but neither the folder tree nor
-//   Properties, and lies the same way as the row or column it is in. It has no size of its
-//   own: its blocks stand as if they were in the row or column above.
+//   Properties, and lies the same way as the row or column it is in (a block made in the
+//   lab with a toolbar above Thumbnails, above the pages). It is as large as what it
+//   holds: Thumbnails keep their own size in it, the toolbar its own height. It is still
+//   the stack of the design: the stepping line stands on its side that faces the pages,
+//   and it never takes more than half of the row or column that holds the pages.
 // A block and a stack have one number: a width beside the pages, a height above or under
 // them. Never a share. `ctx.tree`: the layout's tree (without it, the box itself).
 export function pathTo(n, k, acc = []) {
@@ -427,8 +437,10 @@ export function pathTo(n, k, acc = []) {
 const shownIn = (ctx, p) => (ctx.shown ? ctx.shown(p) : true);
 // the blocks with a size drawn now in block `k`, none over the pages
 export const sizedIn = (k, ctx) => (ctx.over(k) ? [] : k.p ? (Object.hasOwn(SIZES, k.p) && shownIn(ctx, k.p) ? [k] : []) : (k.c || []).flatMap((c) => sizedIn(c, ctx)));
-// of those, the ones whose size is a number of px (the folder tree, Properties)
-const plainIn = (k, ctx) => sizedIn(k, ctx).filter((x) => !HUG.has(x.p));
+// the folder tree and Properties placed in block `k` (their size is a number of px), drawn
+// now or not, none over the pages: a block's number is kept in each of them, so closing one
+// loses nothing and the lab and the app, which does not draw Properties yet, read the same
+const plainIn = (k, ctx) => (ctx.over(k) ? [] : k.p ? (Object.hasOwn(SIZES, k.p) && !HUG.has(k.p) ? [k] : []) : (k.c || []).flatMap((c) => plainIn(c, ctx)));
 function kindOn(row, k, ctx) {
   if (ctx.over(k) || hasPart(k, "pages")) return null;
   const s = sizedIn(k, ctx);
@@ -451,7 +463,7 @@ export function axisOf(n, ctx) {
       cur = { row: dirOf(x, ctx) === "row", after: (i) => pj > i };
     } else if (cur && kindOn(cur.row, x, ctx) === "pass") {
       const aft = cur.after(path[j - 1].c.indexOf(x));
-      cur = { row: cur.row, after: () => aft };
+      cur = { row: cur.row, after: () => aft, pass: true };
     } else return null;
   }
   return cur;
@@ -470,12 +482,13 @@ export function limitsOf(k, ctx) {
   return [lo, Math.max(lo, Math.min(...ps.map((x) => SIZES[x.p][1])))];
 }
 // that number: kept as the size of the folder tree and of Properties (the same in both
-// when a stack holds both; read from the first), within the limits
+// when a stack holds both; should they differ, the larger: a stack was as wide as its
+// widest part before), within the limits
 export function numberOf(k, ctx) {
   const lim = limitsOf(k, ctx);
   if (!lim) return 0;
-  const v = ctx.size[plainIn(k, ctx)[0].p];
-  return Math.max(lim[0], Math.min(lim[1], Number.isFinite(v) ? v : lim[0]));
+  const vs = plainIn(k, ctx).map((x) => ctx.size[x.p]).filter(Number.isFinite);
+  return Math.max(lim[0], Math.min(lim[1], vs.length ? Math.max(...vs) : lim[0]));
 }
 // the sizes to keep when that number is set to `v`: one entry for each of its parts
 export function numbersFor(k, v, ctx) {
@@ -499,6 +512,7 @@ function hugSpan(k, row, ctx, placed = false) {
 // - "plain": the folder tree or Properties, or a stack of them: its number;
 // - "hug": Thumbnails alone, or a stack that holds them with neither the folder tree nor
 //   Properties: as large as its whole thumbnails (`across` of them, kept on the block);
+//   A "pass" is of this kind too, with no size of its own (`size` 0, `pass`): its content's;
 // - "snap": a stack that holds Thumbnails with the folder tree or Properties: as large as
 //   the whole thumbnails that fit in its number; never under the lower limit, where the
 //   thumbnails stretch to fill it instead (`thumb`: the size one is drawn at). Also while
@@ -506,12 +520,15 @@ function hugSpan(k, row, ctx, placed = false) {
 // `along`: the size is a height (the items of a hug part run along a row)
 export function sizeIn(n, k, ctx) {
   const a = axisOf(n, ctx), as = a ? kindOn(a.row, k, ctx) : null;
-  if (!as || as === "pass") return null;
-  const along = !a.row, bar = ctx.bar || 0, lim = limitsOf(k, ctx);
-  const hug = k.p ? (HUG.has(k.p) ? k : null) : hugSpan(k, a.row, ctx, !!lim);
+  if (!as) return null;
+  const along = !a.row, bar = ctx.bar || 0;
+  // the folder tree or Properties drawn now in it: else it is as large as its thumbnails
+  const lim = sizedIn(k, ctx).some((x) => !HUG.has(x.p)) ? limitsOf(k, ctx) : null;
+  const hug = as === "pass" ? sizedIn(k, ctx).find((x) => HUG.has(x.p)) : k.p ? (HUG.has(k.p) ? k : null) : hugSpan(k, a.row, ctx, !!lim);
   if (!lim) {
     if (!hug) return null;
     const across = ctx.narrow ? 1 : acrossOf(hug);
+    if (as === "pass") return { kind: "hug", pass: true, size: 0, across, thumb: ctx.size.thumbs, hug, along };
     return { kind: "hug", size: hugSize(ctx.size, across, along, bar), across, thumb: ctx.size.thumbs, hug, along };
   }
   const number = numberOf(k, ctx);
@@ -659,7 +676,9 @@ export function weightsOf(n, measured, ctx) {
 export function linesOf(n, drawn, ctx) {
   const a = axisOf(n, ctx);
   if (a) return drawn.slice(1).map((next, g) => {
-    if (ctx.narrow) return null;
+    // none on a phone screen; none inside a "pass": its line stands beside it, in the row
+    // or column above
+    if (ctx.narrow || a.pass) return null;
     for (const [i, other] of [[drawn[g], next], [next, drawn[g]]]) {
       const s = sizeIn(n, n.c[i], ctx);
       if (s && a.after(i) === other > i) return s.kind === "hug" ? { step: i } : { size: i };
@@ -736,7 +755,7 @@ export function cleanSettings(src) {
   const s = obj(src), v = obj(s.views);
   const out = { theme: cleanLayout({ theme: s.theme }).theme, views: { desktop: layoutOnly(cleanLayout(v.desktop)) } };
   // a tablet or phone view without a tree of its own is not made: it shows the desktop one
-  for (const k of ["tablet", "phone"]) if (obj(v[k]).tree) out.views[k] = layoutOnly(cleanLayout(v[k]));
+  for (const k of ["tablet", "phone"]) if (obj(v[k]).tree) out.views[k] = layoutOnly(cleanLayout(v[k], k === "phone"));
   return out;
 }
 // settings holding one layout (with its theme) for every view: an older preset, the default
