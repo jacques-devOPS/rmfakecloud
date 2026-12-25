@@ -197,7 +197,10 @@ export default function DocumentList() {
   // (5d) or the viewer (5c) fills its places
   const { use, layout: lab, kind } = useAppLayout();
   const inLayout = use === "lab" && selected;
-  const host = useLayoutHostState();
+  const hostState = useLayoutHostState();
+  // `sideShown`: the folder tree is drawn now (the viewer's Thumbnails need it where they
+  // share a stack with it: LAB step 5l A)
+  const host = useMemo(() => ({ ...hostState, sideShown: !sidebar.folded }), [hostState, sidebar.folded]);
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
     const viewing = selected.isLeaf;

@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveShare, moveSteps, overOn, weightsOf } from "../../layout/schema";
+import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hasPart, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveNumber, moveShare, moveSteps, overOn, sizeIn, weightsOf } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
@@ -12,7 +12,7 @@ import viewer from "./Viewer.module.scss";
 // on: the layout's rows and columns, each part where the lab puts it; the toolbars (`bars`
 // draws one; none when not given: the library, LAB step 5d, as in the lab); resize lines
 // between blocks that resize, by mouse or arrow keys, as in the lab; a line let go keeps
-// the new shares in the layout in use. Sizes, what grows and the weights of a resize line
+// the new shares, number or number across in the layout in use. Sizes, what grows and the weights of a resize line
 // come from the sizing rule shared with the lab (`cellOf`, `weightsOf`, schema.js, LAB step
 // 5f A). `slots` holds each part's element (null: not drawn now). Parts over the pages and
 // floating toolbars are drawn by the pages' slot, not here. The top menu is the app's own
@@ -30,7 +30,7 @@ const drawn = (k, slots, layout, bars, ctx) => drawnIn(k, (p) => slots[p], (b) =
 // as columns (LAB step 5e). `kind`: the screen's kind, from useAppLayout (one reading)
 const ctxOf = (layout, slots, kind) => {
   const narrow = kind === "phone";
-  return { size: layout.size, over: (n) => !!overOn(n, narrow), shown: (p) => !!slots[p], narrow, bar: barWidth() };
+  return { size: layout.size, over: (n) => !!overOn(n, narrow), shown: (p) => !!slots[p], narrow, bar: barWidth(), tree: layout.tree };
 };
 
 // a resize line of `box`: dragged, or moved 16 px by the arrow keys. `a`, `b`: the two blocks
@@ -77,13 +77,58 @@ function Split({ box, dir, label, ctx, a, b, onMove }) {
     aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} onPointerDown={down} onKeyDown={key} />;
 }
 
-// The line beside a part as large as its items (Thumbnails, LAB step 5k). Dragged, or moved
-// by the arrow keys, it steps whole items (moveSteps, schema.js): the part follows while the
-// line moves; let go, the number across is kept in the layout in use. `i`: that part's place
-// in `box`.
+// The line beside a block with a number (the folder tree, Properties, a stack: LAB step 5l
+// A). Dragged, or moved 16 px by the arrow keys, it moves that number (moveNumber,
+// schema.js): the block follows while the line moves (a stack that holds Thumbnails, in
+// steps of one thumbnail); let go, the number is kept in the layout in use. `i`: the
+// block's place in `box`.
+function SizeLine({ box, i, dir, label, ctx, onNumbers }) {
+  const line = useRef(null);
+  const k = box.c[i], along = dir === "col", own = sizeIn(box, k, ctx);
+  const at = () => {
+    const el = line.current, cell = [...el.parentElement.children].find((c) => c.dataset.ci === String(i));
+    return { el, cell, sign: el.previousElementSibling === cell ? 1 : -1 };
+  };
+  const changed = (nums) => Object.entries(nums).some(([p, v]) => ctx.size[p] !== v);
+  const down = (e) => {
+    e.preventDefault();
+    const s = at(), start = along ? e.clientY : e.clientX;
+    s.el.setPointerCapture(e.pointerId);
+    let nums = null;
+    const mv = (ev) => {
+      nums = moveNumber(k, s.sign * ((along ? ev.clientY : ev.clientX) - start), ctx);
+      s.cell.style[along ? "height" : "width"] = `${sizeIn(box, k, { ...ctx, size: { ...ctx.size, ...nums } }).size}px`;
+    };
+    const up = () => {
+      s.el.removeEventListener("pointermove", mv);
+      s.el.removeEventListener("pointerup", up);
+      s.el.removeEventListener("pointercancel", up);
+      if (nums && changed(nums)) onNumbers(nums);
+    };
+    s.el.addEventListener("pointermove", mv);
+    s.el.addEventListener("pointerup", up);
+    s.el.addEventListener("pointercancel", up);
+  };
+  const key = (e) => {
+    const d = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return; // browser keys keep working
+    e.preventDefault();
+    const nums = moveNumber(k, at().sign * d, ctx);
+    if (changed(nums)) onNumbers(nums);
+  };
+  return <div ref={line} className={`${viewer.split} ${viewer["s_" + dir]}`} role="separator" tabIndex={0} data-split="" data-size=""
+    aria-orientation={dir === "row" ? "vertical" : "horizontal"} aria-label={label} aria-valuenow={own.number} aria-valuemin={own.lim[0]} aria-valuemax={own.lim[1]}
+    aria-valuetext={`${own.number} px`} title="Drag to resize" onPointerDown={down} onKeyDown={key} />;
+}
+
+// The line beside a block as large as its items (Thumbnails alone, or a stack that holds
+// them with neither the folder tree nor Properties: LAB steps 5k, 5l). Dragged, or moved
+// by the arrow keys, it steps whole items (moveSteps, schema.js): the block follows while
+// the line moves; let go, the number across is kept in the layout in use. `i`: that block's
+// place in `box`.
 function StepLine({ box, i, dir, label, ctx, onAcross }) {
   const line = useRef(null);
-  const k = box.c[i], along = dir === "col";
+  const k = sizeIn(box, box.c[i], ctx).hug, along = dir === "col";
   // the part's cell, the box's room that way, and the side of the part the line is on
   const at = () => {
     const el = line.current, cell = [...el.parentElement.children].find((c) => c.dataset.ci === String(i));
@@ -123,7 +168,21 @@ function StepLine({ box, i, dir, label, ctx, onAcross }) {
     aria-valuetext={`${acrossOf(k)} across`} title="Drag to show more or fewer" onPointerDown={down} onKeyDown={key} />;
 }
 
-function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
+// the indexes that lead from block `n` down to block `k` in it
+const within = (n, k) => {
+  if (n === k) return [];
+  for (let i = 0; i < (n.c || []).length; i++) { const r = within(n.c[i], k); if (r) return [i, ...r]; }
+  return null;
+};
+// the name of a block with a number: its parts drawn now ("Folder tree and Properties")
+const ownName = (k, ctx) => {
+  const ps = [];
+  const each = (x) => { if (ctx.over(x)) return; if ((x.p === "side" || x.p === "props") && ctx.shown(x.p)) ps.push(x.p === "side" ? "Folder tree" : "Properties"); (x.c || []).forEach(each); };
+  each(k);
+  return ps.join(" and ");
+};
+
+function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross, onNumbers }) {
   const ctx = ctxOf(layout, slots, kind);
   if (isTop(n) || ctx.over(n)) return null; // the app's top menu; drawn over the pages
   if (n.bar) return drawn(n, slots, layout, bars, ctx) ? bars(n, path) : null;
@@ -131,7 +190,7 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
   const dir = dirOf(n, ctx) === "row" ? "row" : "col"; // a row is a column on a phone screen
   const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars, ctx) && !hiddenOn(n, o.k, ctx)); // phone: no Thumbnails beside the pages
   if (!kids.length) return null;
-  // which line stands in each gap: a share line, a stepping line beside Thumbnails, or none
+  // which line stands in each gap: a size line, a stepping line, a share line, or none
   // (one rule for the lab and the app: linesOf, schema.js)
   const lines = linesOf(n, kids.map((o) => o.i), ctx);
   const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
@@ -140,15 +199,20 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
   kids.forEach((o, j) => {
     const ln = j ? lines[j - 1] : null;
     if (ln && ln.step !== undefined) {
-      out.push(<StepLine key={`t${o.i}`} box={n} i={ln.step} dir={dir} ctx={ctx} label={`${name(n.c[ln.step])}: more or fewer across`} onAcross={(v) => onAcross([...path, ln.step], v)} />);
+      const hug = sizeIn(n, n.c[ln.step], ctx).hug;
+      out.push(<StepLine key={`t${o.i}`} box={n} i={ln.step} dir={dir} ctx={ctx} label={`${name(hug)}: more or fewer across`} onAcross={(v) => onAcross([...path, ln.step, ...within(n.c[ln.step], hug)], v)} />);
+    } else if (ln && ln.size !== undefined) {
+      out.push(<SizeLine key={`n${o.i}`} box={n} i={ln.size} dir={dir} ctx={ctx} label={`${ownName(n.c[ln.size], ctx)}: ${dir === "row" ? "width" : "height"}`} onNumbers={onNumbers} />);
     } else if (ln) {
       out.push(<Split key={`s${o.i}`} box={n} dir={dir} ctx={ctx} a={ln.a} b={ln.b} label={`Resize ${name(n.c[ln.a])} and ${name(n.c[ln.b])}`} onMove={(sz) => onSizes(path, sz)} />);
     }
     const c = cellOf(n, o.k, o.i, ctx);
     // the rule's order, as the lab: a share, grows, a width, a height, or the content's size
     const style = { share: { flex: `${c.share} 1 0` }, grow: { flex: "1 1 0" }, width: { width: c.width, flex: "none" }, height: { height: c.height, flex: "none" }, content: { flex: "none" } }[c.mode];
-    // a part as large as its items (Thumbnails) never takes more than half of its box
-    if (c.hug) style[dir === "row" ? "maxWidth" : "maxHeight"] = "50%";
+    // a block with its own size never takes more than half of the row or column that holds
+    // the pages (inside a column of its own above it, there is no half to take)
+    // (a class, not a style of its own: folded away while reading, the block gives that up; reading.js)
+    const half = c.hug && hasPart(n, "pages") ? ` ${viewer["lhalf_" + dir]}` : "";
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
     // (`--hmin`: the lowest width gives way while the block is folded, reading.js)
     if (strip && !ctx.narrow) style.minWidth = `var(--hmin, ${o.k.p ? "120px" : "max-content"})`;
@@ -156,11 +220,9 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
     else if (c.share && dir === "row") style.minWidth = `var(--hmin, ${minOf(n, o.k, ctx)}px)`;
     // hide while reading (schema.js hidesOn; the look: reading.js)
     const hide = hidesOn(o.k, ctx.narrow) ? "" : undefined;
-    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}`} style={style} data-ci={o.i} data-hide={hide}>
-      {c.mode === "grow" && o.k.p && c.width
-        // a part that grows keeps its own width inside, as the lab draws it
-        ? <div className={viewer.lpart} style={{ width: c.width }}><Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} onAcross={onAcross} /></div>
-        : <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} onAcross={onAcross} />}
+    out.push(<div key={o.i} className={`${viewer.lcell} ${viewer["lc_" + dir]}${half}`} style={style} data-ci={o.i} data-hide={hide}>
+      {/* a part in a cell that grows fills it, as in the lab (inside a stack: LAB step 5l A) */}
+      <Node n={o.k} path={[...path, o.i]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} onAcross={onAcross} onNumbers={onNumbers} />
     </div>);
   });
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;
@@ -181,7 +243,13 @@ export default function LayoutTree({ layout, slots, bars, kind = "desktop" }) {
     if (v > 1) k.across = v; else delete k.across;
     keepView(kind, next);
   };
-  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} onAcross={onAcross} /></div>;
+  // a size line let go: the block's number kept in the layout's sizes (a stack: in each of its parts)
+  const onNumbers = (nums) => {
+    const next = JSON.parse(JSON.stringify(layout));
+    Object.assign(next.size, nums);
+    keepView(kind, next);
+  };
+  return <div className={viewer.ltree} data-testid="layout-tree"><Node n={layout.tree} path={[]} layout={layout} slots={slots} bars={bars} kind={kind} onSizes={onSizes} onAcross={onAcross} onNumbers={onNumbers} /></div>;
 }
 
 // One page, one tree (LAB step 5f B). The documents page (index.jsx) draws the tree once,

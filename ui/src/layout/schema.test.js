@@ -218,6 +218,10 @@ test("phone rules shared by the lab and the app: drawer, cover, no Thumbnails be
   const ctx = (narrow) => ({ size: DEF_LAYOUT.size, over: (n) => !!overOn(n, narrow), shown: () => true, narrow });
   assert.equal(hiddenOn(row, row.c[0], ctx(true)), true);
   assert.equal(hiddenOn(row, row.c[0], ctx(false)), false);
-  assert.equal(resizes(row, row.c[1], ctx(true)), false);
-  assert.equal(resizes(row, row.c[1], ctx(false)), true);
+  // shares: none on a phone screen; elsewhere in a row of strips and inside a stack, never
+  // in a row or column on the way to the pages (LAB step 5l: a block has a number there)
+  const strip = { d: "row", c: [{ p: "crumbs" }, { bar: ["zoom"] }] };
+  assert.equal(resizes(strip, strip.c[0], ctx(true)), false);
+  assert.equal(resizes(strip, strip.c[0], ctx(false)), true);
+  assert.equal(resizes(row, row.c[1], ctx(false)), false);
 });

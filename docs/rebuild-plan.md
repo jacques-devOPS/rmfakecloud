@@ -1345,7 +1345,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      answered: Thumbnails in a stack; a block stops at half of its row or column; a block
      above or under the pages keeps its height; a theme changes no size; the control size
      and the text size per kind of screen ("Yes, if the revised design is what we were
-     talking about now"). Nothing built.** One size rule for every block: what 5k settled for
+     talking about now"). Part A built on 2026-12-25 (PRLINK); parts B and C not built.**
+     One size rule for every block: what 5k settled for
      Thumbnails is the rule of every block ("the logic of block should apply to all
      elements"). It follows 5k
      ([#270 (thumbnails, one box, a part as large as its thumbnails)](https://github.com/jacques-devOPS/rmfakecloud/pull/270),
@@ -1596,6 +1597,47 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      lab's left panel is reorganised (#219). Its new sliders go into the panel as it is
      today, and are moved once more when the panel is reorganised. #270, which this step
      builds on, is merged.
+
+     **Part A as built** (2026-12-25, PRLINK; the lab first, then the app from the same
+     rule; `docs/architecture.md` has the functions).
+     - Points 1 to 7 of the rule, on every placement, in the lab's three views and in the
+       app for the folder tree and Thumbnails.
+     - Settled while building, each to be confirmed by the maintainer on the build:
+       1. A stack that holds Thumbnails has the same size while Thumbnails are closed, so
+          opening them moves nothing
+          ([#233](https://github.com/jacques-devOPS/rmfakecloud/issues/233), parts moving).
+          The other reading (the stack goes back to its plain number while they are
+          closed) moved the pages by up to one thumbnail at each opening.
+       2. A row or column that holds Thumbnails and toolbars only, lying the same way as
+          the row or column it is in (a toolbar above Thumbnails above the pages), has no
+          size of its own: Thumbnails stand in it as if they were in the row or column
+          above. Lying the other way (a toolbar above Thumbnails beside the pages) it is
+          the stack of point 4, as large as its whole thumbnails. This covers 5k's "Known
+          limits".
+       3. The half of point 6 is half of the row or column that holds the pages.
+       4. The slider's note is shown only when what is drawn is not the number. A slider
+          is also off, and says why, for a part taken out of the layout ("hidden") and for
+          one closed with its button ("closed").
+     - Known limits (not built, none hidden by a workaround):
+       - Thumbnails that share the stack's size with another block (side by side with the
+         folder tree in a row beside the pages, or stacked with it in a column above or
+         under them): they fill the room they get, the stack keeps its plain number and
+         does not snap; above or under the pages they show one row.
+       - While a size line is dragged, a stack's thumbnails that stretch are drawn at
+         their new size only when the line is let go.
+       - Properties in the app (#155): the rule is the shared one; the lab draws them.
+       - On a phone, Thumbnails side by side with the folder tree in one row are not
+         drawn: the phone's rule hides Thumbnails in any row (`hiddenOn`), written for a
+         row beside the pages. Stacked with the folder tree in a column they are drawn, in
+         one row. Not changed here.
+     - Found while building, fixed here: an arrow key pressed on a line of the layout
+       also turned the page in the app (the viewer's own keys); the half limit, written
+       as a style on the block, kept a Thumbnails part from folding away while reading
+       (now a class); in the app a block side by side with another inside a stack kept
+       its own width in its half and left the rest empty, where the lab filled it (the app
+       now fills it too).
+     - Checks: see the pull request (unit tests, the browser grid of
+       `test/e2e/tests/block_size.spec.js`, each new test run once on the code before).
    - 5h (maintainer, 2026-12-21: "instead of UI to lab, it should have been lab to UI").
      **State on 2026-12-22 (maintainer): none of the five started; all wait for the guards
      and the skeleton** (START-HERE, order of work;

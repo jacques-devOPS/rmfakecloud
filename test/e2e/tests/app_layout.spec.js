@@ -190,7 +190,7 @@ test("with the lab's layout: the Path beside the toolbar, Thumbnails right of th
   const th = await page.getByTestId("viewer-thumbnails").boundingBox();
   expect(th.x).toBeGreaterThan(pages.x + pages.width - 1);
   // the line between the folder tree and the rest: moved, kept after a reload
-  const line = page.getByRole("separator", { name: "Resize Folder tree and blocks" });
+  const line = page.getByRole("separator", { name: "Folder tree: width" });
   const b = await line.boundingBox(), w0 = tree.width;
   await page.mouse.move(b.x + b.width / 2, b.y + 200);
   await page.mouse.down();
@@ -215,12 +215,16 @@ const STACKED = {
   ] },
 };
 
-test("one sizing rule: the folder tree and Thumbnails stacked keep the folder tree's width; opening Thumbnails moves nothing (#233)", async ({ page }) => {
+test("one sizing rule: the folder tree and Thumbnails stacked are as wide as the whole thumbnails that fit in the folder tree's number; opening Thumbnails moves nothing (#233, 5l)", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openWith(page, STACKED);
   const pagesX = async () => (await slot(page, 1).boundingBox()).x;
   const x0 = await pagesX(), tree = await page.locator("#folders").boundingBox();
-  expect(Math.abs(tree.width - 220)).toBeLessThan(4);
+  // number 220, thumbnails of 92 (a cell: 104; the edges: 8; the scroll bar's room where one
+  // takes room): two fit, 216; with a scroll bar of 15 only one, 127, under the lower limit: 160
+  const bar = await page.evaluate(() => { const d = document.createElement("div"); d.style.cssText = "width:100px;height:100px;overflow:scroll;position:absolute;top:-999px"; document.body.appendChild(d); const w = d.offsetWidth - d.clientWidth; d.remove(); return w; });
+  const fit = Math.max(1, Math.floor((220 - 8 - bar) / 104)), want = Math.max(160, fit * 104 + 8 + bar);
+  expect(Math.abs(tree.width - want), `the stack's width with a scroll bar of ${bar}`).toBeLessThanOrEqual(1);
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
   expect(Math.abs((await pagesX()) - x0)).toBeLessThan(2);
@@ -241,7 +245,7 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
   const view = page.viewportSize(), col = await page.getByTestId("layout-toolbar").boundingBox();
   expect(col.x + col.width).toBeGreaterThan(view.width - 30);
   // the line beside the folder tree, by the keyboard
-  const line = page.getByRole("separator", { name: "Resize Folder tree and blocks" });
+  const line = page.getByRole("separator", { name: "Folder tree: width" });
   const w0 = (await page.locator("#folders").boundingBox()).width;
   await line.focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
