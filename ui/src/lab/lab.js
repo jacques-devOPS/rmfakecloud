@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,sizeIn,moveNumber,numbersFor,pathTo} from '../layout/schema.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
@@ -285,12 +285,12 @@ function leafHTML(n,dir,withPages,sized,ovCls,pw=0,ph=0){
   // the app: hugAt, schema.js), and the rule's numbers for the stylesheet (thumbVars);
   // never larger than the room their box gives them
   let run='',at=null;
-  if(HUG.has(p)){at=hugAt(S.tree,n,ovCls?ovOf(n):null,SCTX());run=` data-run="${at.along?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,at.across,at.along)).map(([a,v])=>`${a}:${v}`).join(';')}
+  if(HUG.has(p)){at=hugAt(S.tree,n,ovCls?ovOf(n):null,SCTX());run=` data-run="${at.along?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars({...S.size,thumbs:at.size||S.size.thumbs},at.across,at.along)).map(([a,v])=>`${a}:${v}`).join(';')}
   return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages,!!at&&at.along)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
-const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow(),bar:barWidth()});
+const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow(),bar:barWidth(),tree:S.tree});
 const partWidth=p=>partWidthOf(S.size,p,1,barWidth());
 // on the phone screen there is no room side by side: rows are stacked as columns
 const dirOf=n=>dirOfS(n,SCTX());
@@ -299,6 +299,8 @@ const dirOf=n=>dirOfS(n,SCTX());
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js), with the lab's own "over the pages"
 const stripRowOf=n=>stripRow(n,SCTX()); // a row of strips only (schema.js)
+// the name of a block with a number: its part, or the parts of its stack ("Folder tree and Properties")
+const ownName=k=>{const ps=[];const each=x=>{if(ovOf(x))return;if(x.p&&SIZES[x.p]&&!HUG.has(x.p)&&live(x.p))ps.push(NAMES[x.p]);(x.c||[]).forEach(each)};each(k);return ps.join(' and ')};
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
 function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
   if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
@@ -319,12 +321,14 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
     if(hiddenOn(n,k,SCTX()))return; // shared with the app (schema.js)
     const c=cellOf(n,k,i,SCTX()),mine=!!c.share; // the sizing rule (schema.js)
     const inner=nodeHTML(k,cd,has(n,'pages'),mine,undefined,k.p?c.width:0,k.p?c.height:0);if(!inner)return;
-    const grow=c.grow,w=k.c?c.width:0; // a part's own width is on the part (leafHTML)
+    const grow=c.grow,w=k.c?c.width:0,h=k.c?c.height:0; // a part's own size is on the part (leafHTML); a stack's on its box
     // in a row of strips: a toolbar never narrower than its buttons, the Path not under 120 px
-    // a part as large as its items (Thumbnails) never takes more than half of its box
-    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:'')+(c.hug?(d==='row'?'max-width:50%;':'max-height:50%;'):'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
+    // a block with its own size never takes more than half of the row or column that holds
+    // the pages (inside a column of its own above it, there is no half to take)
+    // (a class, not a style of its own: folded away while reading, the block gives that up; reading.js)
+    const st=(mine?`flex:${c.share} 1 0;`:w?`width:${w}px;`:h?`height:${h}px;`:'')+(stripRow&&!narrow()?`min-width:var(--hmin,${k.p?'120px':'max-content'});`:mine&&d==='row'?`min-width:var(--hmin,${minOf(n,k,SCTX())}px);`:'');
     const hide=hidesOn(k,narrow())?' data-hide':''; // hide while reading (schema.js, reading.js)
-    out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${hide}${st?` style="${st}"`:''}>${inner}</div>`});
+    out.push({i,k,html:`<div class="${grow?'b-grow':c.hug&&!has(n,'pages')?'b-give':'b-fix'} box b-${k.c?dirOf(k):d}${c.hug&&has(n,'pages')?' half-'+d:''}" data-ci="${i}"${c.hug?' data-own':''}${hide}${st?` style="${st}"`:''}>${inner}</div>`});
   });
   const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
   // which line stands in each gap: a share line, a stepping line beside Thumbnails, or none
@@ -332,8 +336,11 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
   const lines=linesOf(n,out.map(o=>o.i),SCTX());
   return out.map((o,j)=>{
     const ln=j?lines[j-1]:null,sep=`data-split data-box="${bi}" role="separator" tabindex="0" aria-orientation="${d==='row'?'vertical':'horizontal'}"`;
+    const own=ln&&ln.a===undefined?sizeIn(n,n.c[ln.step!==undefined?ln.step:ln.size],SCTX()):null;
     const line=!ln?'':ln.step!==undefined
-      ?`<div class="split s-${d} step" ${sep} data-step="${ln.step}" aria-label="${name(n.c[ln.step])}: more or fewer across" aria-valuenow="${acrossOf(n.c[ln.step])}" aria-valuemin="1" aria-valuemax="${THUMB.most}" aria-valuetext="${acrossOf(n.c[ln.step])} across" title="Drag to show more or fewer"></div>`
+      ?`<div class="split s-${d} step" ${sep} data-step="${ln.step}" aria-label="${NAMES[own.hug.p]}: more or fewer across" aria-valuenow="${own.across}" aria-valuemin="1" aria-valuemax="${THUMB.most}" aria-valuetext="${own.across} across" title="Drag to show more or fewer"></div>`
+      :ln.size!==undefined
+      ?`<div class="split s-${d} sized" ${sep} data-size="${ln.size}" aria-label="${ownName(n.c[ln.size])}: ${d==='row'?'width':'height'}" aria-valuenow="${own.number}" aria-valuemin="${own.lim[0]}" aria-valuemax="${own.lim[1]}" aria-valuetext="${own.number} px" title="Drag to resize"></div>`
       :`<div class="split s-${d}" ${sep} data-a="${ln.a}" data-b="${ln.b}" aria-label="Resize ${name(n.c[ln.a])} and ${name(n.c[ln.b])}" title="Drag to resize"></div>`;
     return line+o.html;
   }).join('');
@@ -707,6 +714,59 @@ function presetsHTML(){
 }
 // the side a hug part's size sets in the view shown: its height when its items run along a row
 const sizeSide=p=>{const n=findPart(S.tree,p);return n&&hugAt(S.tree,n,ovOf(n),SCTX()).along?'height':'width'};
+// The size of the folder tree and of Properties (LAB step 5l A): one slider for a block
+// standing alone and one for a stack, named for what it sets; off, with the reason, where
+// it sets nothing. `ownOf`: where the part stands: its block or stack on the way to the
+// pages (`k`, in its row or column `box`), with its size (sizeIn, schema.js), or none.
+function ownOf(p){
+  const n=findPart(S.tree,p);if(!n||!live(p)||ovOf(n))return null;
+  const path=pathTo(S.tree,n)||[];
+  for(let j=1;j<path.length;j++){const own=sizeIn(path[j-1],path[j],SCTX());if(own)return {box:path[j-1],k:path[j],own}}
+  return null;
+}
+// the block or stack of part `p` on the way to the pages, with its size, also when `p`
+// itself is closed (its stack still stands by its other blocks); or none
+function stackOf(p){
+  const n=findPart(S.tree,p);if(!n||ovOf(n))return null;
+  const path=pathTo(S.tree,n)||[];
+  for(let j=1;j<path.length;j++){const own=sizeIn(path[j-1],path[j],SCTX());if(own&&!own.pass)return {box:path[j-1],k:path[j],own}}
+  return null;
+}
+function sizeRow(p){
+  const n=findPart(S.tree,p),ov=n?ovOf(n):null;
+  // the slider points to its note (the reason it is off, or what is drawn), which is read out when it changes
+  const rng=(label,min,max,v,also,off)=>`<div class="row"><label for="s-${p}">${label}</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}"${also?` data-also="${also}"`:''} aria-describedby="sn-${p}" min="${min}" max="${max}" step="1" value="${v}"${off?' disabled':''}><output for="s-${p}">${off?'':v}</output></span></div><div class="row"><span class="note" id="sn-${p}" aria-live="polite">${off||''}</span></div>`;
+  const off=why=>rng(`${NAMES[p]}: size`,SIZES[p][0],SIZES[p][1],S.size[p],'',why);
+  if(!n)return off('hidden: no size to set');
+  if(HUG.has(p)){ // Thumbnails: the size of one thumbnail, named for the side it sets where they are now (hugAt, schema.js)
+    if(!live(p))return off('closed: open it to set its size');
+    const up=parentOf(S.tree,n);
+    if(!ov&&up&&hiddenOn(up[0],n,SCTX()))return off('not drawn beside the pages on a phone');
+    return rng(`${NAMES[p]}: ${sizeSide(p)}, px`,SIZES[p][0],SIZES[p][1],S.size[p]);
+  }
+  if(ov==='cover')return off('covers the pages: no size to set');
+  if(ov)return rng(`${NAMES[p]}: ${ov} width, px`,SIZES[p][0],SIZES[p][1],S.size[p]);
+  const o=stackOf(p);
+  if(!o||!o.own.lim)return live(p)?'':off('closed: open it to set its size');
+  // the number is kept in every folder tree and Properties of the stack, drawn now or not
+  const all=Object.keys(numbersFor(o.k,o.own.number,SCTX())),ps=all.filter(q=>live(q)),side=o.own.along?'height':'width';
+  if(!live(p))return off(`closed: its ${side} is set with ${NAMES[ps[0]]}`);
+  if(ps[0]!==p)return `<div class="row"><span class="note">${NAMES[p]}: ${side} set with ${NAMES[ps[0]]}</span></div>`;
+  return rng(`${ps.map(q=>NAMES[q]).join(' and ')}: ${side}, px`,o.own.lim[0],o.own.lim[1],o.own.number,all.filter(q=>q!==p).join(','));
+}
+// what is drawn when it is not the number: the whole thumbnails of a stack, or half of the
+// row or column on a small screen (measured where it is drawn)
+function sizeNotes(){
+  for(const p of PARTS){
+    const el=$('sn-'+p),sl=$('s-'+p);if(!el||!sl||sl.disabled)continue; // off: the note is its reason
+    const n=findPart(S.tree,p);if(!n||!live(p)||ovOf(n))continue;
+    const o=ownOf(p);if(!o){el.textContent='';continue}
+    const leaf=app.querySelector(`.leaf[data-part="${p}"]`),cell=leaf&&leaf.closest('[data-own]');
+    const got=cell?Math.round(cell.getBoundingClientRect()[o.own.along?'height':'width']):o.own.size;
+    el.textContent=got<o.own.size-1?`drawn at ${got}: half of the ${o.own.along?'column':'row'}`
+      :o.own.kind==='snap'&&(o.own.size!==o.own.number||o.own.thumb!==S.size.thumbs)?`drawn at ${o.own.size}: ${o.own.across} thumbnail${o.own.across>1?'s':''}${o.own.thumb!==S.size.thumbs?', stretched to '+o.own.thumb:''}`:'';
+  }
+}
 // the control that has the keyboard focus, by its id: drawn again, the controls give the
 // focus back to it, so a key pressed on a control is followed by the next one
 const focusKey=()=>{const a=document.activeElement;return a&&a.id&&ctl.contains(a)?a.id:null};
@@ -720,11 +780,9 @@ function controls(){
   $('full').textContent=document.body.classList.contains('full')?'Leave full screen':'Full screen';
   // not while a size slider moves: drawn again, the slider would lose the pointer
   if(!sliding)$('parts').innerHTML=PARTS.map(p=>`<div class="row"><label for="pt-${p}">${NAMES[p]}</label>${p==='pages'?'<span class="note">always shown</span>':`<select id="pt-${p}" data-pt="${p}">${partChoices(p)}</select>${narrow()&&OVER[p]&&findPart(S.tree,p)?'<span class="note">as on the phone</span>':''}`}</div>`+
-    // a part's size: a width, typed; Thumbnails: a slider, named for the side it sets where
-    // they are now (their width down a column, their height along a row: hugAt, schema.js)
-    (!SIZES[p]?'':HUG.has(p)
-      ?`<div class="row"><label for="s-${p}">${NAMES[p]}: ${sizeSide(p)}, px</label><span class="rng"><input type="range" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="1" value="${S.size[p]}"><output for="s-${p}">${S.size[p]}</output></span></div>`
-      :`<div class="row"><label for="s-${p}">${NAMES[p]}: width, px</label><input type="number" id="s-${p}" data-sz="${p}" min="${SIZES[p][0]}" max="${SIZES[p][1]}" step="10" value="${S.size[p]}"></div>`)).join('');
+    // a part's size: a slider (sizeRow), named for what it sets where the part is now
+    (!SIZES[p]?'':sizeRow(p))).join('');
+  sizeNotes();
   $('groups').innerHTML=Object.entries(GROUPS).map(([g,n])=>{
     const o=Object.fromEntries(Object.entries(WHERE).filter(([w])=>!((w==='zoom'||w==='count')&&!['fit','layout'].includes(g))&&!(w==='hidden'&&['fit','layout'].includes(g))));
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
@@ -810,9 +868,16 @@ const moveSplit=(m,delta)=>moveShare(m.sz,m.a,m.b,delta,[minOf(m.box,m.box.c[m.a
 // the line beside Thumbnails steps whole thumbnails (moveSteps, schema.js): the block it
 // steps, which way, the box's room that way, and the side the line is on
 function stepOf(split){
-  const box=BOX[+split.dataset.box],i=split.dataset.step,k=box.c[+i],along=split.classList.contains('s-col');
+  const box=BOX[+split.dataset.box],i=split.dataset.step,blk=box.c[+i],k=sizeIn(box,blk,SCTX()).hug,along=split.classList.contains('s-col');
   const cell=[...split.parentElement.children].find(el=>el.dataset.ci===i);
-  return {k,along,cell,room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
+  return {k,along,cell,el:sizeIn(box,blk,SCTX()).pass?cell.querySelector('.leaf.thumbs'):blk.c?cell:cell.querySelector('.leaf'),room:split.parentElement.getBoundingClientRect()[along?'height':'width'],sign:split.previousElementSibling===cell?1:-1};
+}
+// the line beside a block with a number (the folder tree, Properties, a stack): the block,
+// which way its size runs, the element that has it, and the side the line is on
+function sizeOfLine(split){
+  const box=BOX[+split.dataset.box],i=split.dataset.size,k=box.c[+i],along=split.classList.contains('s-col');
+  const cell=[...split.parentElement.children].find(el=>el.dataset.ci===i);
+  return {box,k,along,el:k.c?cell:cell.querySelector('.leaf'),sign:split.previousElementSibling===cell?1:-1};
 }
 const stepSize=(n,along)=>hugSize(S.size,n,along,barWidth());
 const setAcross=(k,n)=>{if(n>1)k.across=n;else delete k.across};
@@ -821,9 +886,16 @@ app.addEventListener('pointerdown',e=>{
   const split=e.target.closest('.split');if(!split||zonesOn())return;
   e.preventDefault();split.setPointerCapture(e.pointerId);split.classList.add('drag');
   if(split.dataset.step!==undefined){ // beside Thumbnails: whole thumbnails, shown as the line moves
-    const s=stepOf(split),at=ev=>s.along?ev.clientY:ev.clientX,from=at(e),leaf=s.cell.querySelector('.leaf');let n=acrossOf(s.k);
-    const mv=ev=>{n=moveSteps(s.k,s.sign*(at(ev)-from),S.size,s.along,s.room,barWidth());leaf.style[s.along?'height':'width']=stepSize(n,s.along)+'px';leaf.style.setProperty('--t-n',n)};
+    const s=stepOf(split),at=ev=>s.along?ev.clientY:ev.clientX,from=at(e),leaf=s.cell.querySelector('.leaf.thumbs');let n=acrossOf(s.k);
+    const mv=ev=>{n=moveSteps(s.k,s.sign*(at(ev)-from),S.size,s.along,s.room,barWidth());s.el.style[s.along?'height':'width']=stepSize(n,s.along)+'px';leaf.style.setProperty('--t-n',n)};
     const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);if(n!==acrossOf(s.k))change(()=>setAcross(s.k,n));else render()};
+    split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up);split.addEventListener('pointercancel',up);
+    return;
+  }
+  if(split.dataset.size!==undefined){ // beside a block with a number: its width or height follows the line
+    const s=sizeOfLine(split),at=ev=>s.along?ev.clientY:ev.clientX,from=at(e);let nums=null;
+    const mv=ev=>{nums=moveNumber(s.k,s.sign*(at(ev)-from),SCTX());s.el.style[s.along?'height':'width']=sizeIn(s.box,s.k,{...SCTX(),size:{...S.size,...nums}}).size+'px'};
+    const up=()=>{split.removeEventListener('pointermove',mv);split.removeEventListener('pointerup',up);split.removeEventListener('pointercancel',up);if(nums&&Object.entries(nums).some(([q,v])=>S.size[q]!==v))change(()=>Object.assign(S.size,nums));else render()};
     split.addEventListener('pointermove',mv);split.addEventListener('pointerup',up);split.addEventListener('pointercancel',up);
     return;
   }
@@ -842,6 +914,12 @@ app.addEventListener('keydown',e=>{
     const again=app.querySelector(`.split.step[data-box="${bi}"]`);if(again)again.focus();
     return;
   }
+  if(split.dataset.size!==undefined){ // beside a block with a number: 16 px more or fewer
+    e.preventDefault();const s=sizeOfLine(split),bi=split.dataset.box,i=split.dataset.size,nums=moveNumber(s.k,s.sign*k,SCTX());
+    if(Object.entries(nums).some(([q,v])=>S.size[q]!==v))change(()=>Object.assign(S.size,nums));
+    const again=app.querySelector(`.split.sized[data-box="${bi}"][data-size="${i}"]`);if(again)again.focus();
+    return;
+  }
   e.preventDefault();const m=measure(split),bi=split.dataset.box;
   change(()=>{m.box.sz=moveSplit(m,k)});
   const again=app.querySelector(`.split[data-box="${bi}"][data-a="${m.a}"][data-b="${m.b}"]`);if(again)again.focus();
@@ -856,13 +934,14 @@ const ctl=document.querySelector('.ctl');
 let sliding=null;
 const clampNum=el=>Math.min(+el.max,Math.max(+el.min,+el.value||+el.min));
 ctl.addEventListener('input',e=>{const el=e.target,p=el.dataset.sz;if(!p||el.type!=='range')return;
-  if(!sliding)sliding={p,was:S.size[p]};
-  S.size[p]=clampNum(el);if(el.nextElementSibling)el.nextElementSibling.textContent=el.value;render()});
+  const ps=[p,...(el.dataset.also?el.dataset.also.split(','):[])]; // a stack: the number is kept in each of its parts
+  if(!sliding)sliding={ps,was:ps.map(q=>S.size[q])};
+  ps.forEach(q=>{S.size[q]=clampNum(el)});if(el.nextElementSibling)el.nextElementSibling.textContent=el.value;render()});
 function slideEnd(){
   if(!sliding)return;
-  const {p,was}=sliding,now=S.size[p];sliding=null;
-  if(now===was)return render();
-  S.size[p]=was;change(()=>{S.size[p]=now});
+  const {ps,was}=sliding,now=ps.map(q=>S.size[q]);sliding=null;
+  if(now.every((v,i)=>v===was[i]))return render();
+  ps.forEach((q,i)=>{S.size[q]=was[i]});change(()=>{ps.forEach((q,i)=>{S.size[q]=now[i]})});
 }
 ['pointerup','pointercancel','focusout'].forEach(t=>ctl.addEventListener(t,slideEnd));
 ctl.addEventListener('change',e=>{
@@ -873,12 +952,7 @@ ctl.addEventListener('change',e=>{
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(d.b&&el.value==='in')return; // already in its dropdown
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
-  // a width set here wins over dragged sizes: the row where that part's width is shared goes
-  // back to widths: the nearest row above it, also when the part sits in a column of that row
-  // (the column's own shares are heights and are kept). Not for Thumbnails: they hold no
-  // share, the others keep theirs
   if(el.type==='range'&&d.sz)return slideEnd(); // a slider: its slide ends here (a key moved it)
-  if(d.sz){return change(()=>{S.size[d.sz]=clampNum(el);const f=findPart(S.tree,d.sz);if(f&&!HUG.has(d.sz)){let k=f,pf;while((pf=parentOf(S.tree,k))){if(pf[0].d==='row'){delete pf[0].sz;break}k=pf[0]}}});}
   if(d.g)return change(()=>S.groups[d.g]=el.value);
   if(d.l)return change(()=>S.lib[d.l]=el.type==='number'?clampNum(el):el.value);
   if(d.t){const k=d.t;return change(()=>S.theme[k]=el.type==='number'?clampNum(el):(k==='lines'||k==='shadow')?+el.value:el.value)}
@@ -928,7 +1002,7 @@ app.addEventListener('scroll',e=>{
 },true);
 // a tap on the pages brings them back
 app.addEventListener('click',e=>{if(e.target.closest('.pages'))reader.show()});
-const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
+const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML();sizeNotes()}); // the sliders' notes too: what is drawn changes with the room
 // on a phone the controls open over the preview (LAB step 5e, #239)
 const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};
 $('ctltoggle').addEventListener('click',()=>{ctlOpen(true);$('ctlclose').focus()});

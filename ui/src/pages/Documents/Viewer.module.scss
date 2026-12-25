@@ -408,18 +408,22 @@
   min-height: 0;
 }
 
-.lpart {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
 .lcell {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+// A block with its own size (the folder tree, Properties, Thumbnails, a stack: LAB step 5l
+// A) never takes more than half of the row or column that holds the pages. A class, so that
+// a block folded away while reading gives it up (layout/reading.js).
+.lhalf_row {
+  max-width: 50%;
+}
+
+.lhalf_col {
+  max-height: 50%;
 }
 
 // What fills a cell or a place (Slot) takes its size and no more: a long Thumbnails column

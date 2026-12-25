@@ -350,7 +350,9 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         act();
         return;
       }
-      if (e.altKey || e.shiftKey || t.closest?.("#folders")) return;
+      // not from the folder tree, nor from a line of the layout: there the arrows move the
+      // selection or the line (LayoutTree.jsx), and must not turn the page as well
+      if (e.altKey || e.shiftKey || t.closest?.("#folders, [data-split]")) return;
       const pageKeys = a.continuous ? {} : { PageUp: a.prev, PageDown: a.next };
       const act = { Escape: backRef.current, ArrowLeft: a.prev, ArrowRight: a.next, ...pageKeys }[e.key];
       if (!act) return;
@@ -381,9 +383,13 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // (the default layout's column, a card over the pages), it is the rule's too (partWidth,
   // as in the lab): on the part in the default layout, on the card itself over the pages
   const thumbSize = (lab || DEF_LAYOUT).size.thumbs;
-  const thumbsAt = thumbsPart ? hugAt(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) : { along: false, across: 1 };
+  // (in a stack with the folder tree the rule also needs the layout's sizes and whether the
+  // folder tree is drawn now: LAB step 5l A; Properties are not drawn by the app yet)
+  const thumbsAt = thumbsPart
+    ? hugAt(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow), size: lab.size, bar: barWidth(), shown: (p) => (p === "side" ? !!(host && host.sideShown) : p !== "props") })
+    : { along: false, across: 1 };
   const thumbsOwn = !lab || overThumbs === "card" ? { width: partWidth({ thumbs: thumbSize }, "thumbs", 1, barWidth()) } : undefined;
-  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
+  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbsAt.size || thumbSize}
     across={thumbsAt.across} run={thumbsAt.along ? "along" : "down"} style={lab ? undefined : thumbsOwn} onPage={goto} />;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
