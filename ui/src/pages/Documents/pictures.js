@@ -70,23 +70,26 @@ function drawOwnPage(source, entry) {
   })();
   return {
     promise,
+    // also ends a load still under way
     stop() {
       stopped = true;
       inner?.stop();
+      loading.destroy();
     },
   };
 }
 
-// The pictures held for one open document: page key -> the picture (a data address), or
-// false for a page that could not be drawn. Held from `open()` to `drop()`, which lets go
-// of all of them; a picture that arrives after the document was left is not kept.
+// The pictures held for one open document: page key -> the picture (a data address). Held
+// from `open()` to `drop()`, which lets go of all of them; a picture that arrives after
+// the document was left is not kept. A drawing that failed is not held: it is tried again
+// (usePicture).
 export function makePictures() {
   const held = new Map();
   let holding = false;
   return {
     get: (key) => held.get(key),
     keep(key, picture) {
-      if (holding) held.set(key, picture || false);
+      if (holding) held.set(key, picture);
     },
     open() {
       holding = true;
@@ -107,17 +110,22 @@ function keyOf(source, n) {
 }
 
 // The picture of page `n` (`url`: what an image shows) once drawn, false when the page
-// cannot be drawn, null before. It is drawn only while `want` (the thumbnail is near the window), when its
-// turn comes (drawTurns.js): after the pages, two at a time, those `seen` (on screen)
-// first. `state` is what the thumbnail is doing, for the tests: "waiting", "drawing",
+// cannot be drawn, null before. It is drawn only while `want` (the thumbnail is near the
+// window), when its turn comes (drawTurns.js): after the pages, two at a time, those `seen`
+// (on screen) first. A drawing that failed is tried again when the thumbnail is wanted
+// again (scrolled back to, Thumbnails opened again): a failed request can pass the next
+// time. `state` is what the thumbnail is doing, for the tests: "waiting", "drawing",
 // "drawn", "failed", or "" when not wanted yet.
 export function usePicture(pictures, source, n, want, seen) {
   const key = keyOf(source, n);
-  const have = key === null ? false : pictures.get(key);
+  const have = key === null ? undefined : pictures.get(key);
   const [drawing, setDrawing] = useState(null); // the key being drawn
+  const [failed, setFailed] = useState(null); // the key whose drawing failed, while wanted
+  if (!want && failed) setFailed(null);
   const [, again] = useState(0);
   const job = useRef(null);
-  const asked = want && have === undefined;
+  const cannot = key === null || failed === key;
+  const asked = want && !cannot && have === undefined;
   useEffect(() => {
     if (!asked) return undefined;
     let live = true;
@@ -133,7 +141,7 @@ export function usePicture(pictures, source, n, want, seen) {
             // the tablet wrote on the page since the list was sent: the list is asked for
             // again (File.jsx), and the page's new address gets its own picture
             if (error?.status === 409) source.changed(source.list[n - 1]);
-            pictures.keep(key, null);
+            setFailed(key);
           },
         )
         .finally(() => {
@@ -155,6 +163,6 @@ export function usePicture(pictures, source, n, want, seen) {
   useEffect(() => {
     job.current?.rank(seen ? 0 : 1);
   }, [seen]);
-  const state = have ? "drawn" : have === false ? "failed" : !asked ? "" : drawing === key ? "drawing" : "waiting";
-  return { url: have ?? null, state };
+  const state = have ? "drawn" : cannot ? "failed" : !asked ? "" : drawing === key ? "drawing" : "waiting";
+  return { url: have || (cannot ? false : null), state };
 }

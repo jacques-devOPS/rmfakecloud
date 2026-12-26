@@ -104,8 +104,8 @@ export function usePageInfo(source, n, want = true) {
 export const failed = <p className={viewer.pagefail}>This page could not be shown</p>;
 
 // where the last finished drawing sits while the page is drawn again (plan step PP1): in
-// the middle of the page's new box, turned by what the rotation changed and stretched to
-// fill it. `old` and `now`: { turn (degrees), box (px) }.
+// the middle of the page's new box, over the new drawing, turned by what the rotation
+// changed and stretched to fill it. `old` and `now`: { turn (degrees), box (px) }.
 function stretched(old, now) {
   const by = (((now.turn - old.turn) % 360) + 360) % 360;
   const k = by % 180 === 0 ? now.box.width / old.box.width : now.box.width / old.box.height;
@@ -119,10 +119,11 @@ function stretched(old, now) {
 //
 // Drawing (plan step PP1, #283):
 // - A drawing is one zoom and rotation of one page: react-pdf makes a new canvas for each
-//   and hides it until it is drawn. The page's last finished drawing stays under the new
-//   one until that is drawn (`stretched`), so the page is never empty while it is drawn
-//   again. The old canvas itself stays: nothing is copied. Another page is another
-//   drawing: the page left is not shown under the page turned to.
+//   and hides it until it is drawn, inside a box it paints white. The page's last finished
+//   drawing stays on top of that box until the new one is drawn (`stretched`;
+//   Viewer.module.scss, .oldpic over .newpic), so the page is never empty while it is
+//   drawn again. The old canvas itself stays: nothing is copied. Another page is another
+//   drawing: the page left is not shown over the page turned to.
 // - From the moment a drawing is wanted until it is drawn, has failed or is taken away,
 //   the page holds a turn (drawTurns.js): no thumbnail's picture starts meanwhile.
 //
@@ -141,18 +142,26 @@ export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, 
   const entry = source.list ? source.list[n - 1] : null;
   const unreadable = !!source.list && (!entry || entry.unreadable);
   const id = source.list ? (entry ? source.url(entry) : "") : n; // which page
-  const now = near && info && !unreadable ? { key: `${id}@${zoom}/${turn}`, id, scale: zoom * UNIT, turn, box } : null;
+  // the screen's density is part of a drawing: react-pdf draws again by itself when it
+  // changes, so each drawing is given its own
+  const dpr = window.devicePixelRatio || 1;
+  const now = near && info && !unreadable ? { key: `${id}@${zoom}/${turn}@${dpr}`, id, scale: zoom * UNIT, turn, box, dpr } : null;
 
-  const [done, setDone] = useState(null); // the drawing last finished
-  // what failed: a drawing (its key; another zoom tries again), or the page's own PDF
-  // (page by page: `pdf:` and its address; nothing is drawn until the address changes)
-  const [lost, setLost] = useState(null);
-  // nothing is drawn (far from the window): nothing is kept
-  if (!now && done) setDone(null);
-  const old = now && done && done.id === id && done.key !== now.key ? done : null;
-  const busy = !!now && done?.key !== now.key && lost !== now.key && lost !== `pdf:${id}`;
+  // What the box holds of the page it shows: `done`, the drawing last finished, whose
+  // canvas is still in the box; `lost`, what failed: a drawing (its key; another zoom
+  // tries again) or the page's own PDF (page by page: "pdf"; nothing is drawn until the
+  // page's address changes). Another page, or nothing drawn (far from the window): the
+  // canvas is gone, so nothing is held. A page turned back to is drawn again, as any other.
+  const [kept, setKept] = useState({ id, done: null, lost: null });
+  const held = now && kept.id === id ? kept : { id, done: null, lost: null };
+  if (held !== kept && (kept.done || kept.lost || kept.id !== id)) setKept(held);
+  const old = held.done && held.done.key !== now.key ? held.done : null;
+  const busy = !!now && held.done?.key !== now.key && held.lost !== now.key && held.lost !== "pdf";
   const wanted = busy ? now.key : null;
   useEffect(() => (wanted ? turns.page() : undefined), [wanted]);
+  // of the page this box shows now: a drawing that ends after its page has left changes nothing
+  const drawn = (l) => setKept((k) => (k.id === l.id ? { ...k, done: l } : k));
+  const failedAt = (l, what) => setKept((k) => (k.id === l.id ? { ...k, lost: what } : k));
 
   useEffect(() => {
     if (unreadable) onSettled?.(entry);
@@ -160,8 +169,8 @@ export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, 
 
   const layers = now && [old, now].filter(Boolean).map((l) => (
     <div key={l.key} className={l === old ? viewer.oldpic : viewer.newpic} style={l === old ? stretched(old, now) : undefined} aria-hidden={l === old || undefined}>
-      <Page pageNumber={source.list ? 1 : n} scale={l.scale} rotate={l.turn} renderAnnotationLayer={false} renderTextLayer={l !== old} loading=""
-        onRenderSuccess={() => setDone(l)} onRenderError={() => setLost(l.key)} onLoadError={() => setLost(l.key)} />
+      <Page pageNumber={source.list ? 1 : n} scale={l.scale} rotate={l.turn} devicePixelRatio={l.dpr} renderAnnotationLayer={false} renderTextLayer={l !== old} loading=""
+        onRenderSuccess={() => drawn(l)} onRenderError={() => failedAt(l, l.key)} onLoadError={() => failedAt(l, l.key)} />
     </div>
   ));
   return (
@@ -180,7 +189,7 @@ export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, 
             }}
             onLoadError={(e) => {
               if (e?.status === 409) source.changed(entry);
-              setLost(`pdf:${id}`);
+              failedAt(now, "pdf");
               onSettled?.(entry);
             }}>
             {layers}
