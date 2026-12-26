@@ -47,6 +47,7 @@ Since 2026-12-22 the order of the work in hand is in START-HERE, Status, "Order 
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
+| 8b | PP Page pictures, and the order the viewer draws in (#283) | Proposed 2026-12-26, not approved. Builds on DC (the store of display copies) and takes T1's way for pictures |
 | 9 | LAB Every part of the interface is a block of the lab (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190). Before DC3b, so that its setting is built as a block from the start |
 
 
@@ -776,6 +777,160 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,
   Continuous, a large library, PDFs with handwriting.
+
+## PP — Page pictures, and the order the viewer draws in (#283)
+
+**Proposed on 2026-12-26. Not approved. Nothing built.** It answers issue
+[#283 (the page shown stays white for seconds when Thumbnails are being drawn at the same moment)](https://github.com/jacques-devOPS/rmfakecloud/issues/283).
+The direction is the maintainer's (2026-12-26): follow the plan already agreed (design DC
+above: what is made for display is kept on the server; plan step T1: a browser draws a
+picture once and gives it to the server), not a cache of the browser's own. He accepted
+"thumbnail pictures are kept for as long as the document is open, each drawn once" and
+that the old picture of a page stays on screen while its new one is made. A first
+proposal that also kept full-size pictures of the page in the browser was refused.
+The words are in `docs/START-HERE.md`, "Words" (***page picture*** is new, with this
+pull request).
+
+### In plain words
+
+- **Today.** The viewer turns a page's file into a picture each time it needs one, and
+  keeps none.
+  - With the fit "Width", closing or opening the folder tree changes the zoom. The page's
+    picture is removed first, then made again: the page is white meanwhile.
+  - Opening Thumbnails draws every thumbnail near the window, all at once (44 on a wide
+    screen). Closed and opened again, all are drawn again.
+  - The page and the thumbnails are drawn in turns, a slice each. The page shown has no
+    priority and, being the largest, is done last: white for 6 s where it takes 0.4 s
+    alone (measured, below).
+- **With this design.**
+  1. **The page shown is drawn first.** Thumbnails wait until it is done, and are then
+     drawn a few at a time, the ones on screen first.
+  2. **The old picture stays.** While a page is drawn again at another zoom, its old
+     picture stays on screen, stretched to the new size, until the new one is ready.
+  3. **A thumbnail is a kept picture.** A ***page picture*** is a small picture of one
+     page (about 240 px on its longer side, some 6 kB). The first browser that draws a
+     page thumbnail gives its picture to the server, which keeps it under the page's
+     version. From then on every browser, on every device, gets that picture ready and
+     draws nothing. While a document is open the browser also holds the pictures it has,
+     so closing and opening Thumbnails costs nothing.
+- **What it is not.**
+  - No picture of the full-size page is kept. A page is drawn once for each zoom it is
+    shown at (0.4 s for the page measured), with its old picture on screen meanwhile.
+  - The server draws no picture. It has no engine that turns a PDF page into a picture;
+    that is why plan step T1 has a browser draw and the server keep. The background pass
+    (DC4) makes display copies ahead, not pictures.
+  - It does not change how a document is loaded. A PDF with pen strokes is still loaded
+    as one whole export; showing it page by page is the item "PDFs with handwriting"
+    under "Later" in design DC, and keeps its own design.
+
+### Measurements
+
+Build `8ffe5fa`, the maintainer's layout (the folder tree beside the pages, Thumbnails in
+a row under them, thumbnails of 92 px) and one of his documents: a PDF of 276 pages with
+pen strokes on 11 of them, 15.7 MB. Chrome run by a script, window 1900 × 900, a machine
+with two processor cores. The times are in #283. In short:
+
+| What | Measured |
+|---|---|
+| The page drawn again after the Folders button, nothing else being drawn (a page with pen strokes) | 0.36 to 0.58 s |
+| The same while 44 thumbnails are being drawn | 5.7 to 6.3 s: done with the last thumbnail |
+| 44 thumbnails drawn after Thumbnails open | 6.3 s; about 4 s of drawing work, every time they open |
+| Requests to the server during those actions | none |
+| A page picture of this document, 157 × 239 px, JPEG at quality 0.7 | 2.2 to 10.1 kB, 6.4 kB on average (44 pictures) |
+| The same at 78 × 119 px | 2.2 kB on average |
+
+- From the last rows: the page pictures of this document, all 276, would take about
+  1.8 MB, beside its 15.7 MB. A notebook of 36 pages: about 0.23 MB. This is far under
+  the display copies themselves (about as much again as the handwriting), so the answer
+  given when display copies were designed still holds: less than the library again.
+- Not measured: the design itself (nothing is built); Firefox and WebKit; the
+  maintainer's own machine; a phone.
+
+### Facts the design rests on
+
+Checked in the code on `rebuild`.
+
+1. **The viewer gives its drawings no order.** A thumbnail is drawn as soon as it is
+   within one window of the row (`ui/src/pages/Documents/File.jsx`, `useNear` and
+   `PdfPage` in `Thumbnails`); the page shown is drawn by the same `PdfPage`
+   (`PageView.jsx`). The PDF engine draws on the browser's main thread and gives every
+   drawing in progress a slice in turn.
+2. **The page's picture is replaced, not kept, when the zoom changes.** The zoom follows
+   the pages' area with a fit (`PageView.jsx`, the watcher of the area and `fitScale`);
+   the PDF library puts a new canvas in place of the old and hides it until it is drawn.
+3. **Thumbnails exist only while open** (`File.jsx`, `thumbsEl`).
+4. **A page of a notebook has a version** (`internal/display/pages.go`, `versionOf`: the
+   drawing version, the page file's fingerprint, the screen). A document with a document
+   file (PDF, EPUB) has none today: it is not shown page by page (`ErrNotByPage`), and
+   the doorway gives no fingerprint of the document file.
+5. **What display keeps lives in one store for each user** (`doorway.CopyStore`;
+   `internal/storage/fs/displaycopies.go`): display copies, page sizes, the list of
+   failed pages, each under a version; the disk guard; unused versions removed daily
+   (`display.RemoveUnused`). Step DC3b (its setting in Admin) is not built: keeping is
+   always on.
+6. **Plan step T1** (library thumbnails) is the same idea for page 1 of each document:
+   the browser draws, the server keeps one picture for every device. It is not built on
+   `rebuild`.
+
+### The steps
+
+Each is one pull request and can be used on its own.
+
+**PP1 — The viewer draws the page shown first; the old picture stays.** Viewer only.
+- What a person gets: after the Folders or the Thumbnails button, the page is sharp
+  again in about the time it takes alone, whatever else is being drawn; it is never
+  white while it is drawn again; thumbnails fill in from the ones on screen.
+- How: one place in the viewer hands out turns to draw. The pages shown go first;
+  thumbnails get a turn only while no page shown is waiting, at most a few at a time
+  (how many is fixed by measuring in this step: 1, 2 and 4 are tried). Before a page's
+  canvas is replaced, its picture is copied and shown, stretched, under the new one
+  until that is drawn.
+- Tests (browser, with a long document and pages with much content): the three waits of
+  #283's "done when", measured; each fails on the code before.
+
+**PP2 — The browser holds the page pictures of the open document.** Viewer only.
+- What a person gets: Thumbnails closed and opened again, or made larger or smaller,
+  show at once; a thumbnail is drawn at most once for as long as the document is open.
+- How: when a thumbnail has been drawn, its picture is kept in memory for that document
+  (one size, about 240 px on the longer side, whatever the thumbnail's size on screen);
+  a thumbnail whose picture is held is shown from it and not drawn. Leaving the document
+  frees them.
+- Tests: second opening draws nothing; the pictures are freed when the document is left.
+
+**PP3 — The server keeps the page pictures.** Server and viewer.
+- What a person gets: a document's thumbnails show at once on every later opening and on
+  every device; only a page written on since is drawn again.
+- How:
+  - A page's version, for every document the viewer shows. Notebooks have it. For a
+    document with a document file: worked out from the drawing version, the document
+    file's fingerprint, the page's number, the fingerprint of the page's pen strokes and
+    the screen. The doorway gains the document file's fingerprint; nothing else is asked
+    of the storing side ("Storing and display").
+  - Three addresses, written in `docs/web-api.md` by the step: the versions of a
+    document's pages with which pictures are kept; one picture by its version (kept by
+    the browser too, as a display copy is); giving one picture. A picture given is
+    checked (a JPEG, within a size in bytes and in pixels, for a version of one of that
+    user's own pages) and kept in the user's store of display copies.
+  - The same rules as display copies: under the disk guard, removed with unused
+    versions, and under the setting of DC3b once that exists.
+- Tests (Go): the version of a PDF page changes with its pen strokes and with nothing
+  else of another page; a picture given for an unknown version, too large, or not a
+  JPEG is refused; the disk guard; removal with unused versions. Browser: a second
+  browser draws nothing.
+
+### To approve or change
+
+1. The three steps and their order.
+2. A page picture: JPEG, about 240 px on its longer side, quality 0.7. Thumbnails larger
+   than that on a dense screen are shown a little soft.
+3. Page pictures follow display copies: same store, same disk guard, same setting.
+4. No full-size picture of a page is kept, in the browser or on the server.
+
+### Later, not in this design
+
+- PDFs with handwriting shown page by page, and the background pass (DC4): as planned in
+  design DC.
+- Library thumbnails (T1): the page picture of page 1 could be what the library shows.
 
 ## LAB — Every part of the interface is a block of the lab (#165)
 
