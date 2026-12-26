@@ -273,10 +273,35 @@
 
 // a page's box: its size is set before the page is drawn, so the pages never jump
 .pageslot {
+  position: relative;
   flex: none;
   margin: 0 auto;
+  overflow: hidden;
   background-color: var(--app-b2);
   box-shadow: var(--app-page-shadow);
+}
+// A page drawn again (plan step PP1, PageView.jsx): its last finished drawing stays in
+// the middle of the box, over the new one, until that is drawn. Over, not under: while
+// it is drawn, react-pdf's page is a white box with its canvas hidden, and would cover
+// anything under it. The old drawing's size, turn and stretch are PageView's (`stretched`).
+.newpic {
+  position: relative;
+  z-index: 0;
+}
+.oldpic {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+// a thumbnail's picture (plan step PP2, pictures.js) fills its page's box
+.tpic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
 }
 
 // page by page (design DC): each page is its own PDF inside its slot; react-pdf's wrapper

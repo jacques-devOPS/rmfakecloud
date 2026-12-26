@@ -3,7 +3,7 @@
 // server keeps the viewer's last page per document, outside the library)
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, pageBox, slot } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, n, perTest, pageBox, slot, drawing } = require("./helpers");
 
 perTest();
 
@@ -11,7 +11,7 @@ perTest();
 async function goPage(page, k) {
   await pageBox(page).fill(String(k));
   await pageBox(page).press("Enter");
-  await expect(slot(page, k).locator("canvas")).toBeVisible();
+  await expect(drawing(page, k)).toBeVisible();
 }
 
 // waits for the save the viewer sends 2 s after the last page change
@@ -35,7 +35,7 @@ test("a reload keeps the page; the address carries it", async ({ page }) => {
 
   await page.reload();
   await expect(pageBox(page)).toHaveValue("6");
-  await expect(slot(page, 6).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 6)).toBeVisible();
 });
 
 test("opening a document again goes back to its page, in another browser too", async ({ page, browser }) => {

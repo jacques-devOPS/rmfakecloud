@@ -85,7 +85,7 @@ async function openViewer(page) {
   const name = n("focus-doc");
   await uploadPdf(page, name, pdfPages(3));
   await row(page, name).getByText(name).click();
-  await expect(page.getByTestId("viewer-page").locator("canvas")).toBeVisible();
+  await expect(page.getByTestId("viewer-page").locator("canvas").last()).toBeVisible();
 }
 
 test.beforeEach(async ({ page }, info) => {

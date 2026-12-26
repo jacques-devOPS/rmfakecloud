@@ -47,6 +47,7 @@ Since 2026-12-22 the order of the work in hand is in START-HERE, Status, "Order 
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
+| 8b | PP The order the viewer draws in, and thumbnails drawn once (#283) | Cut to its two viewer steps by the maintainer on 2026-12-26; built in #284. Its third step is withdrawn: #285 (small pictures made once and kept), later |
 | 9 | LAB Every part of the interface is a block of the lab (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190). Before DC3b, so that its setting is built as a block from the start |
 
 
@@ -776,6 +777,283 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
   useful for Download PDF. It has nothing to do with the background pass.
 - **Not measured:** a phone, a slow connection, page turns, the Two pages view,
   Continuous, a large library, PDFs with handwriting.
+
+## PP — The order the viewer draws in, and thumbnails drawn once (#283)
+
+**State (2026-12-26).** Proposed and approved by the maintainer ("approved"), then
+reviewed by an agent that did not write it (report and answers on
+[#284](https://github.com/jacques-devOPS/rmfakecloud/pull/284)). After the review and the
+findings of the same day, the maintainer cut it to its two viewer steps ("YEs", to
+"build step 1 and step 2", shown to him as before-and-after pictures). Both are built
+in #284, and were corrected after the independent review of the code ("As built").
+
+The third step of the first text is withdrawn. It had the server keep pictures that a
+browser drew. The review showed it could keep a wrong picture (findings 1 to 4), and the
+idea under it was wrong: a browser drawing a whole page to make a thumbnail. What
+replaces it is
+[#285 (page thumbnails are whole pages drawn by the browser; no small picture is made once and kept)](https://github.com/jacques-devOPS/rmfakecloud/issues/285),
+logged for a later iteration on the maintainer's word. Until then a thumbnail is still
+drawn by the browser from the page, but once, a few at a time, after the page shown.
+
+It answers issue
+[#283 (the page shown stays white for seconds when Thumbnails are being drawn at the same moment)](https://github.com/jacques-devOPS/rmfakecloud/issues/283).
+The words are in `docs/START-HERE.md`, "Words" (***page picture***).
+
+### In plain words
+
+- **Before.** The viewer turned a page's file into a picture each time it needed one,
+  and kept none.
+  - With the fit "Width", closing or opening the folder tree changes the zoom. The page's
+    picture was removed first, then made again: the page was white meanwhile.
+  - Opening Thumbnails drew every thumbnail near the window, all at once (44 on a wide
+    screen). Closed and opened again, all were drawn again.
+  - The page and the thumbnails were drawn in turns, a slice each. The page shown had no
+    priority and, being the largest, was done last.
+  - To draw one small thumbnail of a scanned page, the whole scan is unpacked. 44 at
+    once took the browser tab from 0.3 GB to 3.4 GB of memory.
+- **With this step.**
+  1. **The page shown is drawn first.** Thumbnails wait while a page is being drawn, and
+     are then drawn two at a time, the ones on screen first.
+  2. **The page's last drawing stays.** While a page is drawn again at another zoom or
+     turned, its last drawing stays on screen, stretched or turned to the new place,
+     until the new one is ready.
+  3. **A thumbnail is drawn once.** Its picture (a ***page picture***) is held by the
+     browser for as long as the document is open. Closing and opening Thumbnails, or
+     changing their size, shows them at once.
+- **What it is not.**
+  - Nothing is kept after the document is closed, and nothing goes to the server. The
+    next opening draws the thumbnails again (once). Removing that is #285.
+  - No picture of the full-size page is kept. A page is drawn once for each zoom it is
+    shown at, with its last drawing on screen meanwhile.
+  - It does not change how a document is loaded.
+
+### Measurements
+
+Before: build `8ffe5fa`. One document of the maintainer's (a PDF of 276 pages, 15.7 MB,
+each page one large scan, pen strokes on 11 pages), his layout (the folder tree beside
+the pages, Thumbnails in a row under them, thumbnails of 92 px). Chrome run by a script,
+window 1900 by 900, screen density 1, a machine with two processor cores. The logs of
+the "before" rows are with the throwaway scripts, not in the repository; the times are
+in #283.
+
+| What | Before | With this step |
+|---|---|---|
+| The page drawn again after the Folders button, nothing else being drawn (page 16, with pen strokes) | 0.36 to 0.58 s, white meanwhile | 0.37 to 0.80 s, its last drawing on screen meanwhile |
+| The same at the moment Thumbnails are opened for the first time (page 16) | 5.7 to 7.5 s, white meanwhile | 0.8 to 1.2 s, its last drawing on screen meanwhile |
+| The same, page 3 | 0.8 to 1.3 s, white meanwhile | 0.7 to 1.1 s, its last drawing on screen meanwhile |
+| The same with Thumbnails open and drawn (page 16) | 0.35 to 0.48 s, white meanwhile | 0.37 to 0.52 s, its last drawing on screen meanwhile |
+| Thumbnails near the window, drawn after Thumbnails open (44) | all at once, 6.3 to 6.6 s, every time they open | two at a time, the ones on screen first, 5.6 to 8.0 s over four runs, once |
+| Memory of the tab while they are drawn (0.5 GB with only the page shown, before the browser cleans up) | up to 3.4 GB; the test browser was killed three times | 1.0 to 1.3 GB |
+| Thumbnails closed and opened again | all drawn again, 6.3 s | shown after 0.05 s or less, none drawn |
+
+- "Its last drawing on screen meanwhile" is read from screenshots taken while the page
+  was being drawn again (five were caught on this document): the part of the page's box
+  that is not plain white was 12.7 to 15.6 %, against 11.8 to 14.4 % for the page once
+  drawn. A white page gives 0 %. The first build of this step kept the last drawing but
+  left it covered by a white box: the page was as white as before (found by the review
+  of the code; "As built").
+- The wait of the page depended on the page: the heavier its content, the later it was
+  done (page 16 last of all, page 3 early).
+- The thumbnails themselves are not faster: 5.6 to 8.0 s for 44 over four runs (two of
+  them the reviewer's), where all at once took 6.3 to 6.6 s. A thumbnail still costs
+  about 0.15 to 0.2 s here because its page's whole scan is unpacked to draw it:
+  removing that is #285.
+- A page picture of this document at screen density 1: 169 by 256 px, 3,100 to 17,900
+  characters as held (11,100 in the middle), so about 3 MB of text for all 276 pages if
+  every thumbnail is scrolled to. At density 2 or more a picture has four times the dots.
+- Not measured: Firefox and WebKit; the maintainer's own machine; a phone.
+
+### Facts the design rests on
+
+Checked in the code on `rebuild` at `1c4533b`.
+
+1. **The viewer gave its drawings no order.** A thumbnail was drawn as soon as it was
+   within one window of the row (`ui/src/pages/Documents/File.jsx`, `useNear` and
+   `PdfPage` in `Thumbnails`); the page shown was drawn by the same `PdfPage`
+   (`PageView.jsx`). The PDF engine draws on the browser's main thread and gives every
+   drawing in progress a slice in turn.
+2. **The page's picture was replaced, not kept, when the zoom changed.** The zoom follows
+   the pages' area with a fit (`PageView.jsx`, the watcher of the area and `fitScale`).
+   The PDF component (react-pdf's `Page`) makes a new canvas (the surface a page is
+   drawn on) for every zoom and rotation and hides it until it is drawn. It has no queue: a drawing starts when its page is put
+   on screen and is stopped only by taking it away.
+3. **Thumbnails existed only while open** (`File.jsx`, `thumbsEl`), and each was the
+   whole page drawn small.
+4. **The PDF engine lets go of a heavy page's unpacked images only 5 s after drawing it**
+   (pdf.js, `_maybeCleanupAfterRender` and its delayed clean-up). With 44 drawn at once,
+   all 44 scans were held together. Asked to, it lets go at once (`cleanup()`).
+
+### The steps
+
+Both in one pull request (#284), viewer only: no server change, no change of look or
+layout (so nothing for the lab, rule 9).
+
+**PP1 — The page shown is drawn first; its last drawing stays.**
+- What a person gets: after the Folders or the Thumbnails button, the page is sharp
+  again in about the time it takes alone, whatever else is waiting; it is never white
+  while it is drawn again; thumbnails fill in from the ones on screen.
+- How:
+  - **Turns.** One place hands out turns to draw (`drawTurns.js`). A page of the page
+    area takes its turn at once, always. A thumbnail gets a turn only while no page is
+    being drawn, two at a time, the thumbnails on screen before those only near. A
+    thumbnail already being drawn is not stopped: the page then shares the engine with
+    at most two small drawings.
+  - **The last drawing stays.** A page keeps its last finished drawing on screen, over
+    the new one, until the new one is drawn; it is stretched, and turned when the
+    rotation changed, to fill the page's new box. Over, not under: while it is drawn,
+    the PDF component's page is a white box with its canvas hidden, and covers what is
+    under it. Nothing is copied: the old canvas itself stays.
+  - **Page turn** (One page, Two pages): another page is another drawing; the drawing of
+    the page left is not shown over the new page. The box stays, empty, until the new
+    page is drawn (as before). A page turned back to is drawn as any other: first.
+  - **Two quick changes** (a drag of the folder tree's edge): the last *finished*
+    drawing stays through all of them; drawings overtaken by a newer zoom are stopped.
+  - **Continuous:** every page near the window counts as a page (before thumbnails);
+    each keeps its own last drawing.
+  - **Memory:** when a thumbnail is drawn, the engine is told to let go of that page's
+    unpacked images at once.
+- Tests: below.
+
+**PP2 — A thumbnail is drawn once for as long as the document is open.**
+- What a person gets: Thumbnails closed and opened again, scrolled away and back, or
+  made larger or smaller, show at once.
+- How:
+  - A thumbnail is not a page of the page area any more. Its picture is drawn off
+    screen straight by the PDF engine, at one size whatever the thumbnail's size on
+    screen: 256 px on the longer side, times the screen's density (up to 2). That is
+    the largest thumbnail the layout allows, so a picture is never stretched up.
+  - The picture is held compressed (JPEG) in the browser's memory, by page, for as long
+    as the document is open; the thumbnail shows it as an image. Leaving the document
+    lets go of all of them.
+  - A notebook shown page by page: a page that changed on the tablet has another
+    address, so another picture; the old one is let go with the rest.
+  - A page that cannot be drawn shows the line "This page could not be shown" in its
+    thumbnail, as before. A failed drawing is not held: it is tried again when the
+    thumbnail is wanted again (scrolled back to, Thumbnails opened again).
+- Tests: below.
+
+**Tests** (browser, on made-up PDFs heavy enough to show the faults: 60 pages, each one
+large picture under 4,000 pen strokes; and 3 pages of 60,000 strokes that take long to
+draw; the maintainer's document is not in the repository):
+- While a page is drawn again, a screenshot of its box shows its last drawing, not a
+  white page (another zoom, a rotation). Read from the screen's own dots: a canvas can be
+  in the page and still be covered.
+- The page shown is drawn again before the thumbnails are done (order, not seconds, so
+  a slow machine does not change the result).
+- A page being drawn always holds its turn, also a page turned back to before the next
+  one was drawn.
+- Thumbnails opened again show every picture they had, at once, and ask the engine for
+  nothing.
+- At most two thumbnails are being drawn at any moment.
+- Page by page (a notebook): a page that cannot be loaded gives its turn back; a
+  thumbnail whose request failed once is tried again.
+- Unit tests of the turns (order, two at a time, a page first, a job taken away).
+- Chrome's memory is recorded by a throwaway script, not by a test (see "As built").
+- The existing tests of thumbnails and pages keep passing in Chrome, Firefox and WebKit,
+  phone sizes included.
+
+### As built (2026-12-26, #284)
+
+- Files: `ui/src/pages/Documents/drawTurns.js` (the turns, pure, with its unit tests),
+  `pictures.js` (a page picture: drawn, held, let go), `PageView.jsx` (`PdfPage`: the last
+  drawing over the new one; the page's turn), `File.jsx` (`ThumbPage`, the store of
+  pictures of the open document), `Viewer.module.scss` (the two layers, the picture).
+  Described in `docs/architecture.md`, "What is drawn, and in which order".
+- **How many at a time**, measured on the same document (page 16, Thumbnails opened for
+  the first time and the folder tree folded at the same moment):
+
+  | Thumbnails at a time | The page sharp again after | All 49 thumbnails near the window after |
+  |---|---|---|
+  | 1 | 1.0 s | 15.6 s |
+  | 2 (built) | 1.0 s | 10.6 s |
+  | 4 | 1.6 s | 8.7 s |
+
+- **The picture is held as a data address**, made at once when the drawing ends
+  (`toDataURL`). A first build asked the browser for a file (`toBlob`): its answer waited
+  behind the next drawing's work, and the turn with it (58 ms a picture on average).
+- **Memory is measured by a throwaway script**, not by a test: the figure a test browser
+  gives depends on the machine. The tests check what causes it: at most two pictures
+  being drawn at once.
+- **Tests** (as first built; see "After the independent review" below):
+  `test/e2e/tests/drawing.spec.js` (six, on `heavyPdf`), `drawTurns.test.js`
+  (nine). Run on the code before: five of the six browser tests fail on their fault (44
+  thumbnails drawn while the page was; frames with nothing in the page area; 30 drawings
+  started when Thumbnails were opened again; 16 when scrolled back; Continuous pages done
+  last). The sixth passes there too: it guards the new code against showing the page left
+  under the page turned to. The existing tests name a page's drawing once
+  (`drawing(page, k)`, `helpers.js`: its newest canvas, since a box can now hold two) and
+  look for a thumbnail's image where they looked for its canvas.
+- **WebKit** draws the heavy test document several times slower than Chrome (seen on
+  GitHub: two of the new tests ran past 30 s while waiting for some fifty thumbnails;
+  what they check had passed). The new tests have 90 s, and the first waits for a few
+  thumbnails after the page, not for all fifty. Not measured: how long a thumbnail takes
+  in Safari on a real document.
+- **After the independent review of the code** (2026-12-26, on `8538027`; its report and
+  the answer to each finding are on #284). It found the step not good to merge. Fixed:
+  - *The page was still white while drawn again* (blocking). The last drawing was kept
+    under the new one, and react-pdf paints the new page's box white while its canvas is
+    hidden: it covered the last drawing. The last drawing now lies over the new one until
+    that is drawn (`.oldpic` over `.newpic`). The first test only asked whether a canvas
+    was in the page and not hidden, so it passed on a white page: a new test reads a
+    screenshot of the page's box while the page is drawn (plain white under 10 %), and
+    fails on the reviewed build (100 % white).
+  - *A page turned back to before the next one was drawn was drawn with no turn*
+    (blocking): the box still remembered its last finished drawing after its canvas was
+    gone, so it took the page for drawn. What a box remembers now belongs to the page it
+    shows, and is dropped when another page is shown. A test presses Next, then Previous
+    one frame later, and checks that the page holds its turn (on the reviewed build: 22
+    frames drawn with no turn).
+  - *A thumbnail that failed once stayed failed until the document was closed* (should
+    fix): a failed drawing is no longer held; it is tried again when the thumbnail is
+    wanted again. A test fails one request of a notebook page (the reviewed build never
+    tries again).
+  - The screen's density is part of a drawing (react-pdf draws again by itself when it
+    changes; that drawing had no turn). Stopping a picture of a notebook page also ends
+    its load. Words: "last drawing" for what stays on screen, "page picture" only for a
+    thumbnail's; "turn" has a line in START-HERE.
+  - The pull request's text on GitHub was still the first design's: the calls that were
+    to replace it had changed only its title. Replaced, and read back.
+  - Tests are now ten in `drawing.spec.js`. On the code before, nine fail (two of them,
+    the notebook ones, only because a thumbnail was not an image there) and one passes
+    (the guard of the page turn). On the reviewed build the three new ones fail on
+    their faults.
+  - One run of the turned-back test failed locally, once in some hundred, and its
+    message was not kept. The likely cause, removed: the tests counted a thumbnail as
+    drawn when its image had loaded, a moment after its drawing ended, so a thumbnail
+    finished just before the page began could be counted after. They now read the
+    box's own state, and allow four where the rule gives two (the code before gives
+    some forty; the exact rule is in the unit tests). Not seen again in 60 runs, 30 of
+    them with the processor kept busy.
+  - **Not explained:** on GitHub, in Chrome, one run of "the page shown is drawn again
+    before the thumbnails" found no thumbnail drawn within 5 s of opening Thumbnails
+    (`bee4543`; Firefox, WebKit and the phone sizes passed, and so had Chrome on the three
+    commits before). Not reproduced here: 40 openings by a script (the first thumbnail
+    after 0.14 to 0.27 s) and 60 runs of the three tests that open Thumbnails this way.
+    The test's trace could not be fetched from here. The tests now wait 20 s and, if no
+    thumbnail comes, say what the page was doing (a page still being drawn, thumbnails
+    waiting or being drawn). Data needed: that message, if it happens again.
+  - Not done, listed: no test at phone sizes or in Two pages for the new checks; no
+    test that pictures are let go when the document is left; a failed thumbnail is not
+    asked again merely because the page area shows its page.
+- **Known limits.** The first drawing of a page (a page turn, a page scrolled to) still
+  shows an empty box until it is drawn. Thumbnails are not faster in all than before (above).
+  The new tests do not run at phone sizes. Nothing is kept after the document is closed.
+
+### Decided
+
+1. Two steps, one pull request, viewer only (maintainer, 2026-12-26).
+2. Two thumbnails at a time (measured against one and four: "As built").
+3. A page picture: JPEG, 256 px on the longer side times the screen's density (up to 2),
+   held in the browser while the document is open. Nothing kept after, nothing sent.
+4. No full-size picture of a page is kept.
+
+### Later, not in this step
+
+- Small pictures made once and kept for every opening and every device: #285.
+- A page's small picture shown, stretched, while the page itself is being drawn after a
+  page turn.
+- PDFs with handwriting shown page by page, and the background pass (DC4): design DC.
+- Library thumbnails (T1): its text still says "the browser draws"; #285 reopens it.
 
 ## LAB — Every part of the interface is a block of the lab (#165)
 
