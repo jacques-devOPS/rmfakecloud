@@ -4,6 +4,7 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import { fitScale, pageSize, shown, spreadSize, viewStart, UNIT } from "./zoom";
 import viewer from "./Viewer.module.scss";
+import turns from "./drawTurns";
 
 // The pages of a document: one page, two side by side (spread), or all of them one below
 // the other (continuous, only the pages near the window drawn). Sizes and fit come from
@@ -98,65 +99,94 @@ export function usePageInfo(source, n, want = true) {
   return known || null;
 }
 
-// a page's drawing, the same for the export and page by page: `n` is the page number in
-// its PDF (page by page: always 1)
-function PageCanvas({ n, scale, rotate, text }) {
-  return <Page pageNumber={n} scale={scale} rotate={rotate} renderAnnotationLayer={false} renderTextLayer={text} loading="" />;
-}
-
 // shown in place of a page that could not be shown. Not a live region: in continuous or
 // the thumbnails several pages can fail at once, and each would be announced.
-const failed = <p className={viewer.pagefail}>This page could not be shown</p>;
+export const failed = <p className={viewer.pagefail}>This page could not be shown</p>;
 
-// page by page: one page as its own small PDF, asked for when it is drawn. A page the
-// server marks as unreadable is not asked for; a page that fails shows a line in its
-// place and the other pages are not affected. "Changed" (409: the tablet wrote on the
-// page since the list was sent) asks File.jsx for the page list again (once per page).
-// `onSettled` tells the page area that this page has arrived or failed (it then asks for
-// the next pages ahead, so that they never compete with the page being shown).
-function OwnPage({ source, entry, scale, rotate, text, onSettled }) {
-  const unreadable = !entry || entry.unreadable;
-  useEffect(() => {
-    if (unreadable) onSettled?.(entry);
-  }, [entry, unreadable]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (unreadable) return failed;
-  // `key`: another page is another PDF, so it gets a <Document> of its own. Without it,
-  // react-pdf would swap the file under a <Page> that still holds the previous PDF, and
-  // drawing would reach into a PDF that has just been closed (a crash on a quick page turn).
-  return (
-    <Document key={source.url(entry)} file={source.url(entry)} options={source.options} className={viewer.pagedoc} loading=""
-      error={failed}
-      onLoadSuccess={() => {
-        source.arrived(entry);
-        onSettled?.(entry);
-      }}
-      onLoadError={(e) => {
-        if (e?.status === 409) source.changed(entry);
-        onSettled?.(entry);
-      }}>
-      <PageCanvas n={1} scale={scale} rotate={rotate} text={text} />
-    </Document>
-  );
+// where the last finished drawing sits while the page is drawn again (plan step PP1): in
+// the middle of the page's new box, turned by what the rotation changed and stretched to
+// fill it. `old` and `now`: { turn (degrees), box (px) }.
+function stretched(old, now) {
+  const by = (((now.turn - old.turn) % 360) + 360) % 360;
+  const k = by % 180 === 0 ? now.box.width / old.box.width : now.box.width / old.box.height;
+  return { width: old.box.width, height: old.box.height, transform: `translate(-50%, -50%) rotate(${by}deg) scale(${k})` };
 }
 
-// one page at a zoom and rotation; `near` false draws only its box (continuous,
-// thumbnails: pages far from the window), sized from `estimate` until its own size is known;
-// `text` false leaves out the selectable text layer (thumbnails)
-// `inside` ({ width, height }, px): the page is drawn as large as fits inside that box,
-// whatever its own size (a thumbnail's box, LAB step 5k); else it is drawn at `zoom`
-export function PdfPage({ source, n, zoom: given, inside, rotation = 0, near = true, estimate, text = true, className, onSettled, ...props }) {
+// One page of the page area at a zoom and rotation; `near` false draws only its box
+// (continuous: pages far from the window), sized from `estimate` until its own size is
+// known. The same for the export and page by page (there the page is its own small PDF,
+// asked for when it is drawn: page 1 of a <Document> of its own).
+//
+// Drawing (plan step PP1, #283):
+// - A drawing is one zoom and rotation of one page: react-pdf makes a new canvas for each
+//   and hides it until it is drawn. The page's last finished drawing stays under the new
+//   one until that is drawn (`stretched`), so the page is never empty while it is drawn
+//   again. The old canvas itself stays: nothing is copied. Another page is another
+//   drawing: the page left is not shown under the page turned to.
+// - From the moment a drawing is wanted until it is drawn, has failed or is taken away,
+//   the page holds a turn (drawTurns.js): no thumbnail's picture starts meanwhile.
+//
+// Page by page: a page the server marks as unreadable is not asked for; a page that fails
+// shows a line in its place and the other pages are not affected. "Changed" (409: the
+// tablet wrote on the page since the list was sent) asks File.jsx for the page list again
+// (once per page). `onSettled` tells the page area that this page has arrived or failed
+// (it then asks for the next pages ahead, so that they never compete with the page shown).
+export function PdfPage({ source, n, zoom, rotation = 0, near = true, estimate, className, onSettled, ...props }) {
   const info = usePageInfo(source, n, near);
   const turn = info ? (info.rotate + rotation) % 360 : rotation;
   const size = info ? pageSize(info.view, turn) : estimate;
-  const one = inside && size && shown(size, 1);
-  const zoom = one ? Math.min(inside.width / one.width, inside.height / one.height) : given;
   const px = size && shown(size, zoom);
   const box = px && { width: Math.floor(px.width), height: Math.floor(px.height) };
+
+  const entry = source.list ? source.list[n - 1] : null;
+  const unreadable = !!source.list && (!entry || entry.unreadable);
+  const id = source.list ? (entry ? source.url(entry) : "") : n; // which page
+  const now = near && info && !unreadable ? { key: `${id}@${zoom}/${turn}`, id, scale: zoom * UNIT, turn, box } : null;
+
+  const [done, setDone] = useState(null); // the drawing last finished
+  // what failed: a drawing (its key; another zoom tries again), or the page's own PDF
+  // (page by page: `pdf:` and its address; nothing is drawn until the address changes)
+  const [lost, setLost] = useState(null);
+  // nothing is drawn (far from the window): nothing is kept
+  if (!now && done) setDone(null);
+  const old = now && done && done.id === id && done.key !== now.key ? done : null;
+  const busy = !!now && done?.key !== now.key && lost !== now.key && lost !== `pdf:${id}`;
+  const wanted = busy ? now.key : null;
+  useEffect(() => (wanted ? turns.page() : undefined), [wanted]);
+
+  useEffect(() => {
+    if (unreadable) onSettled?.(entry);
+  }, [entry, unreadable]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const layers = now && [old, now].filter(Boolean).map((l) => (
+    <div key={l.key} className={l === old ? viewer.oldpic : viewer.newpic} style={l === old ? stretched(old, now) : undefined} aria-hidden={l === old || undefined}>
+      <Page pageNumber={source.list ? 1 : n} scale={l.scale} rotate={l.turn} renderAnnotationLayer={false} renderTextLayer={l !== old} loading=""
+        onRenderSuccess={() => setDone(l)} onRenderError={() => setLost(l.key)} onLoadError={() => setLost(l.key)} />
+    </div>
+  ));
   return (
-    <div className={`${viewer.pageslot} ${className || ""}`} style={box} data-page={n} {...props}>
-      {near && info && (source.list
-        ? <OwnPage source={source} entry={source.list[n - 1]} scale={zoom * UNIT} rotate={turn} text={text} onSettled={onSettled} />
-        : <PageCanvas n={n} scale={zoom * UNIT} rotate={turn} text={text} />
+    <div className={`${viewer.pageslot} ${className || ""}`} style={box} data-page={n} data-drawing={busy ? "" : undefined} {...props}>
+      {unreadable && near && info && failed}
+      {layers && (source.list
+        // `key`: another page is another PDF, so it gets a <Document> of its own. Without
+        // it, react-pdf would swap the file under a <Page> that still holds the previous
+        // PDF, and drawing would reach into a PDF that has just been closed (a crash on a
+        // quick page turn).
+        ? (
+          <Document key={id} file={id} options={source.options} className={viewer.pagedoc} loading="" error={failed}
+            onLoadSuccess={() => {
+              source.arrived(entry);
+              onSettled?.(entry);
+            }}
+            onLoadError={(e) => {
+              if (e?.status === 409) source.changed(entry);
+              setLost(`pdf:${id}`);
+              onSettled?.(entry);
+            }}>
+            {layers}
+          </Document>
+        )
+        : layers
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 // phone tests at their own size.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, textPdf, n, perTest, pageArea, pageBox, slot, sideways, selected, view } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, textPdf, n, perTest, pageArea, pageBox, slot, sideways, selected, view, drawing } = require("./helpers");
 
 perTest();
 
@@ -19,7 +19,7 @@ async function openDocument(page, pages = 12, width = 300, height = 400) {
   const name = n(`v1-${pages}-pages`);
   await uploadPdf(page, name, pdfPages(pages, width, height));
   await row(page, name).getByText(name).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   return name;
 }
 
@@ -120,7 +120,7 @@ for (const size of [WIDE, PHONE]) {
     await expect.poll(() => zoomValue(page)).toBe(100);
 
     await page.reload();
-    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    await expect(drawing(page, 1)).toBeVisible();
     await expect.poll(() => zoomValue(page)).toBe(100); // the fit is kept
     await page.getByRole("button", { name: "View", exact: true }).click();
     await expect(page.getByRole("menuitemradio", { name: "Tablet size (100 %)" })).toHaveAttribute("aria-checked", "true");
@@ -152,7 +152,7 @@ for (const size of [WIDE, PHONE]) {
     expect(await pageArea(page).locator("canvas").count()).toBeLessThan(12);
     await pageArea(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(pageBox(page)).toHaveValue("12");
-    await expect(slot(page, 12).locator("canvas")).toBeVisible();
+    await expect(drawing(page, 12)).toBeVisible();
     await pageBox(page).fill("5");
     await pageBox(page).press("Enter");
     await expect(slot(page, 5)).toBeInViewport();
@@ -221,7 +221,7 @@ test("a document opens at page 1 with its own zoom and rotation; the fit and lay
   const second = n("v1-second");
   await uploadPdf(page, second, pdfPages(3));
   await row(page, second).getByText(second).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect(pageBox(page)).toHaveValue("1");
   const s = await slot(page, 1).boundingBox();
   expect(s.height).toBeGreaterThan(s.width); // not rotated
@@ -234,7 +234,7 @@ test("one page and two pages: the page area never empties on a page turn", async
   await openDocument(page);
   for (const layout of ["One page", "Two pages"]) {
     await view(page, layout);
-    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    await expect(drawing(page, 1)).toBeVisible();
     for (let i = 0; i < 4; i++) {
       await page.getByRole("button", { name: "Next page" }).click();
       // right after the click: a page is there, and soon drawn
@@ -285,7 +285,7 @@ test("continuous: a zoom keeps the page at the top", async ({ page }, info) => {
 // a page's box lies inside the page area, left to right
 async function inside(page, p) {
   await pageArea(page).evaluate((el, p) => el.scrollTo(0, el.querySelector(`[data-page="${p}"]`).offsetTop), p);
-  await expect(slot(page, p).locator("canvas")).toBeVisible();
+  await expect(drawing(page, p)).toBeVisible();
   const [area, s] = [await pageArea(page).boundingBox(), await slot(page, p).boundingBox()];
   expect(s.x).toBeGreaterThanOrEqual(area.x - 1);
   expect(s.x + s.width).toBeLessThanOrEqual(area.x + area.width + 1);
@@ -304,7 +304,7 @@ for (const layout of ["Continuous", "Two pages"]) {
     } else {
       await pageBox(page).fill("5");
       await pageBox(page).press("Enter");
-      await expect(slot(page, 5).locator("canvas")).toBeVisible();
+      await expect(drawing(page, 5)).toBeVisible();
     }
     await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
   });
@@ -319,7 +319,7 @@ test("Continuous, one page twice as tall: Whole page fits the tallest page (#169
   await view(page, "Whole page");
   await expect(pageArea(page).locator("[data-page]")).toHaveCount(5);
   await pageArea(page).evaluate((el) => el.scrollTo(0, el.querySelector('[data-page="3"]').offsetTop));
-  await expect(slot(page, 3).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 3)).toBeVisible();
   await expect.poll(async () => (await slot(page, 3).boundingBox()).height).toBeLessThanOrEqual((await box(page)).height + 1);
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
 });
@@ -383,7 +383,7 @@ test("loading: the text names the file's kind; every control is in place, off, t
   await expect(page.getByRole("button", { name: "View", exact: true })).toBeDisabled();
   const before = await page.getByTestId("viewer-toolbar").boundingBox();
   release();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   // loaded: nothing moved, and every control is one height on one line
   expect(await page.getByTestId("viewer-toolbar").boundingBox()).toEqual(before);
   const boxes = await page.getByTestId("viewer-toolbar").evaluate((el) =>
@@ -464,7 +464,7 @@ test("Width leaves the chosen margin on each side; the choice is kept (#181)", a
   const [area, p] = [await pageArea(page).boundingBox(), await s()];
   expect(Math.abs((p.x - area.x) - (area.x + area.width - p.x - p.width))).toBeLessThan(b.width * 0.02 + 20); // centred, a scroll bar at most
   await page.reload();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect.poll(async () => Math.abs((await s()).width - (await widthAt(page, b, 15)))).toBeLessThan(2);
   await margin("None");
   await expect.poll(async () => Math.abs((await s()).width - b.width)).toBeLessThan(2);
