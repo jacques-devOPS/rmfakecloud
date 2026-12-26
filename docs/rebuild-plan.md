@@ -47,7 +47,7 @@ Since 2026-12-22 the order of the work in hand is in START-HERE, Status, "Order 
 | 6 | E1 Export pages | Depends on V1 |
 | 7 | T1 Thumbnails | Depends on L1 and E1 |
 | 8 | DC1–DC4 Display copies, each page on its own | Design approved (#197 merged 2026-12-17), item 1 of "To approve or change"; items 2 to 8 are settled before DC3 and DC4. Found while measuring slow loading (#192) |
-| 8b | PP Page pictures, and the order the viewer draws in (#283) | Proposed 2026-12-26, not approved. Builds on DC (the store of display copies) and takes T1's way for pictures |
+| 8b | PP Page pictures, and the order the viewer draws in (#283) | Approved 2026-12-26; its independent review comes before any code. Builds on DC (the store of display copies) and takes T1's way for pictures |
 | 9 | LAB Every part of the interface is a block of the lab (#165) | Approved 2026-12-19 (#212); step 1 done (#189, #190). Before DC3b, so that its setting is built as a block from the start |
 
 
@@ -780,7 +780,7 @@ All eight approved: item 1 on 2026-12-17, items 2 to 8 on 2026-12-19, as written
 
 ## PP — Page pictures, and the order the viewer draws in (#283)
 
-**Proposed on 2026-12-26. Not approved. Nothing built.** It answers issue
+**Proposed on 2026-12-26 and approved by the maintainer the same day ("approved", after a picture of its three moments), with its independent review to run before any code. Nothing built.** It answers issue
 [#283 (the page shown stays white for seconds when Thumbnails are being drawn at the same moment)](https://github.com/jacques-devOPS/rmfakecloud/issues/283).
 The direction is the maintainer's (2026-12-26): follow the plan already agreed (design DC
 above: what is made for display is kept on the server; plan step T1: a browser draws a

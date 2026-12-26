@@ -132,7 +132,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Drawing version | A number in the server's code, raised by hand whenever a change makes pages look different. It is one part of a page's version |
 | Last page read | The page the viewer remembers for each document and opens it at (#162, keep the page after a reload). Stored by the server; not a cache, it cannot be made again |
 | Library thumbnail | A small picture of page 1, shown in the library |
-| Page picture | A small picture of one single page (about 240 px on its longer side), made by a browser the first time it draws that page's thumbnail and, once given to the server, kept there under the page's version for every device. What page thumbnails are shown from. Not a display copy (that is a PDF) and not a picture of the page at reading size (none is kept). Proposed in plan step PP, not built |
+| Page picture | A small picture of one single page (about 240 px on its longer side), made by a browser the first time it draws that page's thumbnail and, once given to the server, kept there under the page's version for every device. What page thumbnails are shown from. Not a display copy (that is a PDF) and not a picture of the page at reading size (none is kept). Plan step PP, approved, not built |
 | Page thumbnails | The viewer's side column of small pages, one per page. (The tablet's own `.thumbnails/` files are something else: `docs/protocol.md` section 7.4) |
 | Thumbnail box | The frame every page thumbnail is drawn in: the shape of an A4 page (210 wide by 297 tall), the same size for every page of every document. The page is drawn as large as fits inside it (plan step 5k) |
 | Thumbnail size | The side of the thumbnail box across the way the thumbnails run, in px: its width when they run down a column (beside the pages, and over them as a card or a cover), its height when they run along a row (above or under the pages, and floating over them). From 60 to 180, 92 by default; each kind of screen's layout keeps its own. Set in the lab only, with a slider named for that side ("Thumbnails: width, px" or "Thumbnails: height, px") |
@@ -233,7 +233,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
 | DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |
 | DC3a The server keeps display copies, page sizes and the list of failed pages; unused ones removed daily | Merged (#211) |
-| PP Page pictures, and the order the viewer draws in (#283): design | Proposed 2026-12-26: [#284 (plan step PP, design only)](https://github.com/jacques-devOPS/rmfakecloud/pull/284), not approved; nothing built |
+| PP Page pictures, and the order the viewer draws in (#283): design | Proposed 2026-12-26: [#284 (plan step PP, design only)](https://github.com/jacques-devOPS/rmfakecloud/pull/284), approved by the maintainer the same day; its independent review comes before any code; nothing built |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
