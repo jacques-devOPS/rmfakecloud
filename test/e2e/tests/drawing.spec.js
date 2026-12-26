@@ -224,19 +224,21 @@ test("a thumbnail scrolled away and back shows its picture at once; thumbnails f
   expect(await page.evaluate(() => window.canvases), "drawings started").toBe(0);
 });
 
-test("a click on a thumbnail shows its page; Continuous draws the pages near the window before the thumbnails", async ({ page }) => {
-  await openHeavy(page);
-  await view(page, "Thumbnails");
+test("Continuous draws the pages near the window before the thumbnails; a click on a thumbnail shows its page", async ({ page }) => {
+  await openHeavy(page, ROW);
+  // Thumbnails are being drawn (the first is done, some fifty wait) when Continuous is chosen
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  await expect.poll(async () => (await thumbs(page)).drawn).toBeGreaterThanOrEqual(1);
+  expect((await thumbs(page)).wanted).toBeGreaterThanOrEqual(30);
+  const watched = page.evaluate(() => window.watchPage());
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Layout" }).click();
+  await page.getByRole("menuitemradio", { name: "Continuous" }).click();
+  const seen = await watched;
+  expect(seen.ok, "the pages near the window were drawn").toBe(true);
+  await expect(pageArea(page)).toHaveAttribute("data-layout", "continuous");
+  // thumbnails were still waiting when the pages were done: the pages did not come last
+  expect(seen.wanted - seen.after, "thumbnails still to draw when the pages were done").toBeGreaterThanOrEqual(10);
   await thumbsPart(page).getByRole("button", { name: "Page 4", exact: true }).click();
   await expect(pageBox(page)).toHaveValue("4");
   await expect(drawing(page, 4)).toBeVisible();
-  const watched = page.evaluate(() => window.watchPage());
-  await view(page, "Continuous");
-  const seen = await watched;
-  expect(seen.ok).toBe(true);
-  // the pages were done while thumbnails were still waiting
-  expect(seen.wanted).toBeGreaterThanOrEqual(10);
-  expect(seen.after, "thumbnails drawn when the pages were done").toBeLessThan(seen.wanted);
-  await expect(pageArea(page)).toHaveAttribute("data-layout", "continuous");
-  await allDrawn(page);
 });
