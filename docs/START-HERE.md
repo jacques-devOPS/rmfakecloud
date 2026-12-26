@@ -233,7 +233,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
 | DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |
 | DC3a The server keeps display copies, page sizes and the list of failed pages; unused ones removed daily | Merged (#211) |
-| PP Page pictures, and the order the viewer draws in (#283): design | Proposed 2026-12-26 (its pull request), not approved; nothing built |
+| PP Page pictures, and the order the viewer draws in (#283): design | Proposed 2026-12-26: [#284 (plan step PP, design only)](https://github.com/jacques-devOPS/rmfakecloud/pull/284), not approved; nothing built |
 | UI lab step 1 (#165) | Merged (#166) |
 | UI lab step 2: blocks, resize lines, over the pages, toolbar groups (#165) | Merged (#179), in test |
 | UI lab: step and build shown (#186); real build in the mock, over-the-pages choices findable | Merged (#187, #188) |
