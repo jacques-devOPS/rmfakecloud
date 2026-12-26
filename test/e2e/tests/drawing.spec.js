@@ -9,6 +9,8 @@ const { login, row, inFolder, uploadPdf, heavyPdf, n, perTest, pageArea, pageBox
 
 perTest();
 test.use({ viewport: { width: 1600, height: 900 } });
+// the document is heavy on purpose, and WebKit draws it several times slower than Chrome
+test.describe.configure({ timeout: 90000 });
 
 const PAGES = 60;
 const HEAVY = heavyPdf(PAGES);
@@ -140,7 +142,8 @@ test("the page shown is drawn again before the thumbnails, and is never empty me
   // thumbnails were still waiting when the page was done: it did not come last
   expect(seen.wanted - seen.after, "thumbnails still to draw when the page was done").toBeGreaterThanOrEqual(10);
   expect(seen.blank, "frames in which the page area showed nothing").toBe(0);
-  await allDrawn(page);
+  // the thumbnails go on after the page (some more, not all fifty: they are heavy)
+  await expect.poll(async () => (await thumbs(page)).drawn, { timeout: 60000 }).toBeGreaterThanOrEqual(seen.after + 6);
   const most = await page.evaluate(() => window.mostAtOnce);
   expect(most, "thumbnail pictures being drawn at once").toBeLessThanOrEqual(2);
   expect(most).toBeGreaterThanOrEqual(1);

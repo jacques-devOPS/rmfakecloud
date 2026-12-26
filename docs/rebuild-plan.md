@@ -966,6 +966,11 @@ large image; the maintainer's document is not in the repository):
   under the page turned to. The existing tests name a page's drawing once
   (`drawing(page, k)`, `helpers.js`: its newest canvas, since a box can now hold two) and
   look for a thumbnail's image where they looked for its canvas.
+- **WebKit** draws the heavy test document several times slower than Chrome (seen on
+  GitHub: two of the new tests ran past 30 s while waiting for some fifty thumbnails;
+  what they check had passed). The new tests have 90 s, and the first waits for a few
+  thumbnails after the page, not for all fifty. Not measured: how long a thumbnail takes
+  in Safari on a real document.
 - **Known limits.** The first drawing of a page (a page turn, a page scrolled to) still
   shows an empty box until it is drawn. Thumbnails are slower in all than before (above).
   The new tests do not run at phone sizes. Nothing is kept after the document is closed.
