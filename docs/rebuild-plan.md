@@ -1024,6 +1024,14 @@ draw; the maintainer's document is not in the repository):
     box's own state, and allow four where the rule gives two (the code before gives
     some forty; the exact rule is in the unit tests). Not seen again in 60 runs, 30 of
     them with the processor kept busy.
+  - **Not explained:** on GitHub, in Chrome, one run of "the page shown is drawn again
+    before the thumbnails" found no thumbnail drawn within 5 s of opening Thumbnails
+    (`bee4543`; Firefox, WebKit and the phone sizes passed, and so had Chrome on the three
+    commits before). Not reproduced here: 40 openings by a script (the first thumbnail
+    after 0.14 to 0.27 s) and 60 runs of the three tests that open Thumbnails this way.
+    The test's trace could not be fetched from here. The tests now wait 20 s and, if no
+    thumbnail comes, say what the page was doing (a page still being drawn, thumbnails
+    waiting or being drawn). Data needed: that message, if it happens again.
   - Not done, listed: no test at phone sizes or in Two pages for the new checks; no
     test that pictures are let go when the document is left; a failed thumbnail is not
     asked again merely because the page area shows its page.

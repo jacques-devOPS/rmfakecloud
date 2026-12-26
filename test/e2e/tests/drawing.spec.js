@@ -134,6 +134,26 @@ async function readers(page) {
 const folders = (page) => page.getByRole("button", { name: "Folders", exact: true });
 const thumbsPart = (page) => page.getByTestId("viewer-thumbnails");
 const thumbs = (page) => page.evaluate(() => window.thumbs());
+// Thumbnails are being drawn: the first is done. If none is after 20 s, the failure says
+// what the page was doing (seen once on GitHub, in Chrome, and not explained: no thumbnail
+// within 5 s of opening Thumbnails).
+const firstThumbnail = async (page) => {
+  try {
+    await expect.poll(async () => (await thumbs(page)).drawn, { timeout: 20000 }).toBeGreaterThanOrEqual(1);
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const area = document.querySelector('[data-testid="viewer-page"]'), part = document.querySelector('[data-testid="viewer-thumbnails"]');
+      const count = (what) => (part ? part.querySelectorAll(what).length : null);
+      return {
+        pageBeingDrawn: !!area.querySelector("[data-drawing]"),
+        pageCanvases: [...area.querySelectorAll("canvas")].map((c) => `${c.width}x${c.height} ${getComputedStyle(c).visibility}`),
+        thumbnailsOpen: !!part, thumbnails: count("button"), waiting: count('[data-picture="waiting"]'), drawing: count('[data-picture="drawing"]'),
+        drawn: count('[data-picture="drawn"]'), failed: count('[data-picture="failed"]'), mostAtOnce: window.mostAtOnce,
+      };
+    });
+    throw new Error(`no thumbnail was drawn within 20 s of opening Thumbnails. The page: ${JSON.stringify(state)}`);
+  }
+};
 // every thumbnail near the window is drawn
 const allDrawn = async (page) => {
   await expect.poll(async () => {
@@ -199,7 +219,7 @@ test("the page shown is drawn again before the thumbnails, and is never empty me
   // Thumbnails are being drawn (the first is done) when the folder tree is folded: the page
   // is to be drawn at a new zoom while some fifty thumbnails wait
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
-  await expect.poll(async () => (await thumbs(page)).drawn).toBeGreaterThanOrEqual(1);
+  await firstThumbnail(page);
   await expect.poll(async () => (await thumbs(page)).wanted).toBeGreaterThanOrEqual(30);
   const watched = page.evaluate(() => window.watchPage());
   await folders(page).click();
@@ -301,7 +321,7 @@ test("Continuous draws the pages near the window before the thumbnails; a click 
   await openHeavy(page, ROW);
   // Thumbnails are being drawn (the first is done, some fifty wait) when Continuous is chosen
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
-  await expect.poll(async () => (await thumbs(page)).drawn).toBeGreaterThanOrEqual(1);
+  await firstThumbnail(page);
   await expect.poll(async () => (await thumbs(page)).wanted).toBeGreaterThanOrEqual(30);
   const watched = page.evaluate(() => window.watchPage());
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Layout" }).click();
@@ -319,7 +339,7 @@ test("Continuous draws the pages near the window before the thumbnails; a click 
 test("a page turned back to before the next one is drawn is drawn first too: it holds its turn, no thumbnail starts", async ({ page }) => {
   await openHeavy(page, ROW);
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
-  await expect.poll(async () => (await thumbs(page)).drawn).toBeGreaterThanOrEqual(1);
+  await firstThumbnail(page);
   await expect.poll(async () => (await thumbs(page)).wanted).toBeGreaterThanOrEqual(30);
   const watched = page.evaluate(() => window.watchPage());
   // Next, and Previous one frame later: page 2 has begun and is not drawn
