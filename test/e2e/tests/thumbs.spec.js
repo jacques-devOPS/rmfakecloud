@@ -156,7 +156,7 @@ for (const [name, inner, sideName, along] of [
   });
 }
 
-test("lab: the slider's change is one step for Undo; the folder tree and Properties keep typed widths", async ({ page }, info) => {
+test("lab: the slider's change is one step for Undo; the folder tree has a slider too, no typed width (5l)", async ({ page }, info) => {
   await openLab(page, info);
   const slider = page.locator("#s-thumbs");
   for (const s of [70, 100, 150]) await slider.evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }, s);
@@ -165,10 +165,10 @@ test("lab: the slider's change is one step for Undo; the folder tree and Propert
   await page.getByRole("button", { name: "Undo" }).click();
   sameBox(await labThumbs(page), 92);
   await expect(page.locator("#s-thumbs")).toHaveValue("92");
-  // not sliders: a width typed in, as before
-  for (const part of ["side", "props"]) await expect(page.locator(`#s-${part}`)).toHaveAttribute("type", "number");
-  await page.locator("#s-side").fill("300");
-  await page.locator("#s-side").dispatchEvent("change");
+  // the folder tree: a slider as well (LAB step 5l A; its own tests: block_size.spec.js)
+  await expect(page.locator("#s-side")).toHaveAttribute("type", "range");
+  await expect(page.locator("#parts input[type=number]")).toHaveCount(0);
+  await page.locator("#s-side").evaluate((el) => { el.value = "300"; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); });
   await expect.poll(async () => Math.round((await page.locator('#app [data-part="side"]').boundingBox()).width)).toBe(300);
 });
 
@@ -207,20 +207,6 @@ test("lab: a slide that comes back where it started keeps nothing; one the brows
   await undo.click();
   sameBox(await labThumbs(page), 92);
   await expect(undo).toBeDisabled();
-});
-
-test("lab: a typed width for the folder tree wins over a dragged size also when the tree sits in a column of the resized row", async ({ page }, info) => {
-  // the folder tree above Thumbnails in one column; the row of that column and the pages was resized
-  const tree = { d: "col", c: [NAV, { d: "row", sz: [500, 900], c: [{ d: "col", sz: [300, 400], c: [{ p: "side" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
-  await openLab(page, info, { ...layoutOf([]), tree });
-  const side = page.locator('#app [data-part="side"]');
-  const before = await side.boundingBox();
-  expect(before.width).toBeGreaterThan(400); // the dragged share
-  await page.locator("#s-side").fill("300");
-  await page.locator("#s-side").dispatchEvent("change");
-  await expect.poll(async () => Math.round((await side.boundingBox()).width)).toBe(300);
-  // the column's own shares (heights) are kept
-  expect(Math.abs((await side.boundingBox()).height - before.height)).toBeLessThanOrEqual(2);
 });
 
 // one rule on every side of the pages: across (columns) beside them, rows above or under
@@ -288,23 +274,23 @@ for (const side of SIDES) {
 
 // (their block keeps a number across from another place, three: it does not count here, where
 // no line could set it back, and the column stays as wide as the folder tree)
-test("lab: stacked under the folder tree, Thumbnails fill the column, as many per row as fit, whatever number across they keep; an ordinary line shares its height", async ({ page }, info) => {
+test("lab: stacked under the folder tree, the column is as wide as the whole thumbnails that fit in the folder tree's number, whatever number across they keep; an ordinary line shares its height", async ({ page }, info) => {
   const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs", across: 3 }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
   await openLab(page, info, { ...layoutOf([]), tree, size: { side: 260, thumbs: 92, props: 240 } });
   const r = await labThumbs(page);
-  expect(Math.abs(r.width - 260)).toBeLessThanOrEqual(1); // the column: its widest part
-  expect(r.columns).toBe(2); // two boxes of 92 fit 260 px, with or without a scroll bar
+  expect(r.width).toBe(wide(2) + r.bar[0]); // two boxes of 92 fit 260 px, with or without a scroll bar: the stack gives up the room left over (5l)
+  expect(r.columns).toBe(2);
   expect(r.sideways).toBe(0);
   sameBox(r, 92);
   await expect(page.locator("#app .split.step")).toHaveCount(0);
   await expect(page.locator('#app .split[aria-label="Resize Folder tree and Thumbnails"]')).toHaveCount(1);
 });
 
-test("lab: a line beside a block next to Thumbnails still resizes that block against the pages", async ({ page }, info) => {
+test("lab: the line beside a stack next to Thumbnails moves the stack's number; Thumbnails keep their size", async ({ page }, info) => {
   // the maintainer's stacked layout (2026-12-19): a column, Thumbnails, the pages, in one row
   const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }] }, { p: "thumbs" }, { p: "pages" }] }] };
   await openLab(page, info, { ...layoutOf([]), tree });
-  const line = page.locator('#app .split[aria-label="Resize blocks and Pages"]');
+  const line = page.locator('#app .split.sized[aria-label="Folder tree and Properties: width"]');
   const column = page.locator('#app [data-part="side"]');
   const before = (await column.boundingBox()).width, thumbs = (await labThumbs(page)).width;
   const b = await line.boundingBox();
@@ -514,11 +500,11 @@ test("app, no design from the lab in use: the same box, the part as wide as one 
   await expect(page.locator("[data-step]")).toHaveCount(0);
 });
 
-test("app: stacked under the folder tree, Thumbnails fill the column, as many per row as fit, whatever number across they keep", async ({ page }) => {
+test("app: stacked under the folder tree, the column is as wide as the whole thumbnails that fit in the folder tree's number, whatever number across they keep", async ({ page }) => {
   const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "thumbs", across: 3 }] }, { d: "col", c: [{ p: "crumbs" }, BAR, { p: "pages" }] }] }] };
   await openApp(page, { ...layoutOf([]), tree, size: { side: 260, thumbs: 92, props: 240 } });
   const r = await appThumbs(page);
-  expect(Math.abs(r.width - 260)).toBeLessThanOrEqual(1);
+  expect(r.width).toBe(wide(2) + r.bar[0]);
   expect(r.columns).toBe(2);
   expect(r.sideways).toBe(0);
   sameBox(r, 92);

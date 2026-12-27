@@ -732,13 +732,13 @@ const PLAIN_ROW = {
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
   align: {}, theme: {},
 };
-test("resizing keeps closed parts, fractional drags and set widths working", async ({ page }, info) => {
+test("a block's number keeps closed parts and fractional drags working; its slider sets it (5l)", async ({ page }, info) => {
   await page.goto("/ui-lab.html");
   const file = info.outputPath("plain.json");
   require("fs").writeFileSync(file, JSON.stringify(PLAIN_ROW));
   await page.locator("#presetfile").setInputFiles(file);
   const props = page.locator('#app [data-part="props"]');
-  const line = page.locator('#app .split[aria-label="Resize Pages and Properties"]');
+  const line = page.locator('#app .split.sized[aria-label="Properties: width"]');
   // a drag by a fraction of a pixel is still kept after a reload
   const b = await line.boundingBox();
   await page.mouse.move(b.x + 4.3, b.y + b.height / 2);
@@ -749,15 +749,15 @@ test("resizing keeps closed parts, fractional drags and set widths working", asy
   expect(dragged).toBeGreaterThan(280);
   await page.reload();
   await expect.poll(async () => Math.abs((await props.boundingBox()).width - dragged)).toBeLessThanOrEqual(2);
-  // a part closed while its row is resized comes back at a usable size
+  // a part closed while another block's number moves comes back at its own size
   await page.locator('#app [data-part="props"] [aria-label="Close properties"]').click();
   await expect(props).toHaveCount(0);
-  await page.locator('#app .split[aria-label="Resize Folder tree and Pages"]').focus();
+  await page.locator('#app .split.sized[aria-label="Folder tree: width"]').focus();
   await page.keyboard.press("ArrowRight");
   await page.reload();
-  await expect.poll(async () => (await props.boundingBox()).width).toBeGreaterThan(150);
-  // a width typed in its box wins over dragged sizes
-  await page.locator("#s-props").evaluate((el) => { el.value = "200"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+  await expect.poll(async () => Math.abs((await props.boundingBox()).width - dragged)).toBeLessThanOrEqual(2);
+  // its slider sets the number
+  await page.locator("#s-props").evaluate((el) => { el.value = "200"; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); });
   await expect.poll(async () => Math.abs((await props.boundingBox()).width - 200)).toBeLessThanOrEqual(2);
 });
 
@@ -1076,7 +1076,7 @@ const STACKED = {
   align: { props: "right", export: "right" },
   theme: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
 };
-for (const [name, lines] of [["the default layout", ["Resize Folder tree and blocks", "Thumbnails: more or fewer across", "Resize Pages and Properties"]], ["a stacked layout", ["Resize blocks and Toolbar", "Resize Folder tree and Properties", "Resize blocks and Pages", "Thumbnails: more or fewer across"]]]) {
+for (const [name, lines] of [["the default layout", ["Folder tree: width", "Thumbnails: more or fewer across", "Properties: width"]], ["a stacked layout", ["Resize blocks and Toolbar", "Resize Folder tree and Properties", "Folder tree and Properties: width", "Thumbnails: more or fewer across"]]]) {
   test(`${name}: each resize line moves the blocks beside it`, async ({ page }, info) => {
     await page.goto("/ui-lab.html");
     if (name !== "the default layout") {
@@ -1093,6 +1093,18 @@ for (const [name, lines] of [["the default layout", ["Resize Folder tree and blo
       const line = page.locator(`#app .split[aria-label="${label}"]`);
       const b = await line.boundingBox();
       const across = b.width < b.height; // a line between side-by-side blocks moves sideways
+      // a line beside a block with a number (the folder tree, Properties, their stack: LAB
+      // step 5l A; its own tests: block_size.spec.js): moved 40 px, the number moves by 40
+      if (await line.evaluate((el) => el.classList.contains("sized"))) {
+        const now = async () => +(await page.locator(`#app .split[aria-label="${label}"]`).getAttribute("aria-valuenow"));
+        const was = await now();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + (across ? 40 : 0), b.y + b.height / 2 + (across ? 0 : 40), { steps: 5 });
+        await page.mouse.up();
+        expect(Math.abs((await now()) - was), `${label}: the block's number`).toBe(40);
+        continue;
+      }
       // the two blocks the line shares between (not always its neighbours: Thumbnails standing
       // between them are stepped over): widths for side by side, heights for stacked
       const sizes = () => line.evaluate((el, across) => [el.dataset.a, el.dataset.b].map((i) => [...el.parentElement.children].find((x) => x.dataset.ci === i)).map((x) => Math.round(across ? x.getBoundingClientRect().width : x.getBoundingClientRect().height)), across);
@@ -1138,7 +1150,7 @@ const SIDE_THUMBS = {
   align: {},
   theme: {},
 };
-test("one sizing rule: the folder tree and Thumbnails stacked keep 220 px in the lab, as in the app (#233)", async ({ page }, info) => {
+test("one sizing rule: the folder tree and Thumbnails stacked are as wide as the whole thumbnails that fit in 220 px in the lab, as in the app (#233, 5l)", async ({ page }, info) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/ui-lab.html");
   const file = info.outputPath("stacked.json");
@@ -1147,7 +1159,11 @@ test("one sizing rule: the folder tree and Thumbnails stacked keep 220 px in the
   const side = page.locator('#app [data-part="side"]');
   await expect(side).toBeVisible();
   const col = await side.locator("xpath=ancestor::div[contains(@class,'box')][1]").boundingBox();
-  expect(Math.abs(col.width - 220)).toBeLessThan(4);
+  // number 220, thumbnails of 92 (a cell: 104; the edges: 8; the scroll bar's room where one
+  // takes room): two fit, 216; with a scroll bar of 15 only one, 127, under the lower limit: 160
+  const bar = await page.evaluate(() => { const d = document.createElement("div"); d.style.cssText = "width:100px;height:100px;overflow:scroll;position:absolute;top:-999px"; document.body.appendChild(d); const w = d.offsetWidth - d.clientWidth; d.remove(); return w; });
+  const fit = Math.max(1, Math.floor((220 - 8 - bar) / 104)), want = Math.max(160, fit * 104 + 8 + bar);
+  expect(Math.abs(col.width - want), `the stack's width with a scroll bar of ${bar}`).toBeLessThanOrEqual(1);
 });
 
 // LAB step 5e: one layout per kind of screen, one theme
