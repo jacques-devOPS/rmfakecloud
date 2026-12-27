@@ -12,7 +12,8 @@ import { allOf, dockedBars, findPart, hidesOn, overOn, hugAt, partWidth, thumbBo
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
-import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
+import PageView, { failed, useNear, usePageInfo } from "./PageView";
+import { makePictures, usePicture } from "./pictures";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
@@ -115,17 +116,40 @@ function saveView(view) {
 // Thumbnails (LAB step 5k): every page in the same box, an A4 page whose side across the way
 // they run is `size` px (its width down a column, its height along a row), the page
 // fitted and centred inside it, as the document has it (the viewer's rotation does not turn
-// it); the current page's outline on the box; a page is drawn when near; a click shows it.
+// it); the current page's outline on the box; a click shows the page.
 // They run down a column or along a row (`run`). Every size comes from the rule shared with
 // the lab (`thumbBox`, `thumbVars`, schema.js); the stylesheet writes none. `across`: how
 // many across where the layout puts them (the rule's: `hugAt`); `style`: the part's own
 // size, where no place of the layout gives it.
-function Thumbnails({ source, pages, shownPages, size, across = 1, run = "down", style, onPage }) {
+//
+// A thumbnail shows its page's picture (plan step PP2, pictures.js): drawn once, when the
+// thumbnail is near the window and its turn comes, then held in `pictures` for as long as
+// the document is open. A thumbnail whose picture is held shows it at once, wherever it is.
+
+// one thumbnail's page: its box (the page fitted inside `inside`, sized from `estimate`
+// until its own size is known), and in it the picture, or the line of a page that could
+// not be shown
+function ThumbPage({ pictures, source, n, inside, estimate, near, seen }) {
+  const info = usePageInfo(source, n, near);
+  const size = info ? pageSize(info.view, info.rotate) : estimate;
+  const k = Math.min(inside.width / size.width, inside.height / size.height);
+  const { url, state } = usePicture(pictures, source, n, near && !!info, seen);
+  return (
+    <div className={viewer.pageslot} style={{ width: Math.floor(size.width * k), height: Math.floor(size.height * k) }} data-page={n} data-picture={state || undefined}>
+      {url ? <img className={viewer.tpic} src={url} alt="" draggable={false} /> : url === false ? failed : null}
+    </div>
+  );
+}
+
+function Thumbnails({ pictures, source, pages, shownPages, size, across = 1, run = "down", style, onPage }) {
   const column = useRef(null);
   const first = usePageInfo(source, 1);
   const estimate = first && pageSize(first.view, first.rotate);
   const along = run === "along", box = thumbBox(size, along);
+  // near: within one window of the thumbnails shown (their pictures are drawn ahead);
+  // seen: on screen (drawn first)
   const near = useNear(column, [source, pages, !!estimate, run], along ? "0px 100%" : "100% 0px");
+  const seen = useNear(column, [source, pages, !!estimate, run], "0px");
   const marked = shownPages[0];
   // the current page's thumbnail stays in view: when the page changes, and when the
   // thumbnails are laid out again (their size, how many across, which way they run)
@@ -139,7 +163,7 @@ function Thumbnails({ source, pages, shownPages, size, across = 1, run = "down",
         <button key={i + 1} type="button" className={viewer.thumb} aria-label={`Page ${i + 1}`}
           aria-current={shownPages.includes(i + 1) ? "page" : undefined} onClick={() => onPage(i + 1)}>
           <span className={viewer.tbox} data-testid="thumb-box">
-            <PdfPage source={source} n={i + 1} inside={box} estimate={estimate} near={near.has(i + 1)} text={false} />
+            <ThumbPage pictures={pictures} source={source} n={i + 1} inside={box} estimate={estimate} near={near.has(i + 1)} seen={seen.has(i + 1)} />
           </span>
           <span className={viewer.tnum}>{i + 1}</span>
         </button>
@@ -167,6 +191,12 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // one pdf.js worker per open document, ended when the viewer closes
   const options = useMemo(() => ({ worker: new pdfjs.PDFWorker() }), []);
   useEffect(() => () => options.worker.destroy(), [options]);
+  // the page pictures of this document (plan step PP2): held while it is open
+  const pictures = useMemo(() => makePictures(), []);
+  useEffect(() => {
+    pictures.open();
+    return () => pictures.drop();
+  }, [pictures]);
 
   // Where the pages come from (design DC, step DC2; PageView.jsx):
   // - "pages": a notebook the server gives page by page. The viewer asks for its page
@@ -383,7 +413,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const thumbSize = (lab || DEF_LAYOUT).size.thumbs;
   const thumbsAt = thumbsPart ? hugAt(lab.tree, thumbsPart, overThumbs, { narrow, over: (n) => !!overOn(n, narrow) }) : { along: false, across: 1 };
   const thumbsOwn = !lab || overThumbs === "card" ? { width: partWidth({ thumbs: thumbSize }, "thumbs", 1, barWidth()) } : undefined;
-  const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
+  const thumbsEl = source && thumbnails && <Thumbnails pictures={pictures} source={source} pages={pages} shownPages={shownPages} size={thumbSize}
     across={thumbsAt.across} run={thumbsAt.along ? "along" : "down"} style={lab ? undefined : thumbsOwn} onPage={goto} />;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each

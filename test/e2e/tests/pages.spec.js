@@ -4,7 +4,7 @@
 // is loaded as before.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, uploadRmdoc, pdfPages, n, perTest, pageArea, pageBox, slot, sideways, selected, view } = require("./helpers");
+const { login, row, inFolder, uploadPdf, uploadRmdoc, pdfPages, n, perTest, pageArea, pageBox, slot, sideways, selected, view, drawing } = require("./helpers");
 
 perTest();
 
@@ -44,7 +44,7 @@ test("One page: the page list, the page shown, then the pages next to it; never 
   const asked = watch(page, archive);
   const t0 = Date.now();
   await row(page, name).getByText(name).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   // the time from the click to the first page, kept in the report (design DC2)
   info.annotations.push({ type: "time to first page (ms)", description: String(Date.now() - t0) });
   await expect(pageBox(page)).toHaveValue("1");
@@ -56,7 +56,7 @@ test("One page: the page list, the page shown, then the pages next to it; never 
   expect(asked.indexOf(1)).toBeLessThan(asked.indexOf(2));
   // a page turn: page 2 is already in the browser; page 3 is asked for ahead
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   await expect.poll(() => pagesAsked(asked)).toEqual([1, 2, 3]);
 });
 
@@ -67,12 +67,12 @@ test("Two pages: the two pages shown, then the pair after; sizes from the page l
   const archive = await uploadRmdoc(page, name, SIX);
   await open(page, name);
   await view(page, "Two pages");
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   await page.getByRole("button", { name: "Back to the folder" }).click();
   const asked = watch(page, archive);
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   await expect.poll(() => pagesAsked(asked)).toEqual([1, 2, 3, 4]);
   expect(asked).not.toContain("export");
   // one zoom for both pages: their boxes are in the proportion of the list's sizes
@@ -91,12 +91,12 @@ test("Continuous: every page has its box from the list; only the pages near the 
   await open(page, name);
   await view(page, "Continuous");
   await view(page, "Width");
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await page.getByRole("button", { name: "Back to the folder" }).click();
   const asked = watch(page, archive);
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   expect(asked).not.toContain("export");
   // six boxes, in the proportions of the page list, before most pages have been asked for
   const list = (await pageList(page, archive)).pages;
@@ -110,7 +110,7 @@ test("Continuous: every page has its box from the list; only the pages near the 
   expect(pagesAsked(asked)).not.toContain(6);
   // scrolling to the end asks for the last page
   await pageArea(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
-  await expect(slot(page, 6).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 6)).toBeVisible();
   expect(pagesAsked(asked)).toContain(6);
 });
 
@@ -122,13 +122,13 @@ test("each fit keeps the page's own proportions", async ({ page }) => {
   await open(page, name);
   await pageBox(page).fill("2");
   await pageBox(page).press("Enter");
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   const list = (await pageList(page, archive)).pages;
   for (const fit of ["Whole page", "Width", "Height", "Tablet size (100 %)"]) {
     await view(page, fit);
     await expect(async () => {
       const box = await slot(page, 2).boundingBox();
-      const canvas = await slot(page, 2).locator("canvas").boundingBox();
+      const canvas = await drawing(page, 2).boundingBox();
       expect(box.height / box.width, fit).toBeCloseTo(list[1].height / list[1].width, 1);
       // the drawn page fills its box
       expect(Math.abs(canvas.width - box.width), fit).toBeLessThanOrEqual(2);
@@ -144,10 +144,10 @@ test("a page number typed in the page box shows that page, with its text", async
   const archive = await uploadRmdoc(page, name, SIX);
   const asked = watch(page, archive);
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await pageBox(page).fill("5");
   await pageBox(page).press("Enter");
-  await expect(slot(page, 5).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 5)).toBeVisible();
   // page 5 holds typed text: it can be selected (#159)
   await expect(slot(page, 5).locator(".textLayer span").first()).toBeAttached();
   await expect.poll(() => pagesAsked(asked)).toEqual([1, 2, 4, 5, 6]);
@@ -163,12 +163,12 @@ test("a notebook opens at its last page read, without asking for page 1", async 
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/position") && r.request().postData() === JSON.stringify({ page: 4 }));
   await pageBox(page).fill("4");
   await pageBox(page).press("Enter");
-  await expect(slot(page, 4).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 4)).toBeVisible();
   await saved;
   await page.getByRole("button", { name: "Back to the folder" }).click();
   const asked = watch(page, archive);
   await open(page, name);
-  await expect(slot(page, 4).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 4)).toBeVisible();
   await expect(pageBox(page)).toHaveValue("4");
   // page 4 first, then the page after and the page before
   await expect.poll(() => pagesAsked(asked)).toEqual([3, 4, 5]);
@@ -186,11 +186,11 @@ test("page thumbnails: one per page, drawn from the same pages", async ({ page }
   await view(page, "Thumbnails");
   const thumbs = page.getByTestId("viewer-thumbnails");
   await expect(thumbs.getByRole("button")).toHaveCount(6);
-  await expect(thumbs.locator('[data-page="1"] canvas')).toBeVisible();
+  await expect(thumbs.locator('[data-page="1"] img')).toBeVisible();
   // a thumbnail has no text layer
   await expect(thumbs.locator(".textLayer")).toHaveCount(0);
   await thumbs.getByRole("button", { name: "Page 3" }).click();
-  await expect(slot(page, 3).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 3)).toBeVisible();
   await expect(pageBox(page)).toHaveValue("3");
   expect(asked).not.toContain("export");
 });
@@ -204,19 +204,19 @@ test("a page that cannot be read shows a line in its place; the other pages are 
   const archive = await uploadRmdoc(page, name, ["ballpoint_all_colours.rm", bad, "marker_and_brush.rm"]);
   const asked = watch(page, archive);
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   const list = (await pageList(page, archive)).pages;
   expect(list[1].unreadable).toBe(true);
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(slot(page, 2).getByText(FAILED)).toBeVisible();
-  await expect(slot(page, 2).locator("canvas")).toHaveCount(0);
+  await expect(drawing(page, 2)).toHaveCount(0);
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 3).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 3)).toBeVisible();
   // side by side: the readable page beside the line
   await view(page, "Two pages");
   await pageBox(page).fill("1");
   await pageBox(page).press("Enter");
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect(slot(page, 2).getByText(FAILED)).toBeVisible();
   // a page the list marks as unreadable is not asked for
   expect(pagesAsked(asked)).not.toContain(2);
@@ -233,7 +233,7 @@ test("a page the server cannot give shows the line; the next page is still shown
   await open(page, name);
   await expect(slot(page, 1).getByText(FAILED)).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
 });
 
 test("a page that changed since the list was sent: the list is asked for again and the page shown", async ({ page }) => {
@@ -255,7 +255,7 @@ test("a page that changed since the list was sent: the list is asked for again a
   const asked = watch(page, archive);
   await open(page, name);
   await refused;
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   expect(asked.filter((a) => a === "list")).toHaveLength(2);
   expect(asked).not.toContain("export");
 });
@@ -269,7 +269,7 @@ test("a notebook with a page that has nothing written on it", async ({ page }) =
   await open(page, name);
   await expect(page.getByText("/ 3")).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   await expect(slot(page, 2).getByText(FAILED)).toHaveCount(0);
   expect(asked).not.toContain("export");
 });
@@ -282,7 +282,7 @@ test("a PDF is loaded as before: the export, no page asked for on its own", asyn
   const urls = [];
   page.on("request", (r) => urls.push(r.url()));
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect(page.getByText("/ 3")).toBeVisible();
   expect(urls.filter((u) => /\/documents\/[^/]+\/pages\//.test(u))).toHaveLength(0);
   expect(urls.filter((u) => /\/ui\/api\/documents\/[0-9a-f-]{36}$/.test(u)).length).toBeGreaterThan(0);
@@ -307,10 +307,10 @@ test("a page asked ahead is taken from the browser on the page turn", async ({ p
     (e.response.fromDiskCache ? fromBrowser : fromServer).add(e.requestId);
   });
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect.poll(() => fromServer.size).toBe(1); // page 2, asked ahead
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   await expect.poll(() => fromBrowser.size).toBeGreaterThanOrEqual(1);
   expect(fromServer.size).toBe(1);
 });
@@ -325,7 +325,7 @@ for (const layout of ["Two pages", "Continuous"]) {
     await open(page, name);
     await view(page, layout);
     await view(page, "Width");
-    await expect(slot(page, 2).locator("canvas")).toBeVisible();
+    await expect(drawing(page, 2)).toBeVisible();
     await expect.poll(() => sideways(page)).toBeLessThanOrEqual(1);
   });
 }
@@ -336,12 +336,12 @@ test("a turned page keeps the list's proportions, turned, and fills its box", as
   const name = n("six");
   const archive = await uploadRmdoc(page, name, SIX);
   await open(page, name);
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   const list = (await pageList(page, archive)).pages;
   await view(page, "Rotate");
   await expect(async () => {
     const box = await slot(page, 1).boundingBox();
-    const canvas = await slot(page, 1).locator("canvas").boundingBox();
+    const canvas = await drawing(page, 1).boundingBox();
     expect(box.width / box.height).toBeCloseTo(list[0].height / list[0].width, 1);
     expect(Math.abs(canvas.width - box.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(canvas.height - box.height)).toBeLessThanOrEqual(2);
@@ -395,7 +395,7 @@ test("a page still changed after the list was asked for again shows the line; th
   // the other pages are not affected; by the time page 2 is drawn (its own request), a
   // third list asked for after the second refusal would have been seen
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   // (page 1 is now asked ahead, as the page before, and refused again: a plain request
   // that asks for no list)
   expect(asked.filter((a) => a === "list")).toHaveLength(2);

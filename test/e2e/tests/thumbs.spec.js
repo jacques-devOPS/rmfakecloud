@@ -12,7 +12,7 @@
 // own thickness, and the first test checks that each run has the scroll bars it is meant to.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, uploadPdf, pdfPages, n, slot, view, perTest } = require("./helpers");
+const { login, row, inFolder, uploadPdf, pdfPages, n, slot, view, perTest, drawing } = require("./helpers");
 
 perTest();
 
@@ -370,7 +370,7 @@ const showThumbs = async (page) => {
     else await view(page, "Thumbnails"); // the default layout: in the View menu
   }
   await expect(thumbs).toBeVisible();
-  await expect(thumbs.locator("canvas").first()).toBeVisible();
+  await expect(thumbs.locator("img").first()).toBeVisible();
 };
 // the 60-page document open with `preset` in use (null: the default layout), Thumbnails shown
 async function openApp(page, preset, window = { width: 1900, height: 900 }) {
@@ -382,7 +382,7 @@ async function openApp(page, preset, window = { width: 1900, height: 900 }) {
   const name = n("5k-doc");
   await uploadPdf(page, name, pdfPages(60, pageWidth, pageHeight));
   await row(page, name).getByText(name).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await showThumbs(page);
 }
 // the app's Thumbnails as drawn (as labThumbs above; `drawn`: the page has been painted)
@@ -392,7 +392,7 @@ const appThumbs = (page) => page.getByTestId("viewer-thumbnails").evaluate((t) =
   const panel = /tover/.test(t.parentElement.className) ? t.parentElement.getBoundingClientRect() : r;
   const boxes = [...t.querySelectorAll('[data-testid="thumb-box"]')].map((b) => {
     const x = b.getBoundingClientRect(), g = b.firstElementChild.getBoundingClientRect();
-    return { w: Math.round(x.width), h: Math.round(x.height), page: `${Math.round(g.width)}x${Math.round(g.height)}`, drawn: !!b.querySelector("canvas"),
+    return { w: Math.round(x.width), h: Math.round(x.height), page: `${Math.round(g.width)}x${Math.round(g.height)}`, drawn: !!b.querySelector("img"),
       inside: g.left >= x.left - 0.5 && g.right <= x.right + 0.5 && g.top >= x.top - 0.5 && g.bottom <= x.bottom + 0.5 };
   });
   const cells = [...t.querySelectorAll("button")].map((d) => d.getBoundingClientRect());
@@ -452,7 +452,7 @@ for (const side of SIDES) {
     await drag(1.1);
     await check(2);
     await page.reload();
-    await expect(slot(page, 1).locator("canvas")).toBeVisible();
+    await expect(drawing(page, 1)).toBeVisible();
     await showThumbs(page);
     await check(2);
     await line.focus();

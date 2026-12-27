@@ -3,7 +3,7 @@
 // choices; without it, the toolbar of today. Steps 5c and 5d: the parts and the library.
 const { test, expect } = require("@playwright/test");
 
-const { login, row, inFolder, upload, uploadPdf, pdfPages, n, perTest, slot, showGrid } = require("./helpers");
+const { login, row, inFolder, upload, uploadPdf, pdfPages, n, perTest, slot, showGrid, drawing } = require("./helpers");
 
 perTest();
 
@@ -33,7 +33,7 @@ async function openWith(page, preset, pages = 6) {
   const name = n("5b-doc");
   await uploadPdf(page, name, pdfPages(pages));
   await row(page, name).getByText(name).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
 }
 
 test("without the lab's layout: the toolbar of today", async ({ page }) => {
@@ -155,7 +155,7 @@ test("with the lab's layout: its toolbars, order and groups; the page turn float
   await fl.getByRole("button", { name: "Layout" }).click();
   await expect(page.getByRole("menu", { name: "Layout" })).toContainText("Two pages");
   await page.getByRole("menuitemradio", { name: "Two pages" }).click();
-  await expect(slot(page, 2).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 2)).toBeVisible();
   // Thumbnails toggle
   await tb.getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
@@ -198,7 +198,7 @@ test("with the lab's layout: the Path beside the toolbar, Thumbnails right of th
   await page.mouse.up();
   await expect.poll(async () => (await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
   await page.reload();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   expect((await page.locator("#folders").boundingBox()).width).toBeGreaterThan(w0 + 80);
 });
 
@@ -288,7 +288,7 @@ test("one page, one tree: the folder tree is not rebuilt when a document opens a
   await page.getByRole("textbox", { name: "Folder name" }).fill("5fb");
   await page.locator("#folders").evaluate((el) => { el.dataset.mark = "kept"; });
   await row(page, name).getByText(name).click();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible(); // the PDF has loaded
+  await expect(drawing(page, 1)).toBeVisible(); // the PDF has loaded
   await expect(page.locator("#folders")).toHaveAttribute("data-mark", "kept");
   await expect(page.getByRole("textbox", { name: "Folder name" })).toHaveValue("5fb");
   // back to the folder: still the same folder tree
@@ -319,7 +319,7 @@ test("one page, one tree: with a PDF the tree fills the page; the Path is not re
   await expect(path).toBeVisible();
   await path.evaluate((el) => { el.dataset.mark = "kept"; });
   release();
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect(page.locator('[data-slot="crumbs"] > *').first()).toHaveAttribute("data-mark", "kept");
   // the tree reaches the bottom of the page: no empty band under it
   const tree = await page.getByTestId("layout-tree").boundingBox(), content = await page.getByTestId("content").boundingBox();
@@ -349,9 +349,9 @@ test("one layout per kind of screen: the library is a list on a wide screen, a g
   // on a phone, a document: no resize lines, no Thumbnails beside the pages, the folder tree
   // not a column (as the lab's Phone view)
   await row(page, n("5e-doc")).getByText(n("5e-doc")).click(); // opened on the tablet (a list)
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await page.setViewportSize({ width: 500, height: 800 });
-  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await expect(drawing(page, 1)).toBeVisible();
   await expect(page.getByRole("separator")).toHaveCount(0);
   await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
 });

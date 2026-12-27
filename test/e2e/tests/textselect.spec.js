@@ -7,7 +7,7 @@ const { login, row, inFolder, uploadPdf, uploadRmdoc, textPdf, n, perTest, pageA
 perTest();
 
 const textLayer = (page) => pageArea(page).locator('[data-page="1"] .textLayer');
-const canvas = (page) => pageArea(page).locator('[data-page="1"] canvas');
+const canvas = (page) => pageArea(page).locator('[data-page="1"] canvas').last();
 
 // the text layer lies on the drawn page: same box as the canvas, to the pixel
 async function aligned(page) {
@@ -67,7 +67,7 @@ test("thumbnails have no text layer", async ({ page }) => {
   await open(page, name);
   await view(page, "Thumbnails");
   const thumbs = page.getByTestId("viewer-thumbnails");
-  await expect(thumbs.locator("canvas").first()).toBeVisible();
+  await expect(thumbs.locator("img").first()).toBeVisible();
   await expect(thumbs.locator(".textLayer")).toHaveCount(0);
 });
 

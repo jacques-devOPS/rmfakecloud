@@ -38,6 +38,58 @@ function pdfPages(count, width = 300, height = 400) {
   return Buffer.from(out);
 }
 
+// a PDF of `count` pages (600 x 800 units), each one large picture of its own (2400 x 3200
+// dots, a dark band whose width grows with the page number) under `strokes` short pen
+// strokes: heavy to draw, as a scanned page with handwriting is, so that what the viewer
+// draws first and what it holds can be told (plan step PP, #283). The PDF engine draws
+// such a page in several slices, and that is what made the page shown come last. Pictures
+// and strokes are packed, so the file stays small.
+function heavyPdf(count, strokes = 4000, dotsWide = 2400, dotsHigh = 3200) {
+  const zlib = require("zlib");
+  const parts = [];
+  let length = 0;
+  const offsets = [];
+  const add = (...chunks) => {
+    for (const c of chunks) {
+      const b = Buffer.isBuffer(c) ? c : Buffer.from(c, "latin1");
+      parts.push(b);
+      length += b.length;
+    }
+  };
+  const obj = (id, ...chunks) => {
+    offsets[id] = length;
+    add(`${id} 0 obj`, ...chunks, "\nendobj\n");
+  };
+  add("%PDF-1.4\n");
+  // ids: 1 catalog, 2 pages, then three per page: picture, content, page
+  const kids = [];
+  for (let i = 1; i <= count; i++) {
+    const dots = Buffer.alloc(dotsWide * dotsHigh, 235);
+    const band = Math.min(dotsWide - 160, 80 * i);
+    for (let y = 300; y < 700; y++) dots.fill(50, y * dotsWide + 80, y * dotsWide + 80 + band);
+    const packed = zlib.deflateSync(dots, { level: 1 });
+    const picture = 3 * i, content = 3 * i + 1, page = 3 * i + 2;
+    obj(picture, `<</Type/XObject/Subtype/Image/Width ${dotsWide}/Height ${dotsHigh}/ColorSpace/DeviceGray/BitsPerComponent 8/Filter/FlateDecode/Length ${packed.length}>>stream\n`, packed, "\nendstream");
+    const lines = ["q 600 0 0 800 0 0 cm /Im Do Q", "0.4 w 0.1 0.1 0.5 RG"];
+    for (let k = 0; k < strokes; k++) {
+      const x = 20 + ((k * 7 + i * 3) % 560), y = 60 + ((k * 13 + i * 5) % 700);
+      lines.push(`${x} ${y} m ${x + 6} ${y + 4} l S`);
+    }
+    const draw = zlib.deflateSync(Buffer.from(lines.join("\n"), "latin1"));
+    obj(content, `<</Filter/FlateDecode/Length ${draw.length}>>stream\n`, draw, "\nendstream");
+    obj(page, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</XObject<</Im ${picture} 0 R>>>>/Contents ${content} 0 R>>`);
+    kids.push(`${page} 0 R`);
+  }
+  obj(1, "<</Type/Catalog/Pages 2 0 R>>");
+  obj(2, `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${count}>>`);
+  const size = 3 * count + 3;
+  const xref = length;
+  add(`xref\n0 ${size}\n0000000000 65535 f \n`);
+  for (let id = 1; id < size; id++) add(`${String(offsets[id]).padStart(10, "0")} 00000 n \n`);
+  add(`trailer<</Size ${size}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+  return Buffer.concat(parts);
+}
+
 // one user per browser and spec file (see serve.sh): tests running at the same time
 // never share a library
 // admin: false signs in as the file's user who is not an admin (serve.sh)
@@ -96,6 +148,9 @@ async function uploadRmdoc(page, name, rmFiles) {
 const pageArea = (page) => page.getByTestId("viewer-page");
 const pageBox = (page) => page.getByRole("textbox", { name: "Page" });
 const slot = (page, k) => pageArea(page).locator(`[data-page="${k}"]`);
+// page k's drawing: its newest canvas. While a page is drawn again its last drawing stays
+// under the new one (plan step PP1), so a page's box can hold two.
+const drawing = (page, k) => slot(page, k).locator("canvas").last();
 // how far the pages reach past the page area's width (0: no sideways scroll)
 const sideways = (page) => pageArea(page).evaluate((el) => el.scrollWidth - el.clientWidth);
 // the text selected in the page, spaces made single
@@ -223,4 +278,4 @@ function rmdocWithPages(name, rmFiles) {
   return archive;
 }
 
-module.exports = { PDF, pdfPages, textPdf, rmdocWithPages, uploadPdf, uploadRmdoc, pageArea, pageBox, slot, sideways, selected, view, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };
+module.exports = { PDF, pdfPages, heavyPdf, textPdf, rmdocWithPages, uploadPdf, uploadRmdoc, pageArea, pageBox, slot, drawing, sideways, selected, view, login, row, treeItem, openTree, createFolder, upload, select, showGrid, inFolder, n, runId, perTest };

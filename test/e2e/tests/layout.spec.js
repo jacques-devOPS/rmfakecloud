@@ -228,11 +228,11 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
   const toolbar = page.getByTestId("viewer-toolbar");
   const strip = page.getByTestId("viewer-strip"); // the part that scrolls (V1)
   const pageBox = page.getByTestId("viewer-page");
-  await expect(pageBox.locator("canvas")).toBeVisible();
+  await expect(pageBox.locator("canvas").last()).toBeVisible();
 
   for (const size of sizesFor(info, [FOLD[0], FOLD[1], WIDE[0]])) {
     await resize(page, size);
-    await expect(pageBox.locator("canvas")).toBeVisible();
+    await expect(pageBox.locator("canvas").last()).toBeVisible();
     const before = { bar: await toolbar.boundingBox(), page: await pageBox.boundingBox() };
 
     // more controls than fit: fill the strip far past the window's width
@@ -250,7 +250,7 @@ test("viewer: a full toolbar scrolls in its strip, the page does not move", asyn
     expect(await pageBox.boundingBox()).toEqual(before.page);
     expect(await sidewaysScrollers(page)).toEqual([]);
     // the canvas fits its box
-    const canvas = await pageBox.locator("canvas").boundingBox();
+    const canvas = await pageBox.locator("canvas").last().boundingBox();
     expect(canvas.width).toBeLessThanOrEqual(before.page.width + 1);
     expect(canvas.height).toBeLessThanOrEqual(before.page.height + 1);
 
