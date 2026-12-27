@@ -105,7 +105,10 @@ function removeBlock(n){
 // the ✎ beside a name: a dropdown's id, or a named block's place in LEAF
 const renameBtn=(what,name)=>`<button type="button" class="rmb rnb" data-rnm="${what}" title="Rename ${esc(name)}" aria-label="Rename ${esc(name)}">✎</button>`;
 const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)}" aria-label="New name; Enter keeps it, Esc cancels">`;
-function startRename(what){renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
+// the ✎ and × beside an item made in the lab, in a toolbar or in a menu's list
+const madeBtns=id=>S.edit?renameBtn(id,S.menus[id].name)+`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:'';
+function startRename(what){if(isDropdown(what))made=what; // its settings too, in the controls
+  renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
 function endRename(keep){
   const i=app.querySelector('.rename'),what=renaming;renaming=null;if(!what)return;
   const v=keep&&i?cleanName(i.value):'';
@@ -176,7 +179,7 @@ function item(id){
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
    default:{if(isDropdown(id)&&S.menus[id]&&renaming===id)return renameBox(S.menus[id].name);
-    if(isDropdown(id)&&S.menus[id])return madeHTML(id)+(S.edit?renameBtn(id,S.menus[id].name)+`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:'');
+    if(isDropdown(id)&&S.menus[id])return madeHTML(id)+madeBtns(id);
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
@@ -212,7 +215,7 @@ let openDD=null;
 // name as a heading and what it holds below
 function madeLine(id){
   const m=S.menus[id],f=runsAlone(m.items);
-  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}>${f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>${m.items.map(inList).join('')}`}</span>`;
+  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}><span class="lh">${renaming===id?renameBox(m.name):(f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>`)+madeBtns(id)}</span>${f?'':m.items.map(inList).join('')}</span>`;
 }
 const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):itHTML(i);
 function listHTML(id){
@@ -458,6 +461,7 @@ app.addEventListener('click',e=>{
     if(S.edit&&isDropdown(id))made=id; // its settings, in the controls
     if(f){openDD=null;if(S.edit)render();else if(can(f))runFn(f);return}
     openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
+  const ln=S.edit&&e.target.closest('.it.line');if(ln&&!e.target.closest('.rename')){const id=ln.dataset.id;if(twice(id))return startRename(id);made=id;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;

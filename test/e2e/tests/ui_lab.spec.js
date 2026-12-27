@@ -1638,14 +1638,38 @@ test("a made button is dragged into a menu, the account menu and a block, and ou
   expect((await menus())[0]).toEqual(["fn:connect", "dd2", "dd3"]);
   await expect(page.locator("#out")).toContainText("Go ▾[Connect, Turn ▾[Rotate], Pages ▾[Previous page, Next page]]");
   await page.locator('#app [data-dd="dd1"]').click();
-  await expect(page.locator('#app .ddl [data-id="dd2"]')).toHaveText("Turn");
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Turn");
   await expect(page.locator('#app .ddl [data-id="dd3"]')).toContainText("Previous page");
+  // in the list it is edited as in a toolbar: a click opens its settings, ✎ renames, × removes
+  await page.locator('#app .ddl [data-id="dd2"]').click();
+  await expect(page.locator("#mk-id")).toHaveValue("dd2");
+  await add(page, "next");
+  await expect(page.locator('#app .ddl [data-id="dd2"]')).toContainText("Next page");
+  await page.getByRole("button", { name: "Take out Next page" }).click();
+  await page.locator("#mk-id").selectOption("dd1");
+  await page.locator('#app .ddl [data-id="dd2"]').getByRole("button", { name: "Rename Turn" }).click();
+  await expect(page.locator("#mk-id")).toHaveValue("dd2");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Spin");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Spin");
+  await page.locator('#app .ddl [data-id="dd2"]').dblclick();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Turn");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Turn");
   // out of the list, into the account menu
   await dragItem(page, it("dd3"), to("account"));
   expect(await menus()).toEqual([["fn:connect", "dd2"], ["profile", "lab", "layout", "logout", "dd3"]]);
   // a menu does not go into itself, nor a button onto a plain button
   await dragItem(page, it("dd1"), to("dd1"));
   expect((await menus())[0]).toEqual(["fn:connect", "dd2"]);
+  // × on a line removes that button only
+  await page.locator('#app [data-dd="account"]').click();
+  await page.locator('#app .ddl [data-id="dd3"]').getByRole("button", { name: "Remove Pages" }).click();
+  expect(await menus()).toEqual([["fn:connect", "dd2"], ["profile", "lab", "layout", "logout"]]);
+  await page.locator("#undo").click();
+  expect((await menus())[1]).toContain("dd3");
   // into a block, a button straight from "+ New button"
   await make(page, "#newblock", "Tools");
   await make(page, "#newbutton", "Out");
