@@ -9,8 +9,7 @@
 
 export const FITS = ["page", "width", "height", "actual"];
 export const LAYOUTS = ["single", "continuous", "spread"];
-// the margin left on each side by "Width", in % of the page area's width (#181)
-export const MARGINS = [0, 5, 7, 10, 15];
+export { MARGINS } from "../../layout/functions.js"; // one list, shared with the lab
 
 // zoom steps for − and +
 export const STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];

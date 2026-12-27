@@ -94,7 +94,8 @@ None needs its own pull request now.
 ## L1 — Selection and actions
 
 - **User sees:** checkboxes easy to hit; select all in list and grid; an action bar for the
-  selection: Rename, Move to…, Download, Move to trash; in Trash: Restore, Delete
+  selection: Rename, Move to…, Move to trash (its Download, written a second time,
+  was removed on 2026-12-27); in Trash: Restore, Delete
   permanently, Empty trash. Keyboard shortcuts moved to keyboard navigation (#62).
 - **Approach:** one selection model shared by list and grid; one action bar component.
   Server: rename and move in one update call that validates the destination (exists, is a
@@ -885,7 +886,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      hard to find; Thumbnails had no over-the-pages choice). As built: a block made with
      "+ New block" is a named row or column (`{d, c, name}`), kept when empty or of one
      block; a named toolbar of the second version loads as one holding it. Dropdowns
-     made in the lab are "dd1" to "dd20" in toolbars, their names and items, and the
+     made in the lab are "dd1" to "dd20" ("dd99" since #256) in toolbars, their names and items, and the
      account menu's items, in `layout.menus`; the name and version cannot go in a
      dropdown. An item dragged over a toolbar the preview made inside a new block lands
      in that block.

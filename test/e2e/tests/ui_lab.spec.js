@@ -647,7 +647,7 @@ test("a button dragged by itself goes exactly between two buttons; the others ma
   await expect(page.locator("#out")).toContainText("Zoom %, Export, Zoom in");
 });
 
-test("a button put aside comes back later by dragging; a menu item is never put aside", async ({ page }) => {
+test("a button put aside comes back later by dragging; the name and version is never put aside", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await dragItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, "#tray"));
   await expect(page.locator('#app .it[data-id="rotate"]')).toHaveCount(0);
@@ -659,10 +659,10 @@ test("a button put aside comes back later by dragging; a menu item is never put 
   await expect(page.locator("#out")).toContainText("Zoom out");
   const order = await page.locator("#app .bar:not(.topmenu) .it").evaluateAll((e) => e.map((x) => x.dataset.id));
   expect(order.indexOf("rotate")).toBe(order.indexOf("zminus") - 1);
-  // a menu item dropped on the tray goes back where it was
-  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, "#tray"));
-  await expect(page.locator('#app .bar.topmenu .it[data-id="connect"]')).toHaveCount(1);
-  await expect(page.locator('#tray .it[data-id="connect"]')).toHaveCount(0);
+  // the name and version dropped on the tray goes back where it was: it marks the top menu
+  await dragItem(page, page.locator('#app .it[data-id="brand"]'), at(page, "#tray"));
+  await expect(page.locator('#app .bar.topmenu .it[data-id="brand"]')).toHaveCount(1);
+  await expect(page.locator('#tray .it[data-id="brand"]')).toHaveCount(0);
   // dropped outside any toolbar: back where it was, nothing changed
   const before = await page.locator("#out").textContent();
   await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, "#app .pages"));
@@ -986,14 +986,15 @@ test("picking a theme colour updates the preview live, without errors", async ({
   expect(await page.locator("#app").evaluate((el) => el.style.getPropertyValue("--b1").trim())).toBe("#123456");
 });
 
-// LAB step 3: the top menu is a toolbar of menu items; they move but are never hidden, and
-// the app follows their order and groups
-test("the top menu's items move, are never hidden, and the app follows their order and groups", async ({ page }) => {
+// LAB step 3: the top menu is a toolbar of menu items; they move, and the app follows their
+// order and groups. All but the name and version can be hidden (#256)
+test("the top menu's items move, and the app follows their order and groups", async ({ page }) => {
   await login(page);
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
   const connect = page.locator('#items select[data-b="connect"]');
-  await expect(connect.locator("option")).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right"]); // no Hidden
+  await expect(connect.locator("option")).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
+  await expect(page.locator('#items select[data-b="brand"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right"]); // no Hidden
   await expect(page.locator('#items select[data-b="rotate"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
   await connect.selectOption("center");
   await expect(page.locator('#app .bar.topmenu .bz-center [data-id="connect"]')).toHaveCount(1);
@@ -1289,4 +1290,180 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
   await expect(side).toBeHidden();
   await page.locator("#screen").getByRole("button", { name: "Library" }).click();
   await expect(page.locator('#app [data-part="side"]')).toBeVisible();
+});
+
+// buttons and menus made by the user, with functions chosen for them (#256, step 1)
+const mode = (page, name) => page.locator("#mode").getByRole("button", { name }).click();
+const screen = (page, name) => page.locator("#screen").getByRole("button", { name }).click();
+const topIds = (page) => page.locator("#app .bar.topmenu .it").evaluateAll((e) => e.map((x) => x.dataset.id));
+const add = async (page, ...fns) => { for (const f of fns) await page.locator("#mk-add").selectOption(f); };
+
+test("a made button: one function runs, several open a list, grey where it cannot work (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "Turn");
+  const button = page.locator('#app button[data-dd="dd1"]');
+  await expect(button).toHaveAttribute("aria-label", "Turn"); // drawn, with an icon
+  await expect(button.locator("svg")).toBeVisible();
+  await add(page, "rotate");
+  await expect(page.locator("#mk-does")).toHaveText("Pressed, it runs: Rotate.");
+  await mode(page, "Try");
+  await button.click();
+  await expect(page.locator("#app .pages .pg").first()).toHaveAttribute("style", /rotate\(90deg\)/);
+  await screen(page, "Library");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await screen(page, "Viewer");
+  // several functions: a list, a set of choices with the one that is on ticked
+  await add(page, "fit", "screenshare", "selectall");
+  await button.click();
+  await expect(page.locator("#app .fnrow")).toHaveText(["Rotate", "Whole page✓", "Width", "Height", "Tablet size (100 %)", "Screen Share", "Select all"]);
+  await expect(page.locator('#app .fnrow[data-fn="selectall"]')).toHaveAttribute("aria-disabled", "true");
+  await page.locator('#app .fnrow[data-fn="screenshare"]').click();
+  await expect(page.locator("#said")).toHaveText("In the app: Screen Share");
+  await expect(page.locator("#app .ddl")).toHaveCount(0);
+  // the look, and the order of the functions; all kept after a reload
+  await page.locator("#mk-look").selectOption("both");
+  await expect(button).toContainText("Turn");
+  await page.getByRole("button", { name: "Move Screen Share up" }).click();
+  await page.reload();
+  await expect(page.locator("#made .calls li > span")).toHaveText(["Rotate", "Screen Share", "Fit: all choices", "Select all"]);
+  await expect(button).toContainText("Turn");
+});
+
+test("a made menu starts as text; entries are dragged into it among its functions (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newmenu", "Tools");
+  await expect(page.locator('#app span[data-dd="dd1"]')).toHaveText("Tools ▾");
+  await expect(page.locator("#mk-look")).toHaveValue("text");
+  await add(page, "admin", "rotate"); // the function Admin beside the entry Admin
+  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, '#app .it[data-id="dd1"]'));
+  await dragItem(page, page.locator('#app .it[data-id="admin"]'), at(page, '#app .it[data-id="dd1"]'));
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).menus.dd1.items);
+  expect(kept).toEqual(["fn:admin", "fn:rotate", "connect", "admin"]);
+  // the menu removed: its entries go back to the toolbar, its functions go with it
+  await page.locator('#app [data-rmdd="dd1"]').click();
+  expect([...(await topIds(page))].sort()).toEqual(["account", "admin", "brand", "connect", "documents", "integrations", "screenshare"]);
+});
+
+test("any entry can be hidden, stays hidden, and the lab says when no way out is left (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
+  await expect(page.locator("#tray")).toHaveText("Screen Share");
+  await expect(page.locator("#noway")).toHaveText("");
+  await page.locator('#app .it[data-id="brand"]').focus();
+  await page.keyboard.press("Delete"); // the name and version stay
+  await page.locator('#app .it[data-id="account"]').focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator("#noway")).toContainText("No button for Log out, Appearance lab, Layout");
+  await page.reload();
+  expect(await topIds(page)).toEqual(["brand", "documents", "integrations", "connect", "admin"]);
+  // a function is a way out too, once its button is in a toolbar
+  await make(page, "#newbutton", "Leave");
+  await add(page, "logout", "lab", "use-default");
+  await expect(page.locator("#noway")).toHaveText("");
+  await page.locator("#mk-at").selectOption("off");
+  await expect(page.locator("#noway")).toContainText("Log out");
+  await page.reload();
+  await expect(page.locator("#tray .it")).toHaveText(["Screen Share", "Account menu", "Leave"]);
+  // the default template is not changed
+  await page.locator("#reset").click();
+  expect(await topIds(page)).toEqual(["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
+});
+
+test("until the app draws made items it shows a hidden entry, and keeps the design's choice (#256)", async ({ page }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
+  await make(page, "#newbutton", "Share");
+  await add(page, "screenshare");
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+  await page.goto("/documents");
+  await expect(page.locator("#topbar-menu .nav-link", { hasText: "Screen Share" })).toHaveCount(1);
+  // the app changes the layout (list to grid): what was hidden in the lab stays so in it
+  await page.locator("label[for=grid]").click();
+  const kept = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden, d.menus.dd1.items]; });
+  await expect.poll(kept).toEqual(["grid", ["screenshare"], ["fn:screenshare"]]);
+});
+
+test("a made item's settings: a click right after typing the name counts; moving by keyboard keeps to one function (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "One");
+  await add(page, "prev", "next", "rotate");
+  await page.locator("#mk-name").fill("Two");
+  await page.locator("#mk-i-eye").click(); // no Enter first
+  await expect(page.locator("#mk-i-eye")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#mk-name")).toHaveValue("Two");
+  await expect(page.locator('#app button[data-dd="dd1"]')).toHaveAttribute("aria-label", "Two");
+  await page.getByRole("button", { name: "Move Rotate up" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#made .calls li > span")).toHaveText(["Rotate", "Previous page", "Next page"]);
+  await expect(page.getByRole("button", { name: "Move Rotate down" })).toBeFocused();
+});
+
+test("a made item's long list stays inside the preview, wide and on the Phone view (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  // (polled: the preview changes width over a moment when the view changes)
+  const inside = () => expect.poll(() => page.evaluate(() => {
+    const [l, a] = ["#app .ddl", "#app"].map((q) => document.querySelector(q).getBoundingClientRect());
+    return document.querySelector("#frame").getAnimations().length === 0 && l.left >= a.left && l.right <= a.right && l.top >= a.top && l.bottom <= a.bottom;
+  })).toBe(true);
+  await make(page, "#newbutton", "All");
+  const all = await page.locator("#mk-add option").evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
+  await add(page, ...all);
+  await mode(page, "Try");
+  for (const view of ["Desktop", "Phone"]) {
+    await page.locator("#vp").getByRole("button", { name: view }).click();
+    if (!(await page.locator("#app .ddl").count())) await page.locator('#app [data-dd="dd1"]').click();
+    await inside();
+    const last = page.locator('#app .fnrow[data-fn="rmdoc"]'); // reached by scrolling the list
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await inside();
+  }
+});
+
+test("a hidden made item can be removed; the entries it held stay in Hidden buttons (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newmenu", "Box");
+  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, '#app .it[data-id="dd1"]'));
+  await page.locator("#mk-at").selectOption("off");
+  await expect(page.locator("#tray .it")).toHaveText(["Box"]);
+  await expect(page.locator('#items .it[data-id="connect"] .loc')).toHaveText("in Box ▾ (hidden)");
+  await page.getByRole("button", { name: "Remove this item" }).click();
+  await expect(page.locator("#tray .it")).toHaveText(["Connect"]);
+  await expect(page.locator("#made")).toBeEmpty();
+});
+
+test("no way out is said for every view; a preset file keeps what is hidden (#256)", async ({ page }, info) => {
+  await page.goto("/ui-lab.html");
+  const view = (name) => page.locator("#vp").getByRole("button", { name }).click();
+  await view("Phone");
+  await page.locator('#app .it[data-id="account"]').focus();
+  await page.keyboard.press("Delete");
+  await view("Desktop");
+  await expect(page.locator("#noway")).toContainText("Log out, Appearance lab, Layout (Phone view)");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#savep").click()]);
+  const saved = info.outputPath("saved.json");
+  await file.saveAs(saved);
+  await page.locator("#reset").click();
+  await expect(page.locator("#noway")).not.toContainText("Desktop");
+  await page.locator("#presetfile").setInputFiles(saved);
+  await expect(page.locator("#pmsg")).toContainText("Loaded saved.json");
+  await view("Phone");
+  await expect(page.locator("#tray .it")).toHaveText(["Account menu"]);
+});
+
+test("Download is one function: a button for it works on the open document and on the one selected (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "Get");
+  await add(page, "pdf");
+  await mode(page, "Try");
+  const button = page.locator('#app [data-dd="dd1"]');
+  await button.click();
+  await expect(page.locator("#said")).toHaveText("In the app: Download PDF");
+  await screen(page, "Library");
+  await expect(button).toHaveAttribute("aria-disabled", "true"); // no document yet
+  await page.locator('#app [data-a^="pick:"]').first().click();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
 });

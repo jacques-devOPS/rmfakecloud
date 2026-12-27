@@ -5,7 +5,7 @@ import { useAuthState } from "../common/useAuthContext";
 import { NavLink } from "react-router-dom";
 import useAppLayout from "../layout/useAppLayout";
 import { setUse } from "../layout/store";
-import { allBars, hidesOn, menuGroups, DEF_LAYOUT, isDropdown } from "../layout/schema";
+import { allBars, hidesOn, menuGroups, DEF_LAYOUT, isDropdown, withAllItems } from "../layout/schema";
 import { ITEMS } from "../layout/blocks";
 
 import styles from "./Navigation.module.scss";
@@ -26,7 +26,8 @@ const NavigationBar = () => {
   // the menu items in their order and groups, from the lab's layout when it is in use
   // (LAB step 3); the default layout gives the menu as it always was
   // the layout in use: its dropdowns (LAB step 3) and what they hold
-  const shownLayout = use === "lab" && layout ? layout : DEF_LAYOUT;
+  // (withAllItems: a menu item taken out in the lab still shows here until step 2 of #256)
+  const shownLayout = use === "lab" && layout ? withAllItems(layout) : DEF_LAYOUT;
   const menus = shownLayout.menus || {};
   // hide while reading (#251): the top menu is a toolbar of the layout, with its own choice
   const top = allBars(shownLayout.tree).find((b) => b.bar.includes("brand"));

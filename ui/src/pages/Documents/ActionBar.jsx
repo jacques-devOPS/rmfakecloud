@@ -3,22 +3,19 @@ import { Button, Form } from "react-bootstrap";
 import { toast } from "react-toastify";
 
 import apiservice from "../../services/api.service";
-import { saveBlob } from "../../common/download";
 import MoveDialog from "./MoveDialog";
 import styles from "./Documents.module.scss";
 
 const count = (n) => (n === 1 ? "1 item" : `${n} items`);
 
 // Actions on the selected items of a folder. Outside the trash: Rename (in place),
-// Move to…,
-// Download, Move to Trash. In the trash: Restore, Delete permanently.
+// Move to…, Move to Trash. In the trash: Restore, Delete permanently.
 // Keyboard shortcuts are planned with keyboard navigation (#62).
 export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone, onRename }) {
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const ids = items.map((i) => i.id);
-  const hasFolder = items.some((i) => !i.isLeaf);
   const allSelected = total > 0 && items.length === total;
 
   const run = async (action, success) => {
@@ -43,15 +40,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
     if (!window.confirm(`Delete ${count(ids.length)} permanently? This cannot be undone.`)) return;
     run(() => apiservice.deleteDocuments(ids), `Deleted ${count(ids.length)}`);
   };
-  const download = async () => {
-    for (const item of items) {
-      try {
-        saveBlob(await apiservice.download(item.id), `${item.data.name}.pdf`);
-      } catch (e) {
-        toast.error(`Could not download "${item.data.name}"`);
-      }
-    }
-  };
 
   return (
     <div className={styles.actionbar} data-testid="action-bar">
@@ -70,8 +58,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
           <Button size="sm" variant="outline" disabled={busy || items.length !== 1}
             onClick={() => onRename(items[0].id)}>Rename</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setMoving(true)}>Move to…</Button>
-          <Button size="sm" variant="outline" disabled={busy || hasFolder}
-            title={hasFolder ? "Folders cannot be downloaded" : undefined} onClick={download}>Download</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={trash}>Move to Trash</Button>
         </>
       )}

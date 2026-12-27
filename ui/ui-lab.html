@@ -78,8 +78,9 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
   <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
   <section class="tray" aria-labelledby="tray-h"><h2 id="tray-h">Hidden buttons</h2><div id="tray"></div>
-    <p class="note">Drag a button here to hide it. Drag it back to show it.</p></section>
-  <div class="row"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button></div>
+    <p class="note">Drag a button or a menu entry here to hide it. Drag it back to show it.</p><p class="note warn" id="noway" role="status"></p></section>
+  <div class="news"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button><button type="button" class="sb" id="newbutton">+ New button</button></div>
+  <section id="made" aria-label="Settings of a made menu or button"></section>
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
@@ -292,13 +293,23 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .leaf.thumbs.ov.ov-cover{padding:var(--t-edge)}
 .tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
 #tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
+.warn:not(:empty){color:var(--ink);border-left:3px solid #EE7B30;padding-left:8px}
+.news{display:flex;flex-wrap:wrap;gap:6px}.news .sb{flex:1 1 auto}
+#made:not(:empty){margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}#made svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#made select,#made input[type=text]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;min-height:36px;max-width:170px;width:170px}#made .sb{margin-top:6px}#made #mk-add{max-width:none;width:100%}
+.icons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.icons button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);cursor:pointer}.icons [aria-pressed=true]{background:var(--hi);color:var(--panel)}
+.calls{list-style:none;margin:0 0 6px;padding:0;border:1px solid var(--line);border-radius:8px}.calls li{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;align-items:center;padding:0 2px 0 10px;border-top:1px solid var(--line)}.calls li:first-child{border-top:0}.calls button{border:0;background:none;color:var(--ink);min-height:36px;cursor:pointer}.calls button:disabled{opacity:.35;cursor:default}
+.ddl{overflow:auto}.ddl.up{top:auto;bottom:100%;margin:0 0 4px}.ddl>*{flex:none}
+.ddl h6{margin:4px 6px 0;font-size:.8em;font-weight:500;opacity:.7}.fnrow{display:flex;justify-content:space-between;gap:14px;border:0;background:none;color:var(--f1);font:inherit;text-align:left;padding:5px 6px;white-space:nowrap;cursor:pointer}.fnrow:hover{background:var(--hov)}
+.app [aria-disabled=true]{opacity:.4;cursor:default}
+.said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;background:#EE7B30;color:#111;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}.said.on{opacity:1}
 #tray.over{outline:2px solid #EE7B30}
 .zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 <main class="stage">
   <div>
     <div class="stagebar"><button id="ctltoggle" class="sb ctltoggle" aria-expanded="false">Settings</button><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button></div>
-    <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div></div>
+    <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div><div class="said" id="said" role="status"></div></div>
     <p class="samp">Sample library and document, for layout only.</p>
   </div>
 </main>
