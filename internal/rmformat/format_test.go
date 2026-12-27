@@ -5,9 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ddvk/rmfakecloud/internal/rmscene"
 )
 
 func read(t testing.TB, name string) []byte {
@@ -67,6 +70,50 @@ func TestTypedText(t *testing.T) {
 	}
 	if len(p.Paths) != 1 { // the bullet before "B"
 		t.Errorf("%d paths, want 1 bullet", len(p.Paths))
+	}
+}
+
+// The tablet can write more than the style into a paragraph's format (#286): seen for a
+// second-level bullet, after which every later entry was read from the wrong place and
+// the page came out with no text and no error. So this test looks at the text.
+func TestTypedTextWithALongParagraphFormat(t *testing.T) {
+	p, err := Decode(read(t, "bullet2_tablet_edit.rm"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range p.Text {
+		got = append(got, r.Text)
+	}
+	want := []string{
+		"Lines typed on the PC", "A bold line", "A plain line with bold and italic words",
+		"First bullet", "Bullet one level down", "Open task", "Finished task",
+		"1.", "Numbered line", "2.", "Numbered line", "Accents: é à ç ü ñ",
+		"EDIT ME: change this line on the tablet", "Added new line",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("text %q, want %q", got, want)
+	}
+	// every entry keeps its style: the long one, and those after it in the file
+	scene, err := rmscene.ReadSceneTree(bytes.NewReader(read(t, "bullet2_tablet_edit.rm")))
+	if err != nil || scene.RootText == nil {
+		t.Fatalf("scene: %v, or no text block", err)
+	}
+	styles := map[uint64]rmscene.ParagraphStyle{}
+	for id, s := range scene.RootText.Styles {
+		if id.Part1 == 1 { // the author; the first paragraph is (0, 0)
+			styles[id.Part2] = s.Value
+		} else if s.Value != rmscene.StyleHeading {
+			t.Errorf("first paragraph: style %d", s.Value)
+		}
+	}
+	wantStyles := map[uint64]rmscene.ParagraphStyle{
+		37: rmscene.StyleBold, 49: rmscene.StylePlain, 93: rmscene.StyleBullet, 106: rmscene.StyleBullet2,
+		128: rmscene.StyleCheckbox, 138: rmscene.StyleCheckboxChecked, 152: rmscene.StyleNumbered,
+		166: rmscene.StyleNumbered, 180: rmscene.StylePlain, 199: rmscene.StylePlain,
+	}
+	if len(scene.RootText.Styles) != 11 || !reflect.DeepEqual(styles, wantStyles) {
+		t.Errorf("%d styles %v, want 11: %v and the heading", len(scene.RootText.Styles), styles, wantStyles)
 	}
 }
 
