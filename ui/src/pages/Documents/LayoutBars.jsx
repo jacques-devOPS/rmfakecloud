@@ -4,7 +4,8 @@ import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
 
 import { ALLBTN } from "../../layout/blocks";
-import { allBars, barGroups, buttonShown, hidesOn, menuSections, placeOf } from "../../layout/schema";
+import { allBars, barGroups, buttonShown, hidesOn, isItem, menuSections, placeOf } from "../../layout/schema";
+import useMenuItems from "../../components/MenuItems";
 import { percent } from "./zoom";
 import { PageBox, Choices } from "./ViewerToolbar";
 import viewer from "./Viewer.module.scss";
@@ -14,8 +15,10 @@ import viewer from "./Viewer.module.scss";
 // left, centre and right groups; a floating toolbar over the pages at its place. The
 // buttons are the viewer's own (ViewerToolbar's pieces and handlers); which ones show and
 // what each menu holds follow the rules shared with the lab (buttonShown, menuSections).
-// Not yet: the Properties button (Properties comes with #155), buttons in a dropdown of the
-// top menu, the parts' places (LAB step 5c).
+// The menu items and the items made in the lab (#256, step 2) are drawn in them too, by the
+// one component that draws them in the top menu (MenuItems.jsx); in the library a toolbar has
+// those only. Not yet: the Properties button (Properties comes with #155), the viewer's own
+// buttons in the top menu or in a menu.
 
 // runs of buttons drawn joined, as in the lab
 const JOIN = [["prev", "next", "page", "count"], ["zminus", "zoom", "zplus"]];
@@ -74,9 +77,10 @@ function ViewerButton({ id, layout, v }) {
 }
 
 // a group's ids drawn, runs of joined buttons together
-function Runs({ ids, layout, v }) {
+function Runs({ ids, layout, v, menu, group }) {
   const out = [];
   for (let i = 0; i < ids.length;) {
+    if (isItem(layout, ids[i])) { out.push(menu.draw(ids[i], group)); i++; continue; }
     const set = JOIN.find((j) => j.includes(ids[i]));
     let n = 1;
     while (set && i + n < ids.length && set.includes(ids[i + n])) n++;
@@ -89,16 +93,19 @@ function Runs({ ids, layout, v }) {
   return out;
 }
 
-// the viewer buttons of a toolbar that show (menu items belong to the top menu)
-export const viewerIds = (layout, bar) => bar.bar.filter((i) => ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i));
+// what a toolbar shows: in the viewer its buttons, on both pages its menu items and made items
+// (`menu`: useMenuItems, for what this user has)
+export const barIds = (layout, bar, viewing, menu) => bar.bar.filter((i) => (isItem(layout, i) ? menu.has(i) : viewing && ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i)));
+export const useBarItems = (layout) => useMenuItems({ menus: layout?.menus, use: "lab", hasLab: true });
 
-// one toolbar of the layout
+// one toolbar of the layout; `v`: the viewer's values and handlers (none: the library)
 export function Bar({ layout, bar, v, floating, narrow }) {
-  const g = barGroups(layout, viewerIds(layout, bar));
+  const menu = useBarItems(layout);
+  const g = barGroups(layout, barIds(layout, bar, !!v, menu));
   return (
     <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : ""}`} data-testid={floating ? "layout-float" : "layout-toolbar"} data-hide={floating && hidesOn(bar, narrow) ? "" : undefined}>
       {["left", "center", "right"].map((k) => g[k].length > 0 && (
-        <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} /></div>
+        <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} menu={menu} group={k} /></div>
       ))}
     </div>
   );
@@ -106,9 +113,9 @@ export function Bar({ layout, bar, v, floating, narrow }) {
 
 // the floating toolbars: one stack per place over the pages (as in the lab)
 export function FloatingBars({ layout, v, narrow }) {
-  const stacks = {};
+  const menu = useBarItems(layout), stacks = {};
   allBars(layout.tree)
-    .filter((b) => b.o === "float" && viewerIds(layout, b).length)
+    .filter((b) => b.o === "float" && barIds(layout, b, !!v, menu).length)
     .forEach((b) => (stacks[placeOf(b)] = stacks[placeOf(b)] || []).push(b));
   return Object.entries(stacks).map(([at, bars]) => {
     const [vt, h] = at.split("-");

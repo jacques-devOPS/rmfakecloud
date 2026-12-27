@@ -8,6 +8,8 @@ import NameTag from "./NameTag"
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
+import { useProvide } from "../../layout/actions";
+import { FIT_NAMES, LAYOUT_NAMES } from "../../layout/functions";
 import { allOf, dockedBars, findPart, hidesOn, overOn, hugAt, partWidth, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
@@ -415,6 +417,18 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     thumbnails, onThumbnails: () => setThumbnails((t) => !t),
     onDownloadPdf, onDownloadRmdoc,
   };
+  // the same, by function, for any button that calls them, wherever it is (#256, actions.js)
+  const each = (set, keys, f) => Object.fromEntries(keys.map((k) => [`${set}-${k}`, () => f(k)]));
+  useProvide("viewer", {
+    now: { open: !!source },
+    on: [`fit-${bar.fit}`, `margin-${bar.margin}`, `layout-${bar.layout}`, ...(thumbnails ? ["thumbs"] : [])],
+    off: [!bar.canPrev && "prev", !bar.canNext && "next", !bar.canZoomIn && "zoomin", !bar.canZoomOut && "zoomout"].filter(Boolean),
+    run: {
+      prev, next, back, refit, rotate: bar.onRotate, thumbs: bar.onThumbnails, pdf: onDownloadPdf, rmdoc: onDownloadRmdoc,
+      zoomin: actions.current.zoomIn, zoomout: actions.current.zoomOut,
+      ...each("fit", Object.keys(FIT_NAMES), bar.onFit), ...each("margin", MARGINS, bar.onMargin), ...each("layout", Object.keys(LAYOUT_NAMES), bar.onLayout),
+    },
+  });
   // the top line: the sidebar's button, back to the folder, the Path (the document's name)
   const topline = (
     <div className={styles.topline} data-hide={!lab && hidesOn(findPart(DEF_LAYOUT.tree, "crumbs"), narrow) ? "" : undefined}>

@@ -609,15 +609,15 @@ export function barGroups(layout, ids, keep = () => true) {
   return g;
 }
 
-// the app's top menu from a layout (LAB step 3): the menu items in their groups, left, centre
-// and right, in the order of the toolbar holding the name. A menu item put in another toolbar
-// shows here too, at the end of its group, until the app draws that toolbar (LAB step 5).
-export function menuGroups(layout) {
+// is this id a menu item or an item made in the lab (not a button of the viewer)
+export const isItem = (layout, i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
+// the app's top menu from a layout (LAB step 3): the items of the toolbar holding the name, left,
+// centre and right, in order. `all`: with those of the other toolbars, at the end of their group
+// (for a page that draws no toolbars)
+export function menuGroups(layout, all = true) {
   const bars = allBars(layout.tree);
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
-  const menu = (i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
-  const ids = [...home.bar.filter(menu), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter(menu))];
-  return barGroups(layout, ids);
+  return barGroups(layout, [home, ...(all ? bars.filter((b) => b !== home) : [])].flatMap((b) => b.bar.filter((i) => isItem(layout, i))));
 }
 
 // One layout per kind of screen, one theme (LAB step 5e, #227). The saved settings:
@@ -631,9 +631,6 @@ const layoutOnly = (l) => {
   const hidden = hiddenOf(l);
   return { tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus, ...(hidden.length ? { hidden } : {}) };
 };
-// a layout with every menu item in it, those taken out too: what the app shows until it draws
-// the items made in the lab (#256, step 2; then this goes), so that no page is out of reach
-export const withAllItems = (l) => (hiddenOf(l).length ? cleanLayout({ ...l, hidden: [] }) : l);
 // settings read from outside: the theme once, each view's layout checked (cleanLayout)
 export function cleanSettings(src) {
   const s = obj(src), v = obj(s.views);

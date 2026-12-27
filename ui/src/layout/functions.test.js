@@ -2,8 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FUNCTIONS, callOf, fnOf, canRun, runsAlone } from "./functions.js";
-import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, withAllItems, menuGroups, DEF_LAYOUT } from "./schema.js";
-import { MENU } from "./blocks.js";
+import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, menuGroups, DEF_LAYOUT } from "./schema.js";
 
 const f = (id) => fnOf(callOf(id));
 
@@ -83,10 +82,8 @@ test("noWayOut: what no button leads to; a button in a hidden menu does not coun
   assert.deepEqual(noWayOut(made([], ["dd1"])), ["Log out", "Appearance lab", "Layout"]);
 });
 
-test("until the app draws made items it shows the entries taken out (withAllItems)", () => {
-  const l = cleanLayout({ tree: tree("brand", "account"), hidden: MENU });
-  const shown = withAllItems(l), g = menuGroups(shown);
-  assert.ok([...g.left, ...g.center, ...g.right].includes("screenshare"));
-  assert.ok(shown.menus.account.items.includes("logout"));
-  assert.equal(withAllItems(DEF_LAYOUT), DEF_LAYOUT);
+test("menuGroups: the top menu alone, or with the items of the other toolbars", () => {
+  const l = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand", "documents"] }, { bar: ["dd1", "zoom", "account"] }, { p: "pages" }] }, hidden: ["screenshare", "admin", "connect", "integrations"], menus: { dd1: { items: ["fn:rotate"] } } });
+  assert.deepEqual(menuGroups(l, false), { left: ["brand", "documents"], center: [], right: [] });
+  assert.deepEqual(menuGroups(l), { left: ["brand", "documents", "dd1"], center: [], right: ["account"] });
 });

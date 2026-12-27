@@ -3,7 +3,7 @@
 // through "Use in the app" (step 3). No test may leave a script error on the page.
 const { test, expect } = require("@playwright/test");
 
-const { login, perTest } = require("./helpers");
+const { login, perTest, upload } = require("./helpers");
 
 perTest();
 
@@ -1369,22 +1369,88 @@ test("any entry can be hidden, stays hidden, and the lab says when no way out is
   expect(await topIds(page)).toEqual(["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
 });
 
-test("until the app draws made items it shows a hidden entry, and keeps the design's choice (#256)", async ({ page }) => {
+// step 2: the app draws them. `design` is made in the lab, then used in the app
+async function useInApp(page, design) {
   await login(page);
   await page.goto("/ui-lab.html");
-  await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
-  await make(page, "#newbutton", "Share");
-  await add(page, "screenshare");
+  await design();
   await page.getByRole("button", { name: "Use in the app" }).click();
   await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+}
+const topbar = (page) => page.locator("#topbar-menu");
+
+test("the app: an entry hidden in the lab is gone, a made button for it opens its page; Default has it back (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
+    await make(page, "#newbutton", "Share");
+    await add(page, "screenshare");
+  });
   await page.goto("/documents");
-  await expect(page.locator("#topbar-menu .nav-link", { hasText: "Screen Share" })).toHaveCount(1);
+  await expect(topbar(page).getByText("Screen Share")).toHaveCount(0);
+  const share = topbar(page).getByRole("button", { name: "Share" });
+  await expect(share.locator("svg")).toBeVisible(); // drawn with its icon
   // the app changes the layout (list to grid): what was hidden in the lab stays so in it
   await page.locator("label[for=grid]").click();
-  const kept = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden, d.menus.dd1.items]; });
-  await expect.poll(kept).toEqual(["grid", ["screenshare"], ["fn:screenshare"]]);
+  await expect.poll(() => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden]; })).toEqual(["grid", ["screenshare"]]);
+  await share.click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(topbar(page).getByText("Screen Share", { exact: true })).toHaveCount(1);
 });
 
+test("the app: a made menu of viewer functions, grey in the library, works on the open document from the top menu (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newmenu", "Tools");
+    await add(page, "rotate", "layout", "thumbs", "pdf", "props", "logout");
+  });
+  await page.goto("/documents");
+  const tools = topbar(page).getByRole("button", { name: "Tools" }), rows = topbar(page).locator(".dropdown-menu.show .dropdown-item");
+  const row = (name) => topbar(page).locator(".dropdown-menu.show").getByRole("button", { name });
+  await tools.click();
+  await expect(rows).toHaveText(["Rotate", "One page", "Continuous", "Two pages", "Thumbnails", "Download PDF", "Properties", "Log out"]);
+  await expect(row("Rotate")).toBeDisabled();
+  await expect(row("Log out")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  const name = `made-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await tools.click();
+  await expect(row("Properties")).toBeDisabled(); // not in the app yet (#155)
+  await row("Two pages").click();
+  await tools.click();
+  await expect(row("Two pages").getByLabel("on")).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent("download"), row("Download PDF").click()]);
+  expect(file.suggestedFilename()).toBe(`${name}.pdf`);
+  await tools.click();
+  await row("Thumbnails").click();
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+});
+
+test("the app: items placed in a toolbar are drawn there, on both pages; elsewhere in the top menu (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newbutton", "Turn");
+    await add(page, "rotate");
+    await dragItem(page, page.locator('#app .it[data-id="dd1"]'), at(page, '#app .it[data-id="rotate"]', "end"));
+    await dragItem(page, page.locator('#app .it[data-id="account"]'), at(page, '#app .it[data-id="dd1"]', "end"));
+  });
+  await page.goto("/documents");
+  const bar = page.getByTestId("layout-toolbar");
+  await expect(bar.getByRole("button", { name: "Turn" })).toBeDisabled(); // the library: no page to turn
+  await expect(bar.locator("#userMenu")).toBeVisible();
+  await expect(topbar(page).locator("#userMenu")).toHaveCount(0);
+  const name = `turn-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  const before = await canvas.boundingBox();
+  await bar.getByRole("button", { name: "Turn" }).click();
+  await expect.poll(async () => { const b = await canvas.boundingBox(); return b && b.width > b.height; }).toBe(before.width < before.height);
+  await page.goto("/integrations"); // a page without toolbars
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
+});
 test("a made item's settings: a click right after typing the name counts; moving by keyboard keeps to one function (#256)", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await make(page, "#newbutton", "One");

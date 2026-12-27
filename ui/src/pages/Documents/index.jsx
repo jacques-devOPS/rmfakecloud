@@ -5,6 +5,9 @@ import File from "./File";
 import Folder from "./Folder";
 import useAppLayout from "../../layout/useAppLayout";
 import LayoutTree, { LayoutHost, Slot, barKey } from "./LayoutTree";
+import { Bar, barIds, useBarItems } from "./LayoutBars";
+import { useProvide } from "../../layout/actions";
+import { hasPart } from "../../layout/schema";
 import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
@@ -198,9 +201,17 @@ export default function DocumentList() {
   const { use, layout: lab, kind } = useAppLayout();
   const inLayout = use === "lab" && selected;
   const host = useLayoutHostState();
+  const menu = useBarItems(lab);
+  const viewing = !!selected?.isLeaf;
+  // what the documents page does, for any button (actions.js): the folder tree. What is there
+  // now: the list of a folder, the parts this layout can show (Properties: #155)
+  useProvide("documents", {
+    now: { list: !viewing, inTrash: inTrash(selectedId), parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
+    on: sidebar.folded ? [] : ["tree"],
+    run: { tree: sidebar.toggle },
+  });
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
-    const viewing = selected.isLeaf;
     return (
       <div className={`${styles.documents} ${styles.inlayout}`}>
         <div className={styles.content} data-testid="content">
@@ -213,7 +224,11 @@ export default function DocumentList() {
                 thumbs: viewing && host.shown.thumbs ? <Slot name="thumbs" /> : null,
                 // Properties: drawn once the app has them (#155)
               }}
-              bars={viewing ? (n, path) => <Slot name={barKey(path)} /> : null} />
+              bars={{
+                // the viewer fills its toolbars; in the library they hold menu items and made items
+                shows: (n) => barIds(lab, n, viewing, menu).length > 0,
+                draw: (n, path) => (viewing ? <Slot name={barKey(path)} /> : <Bar layout={lab} bar={n} />),
+              }} />
             {/* on a phone the folder tree is a drawer over the page, not a part of the tree
                 (overOn, schema.js; LAB step 5e) */}
             {kind === "phone" && !sidebar.folded && side}

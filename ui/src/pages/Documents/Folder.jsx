@@ -17,6 +17,8 @@ import NameTag from "./NameTag"
 import { toast } from "react-toastify";
 import useAppLayout from "../../layout/useAppLayout";
 import { keepView } from "../../layout/store";
+import { FloatingBars } from "./LayoutBars";
+import viewer from "./Viewer.module.scss";
 import { Fill } from "./LayoutTree";
 
 // true for the Trash and any folder inside it
@@ -190,7 +192,7 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
     </div>
   );
   // with the lab's layout: the page is drawn once by the documents page (LAB step 5f B); the
-  // folder fills the Path's place and the pages' place; no toolbars (the viewer's, as in
-  // the lab)
-  return lab ? <><Fill name="crumbs">{topline}</Fill><Fill name="pages">{page}</Fill></> : page;
+  // folder fills the Path's place and the pages' place, with the floating toolbars that hold
+  // menu items or made items over it (the docked ones: index.jsx)
+  return lab ? <><Fill name="crumbs">{topline}</Fill><Fill name="pages"><div className={viewer.stage}>{page}<FloatingBars layout={lab} narrow={kind === "phone"} /></div></Fill></> : page;
 }
