@@ -53,6 +53,7 @@ export function useSidebar() {
     setFit,
     folded: saved.folded,
     drawer,
+    shown: isWide() ? !saved.folded : drawer, // is the folder tree on the screen
     toggle: () => (isWide() ? fold() : setDrawer(true)),
     close: () => setDrawer(false),
     // while the edge moves; kept in the browser once it is let go (keepWidth)

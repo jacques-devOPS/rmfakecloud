@@ -74,11 +74,13 @@ function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 // with what they hold in S.menus: entries, and functions they call (functions.js)
 const isMenu=id=>id==='account'||isDropdown(id);
 const menuOf=id=>Object.keys(S.menus).find(m=>S.menus[m].items.includes(id));
+// the item itself, or the outermost menu holding it (a made menu may sit in another's list)
+const topOf=id=>{const m=menuOf(id);return m?topOf(m):id};
 const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||(fnOf(id)&&fnOf(id).name)||id;
 // where an item is, in words: its toolbar (by the block holding it, or numbered when there
 // are several), its group; its dropdown; or Hidden
 function locOf(id){
-  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾'+(barOf(m)?'':' (hidden)');
+  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾'+(barOf(topOf(m))?'':' (hidden)');
   const b=barOf(id);if(!b)return 'Hidden';
   const nb=allNamed(S.tree).find(n=>inside(n,b)),plain=allBars(S.tree).filter(x=>barName(x)==='Toolbar');
   const name=nb?nb.name:barName(b)==='Toolbar'&&plain.length>1?'Toolbar '+(plain.indexOf(b)+1):barName(b);
@@ -105,7 +107,10 @@ function removeBlock(n){
 // the ✎ beside a name: a dropdown's id, or a named block's place in LEAF
 const renameBtn=(what,name)=>`<button type="button" class="rmb rnb" data-rnm="${what}" title="Rename ${esc(name)}" aria-label="Rename ${esc(name)}">✎</button>`;
 const renameBox=v=>`<input class="rename" data-rn maxlength="40" value="${esc(v)}" aria-label="New name; Enter keeps it, Esc cancels">`;
-function startRename(what){renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
+// the ✎ and × beside an item made in the lab, in a toolbar or in a menu's list
+const madeBtns=id=>S.edit?renameBtn(id,S.menus[id].name)+`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:'';
+function startRename(what){if(isDropdown(what))made=what; // its settings too, in the controls
+  renaming=what;render();const i=app.querySelector('.rename');if(i){i.focus();i.select()}}
 function endRename(keep){
   const i=app.querySelector('.rename'),what=renaming;renaming=null;if(!what)return;
   const v=keep&&i?cleanName(i.value):'';
@@ -127,7 +132,7 @@ app.addEventListener('keydown',e=>{
 app.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('[data-rn]')&&renaming)endRename(true)});
 // shows an item in the preview for a moment: its dropdown opened, or its Hidden chip
 function flash(id){
-  const m=menuOf(id);if(m&&openDD!==m){openDD=m;render()}
+  const m=topOf(id);if(m!==id&&openDD!==m){openDD=m;render()}
   const el=document.querySelector(`#app .it[data-id="${id}"]`)||document.querySelector(`#tray .it[data-id="${id}"]`);if(!el)return;
   el.scrollIntoView({block:'nearest'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
 }
@@ -176,22 +181,23 @@ function item(id){
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
    default:{if(isDropdown(id)&&S.menus[id]&&renaming===id)return renameBox(S.menus[id].name);
-    if(isDropdown(id)&&S.menus[id])return madeHTML(id)+(S.edit?renameBtn(id,S.menus[id].name)+`<button type="button" class="rmb" data-rmdd="${id}" title="Remove ${esc(S.menus[id].name)}" aria-label="Remove ${esc(S.menus[id].name)}">×</button>`:'');
+    if(isDropdown(id)&&S.menus[id])return madeHTML(id)+madeBtns(id);
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
 // can a function work now: the rule is canRun's (functions.js); here, what the mock shows: a
 // document open, or the list with what is selected in it (documents only; it has no Trash)
-const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
+const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,page:open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
-// arrow when it opens a list; grey when the one function it runs cannot work now
+// arrow when it opens a list; pressed in while the part it shows is there; grey when the one
+// function it runs cannot work now
 function madeHTML(id){
-  const m=S.menus[id],look=m.look||'text',f=runsAlone(m.items),name=esc(m.name),off=f&&!can(f)?' aria-disabled="true"':'';
+  const m=S.menus[id],look=m.look||'text',f=runsAlone(m.items),name=esc(m.name),off=(f&&!can(f)?' aria-disabled="true"':'')+(f&&f.part?` aria-pressed="${isOn(f)}"`:'');
   if(look==='text')return `<span class="mi dd" data-dd="${id}"${off}>${name}${f?'':' ▾'}</span>`;
   return `<button type="button" class="btn${f?'':' anchor'}" data-dd="${id}" title="${name}" aria-label="${name}"${off}>${ICON[m.icon||'grid']}${look==='both'?`<span>${name}</span>`:''}</button>`;
 }
 // is this function a choice that is on now (ticked in a list)
-const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',S.lib.view].includes(f.id);
+const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',(!drawerOn()||UI.side)&&'tree',S.lib.view].includes(f.id);
 const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${isOn(f)?'✓':''}</span></button>`;
 // what an item calls, in its open list: a set of choices under its heading
 const callHTML=f=>f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
@@ -201,16 +207,25 @@ const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
 const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
-// an item made in the lab goes for good: the entries it holds go back into its toolbar, or stay
+// an item made in the lab goes for good: the entries it holds go back into its toolbar or menu, or stay
 // hidden when it was hidden
-function removeMade(id){change(()=>{const b=barOf(id);if(b)b.bar.splice(b.bar.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
+function removeMade(id){change(()=>{const b=barOf(id),m=menuOf(id),l=b?b.bar:m?S.menus[m].items:null;if(l)l.splice(l.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
 // a dropdown's list, when open (a click, or an item dragged over it): its items (the account
 // menu's own entries are items too)
 let openDD=null;
+// an item made in the lab, inside a list: a line with its name that runs its function, or its
+// name as a heading and what it holds below; holding nothing, it is drawn in Edit only (the app
+// leaves it out)
+function madeLine(id){
+  const m=S.menus[id],f=runsAlone(m.items),below=f?'':m.items.map(inList).join('');
+  if(!S.edit&&!f&&!below)return '';
+  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}><span class="lh">${renaming===id?renameBox(m.name):(f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>`)+madeBtns(id)}</span>${below}</span>`;
+}
+const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):itHTML(i);
 function listHTML(id){
   const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
   if(openDD!==id&&!hover)return '';
-  const items=((S.menus[id]||{}).items||[]).map(i=>fnOf(i)?callHTML(fnOf(i)):itHTML(i)).join('');
+  const items=((S.menus[id]||{}).items||[]).map(inList).join('');
   return `<span class="ddl" data-menu="${id}">${items||'<span class="note">Drag items here'+(id==='account'?'':', or add functions in the controls')+'</span>'}</span>`;
 }
 function runsHTML(ids){
@@ -450,6 +465,7 @@ app.addEventListener('click',e=>{
     if(S.edit&&isDropdown(id))made=id; // its settings, in the controls
     if(f){openDD=null;if(S.edit)render();else if(can(f))runFn(f);return}
     openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
+  const ln=S.edit&&e.target.closest('.it.line');if(ln&&!e.target.closest('.rename')){const id=ln.dataset.id;if(twice(id))return startRename(id);made=id;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
   const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
   const a=el.dataset.a;
@@ -619,13 +635,14 @@ function placeItem(id,bar,g,i){
 // its name) is added as it is first drawn, and kept while the item stays in that menu; the
 // few px between the name and that list belong to the menu too.
 const rectOf=e=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}};
-const itemsIn=e=>[...e.querySelectorAll('.it')].map(i=>({id:i.dataset.id,...rectOf(i)}));
+// a list's own items, not those below a made item's name in it
+const itemsIn=e=>[...e.querySelectorAll(':scope>.it')].map(i=>({id:i.dataset.id,...rectOf(i)}));
 function mapPlaces(){
   const bars=allBars(S.tree),named=allNamed(S.tree);
   return {
     tray:rectOf($('tray')),
     lists:[...app.querySelectorAll('.ddl')].map(l=>({menu:l.dataset.menu,...rectOf(l),its:itemsIn(l)})),
-    names:[...app.querySelectorAll('.it')].filter(e=>isMenu(e.dataset.id)&&!e.closest('.ddl')).map(e=>({id:e.dataset.id,...rectOf(e)})),
+    names:[...app.querySelectorAll('.it')].filter(e=>isMenu(e.dataset.id)&&!e.closest('.ddl')).map(e=>({id:e.dataset.id,v:!!e.closest('.bar.v'),...rectOf(e)})),
     bars:[...app.querySelectorAll('.bar[data-leaf]')].map(b=>{const nb=b.closest('.nbox');return {...rectOf(b),n:bars.indexOf(LEAF[+b.dataset.leaf]),v:b.classList.contains('v'),over:b.classList.contains('ov'),
       ...(nb?{inBox:named.indexOf(LEAF[+nb.dataset.leaf])}:{}),
       zones:[...b.querySelectorAll('.bz')].map(z=>({g:z.dataset.g,...rectOf(z),its:[...z.querySelectorAll('.it')].filter(i=>!i.closest('.ddl')).map(i=>({id:i.dataset.id,...rectOf(i)}))}))}}),
@@ -643,10 +660,15 @@ function placeAt(x,y){
   const hit=b=>x>=b.l&&x<b.r&&y>=b.t&&y<b.b,other=e=>e.id!==drag.id;
   if(hit(m.tray))return drag.id==='brand'?null:{tray:true}; // the name and version stay: they mark the top menu
   // into a dropdown: on its list, at the place under the pointer; on its name, at the end
-  const intoMenu=!isMenu(drag.id)&&drag.id!=='brand';
-  const list=m.lists.find(l=>hit(l)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
+  // (not the name and version, nor the account menu; an item made in the lab goes into a menu too,
+  // but not onto a drawn button that runs one function, nor into its own list; the edges of a menu's
+  // name are the places beside it)
+  const made=isDropdown(drag.id),contains=(a,b)=>a===b||((S.menus[a]||{}).items||[]).some(i=>isDropdown(i)&&contains(i,b));
+  const intoMenu=drag.id!=='brand'&&drag.id!=='account',takes=id=>!made||(!contains(drag.id,id)&&!(isDropdown(id)&&S.menus[id]&&S.menus[id].look&&runsAlone(S.menus[id].items)));
+  const list=m.lists.find(l=>hit(l)&&takes(l.menu)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
   if(list&&intoMenu){const its=list.its.filter(other);let i=its.findIndex(e=>y<(e.t+e.b)/2);if(i<0)i=its.length;return {menu:list.menu,i}}
-  const name=intoMenu&&!list&&m.names.find(hit);
+  const inside=n=>{const [a,b,q]=n.v?[n.t,n.b,y]:[n.l,n.r,x],e=Math.min(12,(b-a)/4);return q>=a+e&&q<b-e};
+  const name=intoMenu&&!list&&m.names.find(n=>hit(n)&&takes(n.id)&&(!made||inside(n)));
   if(name)return {menu:name.id,i:((S.menus[name.id]||{}).items||[]).filter(i=>i!==drag.id).length};
   // between a menu's name and the list the preview opened for it (the list hangs a few px
   // under the name): still that menu, at the same place, so the pointer can go from the
@@ -792,7 +814,7 @@ function controls(){
   $('tray').innerHTML=[...hiddenOf(S),...ALLBTN.filter(id=>!barOf(id)&&!menuOf(id))].map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${esc(nameOf(id))}: hidden, drag into a toolbar to show">${esc(nameOf(id))}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   // each item: where it is, dragged from here into the preview, its name shows it there
   $('items').innerHTML=[...madeIds(),...ALLIDS].map(id=>
-    `<li class="${shown(id)&&(barOf(id)||barOf(menuOf(id)))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
+    `<li class="${shown(id)&&barOf(topOf(id))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
   if(!naming)$('made').innerHTML=madeSettings();
   $('noway').textContent=noWayText();
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
@@ -845,7 +867,7 @@ function noWayText(){
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
 function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
-  const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(nameOf).join(', ')}]`:nameOf(i);
+  const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(it).join(', ')}]`:nameOf(i);
   if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }';return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
   const t=S.theme;

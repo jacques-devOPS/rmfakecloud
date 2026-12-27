@@ -1,0 +1,27 @@
+// The menus and buttons made in the lab, and the original entries in a toolbar (MenuItems.jsx)
+// one height with the toolbars' buttons (Viewer.module.scss)
+.made {
+  height: var(--app-control-height, 2rem);
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  white-space: nowrap;
+}
+
+.holder {
+  display: inline-flex;
+}
+
+// longer than the window: it scrolls
+.list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}

@@ -2,8 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FUNCTIONS, callOf, fnOf, canRun, runsAlone } from "./functions.js";
-import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, withAllItems, menuGroups, DEF_LAYOUT } from "./schema.js";
-import { MENU } from "./blocks.js";
+import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, menuGroups, DEF_LAYOUT } from "./schema.js";
 
 const f = (id) => fnOf(callOf(id));
 
@@ -13,7 +12,7 @@ test("every function has an id of its own, and a set's choices exist", () => {
 });
 
 test("canRun: a function works where what it needs is there, whatever the screen", () => {
-  const reading = { open: true }, list = (selected, more) => ({ list: true, selected, ...more });
+  const reading = { open: true, page: true }, list = (selected, more) => ({ list: true, selected, ...more });
   // Download, Rename, Move, Trash: the open document, or those selected
   for (const id of ["pdf", "rmdoc", "rename", "move", "trash"]) {
     assert.equal(canRun(f(id), reading), true, id);
@@ -29,6 +28,9 @@ test("canRun: a function works where what it needs is there, whatever the screen
   assert.equal(canRun(f("rotate"), list(1)), false);
   assert.equal(canRun(f("selectall"), reading), false);
   assert.equal(canRun(f("clear"), list(0)), false);
+  // a document open that cannot be shown: no page to turn, but it can be downloaded and left
+  assert.equal(canRun(f("rotate"), { open: true }), false);
+  for (const id of ["pdf", "back"]) assert.equal(canRun(f(id), { open: true }), true, id);
   // nothing needed
   for (const id of ["logout", "upload", "documents"]) assert.equal(canRun(f(id), {}), true, id);
   // the Trash has its own functions
@@ -36,7 +38,7 @@ test("canRun: a function works where what it needs is there, whatever the screen
   assert.equal(canRun(f("restore"), list(1, { inTrash: true })), true);
   assert.equal(canRun(f("trash"), list(1, { inTrash: true })), false);
   // a part the layout does not show
-  assert.equal(canRun(f("props"), { open: true, parts: ["thumbs"] }), false);
+  assert.equal(canRun(f("props"), { ...reading, parts: ["thumbs"] }), false);
 });
 
 test("runsAlone: one function runs; a set, two functions or an entry open a list", () => {
@@ -83,10 +85,22 @@ test("noWayOut: what no button leads to; a button in a hidden menu does not coun
   assert.deepEqual(noWayOut(made([], ["dd1"])), ["Log out", "Appearance lab", "Layout"]);
 });
 
-test("until the app draws made items it shows the entries taken out (withAllItems)", () => {
-  const l = cleanLayout({ tree: tree("brand", "account"), hidden: MENU });
-  const shown = withAllItems(l), g = menuGroups(shown);
-  assert.ok([...g.left, ...g.center, ...g.right].includes("screenshare"));
-  assert.ok(shown.menus.account.items.includes("logout"));
-  assert.equal(withAllItems(DEF_LAYOUT), DEF_LAYOUT);
+test("menuGroups: the top menu alone, or with the items of the other toolbars", () => {
+  const l = cleanLayout({ tree: { d: "col", c: [{ bar: ["brand", "documents"] }, { bar: ["dd1", "zoom", "account"] }, { p: "pages" }] }, hidden: ["screenshare", "admin", "connect", "integrations"], menus: { dd1: { items: ["fn:rotate"] } } });
+  assert.deepEqual(menuGroups(l, false), { left: ["brand", "documents"], center: [], right: [] });
+  assert.deepEqual(menuGroups(l), { left: ["brand", "documents", "dd1"], center: [], right: ["account"] });
+});
+
+test("a made item in another's list is kept, once, never in itself", () => {
+  const o = cleanLayout({ tree: tree("brand", "account", "dd1"), menus: {
+    dd1: { name: "Menu", items: ["dd2", "dd1", "connect"] }, dd2: { name: "Turn", items: ["fn:rotate", "dd3"] }, dd3: { name: "Out", items: ["fn:logout", "dd1"] },
+    dd4: { name: "Loop", items: ["dd5"] }, dd5: { name: "Loop", items: ["dd4"] }, account: { items: ["dd2", "profile"] },
+  } });
+  assert.deepEqual(o.menus.account.items.slice(0, 2), ["dd2", "profile"]); // the first holder read keeps it
+  assert.deepEqual(o.menus.dd1.items, ["connect"]);
+  assert.deepEqual(o.menus.dd2.items, ["fn:rotate", "dd3"]);
+  assert.deepEqual(o.menus.dd3.items, ["fn:logout"]);
+  assert.ok(!o.menus.dd4 && !o.menus.dd5); // in no toolbar and no menu
+  assert.deepEqual(hiddenOf(o), []);
+  assert.ok(!noWayOut(o).includes("Log out")); // reached through two lists
 });

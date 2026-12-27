@@ -213,8 +213,8 @@ export function hiddenOf(layout) {
 export function noWayOut(layout) {
   const menus = obj(layout.menus), bars = new Set(allBars(layout.tree).flatMap((b) => b.bar));
   const holder = (id) => Object.keys(menus).find((m) => menus[m].items.includes(id));
-  const there = (id) => bars.has(id) || (!!holder(id) && bars.has(holder(id)));
-  const called = (f) => Object.keys(menus).some((m) => bars.has(m) && menus[m].items.includes(callOf(f)));
+  const there = (id) => !!id && (bars.has(id) || there(holder(id)));
+  const called = (f) => Object.keys(menus).some((m) => there(m) && menus[m].items.includes(callOf(f)));
   return [["logout", "logout"], ["lab", "lab"], ["layout", "use-default"]].filter(([id, f]) => !there(id) && !called(f)).map(([id]) => ITEMS[id]);
 }
 
@@ -273,14 +273,16 @@ function cleanTreeAdding(t, menus, hidden) {
   if (!r.d) r = { d: "col", c: [r] };
   // the dropdowns in the tree, and what they hold: items not placed elsewhere
   const out = {};
-  for (const id of ["account", ...dds]) {
-    if (id !== "account" && !seenB.has(id) && !taken.has(id)) continue; // the account menu is never lost
+  // (a made item may sit in another's list: it is read once its holder is; `todo` grows)
+  const todo = ["account", ...[...dds].filter((id) => seenB.has(id) || taken.has(id))]; // the account menu is never lost
+  for (const id of todo) {
     const m = obj(src[id]), items = [];
     for (const i of Array.isArray(m.items) ? m.items : []) {
       if (id !== "account" && fnOf(i)) { // a call: once in this item, in as many items as wanted
         if (!items.includes(i)) items.push(i);
         continue;
       }
+      if (dds.has(i) && !seenB.has(i) && !todo.includes(i)) { seenB.add(i); items.push(i); todo.push(i); continue; }
       if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;
       seenB.add(i);
       items.push(i);
@@ -609,15 +611,15 @@ export function barGroups(layout, ids, keep = () => true) {
   return g;
 }
 
-// the app's top menu from a layout (LAB step 3): the menu items in their groups, left, centre
-// and right, in the order of the toolbar holding the name. A menu item put in another toolbar
-// shows here too, at the end of its group, until the app draws that toolbar (LAB step 5).
-export function menuGroups(layout) {
+// is this id a menu item or an item made in the lab (not a button of the viewer)
+export const isItem = (layout, i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
+// the app's top menu from a layout (LAB step 3): the items of the toolbar holding the name, left,
+// centre and right, in order. `all`: with those of the other toolbars, at the end of their group
+// (for a page that draws no toolbars)
+export function menuGroups(layout, all = true) {
   const bars = allBars(layout.tree);
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
-  const menu = (i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
-  const ids = [...home.bar.filter(menu), ...bars.filter((b) => b !== home).flatMap((b) => b.bar.filter(menu))];
-  return barGroups(layout, ids);
+  return barGroups(layout, [home, ...(all ? bars.filter((b) => b !== home) : [])].flatMap((b) => b.bar.filter((i) => isItem(layout, i))));
 }
 
 // One layout per kind of screen, one theme (LAB step 5e, #227). The saved settings:
@@ -631,9 +633,6 @@ const layoutOnly = (l) => {
   const hidden = hiddenOf(l);
   return { tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus, ...(hidden.length ? { hidden } : {}) };
 };
-// a layout with every menu item in it, those taken out too: what the app shows until it draws
-// the items made in the lab (#256, step 2; then this goes), so that no page is out of reach
-export const withAllItems = (l) => (hiddenOf(l).length ? cleanLayout({ ...l, hidden: [] }) : l);
 // settings read from outside: the theme once, each view's layout checked (cleanLayout)
 export function cleanSettings(src) {
   const s = obj(src), v = obj(s.views);

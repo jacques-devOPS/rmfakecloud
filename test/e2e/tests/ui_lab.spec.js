@@ -3,7 +3,7 @@
 // through "Use in the app" (step 3). No test may leave a script error on the page.
 const { test, expect } = require("@playwright/test");
 
-const { login, perTest } = require("./helpers");
+const { login, perTest, upload } = require("./helpers");
 
 perTest();
 
@@ -1369,22 +1369,88 @@ test("any entry can be hidden, stays hidden, and the lab says when no way out is
   expect(await topIds(page)).toEqual(["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"]);
 });
 
-test("until the app draws made items it shows a hidden entry, and keeps the design's choice (#256)", async ({ page }) => {
+// step 2: the app draws them. `design` is made in the lab, then used in the app
+async function useInApp(page, design) {
   await login(page);
   await page.goto("/ui-lab.html");
-  await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
-  await make(page, "#newbutton", "Share");
-  await add(page, "screenshare");
+  await design();
   await page.getByRole("button", { name: "Use in the app" }).click();
   await expect(page.locator("#pmsg")).toContainText("now uses this layout");
+}
+const topbar = (page) => page.locator("#topbar-menu");
+
+test("the app: an entry hidden in the lab is gone, a made button for it opens its page; Default has it back (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
+    await make(page, "#newbutton", "Share");
+    await add(page, "screenshare");
+  });
   await page.goto("/documents");
-  await expect(page.locator("#topbar-menu .nav-link", { hasText: "Screen Share" })).toHaveCount(1);
+  await expect(topbar(page).getByText("Screen Share")).toHaveCount(0);
+  const share = topbar(page).getByRole("button", { name: "Share" });
+  await expect(share.locator("svg")).toBeVisible(); // drawn with its icon
   // the app changes the layout (list to grid): what was hidden in the lab stays so in it
   await page.locator("label[for=grid]").click();
-  const kept = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden, d.menus.dd1.items]; });
-  await expect.poll(kept).toEqual(["grid", ["screenshare"], ["fn:screenshare"]]);
+  await expect.poll(() => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden]; })).toEqual(["grid", ["screenshare"]]);
+  await share.click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(topbar(page).getByText("Screen Share", { exact: true })).toHaveCount(1);
 });
 
+test("the app: a made menu of viewer functions, grey in the library, works on the open document from the top menu (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newmenu", "Tools");
+    await add(page, "rotate", "layout", "thumbs", "pdf", "props", "logout");
+  });
+  await page.goto("/documents");
+  const tools = topbar(page).getByRole("button", { name: "Tools" }), rows = topbar(page).locator(".dropdown-menu.show .dropdown-item");
+  const row = (name) => topbar(page).locator(".dropdown-menu.show .dropdown-item", { hasText: name });
+  await tools.click();
+  await expect(rows).toHaveText(["Rotate", "One page", "Continuous", "Two pages", "Thumbnails", "Download PDF", "Properties", "Log out"]);
+  await expect(row("Rotate")).toBeDisabled();
+  await expect(row("Log out")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  const name = `made-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await tools.click();
+  await expect(row("Properties")).toBeDisabled(); // not in the app yet (#155)
+  await row("Two pages").click();
+  await tools.click();
+  await expect(row("Two pages")).toHaveAttribute("aria-checked", "true");
+  const [file] = await Promise.all([page.waitForEvent("download"), row("Download PDF").click()]);
+  expect(file.suggestedFilename()).toBe(`${name}.pdf`);
+  await tools.click();
+  await row("Thumbnails").click();
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+});
+
+test("the app: items placed in a toolbar are drawn there, on both pages; elsewhere in the top menu (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newbutton", "Turn");
+    await add(page, "rotate");
+    await dragItem(page, page.locator('#app .it[data-id="dd1"]'), at(page, '#app .it[data-id="rotate"]', "end"));
+    await dragItem(page, page.locator('#app .it[data-id="account"]'), at(page, '#app .it[data-id="dd1"]', "end"));
+  });
+  await page.goto("/documents");
+  const bar = page.getByTestId("layout-toolbar");
+  await expect(bar.getByRole("button", { name: "Turn" })).toBeDisabled(); // the library: no page to turn
+  await expect(bar.locator("#userMenu")).toBeVisible();
+  await expect(topbar(page).locator("#userMenu")).toHaveCount(0);
+  const name = `turn-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  const before = await canvas.boundingBox();
+  await bar.getByRole("button", { name: "Turn" }).click();
+  await expect.poll(async () => { const b = await canvas.boundingBox(); return b && b.width > b.height; }).toBe(before.width < before.height);
+  await page.goto("/integrations"); // a page without toolbars
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
+});
 test("a made item's settings: a click right after typing the name counts; moving by keyboard keeps to one function (#256)", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await make(page, "#newbutton", "One");
@@ -1466,4 +1532,213 @@ test("Download is one function: a button for it works on the open document and o
   await expect(button).toHaveAttribute("aria-disabled", "true"); // no document yet
   await page.locator('#app [data-a^="pick:"]').first().click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("the app: a text menu or button looks like the entries beside it, whatever the theme's buttons (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await theme(page);
+    await page.locator("#t-style").selectOption("outline");
+    await make(page, "#newmenu", "Words");
+    await add(page, "connect", "logout");
+    await make(page, "#newmenu", "One");
+    await add(page, "connect");
+  });
+  for (const at of ["/documents", "/integrations"]) {
+    await page.goto(at);
+    const look = (l) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopColor === "rgba(0, 0, 0, 0)" || c.borderTopWidth === "0px", c.fontSize, c.color]; });
+    const beside = await look(topbar(page).locator("#userMenu"));
+    expect(beside[0]).toBe(true); // no border
+    for (const name of ["Words", "One"]) expect(await look(topbar(page).getByRole("button", { name })), name).toEqual(beside);
+  }
+});
+
+// a design given to the app as it is saved, for a test that is not about making it
+const giveApp = async (page, desktop) => {
+  await login(page);
+  await page.evaluate((d) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
+    preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: d } } })), desktop);
+};
+
+test("the app: a floating top menu is the app's top menu, not a toolbar over the pages (#256)", async ({ page }) => {
+  await giveApp(page, { tree: { d: "col", c: [{ bar: ["brand", "documents", "account"], o: "float" }, { p: "crumbs" }, { p: "pages" }] } });
+  await page.goto("/documents");
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
+  await expect(page.getByTestId("folder-page")).toBeVisible();
+  await expect(page.getByTestId("layout-float")).toHaveCount(0);
+});
+
+test("the app on a phone: a toolbar's items stay on the screen; a pick closes the top menu; the folder tree's button says if it is open (#256)", async ({ page }) => {
+  await giveApp(page, {
+    tree: { d: "col", c: [{ bar: ["brand", "dd1", "dd2"] }, { p: "side" }, { p: "crumbs" }, { bar: ["rotate", "documents", "integrations", "connect", "admin", "account"] }, { p: "pages" }] },
+    menus: { dd1: { name: "Tree", items: ["fn:tree"] }, dd2: { name: "Share", items: ["fn:screenshare"] } }, align: {},
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/documents");
+  const bar = page.getByTestId("layout-toolbar");
+  for (const l of [bar.locator("#userMenu"), bar.getByText("Integrations")]) {
+    const b = await l.boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  await bar.locator("#userMenu").click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await page.locator(".navbar-toggler").click();
+  await expect(topbar(page).getByRole("button", { name: "Tree" })).toHaveAttribute("aria-pressed", "false"); // a closed drawer
+  await topbar(page).getByRole("button", { name: "Share" }).click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+  await expect(topbar(page)).toBeHidden();
+});
+
+test("the app: a document that cannot be shown can be downloaded from a made button; the account menu is there when the library fails (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newmenu", "Get");
+    await add(page, "pdf");
+    await make(page, "#newmenu", "Turn");
+    await add(page, "rotate");
+    await dragItem(page, page.locator('#app .it[data-id="account"]'), at(page, '#app .it[data-id="rotate"]', "end"));
+  });
+  await page.goto("/documents");
+  const name = `broken-${Date.now()}`;
+  await upload(page, name);
+  await page.route(/\/ui\/api\/documents\/[^/?]+$/, (r) => r.fulfill({ status: 200, body: "not a pdf" }));
+  await page.getByText(name).first().click();
+  await expect(page.getByText("could not be loaded")).toBeVisible();
+  await expect(topbar(page).getByRole("button", { name: "Turn" })).toBeDisabled();
+  await expect(topbar(page).getByRole("button", { name: "Get" })).toBeEnabled();
+  await expect(topbar(page).locator("#userMenu")).toHaveCount(0); // in its toolbar
+  await page.route(/\/ui\/api\/documents$/, (r) => r.abort());
+  await page.goto("/documents");
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
+});
+
+test("a made button is dragged into a menu, the account menu and a block, and out again; in the app it works there (#256)", async ({ page }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  const menus = () => page.evaluate(() => { const m = JSON.parse(localStorage.getItem("rmf-ui-lab-3")).menus; return [m.dd1.items, m.account.items]; });
+  const to = (id) => at(page, `#app .it[data-id="${id}"]`);
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`);
+  await make(page, "#newmenu", "Go");
+  await add(page, "connect");
+  await make(page, "#newbutton", "Turn");
+  await add(page, "rotate");
+  await make(page, "#newbutton", "Pages");
+  await add(page, "prev", "next");
+  // on a full top menu nothing moves as a drag begins: the menu takes the button where it is drawn
+  const was = await it("dd1").boundingBox(), from = await it("dd2").boundingBox();
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 26, from.y + from.height / 2, { steps: 2 });
+  await page.waitForTimeout(250); // the glide
+  expect(Math.abs((await it("dd1").boundingBox()).x - was.x)).toBeLessThan(4);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await dragItem(page, it("dd2"), to("dd1"));
+  await dragItem(page, it("dd3"), to("dd1"));
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2", "dd3"]);
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Turn ▾[Rotate], Pages ▾[Previous page, Next page]]");
+  await page.locator('#app [data-dd="dd1"]').click();
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Turn");
+  await expect(page.locator('#app .ddl [data-id="dd3"]')).toContainText("Previous page");
+  // in the list it is edited as in a toolbar: a click opens its settings, ✎ renames, × removes
+  await page.locator('#app .ddl [data-id="dd2"]').click();
+  await expect(page.locator("#mk-id")).toHaveValue("dd2");
+  await add(page, "next");
+  await expect(page.locator('#app .ddl [data-id="dd2"]')).toContainText("Next page");
+  await page.getByRole("button", { name: "Take out Next page" }).click();
+  await page.locator("#mk-id").selectOption("dd1");
+  await page.locator('#app .ddl [data-id="dd2"]').getByRole("button", { name: "Rename Turn" }).click();
+  await expect(page.locator("#mk-id")).toHaveValue("dd2");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Spin");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Spin");
+  await page.waitForTimeout(450); // a double click of its own, not the third click of the one before
+  await page.locator('#app .ddl [data-id="dd2"]').dblclick();
+  await page.locator("#app .rename").click(); // a click in the name box places the cursor, the box stays
+  await expect(page.locator("#app .rename")).toBeFocused();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Turn");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Turn");
+  // out of the list, into the account menu
+  await dragItem(page, it("dd3"), to("account"));
+  expect(await menus()).toEqual([["fn:connect", "dd2"], ["profile", "lab", "layout", "logout", "dd3"]]);
+  // a menu does not go into itself, nor a button onto a plain button
+  await dragItem(page, it("dd1"), to("dd1"));
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2"]);
+  // × on a line removes that button only
+  await page.locator('#app [data-dd="account"]').click();
+  await page.locator('#app .ddl [data-id="dd3"]').getByRole("button", { name: "Remove Pages" }).click();
+  expect(await menus()).toEqual([["fn:connect", "dd2"], ["profile", "lab", "layout", "logout"]]);
+  await page.locator("#undo").click();
+  expect((await menus())[1]).toContain("dd3");
+  // into a block, a button straight from "+ New button"
+  await make(page, "#newblock", "Tools");
+  await make(page, "#newbutton", "Out");
+  await add(page, "screenshare");
+  await dragItem(page, it("dd4"), at(page, "#app .nbox"));
+  await expect(page.locator('#app .nbox .it[data-id="dd4"]')).toHaveCount(1);
+  await page.reload();
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2"]);
+  await expect(page.locator('#app .nbox .it[data-id="dd4"]')).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await page.goto("/documents");
+  const name = `into-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  const before = await canvas.boundingBox();
+  await topbar(page).getByRole("button", { name: "Go" }).click();
+  await topbar(page).getByRole("menuitem", { name: "Turn" }).click();
+  await expect.poll(async () => { const b = await canvas.boundingBox(); return b && b.width > b.height; }).toBe(before.width < before.height);
+  await page.locator("#userMenu").click();
+  await expect(topbar(page).locator(".dropdown-menu.show")).toContainText("Pages");
+  await expect(topbar(page).getByRole("menuitem", { name: "Next page" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("layout-tree").getByRole("button", { name: "Out", exact: true }).click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+});
+
+test("a menu inside another's list: a drop lands where it is shown, what it holds is not hidden, an empty one is left out (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newmenu", "Go");
+  await add(page, "rotate");
+  await make(page, "#newbutton", "Empty");
+  // Go, with two entries, and Empty at the start of the account menu
+  const set = (change) => page.evaluate(`(() => { const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3")); (${change})(s); localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s)); })()`).then(() => page.reload());
+  await set(`(s) => {
+    s.tree.c[0].bar = s.tree.c[0].bar.filter((i) => !["dd1", "dd2", "connect", "integrations"].includes(i));
+    s.menus.dd1.items = ["connect", "integrations"];
+    s.menus.account.items = ["dd1", "dd2", "profile", "lab", "layout", "logout"];
+  }`);
+  const connect = page.locator("#items li", { has: page.locator('.it[data-id="connect"]') });
+  await expect(connect.locator(".loc")).toHaveText("in Go ▾");
+  await expect(connect).not.toHaveClass("off");
+  await page.locator("details", { has: page.locator("#items") }).locator("summary").click();
+  await connect.locator(".it").click(); // shown in the preview: the outer list opens
+  await expect(page.locator('#app .ddl[data-menu="account"] [data-id="connect"]')).toBeVisible();
+  const own = page.locator('#app .ddl[data-menu="account"]');
+  await dragItem(page, own.locator('[data-id="logout"]'), async () => { const b = await own.locator('[data-id="profile"]').boundingBox(); return [b.x + 20, b.y + 4]; });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).menus.account.items)).toEqual(["dd1", "dd2", "logout", "profile", "lab", "layout"]);
+  await expect(page.locator('#app [data-id="dd2"]')).toHaveCount(1);
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  if (!(await own.count())) await page.locator('#app [data-dd="account"]').click();
+  await expect(own.locator('[data-id="dd1"]')).toBeVisible();
+  await expect(own.locator('[data-id="dd2"]')).toHaveCount(0);
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  // a top menu down the side: nothing jumps sideways as a drag begins
+  await set(`(s) => { const top = s.tree.c.shift(); s.tree = { d: "row", c: [top, s.tree] }; s.align = { ...s.align, account: "right" }; }`);
+  await expect(page.locator("#app .bar.topmenu.v")).toHaveCount(1);
+  const account = page.locator('#app .it[data-id="account"]'), was = await account.boundingBox();
+  const from = await page.locator('#app .it[data-id="documents"]').boundingBox();
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 18, from.y + from.height / 2, { steps: 2 });
+  await page.waitForTimeout(250); // the glide
+  expect(Math.abs((await account.boundingBox()).x - was.x)).toBeLessThan(3);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
 });

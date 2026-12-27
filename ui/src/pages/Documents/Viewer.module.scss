@@ -308,12 +308,17 @@
 // The layout's toolbars (LayoutBars.jsx, LAB step 5b): groups left, centre and right as in
 // the lab; floating toolbars in one stack per place over the pages (.stage), as wide as
 // what they hold.
-.lbar {
+// (as in the lab: what does not fit goes on a line below, never off the screen)
+.toolbar.lbar {
+  flex-wrap: wrap;
   gap: .375rem;
 }
 
-.lgroup {
+.toolbar > .lgroup {
+  flex: 0 1 auto; // a group wider than the screen wraps inside
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .375rem;
 }

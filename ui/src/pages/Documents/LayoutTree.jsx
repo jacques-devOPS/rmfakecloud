@@ -5,12 +5,11 @@ import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, li
 import { barWidth } from "../../layout/scrollbar";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
-import { viewerIds } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 
 // The documents page drawn from the lab's layout (LAB step 5c), when "Use in the app" is
 // on: the layout's rows and columns, each part where the lab puts it; the toolbars (`bars`
-// draws one; none when not given: the library, LAB step 5d, as in the lab); resize lines
+// { shows(node): has it anything to show; draw(node, path) }); resize lines
 // between blocks that resize, by mouse or arrow keys, as in the lab; a line let go keeps
 // the new shares in the layout in use. Sizes, what grows and the weights of a resize line
 // come from the sizing rule shared with the lab (`cellOf`, `weightsOf`, schema.js, LAB step
@@ -20,9 +19,9 @@ import viewer from "./Viewer.module.scss";
 
 const isTop = (n) => n.bar && n.bar.includes("brand");
 
-// what is drawn (drawnIn, schema.js): a part with its element; a toolbar with buttons, in
-// the viewer only; a box with something drawn in it
-const drawn = (k, slots, layout, bars, ctx) => drawnIn(k, (p) => slots[p], (b) => !!bars && viewerIds(layout, b).length > 0, ctx.over);
+// what is drawn (drawnIn, schema.js): a part with its element; a toolbar with something in
+// it; a box with something drawn in it
+const drawn = (k, slots, layout, bars, ctx) => drawnIn(k, (p) => slots[p], (b) => !!bars && bars.shows(b), ctx.over);
 
 // the sizing rule's context in the app: the layout's sizes; over the pages: the block's own
 // `o`, and on a phone screen the folder tree (a drawer) and Properties (a cover), as in the
@@ -126,7 +125,7 @@ function StepLine({ box, i, dir, label, ctx, onAcross }) {
 function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
   const ctx = ctxOf(layout, slots, kind);
   if (isTop(n) || ctx.over(n)) return null; // the app's top menu; drawn over the pages
-  if (n.bar) return drawn(n, slots, layout, bars, ctx) ? bars(n, path) : null;
+  if (n.bar) return drawn(n, slots, layout, bars, ctx) ? bars.draw(n, path) : null;
   if (n.p) return slots[n.p] ?? null;
   const dir = dirOf(n, ctx) === "row" ? "row" : "col"; // a row is a column on a phone screen
   const kids = n.c.map((k, i) => ({ k, i })).filter((o) => drawn(o.k, slots, layout, bars, ctx) && !hiddenOn(n, o.k, ctx)); // phone: no Thumbnails beside the pages
@@ -166,7 +165,7 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
   return <div className={`${viewer.lbox} ${viewer["lb_" + (strip ? "strip" : dir)]}`}>{out}</div>;
 }
 
-// the whole tree but the top menu; `bars(node, path)` draws a toolbar (none: no toolbars)
+// the whole tree but the top menu; `bars`: the toolbars (none: no toolbars)
 export default function LayoutTree({ layout, slots, bars, kind = "desktop" }) {
   // a resize line let go: the box's new shares kept in the layout in use
   const onSizes = (path, sz) => {

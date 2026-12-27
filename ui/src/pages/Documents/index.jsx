@@ -5,6 +5,9 @@ import File from "./File";
 import Folder from "./Folder";
 import useAppLayout from "../../layout/useAppLayout";
 import LayoutTree, { LayoutHost, Slot, barKey } from "./LayoutTree";
+import { Bar, barIds, useBarItems } from "./LayoutBars";
+import { useProvide } from "../../layout/actions";
+import { hasPart } from "../../layout/schema";
 import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
@@ -58,6 +61,7 @@ export default function DocumentList() {
   const sidebar = useSidebar();
   const [counter, setCounter] = useState(0);
   const [entries, setEntries] = useState(null);
+  const [failed, setFailed] = useState(false); // the library could not be loaded, and nothing is on show
   const [uploads, setUploads] = useState(0); // uploads running
 
   // the address is where the item on show is: /documents is My Files
@@ -140,9 +144,10 @@ export default function DocumentList() {
 				children: Trash,
 			}
 			setEntries([root, trash]);
+			setFailed(false);
 		}
 
-		loadDocs().catch(e => toast.error(e));
+		loadDocs().catch(e => { setFailed(!entries); toast.error(e); });
 	},[counter])
 
   const inTrash = (id) => id === "trash" || ancestors(index, id).includes("trash");
@@ -198,9 +203,19 @@ export default function DocumentList() {
   const { use, layout: lab, kind } = useAppLayout();
   const inLayout = use === "lab" && selected;
   const host = useLayoutHostState();
+  const menu = useBarItems(lab);
+  const viewing = !!selected?.isLeaf;
+  // what the documents page does, for any button (actions.js): the folder tree. What is there
+  // now: the list of a folder, the parts this layout can show (Properties: #155)
+  useProvide("documents", {
+    // `bars`: the layout's toolbars are on the screen, or about to be (the top menu then leaves
+    // them their items); not when the library cannot be loaded
+    now: { bars: use === "lab" && !failed, list: !viewing, inTrash: inTrash(selectedId), parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
+    on: sidebar.shown ? ["tree"] : [],
+    run: { tree: sidebar.toggle },
+  });
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
-    const viewing = selected.isLeaf;
     return (
       <div className={`${styles.documents} ${styles.inlayout}`}>
         <div className={styles.content} data-testid="content">
@@ -213,7 +228,11 @@ export default function DocumentList() {
                 thumbs: viewing && host.shown.thumbs ? <Slot name="thumbs" /> : null,
                 // Properties: drawn once the app has them (#155)
               }}
-              bars={viewing ? (n, path) => <Slot name={barKey(path)} /> : null} />
+              bars={{
+                // the viewer fills its toolbars; in the library they hold menu items and made items
+                shows: (n) => barIds(lab, n, viewing, menu).length > 0,
+                draw: (n, path) => (viewing ? <Slot name={barKey(path)} /> : <Bar layout={lab} bar={n} />),
+              }} />
             {/* on a phone the folder tree is a drawer over the page, not a part of the tree
                 (overOn, schema.js; LAB step 5e) */}
             {kind === "phone" && !sidebar.folded && side}
