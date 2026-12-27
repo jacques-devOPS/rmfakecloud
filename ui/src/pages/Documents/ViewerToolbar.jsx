@@ -4,7 +4,8 @@ import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-i
 import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye } from "react-icons/bs";
 
-import { MARGINS, percent } from "./zoom";
+import { FIT_NAMES, LAYOUT_NAMES, MARGINS, marginName } from "../../layout/functions";
+import { percent } from "./zoom";
 import viewer from "./Viewer.module.scss";
 
 // The viewer's toolbar (V1): pages and zoom, then the View menu (fit, layout, rotate,
@@ -12,8 +13,6 @@ import viewer from "./Viewer.module.scss";
 // sideways if it ever holds more than fits, with no visible scroll bar, so the page never
 // moves; the two menus stay outside it, so nothing cuts them.
 
-export const FIT_NAMES = { page: "Whole page", width: "Width", height: "Height", actual: "Tablet size (100 %)" };
-export const LAYOUT_NAMES = { single: "One page", continuous: "Continuous", spread: "Two pages" };
 
 export function Choice({ checked, onClick, children }) {
   return (
@@ -42,7 +41,7 @@ export function Choices({ sections, v, idp = "view" }) {
       <div key="margin" role="group" aria-labelledby={`${idp}-margin`}>
         <Dropdown.Header id={`${idp}-margin`}>Margin at Width</Dropdown.Header>
         {MARGINS.map((m) => (
-          <Choice key={m} checked={v.margin === m} onClick={() => v.onMargin(m)}>{m ? `${m} % a side` : "None"}</Choice>
+          <Choice key={m} checked={v.margin === m} onClick={() => v.onMargin(m)}>{marginName(m)}</Choice>
         ))}
       </div>,
     );

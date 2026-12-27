@@ -1384,3 +1384,72 @@ test("until the app draws made items it shows a hidden entry, and keeps the desi
   const kept = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden, d.menus.dd1.items]; });
   await expect.poll(kept).toEqual(["grid", ["screenshare"], ["fn:screenshare"]]);
 });
+
+test("a made item's settings: a click right after typing the name counts; moving by keyboard keeps to one function (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "One");
+  await add(page, "prev", "next", "rotate");
+  await page.locator("#mk-name").fill("Two");
+  await page.locator("#mk-i-eye").click(); // no Enter first
+  await expect(page.locator("#mk-i-eye")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#mk-name")).toHaveValue("Two");
+  await expect(page.locator('#app button[data-dd="dd1"]')).toHaveAttribute("aria-label", "Two");
+  await page.getByRole("button", { name: "Move Rotate up" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#made .calls li > span")).toHaveText(["Rotate", "Previous page", "Next page"]);
+  await expect(page.getByRole("button", { name: "Move Rotate down" })).toBeFocused();
+});
+
+test("a made item's long list stays inside the preview, wide and on the Phone view (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  // (polled: the preview changes width over a moment when the view changes)
+  const inside = () => expect.poll(() => page.evaluate(() => {
+    const [l, a] = ["#app .ddl", "#app"].map((q) => document.querySelector(q).getBoundingClientRect());
+    return document.querySelector("#frame").getAnimations().length === 0 && l.left >= a.left && l.right <= a.right && l.top >= a.top && l.bottom <= a.bottom;
+  })).toBe(true);
+  await make(page, "#newbutton", "All");
+  const all = await page.locator("#mk-add option").evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
+  await add(page, ...all);
+  await mode(page, "Try");
+  for (const view of ["Desktop", "Phone"]) {
+    await page.locator("#vp").getByRole("button", { name: view }).click();
+    if (!(await page.locator("#app .ddl").count())) await page.locator('#app [data-dd="dd1"]').click();
+    await inside();
+    const last = page.locator('#app .fnrow[data-fn="rmdoc"]'); // reached by scrolling the list
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await inside();
+  }
+});
+
+test("a hidden made item can be removed; the entries it held stay in Hidden buttons (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newmenu", "Box");
+  await dragItem(page, page.locator('#app .it[data-id="connect"]'), at(page, '#app .it[data-id="dd1"]'));
+  await page.locator("#mk-at").selectOption("off");
+  await expect(page.locator("#tray .it")).toHaveText(["Box"]);
+  await expect(page.locator('#items .it[data-id="connect"] .loc')).toHaveText("in Box ▾ (hidden)");
+  await page.getByRole("button", { name: "Remove this item" }).click();
+  await expect(page.locator("#tray .it")).toHaveText(["Connect"]);
+  await expect(page.locator("#made")).toBeEmpty();
+});
+
+test("no way out is said for every view; a preset file keeps what is hidden (#256)", async ({ page }, info) => {
+  await page.goto("/ui-lab.html");
+  const view = (name) => page.locator("#vp").getByRole("button", { name }).click();
+  await view("Phone");
+  await page.locator('#app .it[data-id="account"]').focus();
+  await page.keyboard.press("Delete");
+  await view("Desktop");
+  await expect(page.locator("#noway")).toContainText("Log out, Appearance lab, Layout (Phone view)");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#savep").click()]);
+  const saved = info.outputPath("saved.json");
+  await file.saveAs(saved);
+  await page.locator("#reset").click();
+  await expect(page.locator("#noway")).not.toContainText("Desktop");
+  await page.locator("#presetfile").setInputFiles(saved);
+  await expect(page.locator("#pmsg")).toContainText("Loaded saved.json");
+  await view("Phone");
+  await expect(page.locator("#tray .it")).toHaveText(["Account menu"]);
+});

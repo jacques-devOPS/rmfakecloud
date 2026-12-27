@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FUNCTIONS, callOf, fnOf, canRun, runsAlone } from "./functions.js";
-import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, withAllItems, menuGroups, DEF_LAYOUT } from "./schema.js";
+import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, withAllItems, menuGroups, DEF_LAYOUT } from "./schema.js";
 import { MENU } from "./blocks.js";
 
 const f = (id) => fnOf(callOf(id));
@@ -21,6 +21,13 @@ test("canRun: viewer and library functions where they work, with the documents t
   assert.equal(canRun(f("pdf"), { page: "viewer" }), true);
   assert.equal(canRun(f("pdf"), { page: "library" }), false);
   assert.equal(canRun(f("logout"), { page: "library" }), true);
+  // a folder in the selection: no download; the Trash has its own functions
+  assert.equal(canRun(f("pdf"), { page: "library", selected: 2, folders: true }), false);
+  assert.equal(canRun(f("restore"), { page: "library", selected: 1 }), false);
+  assert.equal(canRun(f("restore"), { page: "library", selected: 1, inTrash: true }), true);
+  assert.equal(canRun(f("trash"), { page: "library", selected: 1, inTrash: true }), false);
+  // a part the layout does not show
+  assert.equal(canRun(f("props"), { page: "viewer", parts: ["thumbs"] }), false);
 });
 
 test("runsAlone: one function runs; a set, two functions or an entry open a list", () => {
@@ -56,6 +63,15 @@ test("an entry taken out stays out once saved; a layout from before has them all
   assert.deepEqual(hiddenOf(cleanLayout(older)), []);
   // the name and version cannot be taken out
   assert.ok(cleanLayout({ tree: tree("documents"), hidden: ["brand"] }).tree.c[0].bar.includes("brand"));
+});
+
+test("noWayOut: what no button leads to; a button in a hidden menu does not count", () => {
+  assert.deepEqual(noWayOut(DEF_LAYOUT), []);
+  const without = cleanLayout({ tree: tree("brand"), hidden: ["account"] });
+  assert.deepEqual(noWayOut(without), ["Log out", "Appearance lab", "Layout"]);
+  const made = (bar, hidden) => cleanLayout({ tree: tree("brand", ...bar), hidden: ["account", ...hidden], menus: { dd1: { items: ["fn:logout", "fn:lab"] } } });
+  assert.deepEqual(noWayOut(made(["dd1"], [])), ["Layout"]);
+  assert.deepEqual(noWayOut(made([], ["dd1"])), ["Log out", "Appearance lab", "Layout"]);
 });
 
 test("until the app draws made items it shows the entries taken out (withAllItems)", () => {

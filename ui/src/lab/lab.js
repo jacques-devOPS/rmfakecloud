@@ -1,8 +1,8 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,MOST_MADE} from '../layout/schema.js';
-import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,LOOKS,ICONS} from '../layout/functions.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
+import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
@@ -30,12 +30,10 @@ const ICON={
  docs:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>', plug:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
  link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>', screen:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>',
  cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
-const FITS={page:'Whole page',width:'Width',height:'Height',tablet:'Tablet size (100 %)'};
-const LAYS={one:'One page',cont:'Continuous',two:'Two pages'};
 
 // the lab's own view of the mock, around the layout
 const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
-const UI={fit:'page',layout:'two',rot:0,thumbs:true,props:true,page:1,side:false,sel:[]};
+const UI={fit:'page',margin:MARGINS[0],layout:'spread',rot:0,thumbs:true,props:true,page:1,side:false,sel:[]};
 const KEY='rmf-ui-lab-3';
 // a lab state from outside (storage): its view settings, then the layout, checked
 function clean(src){
@@ -80,7 +78,7 @@ const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||(fnOf(id)&&fnOf(id)
 // where an item is, in words: its toolbar (by the block holding it, or numbered when there
 // are several), its group; its dropdown; or Hidden
 function locOf(id){
-  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾';
+  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾'+(barOf(m)?'':' (hidden)');
   const b=barOf(id);if(!b)return 'Hidden';
   const nb=allNamed(S.tree).find(n=>inside(n,b)),plain=allBars(S.tree).filter(x=>barName(x)==='Toolbar');
   const name=nb?nb.name:barName(b)==='Toolbar'&&plain.length>1?'Toolbar '+(plain.indexOf(b)+1):barName(b);
@@ -156,7 +154,7 @@ function shown(id){
   if(S.screen==='library')return false; // the viewer's buttons: in the viewer only
   return buttonShown(S,id); // the rules shared with the app (schema.js)
 }
-const zoomPct=()=>({page:78,width:112,height:78,tablet:100}[UI.fit]);
+const zoomPct=()=>({page:78,width:112,height:78,actual:100}[UI.fit]);
 function item(id){
   const b=(a,c,t,p)=>`<button class="btn ${c||''}" data-a="${a}" title="${t}" aria-label="${t}"${p!==undefined?` aria-pressed="${p}"`:''}>`;
   switch(id){
@@ -182,9 +180,9 @@ function item(id){
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
-// can a function work now, on the page shown and with the documents selected; Thumbnails and
-// Properties need their part in the layout
-const can=f=>canRun(f,{page:S.screen,selected:UI.sel.length})&&(!['thumbs','props'].includes(f.id)||!!findPart(S.tree,f.id));
+// can a function work now: the rule is canRun's (functions.js), on the page shown, with what is
+// selected and the parts this design can show. The mock has no Trash and selects no folder
+const can=f=>canRun(f,{page:S.screen,selected:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')});
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
 // arrow when it opens a list; grey when the one function it runs cannot work now
 function madeHTML(id){
@@ -193,7 +191,7 @@ function madeHTML(id){
   return `<button type="button" class="btn${f?'':' anchor'}" data-dd="${id}" title="${name}" aria-label="${name}"${off}>${ICON[m.icon||'grid']}${look==='both'?`<span>${name}</span>`:''}</button>`;
 }
 // is this function a choice that is on now (ticked in a list)
-const isOn=f=>({['fit-'+(UI.fit==='tablet'?'actual':UI.fit)]:1,['layout-'+{one:'single',cont:'continuous',two:'spread'}[UI.layout]]:1,...(UI.thumbs?{thumbs:1}:{}),...(UI.props?{props:1}:{}),[S.lib.view]:1})[f.id]===1;
+const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',S.lib.view].includes(f.id);
 const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${isOn(f)?'✓':''}</span></button>`;
 // what an item calls, in its open list: a set of choices under its heading
 const callHTML=f=>f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
@@ -203,6 +201,9 @@ const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
 const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
+// an item made in the lab goes for good: the entries it holds go back into its toolbar, or stay
+// hidden when it was hidden
+function removeMade(id){change(()=>{const b=barOf(id);if(b)b.bar.splice(b.bar.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
 // a dropdown's list, when open (a click, or an item dragged over it): its items (the account
 // menu's own entries are items too)
 let openDD=null;
@@ -242,11 +243,11 @@ function pageHTML(n,w,rot){
 }
 function pagesHTML(){
   const box=app.querySelector('.pages');if(!box)return '';
-  const W=box.clientWidth-16,Hh=box.clientHeight-16,two=UI.layout==='two',cols=two?2:1,ar=178/254;
+  const W=box.clientWidth-16,Hh=box.clientHeight-16,two=UI.layout==='spread',cols=two?2:1,ar=178/254;
   let w;
-  if(UI.fit==='width')w=(W-10*(cols-1))/cols;else if(UI.fit==='tablet')w=Math.min(500,W);else w=Math.min(Hh*ar,(W-10*(cols-1))/cols);
+  if(UI.fit==='width')w=(W*(1-UI.margin/50)-10*(cols-1))/cols;else if(UI.fit==='actual')w=Math.min(500,W);else w=Math.min(Hh*ar,(W-10*(cols-1))/cols);
   w=Math.max(60,Math.floor(w));
-  if(UI.layout==='cont')return [0,1,2].map(k=>pageHTML(UI.page+k,w,1)).join('');
+  if(UI.layout==='continuous')return [0,1,2].map(k=>pageHTML(UI.page+k,w,1)).join('');
   return two?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
 }
 
@@ -260,11 +261,11 @@ function partInner(p,dir,withPages,along){
    // with its page fitted inside (LAB step 5k; the box: thumbBox, schema.js). A thumbnail's
    // page is one element, its lines drawn by the stylesheet: the mock is drawn again on every
    // change and while an item is dragged, so 60 of them must stay light
-   case 'thumbs':{const b=thumbBox(S.size.thumbs,along);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='two'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
+   case 'thumbs':{const b=thumbBox(S.size.thumbs,along);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='spread'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
      <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
      <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
-   case 'pages':return lib?libraryHTML():`<div class="pages ${UI.layout==='cont'?'cont':''}"></div>`;
+   case 'pages':return lib?libraryHTML():`<div class="pages ${UI.layout==='continuous'?'cont':''}"></div>`;
   }
 }
 // is the part drawn at all on this screen, now
@@ -396,15 +397,28 @@ function render(){
     pl.insertAdjacentHTML('beforeend',tog+OVL.filter(n=>ovOf(n)!=='float').map(ovHTML).join('')+fl+grid);
   }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
+  fitList();
   controls();
+}
+
+// an open list stays inside the preview: above its button when there is more room there, moved
+// sideways from an edge, and scrolled when it is longer than the room
+function fitList(){
+  const l=app.querySelector('.ddl');if(!l)return;
+  l.classList.remove('up');l.style.maxHeight=l.style.transform='';
+  const a=app.getBoundingClientRect(),b=l.parentElement.getBoundingClientRect(),r=l.getBoundingClientRect();
+  const below=a.bottom-b.bottom-10,above=b.top-a.top-10,up=r.height>below&&above>below;
+  l.classList.toggle('up',up);l.style.maxHeight=Math.max(80,up?above:below)+'px';
+  const over=Math.min(0,a.right-6-r.right),x=r.left+over<a.left+6?a.left+6-r.left:over;
+  if(x)l.style.transform=`translateX(${x}px)`;
 }
 
 /* ---------- menus in the preview ---------- */
 let open=null;
 function menuFor(anchor){
   const g=S.groups,sec=[];
-  const fit=()=>'<h6>Fit</h6>'+Object.entries(FITS).map(([k,v])=>`<button data-a="fit:${k}">${v}<span>${UI.fit===k?'✓':''}</span></button>`).join('');
-  const lay=()=>'<h6>Layout</h6>'+Object.entries(LAYS).map(([k,v])=>`<button data-a="layout:${k}">${v}<span>${UI.layout===k?'✓':''}</span></button>`).join('');
+  const fit=()=>'<h6>Fit</h6>'+Object.entries(FIT_NAMES).map(([k,v])=>`<button data-a="fit:${k}">${v}<span>${UI.fit===k?'✓':''}</span></button>`).join('');
+  const lay=()=>'<h6>Layout</h6>'+Object.entries(LAYOUT_NAMES).map(([k,v])=>`<button data-a="layout:${k}">${v}<span>${UI.layout===k?'✓':''}</span></button>`).join('');
   if(anchor==='export')return '<button>PDF</button><button>PDF pages…</button><button>reMarkable file (.rmdoc)</button>';
   // what it holds: the rules shared with the app (schema.js)
   const one={rotate:'<button data-a="rotate">Rotate</button>',thumbs:`<button data-a="thumbs">Thumbnails<span>${UI.thumbs?'✓':''}</span></button>`,props:`<button data-a="props">Properties<span>${UI.props?'✓':''}</span></button>`};
@@ -429,7 +443,7 @@ app.addEventListener('click',e=>{
   const rm=e.target.closest('[data-rm]');if(rm){const n=LEAF[+rm.dataset.rm];change(()=>removeBlock(n));return} // first: the × sits in the handle
   const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
   const rb=e.target.closest('[data-rnm]');if(rb){const w=rb.dataset.rnm;return startRename(isDropdown(w)?w:LEAF[+w])}
-  const rd=e.target.closest('[data-rmdd]');if(rd){const id=rd.dataset.rmdd;change(()=>{const b=barOf(id),items=S.menus[id].items.filter(i=>!fnOf(i));if(b)b.bar.splice(b.bar.indexOf(id),1,...items);else{const t=barOf('brand')||allBars(S.tree)[0];if(t)t.bar.push(...items)}delete S.menus[id];delete S.align[id]});return} // the entries it holds back into its toolbar
+  const rd=e.target.closest('[data-rmdd]');if(rd)return removeMade(rd.dataset.rmdd); 
   const fr=e.target.closest('[data-fn]');if(fr){if(!S.edit&&fr.getAttribute('aria-disabled')!=='true'){openDD=null;runFn(fnOf(callOf(fr.dataset.fn)))}return}
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}
     const id=dd.dataset.dd,f=isDropdown(id)&&runsAlone(S.menus[id].items);
@@ -445,22 +459,23 @@ app.addEventListener('click',e=>{
 // what the mock does, by its action's name
 function act(a){
   const [k,v]=a.split(':');
-  if(k==='fit')UI.fit=v;else if(k==='layout')UI.layout=v;else if(k==='rotate')UI.rot=(UI.rot+90)%360;
+  if(k==='fit')UI.fit=v;else if(k==='margin')UI.margin=+v;else if(k==='layout')UI.layout=v;else if(k==='rotate')UI.rot=(UI.rot+90)%360;
   else if(k==='thumbs')UI.thumbs=!UI.thumbs;else if(k==='props')UI.props=!UI.props;else if(k==='side')UI.side=!UI.side;
-  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='two'?2:1));else if(k==='next')UI.page=Math.min(287,UI.page+(UI.layout==='two'?2:1));
+  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next')UI.page=Math.min(287,UI.page+(UI.layout==='spread'?2:1));
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
-  else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
+  else if(k==='all')UI.sel=FILES.flatMap(([t],i)=>t==='d'?[i]:[]);else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
   closeMenu();render();
 }
 // a function called from an item made in the lab: the mock does it where it can; for the
 // others (open a page, log out, download, …) the lab says which function the app would run
-const MOCK={documents:'open-lib',prev:'prev',next:'next',zoomin:'zplus',zoomout:'zminus',rotate:'rotate',thumbs:'thumbs',props:'props',list:'lv:list',grid:'lv:grid',
-  'fit-page':'fit:page','fit-width':'fit:width','fit-height':'fit:height','fit-actual':'fit:tablet','layout-single':'layout:one','layout-continuous':'layout:cont','layout-spread':'layout:two'};
+const MOCK={documents:'open-lib',back:'open-lib',tree:'side',zoomin:'zplus',zoomout:'zminus',refit:'fit:page',list:'lv:list',grid:'lv:grid',selectall:'all',
+  ...Object.fromEntries(['prev','next','rotate','thumbs','props','clear'].map(k=>[k,k])),
+  ...Object.fromEntries(FUNCTIONS.filter(f=>f.choice).map(f=>[f.id,f.id.replace('-',':')]))};
 let sayT=0;
 function runFn(f){
-  if(MOCK[f.id])return act(MOCK[f.id]);
+  if(MOCK[f.id]&&(f.id!=='tree'||drawerOn()))return act(MOCK[f.id]); // the mock's tree opens and closes only as a drawer
   render();
   const el=$('said');el.textContent=`In the app: ${f.name}`;el.classList.add('on');
   clearTimeout(sayT);sayT=setTimeout(()=>el.classList.remove('on'),2500);
@@ -777,9 +792,9 @@ function controls(){
   $('tray').innerHTML=[...hiddenOf(S),...ALLBTN.filter(id=>!barOf(id)&&!menuOf(id))].map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${esc(nameOf(id))}: hidden, drag into a toolbar to show">${esc(nameOf(id))}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   // each item: where it is, dragged from here into the preview, its name shows it there
   $('items').innerHTML=[...madeIds(),...ALLIDS].map(id=>
-    `<li class="${shown(id)&&(barOf(id)||menuOf(id))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
-  $('made').innerHTML=madeSettings();
-  const lost=noWay();$('noway').textContent=lost.length?`No button for ${lost.join(', ')} in this design. The lab stays at /ui-lab.html; Reset all brings the default back.`:'';
+    `<li class="${shown(id)&&(barOf(id)||barOf(menuOf(id)))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
+  if(!naming)$('made').innerHTML=madeSettings();
+  $('noway').textContent=noWayText();
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
    <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
    <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>
@@ -801,6 +816,7 @@ function placeSelect(id,attrs=''){
 }
 /* the settings of an item made in the lab (#256): its name, look, icon and functions */
 let made=null; // the item whose settings are shown
+let naming=false; // its name is being kept: the settings are not drawn again, so a click on them is not lost
 const madeIds=()=>Object.keys(S.menus).filter(isDropdown);
 function madeSettings(){
   const ids=madeIds();if(!ids.length)return '';
@@ -814,14 +830,18 @@ function madeSettings(){
    <h3>Functions</h3>${calls.length?`<ul class="calls">${calls.map((c,i)=>{const n=esc(fnOf(c).name);return `<li><span>${n}</span><button type="button" id="mk-u-${i}" data-mu="${i}" aria-label="Move ${n} up"${i?'':' disabled'}>↑</button><button type="button" id="mk-d-${i}" data-md="${i}" aria-label="Move ${n} down"${i<calls.length-1?'':' disabled'}>↓</button><button type="button" data-mx="${i}" aria-label="Take out ${n}">×</button></li>`}).join('')}</ul>`:''}
    <select id="mk-add" aria-label="Add a function"><option value="">+ Add function</option>${groups.map(g=>`<optgroup label="${g}">${FUNCTIONS.filter(x=>x.group===g).map(x=>`<option value="${x.id}"${m.items.includes(callOf(x.id))?' disabled':''}>${x.name}${x.admin?' (admin accounts)':''}</option>`).join('')}</optgroup>`).join('')}</select>
    <p class="note" id="mk-does">${!m.items.length?'No function yet.':f?`Pressed, it runs: ${f.name}.`:'Pressed, it opens a list.'}</p>
-   <div class="row"><label for="mk-at">Place</label>${placeSelect(made,'id="mk-at"')}</div>`;
+   <div class="row"><label for="mk-at">Place</label>${placeSelect(made,'id="mk-at"')}</div>
+   <button type="button" class="sb" id="mk-rm">Remove this item</button>`;
 }
 // the entry `id` at another place among the functions of the item (its dragged entries stay)
 function moveCall(i,d){const m=S.menus[made],at=m.items.map((x,k)=>fnOf(x)?k:-1).filter(k=>k>=0),a=at[i],b=at[i+d];if(b!==undefined)[m.items[a],m.items[b]]=[m.items[b],m.items[a]]}
-// what no button leads to in this design: the ways out of it, and out of the account
-function noWay(){
-  const there=id=>!!id&&(!!barOf(id)||there(menuOf(id))),called=(...fs)=>madeIds().some(id=>there(id)&&S.menus[id].items.some(i=>fs.some(f=>i===callOf(f))));
-  return [['logout','Log out',['logout']],['lab','Appearance lab',['lab']],['layout','Layout',['use-default']]].filter(([id,,fs])=>!there(id)&&!called(...fs)).map(([,n])=>n);
+// after a move: the focus on the same function's button, in its new row (the other one at an end)
+function focusCall(c,d){const i=S.menus[made].items.filter(fnOf).indexOf(c),bs=(d<0?['u','d']:['d','u']).map(k=>$(`mk-${k}-${i}`));(bs.find(b=>b&&!b.disabled)||$('mk-add')).focus()}
+// what no button leads to, in each view made (a view never made follows the Desktop)
+function noWayText(){
+  const v=Object.entries(settings().views).map(([k,l])=>[k,noWayOut(l)]),lost=v.filter(([,w])=>w.length);if(!lost.length)return '';
+  const all=v.length===1?`No button for ${lost[0][1].join(', ')} in this design.`:'No button for: '+lost.map(([k,w])=>`${w.join(', ')} (${k[0].toUpperCase()+k.slice(1)} view)`).join('; ')+'.';
+  return all+' The lab stays at /ui-lab.html; Reset all brings the default back.';
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
 function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
@@ -944,7 +964,8 @@ ctl.addEventListener('change',e=>{
   if(d.hw!==undefined){const n=HIDES[+d.hw];return change(()=>setHide(n,el.checked,narrow()))}
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(el.id==='mk-id'){made=el.value;return render()}
-  if(el.id==='mk-name'){const v=cleanName(el.value);return v?change(()=>{S.menus[made].name=v}):render()}
+  if(el.id==='mk-name'){const v=cleanName(el.value)||S.menus[made].name;el.value=v;
+    naming=true;change(()=>{S.menus[made].name=v});naming=false;$('mk-id').selectedOptions[0].textContent=v;return}
   if(el.id==='mk-look')return change(()=>{const m=S.menus[made];if(el.value==='text')delete m.look;else m.look=el.value});
   if(el.id==='mk-add')return el.value&&change(()=>S.menus[made].items.push(callOf(el.value)));
   if(d.b&&el.value==='in')return; // already in its dropdown
@@ -971,8 +992,8 @@ ctl.addEventListener('click',e=>{
   if(b.id==='newmenu')return newMenu();
   if(b.id==='newbutton')return newButton();
   if(b.dataset.mi)return change(()=>{S.menus[made].icon=b.dataset.mi});
-  if(b.dataset.mu)return change(()=>moveCall(+b.dataset.mu,-1));
-  if(b.dataset.md)return change(()=>moveCall(+b.dataset.md,1));
+  if(b.dataset.mu||b.dataset.md){const d=b.dataset.mu?-1:1,i=+(b.dataset.mu||b.dataset.md),c=S.menus[made].items.filter(fnOf)[i];change(()=>moveCall(i,d));return focusCall(c,d)}
+  if(b.id==='mk-rm'){removeMade(made);return $('newbutton').focus()}
   if(b.dataset.mx){change(()=>{const m=S.menus[made],c=m.items.filter(fnOf)[+b.dataset.mx];m.items=m.items.filter(i=>i!==c)});$('mk-add').focus();return}
   if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
@@ -1009,7 +1030,7 @@ app.addEventListener('scroll',e=>{
 },true);
 // a tap on the pages brings them back
 app.addEventListener('click',e=>{if(e.target.closest('.pages'))reader.show()});
-const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML()});
+const ro=new ResizeObserver(()=>{const p=app.querySelector('.pages');if(p)p.innerHTML=pagesHTML();fitList()});
 // on a phone the controls open over the preview (LAB step 5e, #239)
 const ctlOpen=on=>{document.body.classList.toggle('ctlopen',on);$('ctltoggle').setAttribute('aria-expanded',on)};
 $('ctltoggle').addEventListener('click',()=>{ctlOpen(true);$('ctlclose').focus()});

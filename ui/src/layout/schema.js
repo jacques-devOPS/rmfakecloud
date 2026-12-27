@@ -19,8 +19,8 @@
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG } from "./blocks.js";
-import { fnOf, LOOKS, ICONS } from "./functions.js";
+import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG, ITEMS } from "./blocks.js";
+import { callOf, fnOf, LOOKS, ICONS } from "./functions.js";
 
 // the blocks themselves are in blocks.js, the one list of them
 export { NAMES, PARTS, SIZES, ALLBTN, OVER };
@@ -124,7 +124,6 @@ export const placeOf = (n) => (PLACES.includes(n.at) ? n.at : "bottom-center");
 // an item made in the lab (a menu or a button): dd1 to dd99
 export const isDropdown = (id) => typeof id === "string" && /^dd[1-9][0-9]?$/.test(id);
 export const MOST_MADE = 99;
-const MOST_CALLS = 40; // functions one item calls, at most
 // a name given in the lab: text only, short
 export const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "");
 
@@ -209,6 +208,16 @@ export function hiddenOf(layout) {
   return [...MENU, ...Object.keys(menus).filter(isDropdown)].filter((i) => i !== "brand" && !placed.has(i));
 }
 
+// the ways out that no button of a layout leads to, by name: signing out, the lab, the layout
+// choice. A button counts when it is in a toolbar, or in a menu that is
+export function noWayOut(layout) {
+  const menus = obj(layout.menus), bars = new Set(allBars(layout.tree).flatMap((b) => b.bar));
+  const holder = (id) => Object.keys(menus).find((m) => menus[m].items.includes(id));
+  const there = (id) => bars.has(id) || (!!holder(id) && bars.has(holder(id)));
+  const called = (f) => Object.keys(menus).some((m) => bars.has(m) && menus[m].items.includes(callOf(f)));
+  return [["logout", "logout"], ["lab", "lab"], ["layout", "use-default"]].filter(([id, f]) => !there(id) && !called(f)).map(([id]) => ITEMS[id]);
+}
+
 // the tree, and the menu items it had to add (none placed, or a tree that fell back to the
 // default): cleanLayout puts an added account menu on the right, as the top menu had it
 function cleanTreeAdding(t, menus, hidden) {
@@ -269,7 +278,7 @@ function cleanTreeAdding(t, menus, hidden) {
     const m = obj(src[id]), items = [];
     for (const i of Array.isArray(m.items) ? m.items : []) {
       if (id !== "account" && fnOf(i)) { // a call: once in this item, in as many items as wanted
-        if (!items.includes(i) && items.filter(fnOf).length < MOST_CALLS) items.push(i);
+        if (!items.includes(i)) items.push(i);
         continue;
       }
       if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;

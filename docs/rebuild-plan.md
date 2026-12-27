@@ -885,7 +885,7 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
      hard to find; Thumbnails had no over-the-pages choice). As built: a block made with
      "+ New block" is a named row or column (`{d, c, name}`), kept when empty or of one
      block; a named toolbar of the second version loads as one holding it. Dropdowns
-     made in the lab are "dd1" to "dd20" in toolbars, their names and items, and the
+     made in the lab are "dd1" to "dd20" ("dd99" since #256) in toolbars, their names and items, and the
      account menu's items, in `layout.menus`; the name and version cannot go in a
      dropdown. An item dragged over a toolbar the preview made inside a new block lands
      in that block.
