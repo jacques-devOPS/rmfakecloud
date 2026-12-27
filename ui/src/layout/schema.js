@@ -213,8 +213,8 @@ export function hiddenOf(layout) {
 export function noWayOut(layout) {
   const menus = obj(layout.menus), bars = new Set(allBars(layout.tree).flatMap((b) => b.bar));
   const holder = (id) => Object.keys(menus).find((m) => menus[m].items.includes(id));
-  const there = (id) => bars.has(id) || (!!holder(id) && bars.has(holder(id)));
-  const called = (f) => Object.keys(menus).some((m) => bars.has(m) && menus[m].items.includes(callOf(f)));
+  const there = (id) => !!id && (bars.has(id) || there(holder(id)));
+  const called = (f) => Object.keys(menus).some((m) => there(m) && menus[m].items.includes(callOf(f)));
   return [["logout", "logout"], ["lab", "lab"], ["layout", "use-default"]].filter(([id, f]) => !there(id) && !called(f)).map(([id]) => ITEMS[id]);
 }
 
@@ -273,14 +273,16 @@ function cleanTreeAdding(t, menus, hidden) {
   if (!r.d) r = { d: "col", c: [r] };
   // the dropdowns in the tree, and what they hold: items not placed elsewhere
   const out = {};
-  for (const id of ["account", ...dds]) {
-    if (id !== "account" && !seenB.has(id) && !taken.has(id)) continue; // the account menu is never lost
+  // (a made item may sit in another's list: it is read once its holder is; `todo` grows)
+  const todo = ["account", ...[...dds].filter((id) => seenB.has(id) || taken.has(id))]; // the account menu is never lost
+  for (const id of todo) {
     const m = obj(src[id]), items = [];
     for (const i of Array.isArray(m.items) ? m.items : []) {
       if (id !== "account" && fnOf(i)) { // a call: once in this item, in as many items as wanted
         if (!items.includes(i)) items.push(i);
         continue;
       }
+      if (dds.has(i) && !seenB.has(i) && !todo.includes(i)) { seenB.add(i); items.push(i); todo.push(i); continue; }
       if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;
       seenB.add(i);
       items.push(i);

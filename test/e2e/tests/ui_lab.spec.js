@@ -1611,3 +1611,66 @@ test("the app: a document that cannot be shown can be downloaded from a made but
   await page.goto("/documents");
   await expect(topbar(page).locator("#userMenu")).toBeVisible();
 });
+
+test("a made button is dragged into a menu, the account menu and a block, and out again; in the app it works there (#256)", async ({ page }) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  const menus = () => page.evaluate(() => { const m = JSON.parse(localStorage.getItem("rmf-ui-lab-3")).menus; return [m.dd1.items, m.account.items]; });
+  const to = (id) => at(page, `#app .it[data-id="${id}"]`);
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`);
+  await make(page, "#newmenu", "Go");
+  await add(page, "connect");
+  await make(page, "#newbutton", "Turn");
+  await add(page, "rotate");
+  await make(page, "#newbutton", "Pages");
+  await add(page, "prev", "next");
+  // on a full top menu nothing moves as a drag begins: the menu takes the button where it is drawn
+  const was = await it("dd1").boundingBox(), from = await it("dd2").boundingBox();
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 26, from.y + from.height / 2, { steps: 2 });
+  await page.waitForTimeout(250); // the glide
+  expect(Math.abs((await it("dd1").boundingBox()).x - was.x)).toBeLessThan(4);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await dragItem(page, it("dd2"), to("dd1"));
+  await dragItem(page, it("dd3"), to("dd1"));
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2", "dd3"]);
+  await expect(page.locator("#out")).toContainText("Go ▾[Connect, Turn ▾[Rotate], Pages ▾[Previous page, Next page]]");
+  await page.locator('#app [data-dd="dd1"]').click();
+  await expect(page.locator('#app .ddl [data-id="dd2"]')).toHaveText("Turn");
+  await expect(page.locator('#app .ddl [data-id="dd3"]')).toContainText("Previous page");
+  // out of the list, into the account menu
+  await dragItem(page, it("dd3"), to("account"));
+  expect(await menus()).toEqual([["fn:connect", "dd2"], ["profile", "lab", "layout", "logout", "dd3"]]);
+  // a menu does not go into itself, nor a button onto a plain button
+  await dragItem(page, it("dd1"), to("dd1"));
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2"]);
+  // into a block, a button straight from "+ New button"
+  await make(page, "#newblock", "Tools");
+  await make(page, "#newbutton", "Out");
+  await add(page, "screenshare");
+  await dragItem(page, it("dd4"), at(page, "#app .nbox"));
+  await expect(page.locator('#app .nbox .it[data-id="dd4"]')).toHaveCount(1);
+  await page.reload();
+  expect((await menus())[0]).toEqual(["fn:connect", "dd2"]);
+  await expect(page.locator('#app .nbox .it[data-id="dd4"]')).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await page.goto("/documents");
+  const name = `into-${Date.now()}`;
+  await upload(page, name);
+  await page.getByText(name).first().click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  const before = await canvas.boundingBox();
+  await topbar(page).getByRole("button", { name: "Go" }).click();
+  await topbar(page).getByRole("menuitem", { name: "Turn" }).click();
+  await expect.poll(async () => { const b = await canvas.boundingBox(); return b && b.width > b.height; }).toBe(before.width < before.height);
+  await page.locator("#userMenu").click();
+  await expect(topbar(page).locator(".dropdown-menu.show")).toContainText("Pages");
+  await expect(topbar(page).getByRole("menuitem", { name: "Next page" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("layout-tree").getByRole("button", { name: "Out", exact: true }).click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+});

@@ -202,16 +202,23 @@ const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
 const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
-// an item made in the lab goes for good: the entries it holds go back into its toolbar, or stay
+// an item made in the lab goes for good: the entries it holds go back into its toolbar or menu, or stay
 // hidden when it was hidden
-function removeMade(id){change(()=>{const b=barOf(id);if(b)b.bar.splice(b.bar.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
+function removeMade(id){change(()=>{const b=barOf(id),m=menuOf(id),l=b?b.bar:m?S.menus[m].items:null;if(l)l.splice(l.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
 // a dropdown's list, when open (a click, or an item dragged over it): its items (the account
 // menu's own entries are items too)
 let openDD=null;
+// an item made in the lab, inside a list: a line with its name that runs its function, or its
+// name as a heading and what it holds below
+function madeLine(id){
+  const m=S.menus[id],f=runsAlone(m.items);
+  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}>${f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>${m.items.map(inList).join('')}`}</span>`;
+}
+const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):itHTML(i);
 function listHTML(id){
   const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
   if(openDD!==id&&!hover)return '';
-  const items=((S.menus[id]||{}).items||[]).map(i=>fnOf(i)?callHTML(fnOf(i)):itHTML(i)).join('');
+  const items=((S.menus[id]||{}).items||[]).map(inList).join('');
   return `<span class="ddl" data-menu="${id}">${items||'<span class="note">Drag items here'+(id==='account'?'':', or add functions in the controls')+'</span>'}</span>`;
 }
 function runsHTML(ids){
@@ -626,7 +633,7 @@ function mapPlaces(){
   return {
     tray:rectOf($('tray')),
     lists:[...app.querySelectorAll('.ddl')].map(l=>({menu:l.dataset.menu,...rectOf(l),its:itemsIn(l)})),
-    names:[...app.querySelectorAll('.it')].filter(e=>isMenu(e.dataset.id)&&!e.closest('.ddl')).map(e=>({id:e.dataset.id,...rectOf(e)})),
+    names:[...app.querySelectorAll('.it')].filter(e=>isMenu(e.dataset.id)&&!e.closest('.ddl')).map(e=>({id:e.dataset.id,v:!!e.closest('.bar.v'),...rectOf(e)})),
     bars:[...app.querySelectorAll('.bar[data-leaf]')].map(b=>{const nb=b.closest('.nbox');return {...rectOf(b),n:bars.indexOf(LEAF[+b.dataset.leaf]),v:b.classList.contains('v'),over:b.classList.contains('ov'),
       ...(nb?{inBox:named.indexOf(LEAF[+nb.dataset.leaf])}:{}),
       zones:[...b.querySelectorAll('.bz')].map(z=>({g:z.dataset.g,...rectOf(z),its:[...z.querySelectorAll('.it')].filter(i=>!i.closest('.ddl')).map(i=>({id:i.dataset.id,...rectOf(i)}))}))}}),
@@ -644,10 +651,15 @@ function placeAt(x,y){
   const hit=b=>x>=b.l&&x<b.r&&y>=b.t&&y<b.b,other=e=>e.id!==drag.id;
   if(hit(m.tray))return drag.id==='brand'?null:{tray:true}; // the name and version stay: they mark the top menu
   // into a dropdown: on its list, at the place under the pointer; on its name, at the end
-  const intoMenu=!isMenu(drag.id)&&drag.id!=='brand';
-  const list=m.lists.find(l=>hit(l)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
+  // (not the name and version, nor the account menu; an item made in the lab goes into a menu too,
+  // but not onto a drawn button that runs one function, nor into its own list; the edges of a menu's
+  // name are the places beside it)
+  const made=isDropdown(drag.id),contains=(a,b)=>a===b||((S.menus[a]||{}).items||[]).some(i=>isDropdown(i)&&contains(i,b));
+  const intoMenu=drag.id!=='brand'&&drag.id!=='account',takes=id=>!made||(!contains(drag.id,id)&&!(isDropdown(id)&&S.menus[id]&&S.menus[id].look&&runsAlone(S.menus[id].items)));
+  const list=m.lists.find(l=>hit(l)&&takes(l.menu)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
   if(list&&intoMenu){const its=list.its.filter(other);let i=its.findIndex(e=>y<(e.t+e.b)/2);if(i<0)i=its.length;return {menu:list.menu,i}}
-  const name=intoMenu&&!list&&m.names.find(hit);
+  const inside=n=>{const [a,b,q]=n.v?[n.t,n.b,y]:[n.l,n.r,x],e=Math.min(12,(b-a)/4);return q>=a+e&&q<b-e};
+  const name=intoMenu&&!list&&m.names.find(n=>hit(n)&&takes(n.id)&&(!made||inside(n)));
   if(name)return {menu:name.id,i:((S.menus[name.id]||{}).items||[]).filter(i=>i!==drag.id).length};
   // between a menu's name and the list the preview opened for it (the list hangs a few px
   // under the name): still that menu, at the same place, so the pointer can go from the
@@ -846,7 +858,7 @@ function noWayText(){
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
 function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
-  const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(nameOf).join(', ')}]`:nameOf(i);
+  const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(it).join(', ')}]`:nameOf(i);
   if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }';return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
   const t=S.theme;

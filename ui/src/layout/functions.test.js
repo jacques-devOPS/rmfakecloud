@@ -90,3 +90,17 @@ test("menuGroups: the top menu alone, or with the items of the other toolbars", 
   assert.deepEqual(menuGroups(l, false), { left: ["brand", "documents"], center: [], right: [] });
   assert.deepEqual(menuGroups(l), { left: ["brand", "documents", "dd1"], center: [], right: ["account"] });
 });
+
+test("a made item in another's list is kept, once, never in itself", () => {
+  const o = cleanLayout({ tree: tree("brand", "account", "dd1"), menus: {
+    dd1: { name: "Menu", items: ["dd2", "dd1", "connect"] }, dd2: { name: "Turn", items: ["fn:rotate", "dd3"] }, dd3: { name: "Out", items: ["fn:logout", "dd1"] },
+    dd4: { name: "Loop", items: ["dd5"] }, dd5: { name: "Loop", items: ["dd4"] }, account: { items: ["dd2", "profile"] },
+  } });
+  assert.deepEqual(o.menus.account.items.slice(0, 2), ["dd2", "profile"]); // the first holder read keeps it
+  assert.deepEqual(o.menus.dd1.items, ["connect"]);
+  assert.deepEqual(o.menus.dd2.items, ["fn:rotate", "dd3"]);
+  assert.deepEqual(o.menus.dd3.items, ["fn:logout"]);
+  assert.ok(!o.menus.dd4 && !o.menus.dd5); // in no toolbar and no menu
+  assert.deepEqual(hiddenOf(o), []);
+  assert.ok(!noWayOut(o).includes("Log out")); // reached through two lists
+});

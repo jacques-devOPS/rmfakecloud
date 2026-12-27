@@ -1,6 +1,7 @@
 // The items of the menus and toolbars that are not the viewer's own buttons, drawn the same
 // wherever the layout puts them (#256, step 2): the original entries (Documents, Admin, the
 // account menu, …) and the menus and buttons made in the lab.
+import { Fragment } from "react";
 import { Button, Dropdown, Nav, NavDropdown } from "react-bootstrap";
 import { NavLink, useHistory } from "react-router-dom";
 import { FaCheck } from "react-icons/fa6";
@@ -75,9 +76,16 @@ export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
   const choices = () => [["lab", "From the lab"], ["default", "Default"]].map(([value, label]) => (
     <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined} onClick={pick(`use-${value}`)}>{label}</NavDropdown.Item>
   ));
+  // a made item inside a list: a line with its name that runs its function, or its name as a
+  // heading and what it holds below
+  const line = (id) => {
+    const f = menus[id] && runsAlone(menus[id].items), below = f ? [] : listOf(id);
+    if (f) return mine(f) ? [<Fragment key={id}>{row(f, menus[id].name)}</Fragment>] : [];
+    return below.length ? [<Fragment key={id}><Dropdown.Header>{menus[id].name}</Dropdown.Header>{below}</Fragment>] : [];
+  };
   const listOf = (id) => {
     const out = [];
-    for (const i of menus[id]?.items || []) out.push(...(fnOf(i) ? call(fnOf(i)) : entry(i, out.length === 0)));
+    for (const i of menus[id]?.items || []) out.push(...(fnOf(i) ? call(fnOf(i)) : isDropdown(i) ? line(i) : entry(i, out.length === 0)));
     return out;
   };
 

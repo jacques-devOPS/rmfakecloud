@@ -272,6 +272,10 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .rename{font:inherit;width:12em;padding:1px 4px;border:1px solid var(--ac);border-radius:4px;background:var(--b1);color:var(--f1)}
 .dragcopy{position:fixed;z-index:1000;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));color:var(--f1)}
 .dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
+/* the top menu never wraps: its empty middle place takes only room that is free (its size and the
+   gap it adds), so nothing moves away from the pointer when a drag begins on a full menu */
+.dragging .bar.topmenu .bz-center:empty{min-width:0;flex:0 9999 calc(var(--h) + 8px);box-sizing:border-box}
+.dragging .bar.topmenu .bz-center:empty+.bz-right{margin-left:-16px}
 .rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
 .nbox{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:44px;min-width:0}.nbox.nb-row{flex-direction:row}
 .edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}.hd>.rmx{margin-left:6px;padding:0 3px;color:inherit;font:inherit;line-height:1}.nbox>.rnb{right:26px}
@@ -301,6 +305,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .icons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.icons button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);cursor:pointer}.icons [aria-pressed=true]{background:var(--hi);color:var(--panel)}
 .calls{list-style:none;margin:0 0 6px;padding:0;border:1px solid var(--line);border-radius:8px}.calls li{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;align-items:center;padding:0 2px 0 10px;border-top:1px solid var(--line)}.calls li:first-child{border-top:0}.calls button{border:0;background:none;color:var(--ink);min-height:36px;cursor:pointer}.calls button:disabled{opacity:.35;cursor:default}
 .ddl{overflow:auto}.ddl.up{top:auto;bottom:100%;margin:0 0 4px}.ddl>*{flex:none}
+.ddl .it.line{padding:0;display:flex;flex-direction:column;align-items:stretch;text-align:left}.edit .ddl .it.line .fnrow{pointer-events:none}
 .ddl h6{margin:4px 6px 0;font-size:.8em;font-weight:500;opacity:.7}.fnrow{display:flex;justify-content:space-between;gap:14px;border:0;background:none;color:var(--f1);font:inherit;text-align:left;padding:5px 6px;white-space:nowrap;cursor:pointer}.fnrow:hover{background:var(--hov)}
 .app [aria-disabled=true]{opacity:.4;cursor:default}
 .said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;background:#EE7B30;color:#111;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}.said.on{opacity:1}
