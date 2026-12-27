@@ -4,7 +4,8 @@
 // - kind: "part" (a block of a page), "toolbar" (a row of buttons or menu items, a block
 //   of its own), "button" (a toolbar button of the viewer) or "item" (a menu item: the top
 //   menu's parts, LAB step 3). Buttons and items go in toolbars, in any order and place.
-//   Menu items can move but never be hidden: every page and signing out stay reachable.
+//   Menu items are the original entries of rmfakecloud, with fixed names: the default layout
+//   has them all, and the user can take any of them out, but the name and version (#256).
 // - page: the page the block belongs to ("all": on every page).
 // - resize: "fixed" (keeps its size: no resize line next to it), "fill" (takes the room
 //   left, shared with its neighbours by dragging) or [min, max] (a width in px, dragged).
@@ -60,7 +61,7 @@ export const PARTS = Object.keys(NAMES);
 export const SIZES = Object.fromEntries(of("part").filter((b) => Array.isArray(b.resize)).map((b) => [b.id, b.resize]));
 export const WIDTHS = Object.fromEntries(of("part").filter((b) => b.width).map((b) => [b.id, b.width]));
 export const ALLBTN = of("button").map((b) => b.id);
-// the menu items (never hidden); those of the top menu and of the account menu by default
+// the menu items; those of the top menu and of the account menu by default
 export const MENU = of("item").map((b) => b.id);
 export const TOPMENU = of("item").filter((b) => !b.home).map((b) => b.id);
 export const ACCOUNT_OWN = of("item").filter((b) => b.home === "account").map((b) => b.id);

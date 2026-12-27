@@ -7,14 +7,20 @@
 //   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
 //   ({bar:[button or menu item ids, or dropdown ids], o?:'float'}). A block made in the lab
 //   is a row or column with its own name ({d, c, name}): it holds blocks and stays when
-//   empty. Dropdowns (menus): the account menu and ones made in the lab ("dd1".."dd20"),
-//   with their items in layout.menus ({account:{items}, dd1:{name, items}}). The top menu is a toolbar of menu items
+//   empty. Dropdowns (menus): the account menu and the items made in the lab ("dd1".."dd99":
+//   "+ New menu", "+ New button", #256), in layout.menus ({account:{items}, dd1:{name, items,
+//   look?, icon?}}). `items`: the entries it holds and the functions it calls ("fn:rotate",
+//   functions.js); look: text when absent. The top menu is a toolbar of menu items
 //   (LAB step 3); a layout saved before it has a part {p:'nav'}, read as that toolbar.
+// - hidden: the menu items and made items the user took out (in Hidden buttons), written only
+//   when saved (layoutOnly). A menu item that is nowhere and not in it goes back into the top
+//   menu: a layout saved before an item existed, or before items could be hidden, has them all.
 // - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
 import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG } from "./blocks.js";
+import { fnOf, LOOKS, ICONS } from "./functions.js";
 
 // the blocks themselves are in blocks.js, the one list of them
 export { NAMES, PARTS, SIZES, ALLBTN, OVER };
@@ -115,8 +121,10 @@ export const DEF_LAYOUT = {
 export const PLACES = ["top-left", "top-center", "top-right", "middle-left", "middle-center", "middle-right", "bottom-left", "bottom-center", "bottom-right"];
 export const placeOf = (n) => (PLACES.includes(n.at) ? n.at : "bottom-center");
 
-// a dropdown made in the lab: dd1 to dd20
-export const isDropdown = (id) => typeof id === "string" && /^dd([1-9]|1[0-9]|20)$/.test(id);
+// an item made in the lab (a menu or a button): dd1 to dd99
+export const isDropdown = (id) => typeof id === "string" && /^dd[1-9][0-9]?$/.test(id);
+export const MOST_MADE = 99;
+const MOST_CALLS = 40; // functions one item calls, at most
 // a name given in the lab: text only, short
 export const cleanName = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) : "");
 
@@ -193,11 +201,20 @@ export function sortBars(n, align) {
 
 export const cleanTree = (t) => cleanTreeAdding(t, {}).tree;
 
+// what the user took out of a layout: the menu items and the made items that are in no
+// toolbar and in no menu. Not the name and version: the toolbar holding it is the top menu
+export function hiddenOf(layout) {
+  const menus = obj(layout.menus);
+  const placed = new Set([...allBars(layout.tree).flatMap((b) => b.bar), ...Object.values(menus).flatMap((m) => m.items)]);
+  return [...MENU, ...Object.keys(menus).filter(isDropdown)].filter((i) => i !== "brand" && !placed.has(i));
+}
+
 // the tree, and the menu items it had to add (none placed, or a tree that fell back to the
 // default): cleanLayout puts an added account menu on the right, as the top menu had it
-function cleanTreeAdding(t, menus) {
+function cleanTreeAdding(t, menus, hidden) {
   const seenP = new Set(), seenB = new Set(), fromNav = new Set();
   const src = obj(menus), dds = new Set(Object.keys(src).filter(isDropdown));
+  const taken = new Set(Array.isArray(hidden) ? hidden.filter((i) => i !== "brand") : []); // taken out by the user
   const walk = (n, depth) => {
     n = obj(n);
     if (n.p === "nav") { // before LAB step 3: the top menu as one part
@@ -248,28 +265,36 @@ function cleanTreeAdding(t, menus) {
   // the dropdowns in the tree, and what they hold: items not placed elsewhere
   const out = {};
   for (const id of ["account", ...dds]) {
-    if (id !== "account" && !seenB.has(id)) continue; // the account menu is never lost
+    if (id !== "account" && !seenB.has(id) && !taken.has(id)) continue; // the account menu is never lost
     const m = obj(src[id]), items = [];
     for (const i of Array.isArray(m.items) ? m.items : []) {
+      if (id !== "account" && fnOf(i)) { // a call: once in this item, in as many items as wanted
+        if (!items.includes(i) && items.filter(fnOf).length < MOST_CALLS) items.push(i);
+        continue;
+      }
       if (typeof i !== "string" || !ALLIDS.includes(i) || i === "account" || i === "brand" || seenB.has(i)) continue;
       seenB.add(i);
       items.push(i);
     }
     const name = cleanName(m.name);
     if (id === "account") out.account = { items };
-    else out[id] = { name: name || "Menu", items };
+    else {
+      out[id] = { name: name || "Menu", items };
+      if (typeof m.look === "string" && m.look !== "text" && Object.hasOwn(LOOKS, m.look)) out[id].look = m.look;
+      if (typeof m.icon === "string" && Object.hasOwn(ICONS, m.icon)) out[id].icon = m.icon;
+    }
   }
   // an account entry left out goes back into the account menu, in its place by default
-  for (const i of ACCOUNT_OWN) if (!seenB.has(i)) { seenB.add(i); out.account.items.push(i); }
+  for (const i of ACCOUNT_OWN) if (!seenB.has(i) && !taken.has(i)) { seenB.add(i); out.account.items.push(i); }
   // a dropdown id in a toolbar without its entry: no dropdown
   const gone = (n) => { if (n.bar) n.bar = n.bar.filter((i) => !isDropdown(i) || out[i]); (n.c || []).forEach(gone); };
   gone(r);
-  const missing = MENU.filter((i) => !seenB.has(i));
+  const missing = MENU.filter((i) => !seenB.has(i) && !taken.has(i));
   return { tree: tidy(keepMenu(r, missing)), added: [...missing, ...fromNav], menus: out };
 }
 
-// every menu item is somewhere: one missing goes back into the toolbar holding the name,
-// or into a new toolbar at the top
+// a menu item that is nowhere, and that the user did not take out, goes back into the toolbar
+// holding the name, or into a new toolbar at the top
 function keepMenu(r, missing) {
   if (!missing.length) return r;
   const bars = allBars(r);
@@ -286,7 +311,7 @@ export function cleanLayout(src) {
   const o = clone(DEF_LAYOUT);
   if (!src || typeof src !== "object") return o;
   let added = [...MENU]; // no tree: the default one, every menu item added
-  if (src.tree) ({ tree: o.tree, added, menus: o.menus } = cleanTreeAdding(src.tree, src.menus));
+  if (src.tree) ({ tree: o.tree, added, menus: o.menus } = cleanTreeAdding(src.tree, src.menus, src.hidden));
   for (const [r, v] of Object.entries(obj(src.size))) if (Object.hasOwn(SIZES, r) && intIn(v, ...SIZES[r])) o.size[r] = v;
   for (const [g, v] of Object.entries(obj(src.groups))) if (Object.hasOwn(GROUPS, g) && Object.hasOwn(WHERE, v)) o.groups[g] = v;
   const l = obj(src.lib);
@@ -593,7 +618,13 @@ export const VIEWS = ["desktop", "tablet", "phone"];
 // the kind of screen for a width, the same rule in the lab and the app
 export const viewOf = (width) => (width < 768 ? "phone" : width < 1200 ? "tablet" : "desktop");
 // a layout without its theme (what a view holds)
-const layoutOnly = (l) => ({ tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus });
+const layoutOnly = (l) => {
+  const hidden = hiddenOf(l);
+  return { tree: l.tree, size: l.size, groups: l.groups, lib: l.lib, align: l.align, menus: l.menus, ...(hidden.length ? { hidden } : {}) };
+};
+// a layout with every menu item in it, those taken out too: what the app shows until it draws
+// the items made in the lab (#256, step 2; then this goes), so that no page is out of reach
+export const withAllItems = (l) => (hiddenOf(l).length ? cleanLayout({ ...l, hidden: [] }) : l);
 // settings read from outside: the theme once, each view's layout checked (cleanLayout)
 export function cleanSettings(src) {
   const s = obj(src), v = obj(s.views);
