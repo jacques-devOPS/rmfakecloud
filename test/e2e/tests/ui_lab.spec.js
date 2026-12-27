@@ -1653,7 +1653,10 @@ test("a made button is dragged into a menu, the account menu and a block, and ou
   await page.keyboard.type("Spin");
   await page.keyboard.press("Enter");
   await expect(page.locator('#app .ddl [data-id="dd2"] .fnrow')).toHaveText("Spin");
+  await page.waitForTimeout(450); // a double click of its own, not the third click of the one before
   await page.locator('#app .ddl [data-id="dd2"]').dblclick();
+  await page.locator("#app .rename").click(); // a click in the name box places the cursor, the box stays
+  await expect(page.locator("#app .rename")).toBeFocused();
   await page.keyboard.press("Control+A");
   await page.keyboard.type("Turn");
   await page.keyboard.press("Enter");
