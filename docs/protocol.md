@@ -401,7 +401,9 @@ After the header, the file is a list of blocks until the end of the file. Block 
 | `0x0E` | image info (images placed on the page; seen in a page from firmware 3.28) | skipped as an unknown type **[code]** `scene_stream.go` (`processBlock`) |
 | `0x0F` | image placement | skipped as an unknown type **[code]** same |
 
-Layout of the skipped blocks: **[open]**; see [ricklupton/rmscene](https://github.com/ricklupton/rmscene) **[docs]**.
+Author ids (`0x09`): an author's UUID stands in the block in the same byte order as it is written in `cPages.uuids` (section 7.2). In a page written by another program with the first three parts of the UUID byte-swapped, the tablet did not recognise the author and added itself as author 2. **[captured]** 2026-12-27, firmware to be added (#286)
+
+Layout of the other skipped blocks, and the rest of this one: **[open]**; see [ricklupton/rmscene](https://github.com/ricklupton/rmscene) **[docs]**.
 
 Image blocks, as described in an unmerged rmscene proposal with a sample page from firmware 3.28 **[docs]** [rmscene #54](https://github.com/ricklupton/rmscene/pull/54) (byte layout there: [rmscene #52](https://github.com/ricklupton/rmscene/pull/52)):
 - `0x0E` image info: declares image assets by UUID; each has a file name (the PNG holding the image) and flags, both LWW values; the meaning of the flags is unknown.
@@ -425,7 +427,7 @@ LWW 2  string  label
 LWW 3  bool    visible           invisible groups and their contents are not drawn
 optional, all four together, when subblock 7 follows:
 LWW 7  CRDT id anchor id         a character of the root text, or a special id (below)
-LWW 8  uint8   anchor type       1 = anchored to a character
+LWW 8  uint8   anchor type       1 = anchored to a character; 2 seen at the bottom of the text (7.3.6)
 LWW 9  float32 anchor threshold
 LWW 10 float32 anchor origin x
 ```
@@ -487,12 +489,14 @@ text item:
 paragraph format:
   CRDT id (no tag) of the character the style applies to
   tag 1 (0xF) timestamp
-  subblock 2 { uint8 (17 in known files); uint8 paragraph style }
+  subblock 2 { uint8 (17 in known files); uint8 paragraph style; optional further bytes }
 ```
 **[code]** `readRootTextBlock`, `readTextItem`, `readTextFormat`
 
+- Subblock 2 of a paragraph format can be longer than its two bytes, so a reader must go by its length. Seen for style 5 (second-level bullet) on a page edited on a tablet: `11 05 21 03 34 01 00 00 00`, that is, after the style, tag 2 (0x1) with the value 3 and tag 3 (0x4) with the value 1. The other styles on that page had two bytes. **[captured]** 2026-12-27, firmware to be added (#286; `internal/rmformat/testdata/bullet2_tablet_edit.rm`). Meaning of the two values: **[open]**. **(this server)** skips them. **[code]** `readTextFormat`
+
 - A text item's string holds several characters; character *k* (counting Unicode code points from 0) has the id `(author, counter + k)`. Inside an item, character *k* is linked to *k − 1* and *k + 1*; the first keeps the item's left id, the last its right id. Left and right ids of other items may name any single character. A deleted item stands for `deleted length` deleted characters with consecutive ids. A format-code item takes one id and is not expanded. **[code]** `internal/rmformat/v6text.go` (`textParagraphs`)
-- An empty string with a format code is an inline marker: `1` bold on, `2` bold off, `3` italic on, `4` italic off. **[code]** `readTextItem`, `textParagraphs`; codes beyond these: **[open]**.
+- An empty string with a format code is an inline marker: `1` bold on, `2` bold off, `3` italic on, `4` italic off. **[code]** `readTextItem`, `textParagraphs`; codes beyond these: **[open]**. Four such items written by another program came back deleted after the page was edited on a tablet, and the tablet showed those words plain; their bytes had the same form as in a known sample page. **[captured]** 2026-12-27, firmware to be added (#286). Why: **[open]**.
 - Paragraphs are split at each `\n` that is not deleted. A paragraph's style is the format entry keyed by the id of the `\n` that starts it; the first paragraph has no `\n` and takes the entry keyed `(0, 0)`, if any. Without an entry a paragraph is plain. **[code]** `textParagraphs`
 - Special anchor ids for groups placed relative to the text: `(0, 0xfffffffffffe)` top of the text, `(0, 0xffffffffffff)` bottom of the text. **[code]** `v6text.go`
 
@@ -516,6 +520,7 @@ For text, deleted characters stay in the sequence (others may link to them) but 
   - x offset = anchor origin x; when the anchor type is 1 and origin x is 0, the x of the anchor character in the laid-out text (or the text box x).
   - y offset = the y of the anchor id in the laid-out text (0 if unknown); the special ids give the top or bottom of the text.
   - Offsets add up through nested groups; groups without an anchor add nothing.
+  - Handwriting written on the tablet below the typed text went into a group of its own, anchored to the bottom of the text (`(0, 0xffffffffffff)`) with anchor type 2. **[captured]** 2026-12-27, firmware to be added (#286). Anchor types other than 1 and 2: **[open]**.
   - Where a character sits depends on how the text is laid out (font, line breaks), so this is **(this server)**'s approximation of the tablet's layout; the tablet's exact layout rules: **[open]**.
 
 Pen ids **[code]** `internal/rmscene/types.go`: 0 paintbrush, 1 pencil, 2 ballpoint, 3 marker, 4 fineliner, 5 highlighter, 6 eraser, 7 mechanical pencil, 8 area eraser, 12 paintbrush 2, 13 mechanical pencil 2, 14 pencil 2, 15 ballpoint 2, 16 marker 2, 17 fineliner 2, 18 highlighter 2, 21 calligraphy, 23 shader.
@@ -530,7 +535,7 @@ How this server draws strokes (widths per pen, opacity) is a rendering choice, n
 
 #### 7.3.7 Pages written by other programs
 
-What is known about `.rm` version 6 pages that the tablet did not write. This server writes none yet. **[docs]**
+What is known about `.rm` version 6 pages that the tablet did not write. This server writes none yet. **[docs]** unless marked otherwise.
 
 | Case | Result | Source |
 |---|---|---|
@@ -539,6 +544,7 @@ What is known about `.rm` version 6 pages that the tablet did not write. This se
 | Strokes written with CRDT author `0` | When the tablet next edits the page it deletes them and draws them again under its own author | same |
 | New pages written from scratch | Accepted by the tablet | [rmlines-swift](https://github.com/altessa-s/rmlines-swift) |
 | Notebooks with real strokes, uploaded as `.rmdoc` | Strokes can be erased, moved and recoloured on the tablet | [rmink](https://pypi.org/project/rmink/), [drawj2d](https://sourceforge.net/p/drawj2d/wiki/reMarkable) |
+| Four pages made outside the tablet: two copied unchanged under new page ids, two with typed text only; then opened, some edited, and synced | All accepted. The pages not edited stayed byte for byte the same. In the edited ones the tablet kept the existing strokes and text items as they were, except inline bold and italic items (section 7.3.4) | #286 **[captured]** 2026-12-27, firmware to be added |
 
 How the tablet merges such a page when it also changed it since the last sync: **[open]** (section 4.5).
 

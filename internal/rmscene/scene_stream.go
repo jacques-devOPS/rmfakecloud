@@ -873,7 +873,7 @@ func readTextFormat(reader *TaggedBlockReader) (CrdtID, LwwValue[ParagraphStyle]
 		return CrdtID{}, LwwValue[ParagraphStyle]{}, err
 	}
 
-	_, err = reader.ReadSubblock(2)
+	length, err := reader.ReadSubblock(2)
 	if err != nil {
 		return CrdtID{}, LwwValue[ParagraphStyle]{}, err
 	}
@@ -887,6 +887,13 @@ func readTextFormat(reader *TaggedBlockReader) (CrdtID, LwwValue[ParagraphStyle]
 	formatCode, err := reader.data.ReadUint8()
 	if err != nil {
 		return CrdtID{}, LwwValue[ParagraphStyle]{}, err
+	}
+
+	// rmfakecloud: the subblock can hold more than the two bytes above; skip the rest
+	for n := uint32(2); n < length; n++ {
+		if _, err := reader.data.ReadUint8(); err != nil {
+			return CrdtID{}, LwwValue[ParagraphStyle]{}, err
+		}
 	}
 
 	return charID, LwwValue[ParagraphStyle]{

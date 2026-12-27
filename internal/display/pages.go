@@ -30,7 +30,7 @@ import (
 // DrawingVersion is one part of every page's version. Raise it by hand in any change
 // that makes a page look different (pens, colours, typed text, fonts, page size), so
 // that a display copy made by an earlier build is never taken for a current one.
-const DrawingVersion = 1
+const DrawingVersion = 2
 
 var (
 	// ErrNotByPage: the document is not shown page by page (it has a document file).

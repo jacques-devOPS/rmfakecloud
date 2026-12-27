@@ -233,6 +233,7 @@ func TestVersionChangesWithEachOfItsParts(t *testing.T) {
 func TestDrawingVersionIsRaisedWhenTheDrawingChanges(t *testing.T) {
 	drawn := map[int]string{
 		1: "030f7aaeadfcf8be",
+		2: "030f7aaeadfcf8be", // #286: pages whose typed text was missing; none of the pages below
 	}
 	h := sha256.New()
 	for _, name := range []string{"ballpoint_all_colours.rm", "marker_and_brush.rm", "highlighter_all_colours.rm", "Bold_Heading_Bullet_Normal.rm", "Accents_plain.rm", "test_v5.rm"} {

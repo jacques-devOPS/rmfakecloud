@@ -70,6 +70,29 @@ func TestTypedText(t *testing.T) {
 	}
 }
 
+// The tablet can write more than the style into a paragraph's format (#286): seen for a
+// second-level bullet, after which every later entry was read from the wrong place and
+// the page came out with no text and no error. So this test looks at the text.
+func TestTypedTextWithALongParagraphFormat(t *testing.T) {
+	p, err := Decode(read(t, "bullet2_tablet_edit.rm"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range p.Text {
+		got = append(got, r.Text)
+	}
+	want := []string{
+		"Lines typed on the PC", "A bold line", "A plain line with bold and italic words",
+		"First bullet", "Bullet one level down", "Open task", "Finished task",
+		"1.", "Numbered line", "2.", "Numbered line", "Accents: é à ç ü ñ",
+		"EDIT ME: change this line on the tablet", "Added new line",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("text %q, want %q", got, want)
+	}
+}
+
 func TestUnknownVersionFallsBack(t *testing.T) {
 	v7 := withVersion(read(t, "Normal_AB.rm"), 7)
 	p, err := Decode(v7, Options{})
