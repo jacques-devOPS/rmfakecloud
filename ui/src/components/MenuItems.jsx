@@ -76,16 +76,19 @@ export default function useMenuItems({ menus = {}, use, hasLab }) {
     return out;
   };
 
-  // a menu or button made in the lab: text, or a drawn button with its icon; one function runs,
-  // anything else opens as a list
+  // a menu or button made in the lab: text, drawn as the original entries are, or a button with
+  // its icon, drawn as the theme's buttons are; one function runs, anything else opens as a list
   const made = (id, end) => {
     const m = menus[id], f = runsAlone(m.items), Icon = ICON[m.icon] || ICON.grid, text = !m.look || m.look === "text";
     const face = text ? m.name : <><Icon />{m.look === "both" && <span>{m.name}</span>}</>;
-    const look = { size: "sm", variant: "outline-secondary", className: `${styles.made} ${text ? styles.text : ""}`, "aria-label": m.name, title: text ? undefined : m.name };
-    if (f) return <Button key={id} {...look} disabled={!can(f)} aria-pressed={f.part ? isOn(f) : undefined} active={!!f.part && isOn(f)} onClick={run[f.id]}>{face}</Button>;
+    const look = text ? {} : { size: "sm", variant: "outline-secondary", className: styles.made, "aria-label": m.name, title: m.name };
+    if (f) {
+      const press = { ...look, disabled: !can(f), "aria-pressed": f.part ? isOn(f) : undefined, active: !!f.part && isOn(f), onClick: run[f.id] };
+      return text ? <Nav.Item key={id}><Nav.Link as="button" type="button" {...press}>{face}</Nav.Link></Nav.Item> : <Button key={id} {...press}>{face}</Button>;
+    }
     return (
-      <Dropdown key={id} align={end ? "end" : undefined} className={styles.holder}>
-        <Dropdown.Toggle id={`menu-${id}`} {...look}>{face}</Dropdown.Toggle>
+      <Dropdown key={id} as={text ? Nav.Item : undefined} align={end ? "end" : undefined} className={text ? undefined : styles.holder}>
+        <Dropdown.Toggle id={`menu-${id}`} as={text ? Nav.Link : undefined} {...look}>{face}</Dropdown.Toggle>
         <Dropdown.Menu className={styles.list}>{listOf(id)}</Dropdown.Menu>
       </Dropdown>
     );

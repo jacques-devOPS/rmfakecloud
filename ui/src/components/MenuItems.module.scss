@@ -9,12 +9,6 @@
   white-space: nowrap;
 }
 
-// a made item that is text: like the entries beside it, no border
-.text {
-  --bs-btn-border-color: transparent;
-  --bs-btn-disabled-border-color: transparent;
-}
-
 .holder {
   display: inline-flex;
 }

@@ -1533,3 +1533,21 @@ test("Download is one function: a button for it works on the open document and o
   await page.locator('#app [data-a^="pick:"]').first().click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
 });
+
+test("the app: a text menu or button looks like the entries beside it, whatever the theme's buttons (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await theme(page);
+    await page.locator("#t-style").selectOption("outline");
+    await make(page, "#newmenu", "Words");
+    await add(page, "connect", "logout");
+    await make(page, "#newmenu", "One");
+    await add(page, "connect");
+  });
+  for (const at of ["/documents", "/integrations"]) {
+    await page.goto(at);
+    const look = (l) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopColor === "rgba(0, 0, 0, 0)" || c.borderTopWidth === "0px", c.fontSize, c.color]; });
+    const beside = await look(topbar(page).locator("#userMenu"));
+    expect(beside[0]).toBe(true); // no border
+    for (const name of ["Words", "One"]) expect(await look(topbar(page).getByRole("button", { name })), name).toEqual(beside);
+  }
+});
