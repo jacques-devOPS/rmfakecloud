@@ -890,8 +890,8 @@ func readTextFormat(reader *TaggedBlockReader) (CrdtID, LwwValue[ParagraphStyle]
 	}
 
 	// rmfakecloud: the subblock can hold more than the two bytes above; skip the rest
-	for n := uint32(2); n < length; n++ {
-		if _, err := reader.data.ReadUint8(); err != nil {
+	if length > 2 {
+		if _, err := reader.data.ReadBytes(int(length - 2)); err != nil {
 			return CrdtID{}, LwwValue[ParagraphStyle]{}, err
 		}
 	}

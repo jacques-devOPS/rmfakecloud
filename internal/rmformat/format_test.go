@@ -5,9 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ddvk/rmfakecloud/internal/rmscene"
 )
 
 func read(t testing.TB, name string) []byte {
@@ -90,6 +93,27 @@ func TestTypedTextWithALongParagraphFormat(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("text %q, want %q", got, want)
+	}
+	// every entry keeps its style: the long one, and those after it in the file
+	scene, err := rmscene.ReadSceneTree(bytes.NewReader(read(t, "bullet2_tablet_edit.rm")))
+	if err != nil || scene.RootText == nil {
+		t.Fatalf("scene: %v, or no text block", err)
+	}
+	styles := map[uint64]rmscene.ParagraphStyle{}
+	for id, s := range scene.RootText.Styles {
+		if id.Part1 == 1 { // the author; the first paragraph is (0, 0)
+			styles[id.Part2] = s.Value
+		} else if s.Value != rmscene.StyleHeading {
+			t.Errorf("first paragraph: style %d", s.Value)
+		}
+	}
+	wantStyles := map[uint64]rmscene.ParagraphStyle{
+		37: rmscene.StyleBold, 49: rmscene.StylePlain, 93: rmscene.StyleBullet, 106: rmscene.StyleBullet2,
+		128: rmscene.StyleCheckbox, 138: rmscene.StyleCheckboxChecked, 152: rmscene.StyleNumbered,
+		166: rmscene.StyleNumbered, 180: rmscene.StylePlain, 199: rmscene.StylePlain,
+	}
+	if len(scene.RootText.Styles) != 11 || !reflect.DeepEqual(styles, wantStyles) {
+		t.Errorf("%d styles %v, want 11: %v and the heading", len(scene.RootText.Styles), styles, wantStyles)
 	}
 }
 
