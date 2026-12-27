@@ -1,12 +1,13 @@
 // The functions of the interface (#256): what a button or a menu entry can call, each kept
 // once. An item made in the lab holds a list of them (layout.menus, schema.js); several items
-// may call the same one. Pure data and rules, read by the lab and, from step 2, by the app.
+// may call the same one. Pure data and rules, read by the lab and by the app.
 //
 // A function says what it needs to work, never where its button is or which screen it belongs to
 // (maintainer, 2026-12-27): Download takes a document, from any button, on any screen.
 //
 // - group: what it acts on; the lab lists it there
-// - needs: "page": a page of a document on the screen; "one", "some": that many documents, the
+// - needs: "page": a page of a document on the screen; "open": a document open, its pages shown or
+//   not; "one", "some": that many documents, the
 //   open one or those selected; "files": the same, with no folder among them; "list": the list
 //   of documents on the screen; "selection": something selected in it; none: nothing
 // - trash: true: only for what is in the Trash; false: not for that
@@ -42,7 +43,7 @@ export const FUNCTIONS = [
   { id: "use-default", name: "Layout: Default", group: "Account" },
   { id: "logout", name: "Log out", group: "Account" },
   { id: "tree", name: "Folder tree", group: "Documents", part: "side" },
-  { id: "back", name: "Back to the folder", group: "Documents", needs: "page" },
+  { id: "back", name: "Back to the folder", group: "Documents", needs: "open" },
   { id: "prev", name: "Previous page", group: "Reading", needs: "page" },
   { id: "next", name: "Next page", group: "Reading", needs: "page" },
   { id: "zoomout", name: "Zoom out", group: "Reading", needs: "page" },
@@ -77,15 +78,16 @@ export const callOf = (id) => `fn:${id}`;
 // the function an item's list entry calls (undefined: not a call, or not a function we have)
 export const fnOf = (entry) => (typeof entry === "string" && entry.startsWith("fn:") ? BY_ID.get(entry.slice(3)) : undefined);
 
-// can it work now? `now`: { open: a document is open, selected: how many are selected, folders:
+// can it work now? `now`: { open: a document is open, page: its pages are shown, selected: how many are selected, folders:
 // is a folder among them, list: the list of documents is on the screen, inTrash, parts: the parts
 // that can be shown (all when absent) }
-export function canRun(f, { open = false, selected = 0, folders = false, list = false, inTrash = false, parts }) {
+export function canRun(f, { open = false, page: shown = false, selected = 0, folders = false, list = false, inTrash = false, parts }) {
   if (f.part && parts && !parts.includes(f.part)) return false;
   if (f.trash !== undefined && f.trash !== inTrash) return false;
   const n = open ? 1 : selected;
   switch (f.needs) {
-    case "page": return open;
+    case "page": return shown;
+    case "open": return open;
     case "one": return n === 1;
     case "some": return n > 0;
     case "files": return n > 0 && (open || !folders);

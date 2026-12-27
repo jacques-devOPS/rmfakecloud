@@ -12,7 +12,7 @@ test("every function has an id of its own, and a set's choices exist", () => {
 });
 
 test("canRun: a function works where what it needs is there, whatever the screen", () => {
-  const reading = { open: true }, list = (selected, more) => ({ list: true, selected, ...more });
+  const reading = { open: true, page: true }, list = (selected, more) => ({ list: true, selected, ...more });
   // Download, Rename, Move, Trash: the open document, or those selected
   for (const id of ["pdf", "rmdoc", "rename", "move", "trash"]) {
     assert.equal(canRun(f(id), reading), true, id);
@@ -28,6 +28,9 @@ test("canRun: a function works where what it needs is there, whatever the screen
   assert.equal(canRun(f("rotate"), list(1)), false);
   assert.equal(canRun(f("selectall"), reading), false);
   assert.equal(canRun(f("clear"), list(0)), false);
+  // a document open that cannot be shown: no page to turn, but it can be downloaded and left
+  assert.equal(canRun(f("rotate"), { open: true }), false);
+  for (const id of ["pdf", "back"]) assert.equal(canRun(f(id), { open: true }), true, id);
   // nothing needed
   for (const id of ["logout", "upload", "documents"]) assert.equal(canRun(f(id), {}), true, id);
   // the Trash has its own functions
@@ -35,7 +38,7 @@ test("canRun: a function works where what it needs is there, whatever the screen
   assert.equal(canRun(f("restore"), list(1, { inTrash: true })), true);
   assert.equal(canRun(f("trash"), list(1, { inTrash: true })), false);
   // a part the layout does not show
-  assert.equal(canRun(f("props"), { open: true, parts: ["thumbs"] }), false);
+  assert.equal(canRun(f("props"), { ...reading, parts: ["thumbs"] }), false);
 });
 
 test("runsAlone: one function runs; a set, two functions or an entry open a list", () => {

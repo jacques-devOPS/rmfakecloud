@@ -420,7 +420,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   // the same, by function, for any button that calls them, wherever it is (#256, actions.js)
   const each = (set, keys, f) => Object.fromEntries(keys.map((k) => [`${set}-${k}`, () => f(k)]));
   useProvide("viewer", {
-    now: { open: !!source },
+    now: { open: true, page: !!source },
     on: [`fit-${bar.fit}`, `margin-${bar.margin}`, `layout-${bar.layout}`, ...(thumbnails ? ["thumbs"] : [])],
     off: [!bar.canPrev && "prev", !bar.canNext && "next", !bar.canZoomIn && "zoomin", !bar.canZoomOut && "zoomout"].filter(Boolean),
     run: {

@@ -1406,7 +1406,7 @@ test("the app: a made menu of viewer functions, grey in the library, works on th
   });
   await page.goto("/documents");
   const tools = topbar(page).getByRole("button", { name: "Tools" }), rows = topbar(page).locator(".dropdown-menu.show .dropdown-item");
-  const row = (name) => topbar(page).locator(".dropdown-menu.show").getByRole("button", { name });
+  const row = (name) => topbar(page).locator(".dropdown-menu.show .dropdown-item", { hasText: name });
   await tools.click();
   await expect(rows).toHaveText(["Rotate", "One page", "Continuous", "Two pages", "Thumbnails", "Download PDF", "Properties", "Log out"]);
   await expect(row("Rotate")).toBeDisabled();
@@ -1420,7 +1420,7 @@ test("the app: a made menu of viewer functions, grey in the library, works on th
   await expect(row("Properties")).toBeDisabled(); // not in the app yet (#155)
   await row("Two pages").click();
   await tools.click();
-  await expect(row("Two pages").getByLabel("on")).toBeVisible();
+  await expect(row("Two pages")).toHaveAttribute("aria-checked", "true");
   const [file] = await Promise.all([page.waitForEvent("download"), row("Download PDF").click()]);
   expect(file.suggestedFilename()).toBe(`${name}.pdf`);
   await tools.click();
@@ -1550,4 +1550,62 @@ test("the app: a text menu or button looks like the entries beside it, whatever 
     expect(beside[0]).toBe(true); // no border
     for (const name of ["Words", "One"]) expect(await look(topbar(page).getByRole("button", { name })), name).toEqual(beside);
   }
+});
+
+test("the app: a floating top menu is the app's top menu, not a toolbar over the pages (#256)", async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
+    preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: { tree: { d: "col", c: [{ bar: ["brand", "documents", "account"], o: "float" }, { p: "crumbs" }, { p: "pages" }] } } } } })));
+  await page.goto("/documents");
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
+  await expect(page.getByTestId("folder-page")).toBeVisible();
+  await expect(page.getByTestId("layout-float")).toHaveCount(0);
+});
+
+test("the app on a phone: a toolbar's items stay on the screen; a pick closes the top menu; the folder tree's button says if it is open (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newmenu", "Tree");
+    await add(page, "tree");
+    await make(page, "#newmenu", "Share");
+    await add(page, "screenshare");
+    for (const id of ["account", "admin", "connect", "integrations", "documents"]) await dragItem(page, page.locator(`#app .it[data-id="${id}"]`), at(page, '#app .it[data-id="rotate"]', "end"));
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/documents");
+  const bar = page.getByTestId("layout-toolbar");
+  for (const l of [bar.locator("#userMenu"), bar.getByText("Integrations")]) {
+    const b = await l.boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  await bar.locator("#userMenu").click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await page.locator(".navbar-toggler").click();
+  await expect(topbar(page).getByRole("button", { name: "Tree" })).toHaveAttribute("aria-pressed", "false"); // a closed drawer
+  await topbar(page).getByRole("button", { name: "Share" }).click();
+  await expect(page).toHaveURL(/\/screenshare$/);
+  await expect(topbar(page)).toBeHidden();
+});
+
+test("the app: a document that cannot be shown can be downloaded from a made button; the account menu is there when the library fails (#256)", async ({ page }) => {
+  await useInApp(page, async () => {
+    await make(page, "#newmenu", "Get");
+    await add(page, "pdf");
+    await make(page, "#newmenu", "Turn");
+    await add(page, "rotate");
+    await dragItem(page, page.locator('#app .it[data-id="account"]'), at(page, '#app .it[data-id="rotate"]', "end"));
+  });
+  await page.goto("/documents");
+  const name = `broken-${Date.now()}`;
+  await upload(page, name);
+  await page.route(/\/ui\/api\/documents\/[^/?]+$/, (r) => r.fulfill({ status: 200, body: "not a pdf" }));
+  await page.getByText(name).first().click();
+  await expect(page.getByText("could not be loaded")).toBeVisible();
+  await expect(topbar(page).getByRole("button", { name: "Turn" })).toBeDisabled();
+  await expect(topbar(page).getByRole("button", { name: "Get" })).toBeEnabled();
+  await expect(topbar(page).locator("#userMenu")).toHaveCount(0); // in its toolbar
+  await page.route(/\/ui\/api\/documents$/, (r) => r.fulfill({ status: 500 }));
+  await page.goto("/documents");
+  await expect(topbar(page).locator("#userMenu")).toBeVisible();
 });

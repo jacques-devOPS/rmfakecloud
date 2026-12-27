@@ -182,16 +182,17 @@ function item(id){
 }
 // can a function work now: the rule is canRun's (functions.js); here, what the mock shows: a
 // document open, or the list with what is selected in it (documents only; it has no Trash)
-const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
+const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,page:open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
-// arrow when it opens a list; grey when the one function it runs cannot work now
+// arrow when it opens a list; pressed in while the part it shows is there; grey when the one
+// function it runs cannot work now
 function madeHTML(id){
-  const m=S.menus[id],look=m.look||'text',f=runsAlone(m.items),name=esc(m.name),off=f&&!can(f)?' aria-disabled="true"':'';
+  const m=S.menus[id],look=m.look||'text',f=runsAlone(m.items),name=esc(m.name),off=(f&&!can(f)?' aria-disabled="true"':'')+(f&&f.part?` aria-pressed="${isOn(f)}"`:'');
   if(look==='text')return `<span class="mi dd" data-dd="${id}"${off}>${name}${f?'':' ▾'}</span>`;
   return `<button type="button" class="btn${f?'':' anchor'}" data-dd="${id}" title="${name}" aria-label="${name}"${off}>${ICON[m.icon||'grid']}${look==='both'?`<span>${name}</span>`:''}</button>`;
 }
 // is this function a choice that is on now (ticked in a list)
-const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',S.lib.view].includes(f.id);
+const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',(!drawerOn()||UI.side)&&'tree',S.lib.view].includes(f.id);
 const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${isOn(f)?'✓':''}</span></button>`;
 // what an item calls, in its open list: a set of choices under its heading
 const callHTML=f=>f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);

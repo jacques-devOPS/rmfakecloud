@@ -1,9 +1,10 @@
-import React from "react";
+import { useState } from "react";
 import { Nav, Navbar, Container } from "react-bootstrap";
 import { useAuthState } from "../common/useAuthContext";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import useAppLayout from "../layout/useAppLayout";
 import { allBars, hidesOn, menuGroups, DEF_LAYOUT } from "../layout/schema";
+import { useActions } from "../layout/actions";
 import useMenuItems from "./MenuItems";
 
 import styles from "./Navigation.module.scss";
@@ -20,11 +21,12 @@ const NavigationBar = () => {
   // hide while reading (#251): the top menu is a toolbar of the layout, with its own choice
   const top = allBars(shownLayout.tree).find((b) => b.bar.includes("brand"));
   const hide = top && hidesOn(top, kind === "phone") ? "" : undefined;
-  // on the documents page the items of the other toolbars are drawn there; the other pages
-  // have no toolbars, so the top menu shows those items too
-  const onDocuments = useLocation().pathname.startsWith("/documents");
-  const groups = menuGroups(shownLayout, !onDocuments);
-  const menu = useMenuItems({ menus: shownLayout.menus, use, hasLab: !!layout });
+  // the items of the other toolbars are drawn there, where a page has toolbars; anywhere else the
+  // top menu shows them too, so none is out of reach
+  const groups = menuGroups(shownLayout, !useActions().now.bars);
+  // on a phone the menu is folded: it opens with its button, and any pick closes it
+  const [open, setOpen] = useState(false);
+  const menu = useMenuItems({ menus: shownLayout.menus, use, hasLab: !!layout, onPick: () => setOpen(false) });
   const brand = (
     <Navbar.Brand key="brand">
       <Nav.Link as={NavLink} to="/" eventKey="/">
@@ -43,7 +45,7 @@ const NavigationBar = () => {
   const group = (ids, g, className) => ids.length > 0 && <Nav className={className}>{ids.map((i) => (i === "brand" ? brand : menu.draw(i, g)))}</Nav>;
   return (
     // below the breakpoint (md, 800 px) the links fold into a menu button; a pick closes it
-    <Navbar expand="md" collapseOnSelect className={styles.topbar} data-hide={hide}>
+    <Navbar expand="md" expanded={open} onToggle={setOpen} collapseOnSelect className={styles.topbar} data-hide={hide}>
       <Container fluid>
         {(brandFirst || !user) && brand}
         {use === "lab" && <small className="navbar-text me-2" data-testid="layout-badge">lab layout</small>}

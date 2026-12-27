@@ -28,9 +28,9 @@ const PAGES = { documents: "/documents", integrations: "/integrations", connect:
 const LAB = "/ui-lab.html";
 
 // `menus`: the layout's (what each menu holds); `use`: the layout in use; `hasLab`: a lab layout
-// is kept, so there is a choice. Gives { has(id), draw(id, group) }: is there anything to show
+// is kept, so there is a choice; `onPick`: called when a function is picked. Gives { has(id), draw(id, group) }: is there anything to show
 // for this user, and the item itself
-export default function useMenuItems({ menus = {}, use, hasLab }) {
+export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
   const { state: { user }, dispatch } = useAuthState();
   const history = useHistory();
   const actions = useActions();
@@ -47,15 +47,20 @@ export default function useMenuItems({ menus = {}, use, hasLab }) {
   };
   const can = (f) => !!run[f.id] && !actions.off.has(f.id) && canRun(f, actions.now);
   const isOn = (f) => actions.on.has(f.id) || f.id === `use-${use}`;
+  const pick = (id) => () => { onPick?.(); run[id](); };
   const mine = (f) => !f.admin || isAdmin; // Admin for admins only
 
-  const row = (f, name = f.name) => (
-    <Dropdown.Item key={f.id} as="button" type="button" className={styles.row} disabled={!can(f)} onClick={run[f.id]}>
-      <span>{name}</span>{isOn(f) && <FaCheck aria-label="on" />}
-    </Dropdown.Item>
-  );
+  // a function in a list: a choice or a part that is on is ticked
+  const row = (f, name = f.name) => {
+    const tick = f.choice ? "menuitemradio" : f.part ? "menuitemcheckbox" : null;
+    return (
+      <Dropdown.Item key={callOf(f.id)} as="button" type="button" role={tick || "menuitem"} aria-checked={tick ? isOn(f) : undefined} className={styles.row} disabled={!can(f)} onClick={pick(f.id)}>
+        <span>{name}</span>{isOn(f) && <FaCheck aria-hidden="true" />}
+      </Dropdown.Item>
+    );
+  };
   const call = (f) => (f.set
-    ? [<Dropdown.Header key={f.id}>{f.heading}</Dropdown.Header>, ...f.set.map((id) => fnOf(callOf(id))).map((c) => row(c, c.choice))]
+    ? [<Dropdown.Header key={callOf(f.id)}>{f.heading}</Dropdown.Header>, ...f.set.map((id) => fnOf(callOf(id))).map((c) => row(c, c.choice))]
     : mine(f) ? [row(f)] : []);
 
   // an original entry inside a menu: a page, the lab, the layout choice (a header and its two
@@ -64,11 +69,11 @@ export default function useMenuItems({ menus = {}, use, hasLab }) {
     if (PAGES[i]) return i === "admin" && !isAdmin ? [] : [<NavDropdown.Item key={i} as={NavLink} to={PAGES[i]} eventKey={PAGES[i]}>{ITEMS[i]}</NavDropdown.Item>];
     if (i === "lab") return [<NavDropdown.Item key={i} href={LAB} target="_blank" rel="noopener">{ITEMS.lab}</NavDropdown.Item>];
     if (i === "layout") return hasLab ? [<NavDropdown.Header key={i}>Layout</NavDropdown.Header>, ...choices()] : [];
-    if (i === "logout") return [...(first ? [] : [<NavDropdown.Divider key="logout-line" />]), <NavDropdown.Item key={i} as={Button} eventKey="logout" onClick={run.logout}>Log out</NavDropdown.Item>];
+    if (i === "logout") return [...(first ? [] : [<NavDropdown.Divider key="logout-line" />]), <NavDropdown.Item key={i} as={Button} eventKey="logout" onClick={pick("logout")}>Log out</NavDropdown.Item>];
     return [];
   };
   const choices = () => [["lab", "From the lab"], ["default", "Default"]].map(([value, label]) => (
-    <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined} onClick={() => setUse(value)}>{label}</NavDropdown.Item>
+    <NavDropdown.Item key={value} as="button" type="button" active={use === value} aria-current={use === value || undefined} onClick={pick(`use-${value}`)}>{label}</NavDropdown.Item>
   ));
   const listOf = (id) => {
     const out = [];
@@ -83,13 +88,13 @@ export default function useMenuItems({ menus = {}, use, hasLab }) {
     const face = text ? m.name : <><Icon />{m.look === "both" && <span>{m.name}</span>}</>;
     const look = text ? {} : { size: "sm", variant: "outline-secondary", className: styles.made, "aria-label": m.name, title: m.name };
     if (f) {
-      const press = { ...look, disabled: !can(f), "aria-pressed": f.part ? isOn(f) : undefined, active: !!f.part && isOn(f), onClick: run[f.id] };
+      const press = { ...look, disabled: !can(f), "aria-pressed": f.part ? isOn(f) : undefined, active: !!f.part && isOn(f), onClick: pick(f.id) };
       return text ? <Nav.Item key={id}><Nav.Link as="button" type="button" {...press}>{face}</Nav.Link></Nav.Item> : <Button key={id} {...press}>{face}</Button>;
     }
     return (
       <Dropdown key={id} as={text ? Nav.Item : undefined} align={end ? "end" : undefined} className={text ? undefined : styles.holder}>
         <Dropdown.Toggle id={`menu-${id}`} as={text ? Nav.Link : undefined} {...look}>{face}</Dropdown.Toggle>
-        <Dropdown.Menu className={styles.list}>{listOf(id)}</Dropdown.Menu>
+        <Dropdown.Menu role="menu" aria-label={m.name} className={styles.list}>{listOf(id)}</Dropdown.Menu>
       </Dropdown>
     );
   };
@@ -107,7 +112,7 @@ export default function useMenuItems({ menus = {}, use, hasLab }) {
     if (id === "account") return <NavDropdown key={id} id="userMenu" title={user.UserID} align={end}>{listOf(id)}</NavDropdown>;
     if (id === "layout") return <NavDropdown key={id} id="menu-layout" title="Layout" align={end}>{choices()}</NavDropdown>;
     if (id === "lab") return <Nav.Item key={id}><Nav.Link href={LAB} target="_blank" rel="noopener">{ITEMS.lab}</Nav.Link></Nav.Item>;
-    if (id === "logout") return <Nav.Item key={id}><Nav.Link as="button" type="button" onClick={run.logout}>Log out</Nav.Link></Nav.Item>;
+    if (id === "logout") return <Nav.Item key={id}><Nav.Link as="button" type="button" onClick={pick("logout")}>Log out</Nav.Link></Nav.Item>;
     return <Nav.Item key={id}><Nav.Link as={NavLink} to={PAGES[id]} eventKey={PAGES[id]}>{ITEMS[id]}</Nav.Link></Nav.Item>;
   };
   return { has, draw };

@@ -61,6 +61,7 @@ export default function DocumentList() {
   const sidebar = useSidebar();
   const [counter, setCounter] = useState(0);
   const [entries, setEntries] = useState(null);
+  const [failed, setFailed] = useState(false); // the library could not be loaded, and nothing is on show
   const [uploads, setUploads] = useState(0); // uploads running
 
   // the address is where the item on show is: /documents is My Files
@@ -143,9 +144,10 @@ export default function DocumentList() {
 				children: Trash,
 			}
 			setEntries([root, trash]);
+			setFailed(false);
 		}
 
-		loadDocs().catch(e => toast.error(e));
+		loadDocs().catch(e => { setFailed(!entries); toast.error(e); });
 	},[counter])
 
   const inTrash = (id) => id === "trash" || ancestors(index, id).includes("trash");
@@ -206,8 +208,10 @@ export default function DocumentList() {
   // what the documents page does, for any button (actions.js): the folder tree. What is there
   // now: the list of a folder, the parts this layout can show (Properties: #155)
   useProvide("documents", {
-    now: { list: !viewing, inTrash: inTrash(selectedId), parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
-    on: sidebar.folded ? [] : ["tree"],
+    // `bars`: the layout's toolbars are on the screen, or about to be (the top menu then leaves
+    // them their items); not when the library cannot be loaded
+    now: { bars: use === "lab" && !failed, list: !viewing, inTrash: inTrash(selectedId), parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
+    on: sidebar.shown ? ["tree"] : [],
     run: { tree: sidebar.toggle },
   });
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;

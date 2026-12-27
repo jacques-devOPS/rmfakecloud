@@ -111,11 +111,12 @@ export function Bar({ layout, bar, v, floating, narrow }) {
   );
 }
 
-// the floating toolbars: one stack per place over the pages (as in the lab)
+// the floating toolbars: one stack per place over the pages (as in the lab); not the one holding
+// the name, the top menu, which the app draws itself (Navigation.jsx)
 export function FloatingBars({ layout, v, narrow }) {
   const menu = useBarItems(layout), stacks = {};
   allBars(layout.tree)
-    .filter((b) => b.o === "float" && barIds(layout, b, !!v, menu).length)
+    .filter((b) => b.o === "float" && !b.bar.includes("brand") && barIds(layout, b, !!v, menu).length)
     .forEach((b) => (stacks[placeOf(b)] = stacks[placeOf(b)] || []).push(b));
   return Object.entries(stacks).map(([at, bars]) => {
     const [vt, h] = at.split("-");
