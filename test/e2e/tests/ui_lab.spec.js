@@ -1552,10 +1552,15 @@ test("the app: a text menu or button looks like the entries beside it, whatever 
   }
 });
 
-test("the app: a floating top menu is the app's top menu, not a toolbar over the pages (#256)", async ({ page }) => {
+// a design given to the app as it is saved, for a test that is not about making it
+const giveApp = async (page, desktop) => {
   await login(page);
-  await page.evaluate(() => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
-    preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: { tree: { d: "col", c: [{ bar: ["brand", "documents", "account"], o: "float" }, { p: "crumbs" }, { p: "pages" }] } } } } })));
+  await page.evaluate((d) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
+    preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: d } } })), desktop);
+};
+
+test("the app: a floating top menu is the app's top menu, not a toolbar over the pages (#256)", async ({ page }) => {
+  await giveApp(page, { tree: { d: "col", c: [{ bar: ["brand", "documents", "account"], o: "float" }, { p: "crumbs" }, { p: "pages" }] } });
   await page.goto("/documents");
   await expect(topbar(page).locator("#userMenu")).toBeVisible();
   await expect(page.getByTestId("folder-page")).toBeVisible();
@@ -1563,12 +1568,9 @@ test("the app: a floating top menu is the app's top menu, not a toolbar over the
 });
 
 test("the app on a phone: a toolbar's items stay on the screen; a pick closes the top menu; the folder tree's button says if it is open (#256)", async ({ page }) => {
-  await useInApp(page, async () => {
-    await make(page, "#newmenu", "Tree");
-    await add(page, "tree");
-    await make(page, "#newmenu", "Share");
-    await add(page, "screenshare");
-    for (const id of ["account", "admin", "connect", "integrations", "documents"]) await dragItem(page, page.locator(`#app .it[data-id="${id}"]`), at(page, '#app .it[data-id="rotate"]', "end"));
+  await giveApp(page, {
+    tree: { d: "col", c: [{ bar: ["brand", "dd1", "dd2"] }, { p: "side" }, { p: "crumbs" }, { bar: ["rotate", "documents", "integrations", "connect", "admin", "account"] }, { p: "pages" }] },
+    menus: { dd1: { name: "Tree", items: ["fn:tree"] }, dd2: { name: "Share", items: ["fn:screenshare"] } }, align: {},
   });
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/documents");
@@ -1605,7 +1607,7 @@ test("the app: a document that cannot be shown can be downloaded from a made but
   await expect(topbar(page).getByRole("button", { name: "Turn" })).toBeDisabled();
   await expect(topbar(page).getByRole("button", { name: "Get" })).toBeEnabled();
   await expect(topbar(page).locator("#userMenu")).toHaveCount(0); // in its toolbar
-  await page.route(/\/ui\/api\/documents$/, (r) => r.fulfill({ status: 500 }));
+  await page.route(/\/ui\/api\/documents$/, (r) => r.abort());
   await page.goto("/documents");
   await expect(topbar(page).locator("#userMenu")).toBeVisible();
 });
