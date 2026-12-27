@@ -1293,7 +1293,7 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
 
 test("the library's Download: the viewer's menu, for the documents selected (#191)", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  const app = page.locator("#app"), button = app.getByRole("button", { name: /^(Download|Export)$/ });
+  const app = page.locator("#app"), button = app.getByRole("button", { name: "Download", exact: true });
   const entries = async () => { await button.click(); return app.locator(".menu button").allTextContents(); };
   await page.locator("#editmode").uncheck(); // Try: a click presses the button
   const inViewer = await entries();

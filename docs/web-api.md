@@ -111,7 +111,7 @@ document: {"id", "name", "type", "lastModified", "size"}
 - `type=pdf`: sync 1.5 renders the document to PDF with its annotations (`docs/architecture.md`, "PDF export and rendering"). Sync 1.0 renders it to `<id>-annotated.pdf` in the user's `.cache` folder and serves that.
 - `type=rmdoc` (sync 1.5): the document's files as a ZIP (`docs/protocol.md` section 7.5), with `Content-Disposition: attachment; filename="<docid>.rmdoc"`.
 - Any other `type`: sync 1.5 treats it as `pdf`; sync 1.0 answers `500`.
-- No `Content-Length` (streamed). Errors after the answer has started end the stream early.
+- No `Content-Length` (streamed). A file that cannot be made, or is empty, is a `500` without a body: the first byte is awaited before the answer starts. Errors after that end the stream early.
 
 ### 3.3 Upload
 

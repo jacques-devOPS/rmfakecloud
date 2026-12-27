@@ -171,7 +171,7 @@ function item(id){
    case 'layoutbtn':return b('menu:layoutbtn','anchor','Layout')+ICON.lay+'</button>';
    case 'view':return b('menu:view','anchor','View')+ICON.eye+' View</button>';
    case 'props':return b('props','','Properties',UI.props)+ICON.info+'</button>';
-   case 'export':return b('menu:export','anchor','Export')+ICON.dl+'</button>';
+   case 'export':return b('menu:export','anchor','Download')+ICON.dl+'</button>';
    // the menu items (LAB step 3): text in a row, icon and short name when stacked
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;

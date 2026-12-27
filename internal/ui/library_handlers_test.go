@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -22,6 +24,7 @@ type fakeLibrary struct {
 	synced int
 	err    error
 	tree   *viewmodel.DocumentTree
+	file   io.Reader // what Export gives
 }
 
 func (f *fakeLibrary) UpdateDocuments(uid string, ids []string, name, parent *string) error {
@@ -29,13 +32,13 @@ func (f *fakeLibrary) UpdateDocuments(uid string, ids []string, name, parent *st
 	return f.err
 }
 func (f *fakeLibrary) DeleteDocuments(uid string, ids []string) error { f.ids = ids; return f.err }
-func (f *fakeLibrary) EmptyTrash(uid string) error                   { return f.err }
-func (f *fakeLibrary) Sync(uid string)                               { f.synced++ }
+func (f *fakeLibrary) EmptyTrash(uid string) error                    { return f.err }
+func (f *fakeLibrary) Sync(uid string)                                { f.synced++ }
 func (f *fakeLibrary) GetDocumentTree(string) (*viewmodel.DocumentTree, error) {
 	return f.tree, nil
 }
 func (f *fakeLibrary) Export(string, string, string, storage.ExportOption) (io.ReadCloser, error) {
-	return nil, nil
+	return io.NopCloser(f.file), nil
 }
 func (f *fakeLibrary) CreateDocument(string, string, string, io.Reader) (*storage.Document, error) {
 	return nil, nil
@@ -52,6 +55,7 @@ func call(f *fakeLibrary, method, url, body string) *httptest.ResponseRecorder {
 		c.Set(userIDContextKey, "u")
 		c.Set(backendVersionKey, common.Sync15)
 	})
+	g.GET("documents/:docid", app.getDocument)
 	g.PUT("documents", app.updateDocument)
 	g.POST("documents/delete", app.deleteDocuments)
 	g.DELETE("documents/:docid", app.deleteDocument)
@@ -109,5 +113,21 @@ func TestLibraryErrorCodes(t *testing.T) {
 		if f.synced != 0 {
 			t.Error("no sync after a failed change")
 		}
+	}
+}
+
+// A file that cannot be made is an error, never an empty file with status 200 (#191). The
+// file is made while it is read, so the error comes from the first read
+func TestDownloadThatCannotBeMadeIsAnError(t *testing.T) {
+	for name, file := range map[string]io.Reader{
+		"fails at once": iotest.ErrReader(errors.New("the document has no pages")),
+		"empty":         strings.NewReader(""),
+	} {
+		if w := call(&fakeLibrary{file: file}, "GET", "/documents/d", ""); w.Code != http.StatusInternalServerError || w.Body.Len() != 0 {
+			t.Errorf("%s: %d with %d bytes, want 500 and none", name, w.Code, w.Body.Len())
+		}
+	}
+	if w := call(&fakeLibrary{file: strings.NewReader("%PDF-1.4 file")}, "GET", "/documents/d", ""); w.Code != http.StatusOK || w.Body.String() != "%PDF-1.4 file" {
+		t.Errorf("a good file: %d %q", w.Code, w.Body.String())
 	}
 }

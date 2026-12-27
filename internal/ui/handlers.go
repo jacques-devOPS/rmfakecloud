@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -281,11 +282,20 @@ func (app *ReactAppWrapper) getDocument(c *gin.Context) {
 
 	defer reader.Close()
 
+	// The file is made while it is sent. Its first byte is awaited before the answer starts, so
+	// a file that cannot be made (or is empty) is an error, not an empty file (#191)
+	body := bufio.NewReader(reader)
+	if _, err := body.Peek(1); err != nil {
+		log.Error("export of ", docid, " as ", exportType, ": ", err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+
 	if exportType == "rmdoc" {
 		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.rmdoc\"", docid))
 	}
 
-	c.DataFromReader(http.StatusOK, -1, "application/octet-stream", reader, nil)
+	c.DataFromReader(http.StatusOK, -1, "application/octet-stream", body, nil)
 }
 
 func (app *ReactAppWrapper) getDocumentMetadata(c *gin.Context) {
@@ -860,4 +870,3 @@ func (app *ReactAppWrapper) screenshareDeleteRoom(c *gin.Context) {
 	app.roomManager.DeleteAllForUser(uid)
 	c.Status(http.StatusNoContent)
 }
-
