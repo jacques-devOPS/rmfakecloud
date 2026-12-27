@@ -2,10 +2,14 @@
 // once. An item made in the lab holds a list of them (layout.menus, schema.js); several items
 // may call the same one. Pure data and rules, read by the lab and, from step 2, by the app.
 //
-// - group: where the lab lists it
-// - on: the page it works on, "viewer" or "library"; none: everywhere
-// - needs: what must be selected in the library, "one" or "some"
-// - trash: true: only in the Trash; false: not there
+// A function says what it needs to work, never where its button is or which screen it belongs to
+// (maintainer, 2026-12-27): Download takes a document, from any button, on any screen.
+//
+// - group: what it acts on; the lab lists it there
+// - needs: "page": a page of a document on the screen; "one", "some": that many documents, the
+//   open one or those selected; "files": the same, with no folder among them; "list": the list
+//   of documents on the screen; "selection": something selected in it; none: nothing
+// - trash: true: only for what is in the Trash; false: not for that
 // - part: the part of the layout it shows or hides
 // - set: a set of choices, one of them ticked: it stands for all of them under one heading
 // - admin: for admin accounts only
@@ -19,8 +23,8 @@ export const LAYOUT_NAMES = { single: "One page", continuous: "Continuous", spre
 export const MARGINS = [0, 5, 7, 10, 15];
 export const marginName = (m) => (m ? `${m} % a side` : "None");
 const choices = (set, name, o) => [
-  { id: set, name: `${name}: all choices`, group: "Viewer", on: "viewer", set: Object.keys(o).map((k) => `${set}-${k}`), heading: name },
-  ...Object.entries(o).map(([k, v]) => ({ id: `${set}-${k}`, name: `${name}: ${v}`, choice: v, group: "Viewer", on: "viewer" })),
+  { id: set, name: `${name}: all choices`, group: "Reading", needs: "page", set: Object.keys(o).map((k) => `${set}-${k}`), heading: name },
+  ...Object.entries(o).map(([k, v]) => ({ id: `${set}-${k}`, name: `${name}: ${v}`, choice: v, group: "Reading", needs: "page" })),
 ];
 
 // a page of the app, named as its original entry (blocks.js)
@@ -37,33 +41,33 @@ export const FUNCTIONS = [
   { id: "use-lab", name: "Layout: From the lab", group: "Account" },
   { id: "use-default", name: "Layout: Default", group: "Account" },
   { id: "logout", name: "Log out", group: "Account" },
-  { id: "tree", name: "Folder tree", group: "Viewer and library", part: "side" },
-  { id: "back", name: "Back to the folder", group: "Viewer", on: "viewer" },
-  { id: "prev", name: "Previous page", group: "Viewer", on: "viewer" },
-  { id: "next", name: "Next page", group: "Viewer", on: "viewer" },
-  { id: "zoomout", name: "Zoom out", group: "Viewer", on: "viewer" },
-  { id: "zoomin", name: "Zoom in", group: "Viewer", on: "viewer" },
-  { id: "refit", name: "Zoom: back to the fit", group: "Viewer", on: "viewer" },
+  { id: "tree", name: "Folder tree", group: "Documents", part: "side" },
+  { id: "back", name: "Back to the folder", group: "Documents", needs: "page" },
+  { id: "prev", name: "Previous page", group: "Reading", needs: "page" },
+  { id: "next", name: "Next page", group: "Reading", needs: "page" },
+  { id: "zoomout", name: "Zoom out", group: "Reading", needs: "page" },
+  { id: "zoomin", name: "Zoom in", group: "Reading", needs: "page" },
+  { id: "refit", name: "Zoom: back to the fit", group: "Reading", needs: "page" },
   ...choices("fit", "Fit", FIT_NAMES),
   ...choices("margin", "Margin at Width", Object.fromEntries(MARGINS.map((m) => [m, marginName(m)]))),
   ...choices("layout", "Layout", LAYOUT_NAMES),
-  { id: "rotate", name: "Rotate", group: "Viewer", on: "viewer" },
-  { id: "thumbs", name: "Thumbnails", group: "Viewer", on: "viewer", part: "thumbs" },
-  { id: "props", name: "Properties", group: "Viewer", on: "viewer", part: "props" },
-  { id: "upload", name: "Upload", group: "Library", on: "library" },
-  { id: "newfolder", name: "New folder", group: "Library", on: "library" },
-  { id: "selectall", name: "Select all", group: "Library", on: "library" },
-  { id: "clear", name: "Clear the selection", group: "Library", on: "library", needs: "some" },
-  { id: "rename", name: "Rename the document", group: "Library", on: "library", needs: "one", trash: false },
-  { id: "move", name: "Move to…", group: "Library", on: "library", needs: "some", trash: false },
-  { id: "trash", name: "Move to Trash", group: "Library", on: "library", needs: "some", trash: false },
-  { id: "restore", name: "Restore from Trash", group: "Library", on: "library", needs: "some", trash: true },
-  { id: "delete", name: "Delete permanently", group: "Library", on: "library", needs: "some", trash: true },
-  { id: "emptytrash", name: "Empty Trash", group: "Library", on: "library", trash: true },
-  { id: "list", name: "Show as list", group: "Library", on: "library" },
-  { id: "grid", name: "Show as grid", group: "Library", on: "library" },
-  { id: "pdf", name: "Download PDF", group: "Viewer", on: "viewer" },
-  { id: "rmdoc", name: "Download .rmdoc", group: "Viewer", on: "viewer" },
+  { id: "rotate", name: "Rotate", group: "Reading", needs: "page" },
+  { id: "thumbs", name: "Thumbnails", group: "Reading", needs: "page", part: "thumbs" },
+  { id: "props", name: "Properties", group: "Reading", needs: "page", part: "props" },
+  { id: "upload", name: "Upload", group: "Documents" },
+  { id: "newfolder", name: "New folder", group: "Documents" },
+  { id: "selectall", name: "Select all", group: "Documents", needs: "list" },
+  { id: "clear", name: "Clear the selection", group: "Documents", needs: "selection" },
+  { id: "rename", name: "Rename the document", group: "Document", needs: "one", trash: false },
+  { id: "move", name: "Move to…", group: "Document", needs: "some", trash: false },
+  { id: "trash", name: "Move to Trash", group: "Document", needs: "some", trash: false },
+  { id: "restore", name: "Restore from Trash", group: "Document", needs: "some", trash: true },
+  { id: "delete", name: "Delete permanently", group: "Document", needs: "some", trash: true },
+  { id: "emptytrash", name: "Empty Trash", group: "Documents", trash: true },
+  { id: "list", name: "Show as list", group: "Documents", needs: "list" },
+  { id: "grid", name: "Show as grid", group: "Documents", needs: "list" },
+  { id: "pdf", name: "Download PDF", group: "Document", needs: "files" },
+  { id: "rmdoc", name: "Download .rmdoc", group: "Document", needs: "files" },
 ];
 const BY_ID = new Map(FUNCTIONS.map((f) => [f.id, f]));
 
@@ -73,15 +77,22 @@ export const callOf = (id) => `fn:${id}`;
 // the function an item's list entry calls (undefined: not a call, or not a function we have)
 export const fnOf = (entry) => (typeof entry === "string" && entry.startsWith("fn:") ? BY_ID.get(entry.slice(3)) : undefined);
 
-// can it work now? `where`: { page: "viewer" | "library", selected: how many are selected,
-// inTrash, parts: the parts that can be shown (all when absent) }
-export function canRun(f, { page: at, selected = 0, inTrash = false, parts }) {
-  if (f.on && f.on !== at) return false;
+// can it work now? `now`: { open: a document is open, selected: how many are selected, folders:
+// is a folder among them, list: the list of documents is on the screen, inTrash, parts: the parts
+// that can be shown (all when absent) }
+export function canRun(f, { open = false, selected = 0, folders = false, list = false, inTrash = false, parts }) {
   if (f.part && parts && !parts.includes(f.part)) return false;
-  if (at === "viewer") return true;
   if (f.trash !== undefined && f.trash !== inTrash) return false;
-  if (f.needs === "one") return selected === 1;
-  return f.needs !== "some" || selected > 0;
+  const n = open ? 1 : selected;
+  switch (f.needs) {
+    case "page": return open;
+    case "one": return n === 1;
+    case "some": return n > 0;
+    case "files": return n > 0 && (open || !folders);
+    case "list": return list;
+    case "selection": return list && selected > 0;
+    default: return true;
+  }
 }
 
 // what pressing an item does: the one function it runs, or null when it opens its list

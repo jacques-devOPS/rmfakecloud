@@ -1313,10 +1313,10 @@ test("a made button: one function runs, several open a list, grey where it canno
   await expect(button).toHaveAttribute("aria-disabled", "true");
   await screen(page, "Viewer");
   // several functions: a list, a set of choices with the one that is on ticked
-  await add(page, "fit", "screenshare", "trash");
+  await add(page, "fit", "screenshare", "selectall");
   await button.click();
-  await expect(page.locator("#app .fnrow")).toHaveText(["Rotate", "Whole page✓", "Width", "Height", "Tablet size (100 %)", "Screen Share", "Move to Trash"]);
-  await expect(page.locator('#app .fnrow[data-fn="trash"]')).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("#app .fnrow")).toHaveText(["Rotate", "Whole page✓", "Width", "Height", "Tablet size (100 %)", "Screen Share", "Select all"]);
+  await expect(page.locator('#app .fnrow[data-fn="selectall"]')).toHaveAttribute("aria-disabled", "true");
   await page.locator('#app .fnrow[data-fn="screenshare"]').click();
   await expect(page.locator("#said")).toHaveText("In the app: Screen Share");
   await expect(page.locator("#app .ddl")).toHaveCount(0);
@@ -1325,7 +1325,7 @@ test("a made button: one function runs, several open a list, grey where it canno
   await expect(button).toContainText("Turn");
   await page.getByRole("button", { name: "Move Screen Share up" }).click();
   await page.reload();
-  await expect(page.locator("#made .calls li > span")).toHaveText(["Rotate", "Screen Share", "Fit: all choices", "Move to Trash"]);
+  await expect(page.locator("#made .calls li > span")).toHaveText(["Rotate", "Screen Share", "Fit: all choices", "Select all"]);
   await expect(button).toContainText("Turn");
 });
 
@@ -1452,4 +1452,18 @@ test("no way out is said for every view; a preset file keeps what is hidden (#25
   await expect(page.locator("#pmsg")).toContainText("Loaded saved.json");
   await view("Phone");
   await expect(page.locator("#tray .it")).toHaveText(["Account menu"]);
+});
+
+test("Download is one function: a button for it works on the open document and on the one selected (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "Get");
+  await add(page, "pdf");
+  await mode(page, "Try");
+  const button = page.locator('#app [data-dd="dd1"]');
+  await button.click();
+  await expect(page.locator("#said")).toHaveText("In the app: Download PDF");
+  await screen(page, "Library");
+  await expect(button).toHaveAttribute("aria-disabled", "true"); // no document yet
+  await page.locator('#app [data-a^="pick:"]').first().click();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
 });

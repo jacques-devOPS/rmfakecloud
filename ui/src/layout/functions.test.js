@@ -12,21 +12,31 @@ test("every function has an id of its own, and a set's choices exist", () => {
   for (const x of FUNCTIONS) for (const c of x.set || []) assert.ok(f(c)?.choice, c);
 });
 
-test("canRun: viewer and library functions where they work, with the documents they need", () => {
-  assert.equal(canRun(f("rotate"), { page: "viewer" }), true);
-  assert.equal(canRun(f("rotate"), { page: "library", selected: 1 }), false);
-  assert.equal(canRun(f("trash"), { page: "library" }), false);
-  assert.equal(canRun(f("trash"), { page: "library", selected: 2 }), true);
-  assert.equal(canRun(f("rename"), { page: "library", selected: 2 }), false);
-  assert.equal(canRun(f("pdf"), { page: "viewer" }), true);
-  assert.equal(canRun(f("pdf"), { page: "library", selected: 1 }), false); // Download is the viewer's
-  assert.equal(canRun(f("logout"), { page: "library" }), true);
+test("canRun: a function works where what it needs is there, whatever the screen", () => {
+  const reading = { open: true }, list = (selected, more) => ({ list: true, selected, ...more });
+  // Download, Rename, Move, Trash: the open document, or those selected
+  for (const id of ["pdf", "rmdoc", "rename", "move", "trash"]) {
+    assert.equal(canRun(f(id), reading), true, id);
+    assert.equal(canRun(f(id), list(1)), true, id);
+    assert.equal(canRun(f(id), list(0)), false, id);
+  }
+  assert.equal(canRun(f("rename"), list(2)), false);
+  assert.equal(canRun(f("pdf"), list(2)), true);
+  assert.equal(canRun(f("pdf"), list(2, { folders: true })), false);
+  assert.equal(canRun(f("trash"), list(2, { folders: true })), true);
+  // a page to turn or a list to select in
+  assert.equal(canRun(f("rotate"), reading), true);
+  assert.equal(canRun(f("rotate"), list(1)), false);
+  assert.equal(canRun(f("selectall"), reading), false);
+  assert.equal(canRun(f("clear"), list(0)), false);
+  // nothing needed
+  for (const id of ["logout", "upload", "documents"]) assert.equal(canRun(f(id), {}), true, id);
   // the Trash has its own functions
-  assert.equal(canRun(f("restore"), { page: "library", selected: 1 }), false);
-  assert.equal(canRun(f("restore"), { page: "library", selected: 1, inTrash: true }), true);
-  assert.equal(canRun(f("trash"), { page: "library", selected: 1, inTrash: true }), false);
+  assert.equal(canRun(f("restore"), list(1)), false);
+  assert.equal(canRun(f("restore"), list(1, { inTrash: true })), true);
+  assert.equal(canRun(f("trash"), list(1, { inTrash: true })), false);
   // a part the layout does not show
-  assert.equal(canRun(f("props"), { page: "viewer", parts: ["thumbs"] }), false);
+  assert.equal(canRun(f("props"), { open: true, parts: ["thumbs"] }), false);
 });
 
 test("runsAlone: one function runs; a set, two functions or an entry open a list", () => {

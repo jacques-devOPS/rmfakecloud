@@ -9,7 +9,7 @@ import styles from "./Documents.module.scss";
 const count = (n) => (n === 1 ? "1 item" : `${n} items`);
 
 // Actions on the selected items of a folder. Outside the trash: Rename (in place),
-// Move to…, Move to Trash. (Download is in the viewer.) In the trash: Restore, Delete permanently.
+// Move to…, Move to Trash. In the trash: Restore, Delete permanently.
 // Keyboard shortcuts are planned with keyboard navigation (#62).
 export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone, onRename }) {
   const [moving, setMoving] = useState(false);

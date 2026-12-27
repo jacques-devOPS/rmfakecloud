@@ -180,9 +180,9 @@ function item(id){
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
-// can a function work now: the rule is canRun's (functions.js), on the page shown, with what is
-// selected and the parts this design can show. The mock has no Trash
-const can=f=>canRun(f,{page:S.screen,selected:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')});
+// can a function work now: the rule is canRun's (functions.js); here, what the mock shows: a
+// document open, or the list with what is selected in it (documents only; it has no Trash)
+const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
 // arrow when it opens a list; grey when the one function it runs cannot work now
 function madeHTML(id){
