@@ -1,12 +1,12 @@
 import { Button, ButtonGroup, Dropdown, InputGroup } from "react-bootstrap";
 import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus } from "react-icons/fa6";
-import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
 
 import { ALLBTN } from "../../layout/blocks";
 import { allBars, barGroups, buttonShown, hidesOn, menuSections, placeOf } from "../../layout/schema";
 import { percent } from "./zoom";
 import { PageBox, Choices } from "./ViewerToolbar";
+import DownloadMenu from "./DownloadMenu";
 import viewer from "./Viewer.module.scss";
 
 // The viewer's toolbars drawn from the lab's layout (LAB step 5b), when "Use in the app" is
@@ -59,16 +59,7 @@ function ViewerButton({ id, layout, v }) {
     case "fitbtn": return <MenuButton key={id} id={id} label="Fit" sections={menuSections(g, "fitbtn")} v={v}><BsArrowsAngleExpand /></MenuButton>;
     case "layoutbtn": return <MenuButton key={id} id={id} label="Layout" sections={menuSections(g, "layoutbtn")} v={v}><BsLayoutSplit /></MenuButton>;
     case "view": return <MenuButton key={id} id={id} label="View" sections={menuSections(g, "view")} v={v}><BsEye /> <span className={viewer.label}>View</span></MenuButton>;
-    case "export":
-      return (
-        <Dropdown key={id} as={ButtonGroup}>
-          <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="Download" title="Download"><AiOutlineDownload /></Dropdown.Toggle>
-          <Dropdown.Menu>
-            <Dropdown.Item onClick={v.onDownloadPdf}>Download PDF</Dropdown.Item>
-            <Dropdown.Item onClick={v.onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown>
-      );
+    case "export": return <DownloadMenu key={id} as={ButtonGroup} onDownload={v.onDownload} />;
     default: return null;
   }
 }

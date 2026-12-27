@@ -1290,3 +1290,16 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
   await page.locator("#screen").getByRole("button", { name: "Library" }).click();
   await expect(page.locator('#app [data-part="side"]')).toBeVisible();
 });
+
+test("the library's Download: the viewer's menu, for the documents selected (#191)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const app = page.locator("#app"), button = app.getByRole("button", { name: /^(Download|Export)$/ });
+  const entries = async () => { await button.click(); return app.locator(".menu button").allTextContents(); };
+  await page.locator("#editmode").uncheck(); // Try: a click presses the button
+  const inViewer = await entries();
+  expect(inViewer.slice(0, 2)).toEqual(["Download PDF", "Download .rmdoc"]);
+  await page.locator("#screen").getByRole("button", { name: "Library" }).click();
+  await expect(button).toHaveCount(0); // nothing selected
+  await app.locator('[data-a^="pick:"]').first().click();
+  expect(await entries()).toEqual(inViewer);
+});

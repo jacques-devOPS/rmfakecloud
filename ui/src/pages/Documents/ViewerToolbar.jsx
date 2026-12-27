@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button, ButtonGroup, Dropdown, Form, InputGroup } from "react-bootstrap";
 import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-icons/fa6";
-import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye } from "react-icons/bs";
 
 import { MARGINS, percent } from "./zoom";
+import DownloadMenu from "./DownloadMenu";
 import viewer from "./Viewer.module.scss";
 
 // The viewer's toolbar (V1): pages and zoom, then the View menu (fit, layout, rotate,
@@ -106,7 +106,7 @@ export default function ViewerToolbar({
   loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
   fit, onFit, margin, onMargin, layout, onLayout, onRotate, thumbnails, onThumbnails,
-  onDownloadPdf, onDownloadRmdoc, hide,
+  onDownload, hide,
 }) {
   return (
     <div className={viewer.toolbar} data-testid="viewer-toolbar" data-hide={hide}>
@@ -137,15 +137,7 @@ export default function ViewerToolbar({
         </Dropdown.Menu>
       </Dropdown>
 
-      <Dropdown align="end" className={viewer.end}>
-        <Dropdown.Toggle size="sm" variant="outline-secondary" aria-label="Download" title="Download">
-          <AiOutlineDownload />
-        </Dropdown.Toggle>
-        <Dropdown.Menu>
-          <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
-          <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown>
+      <DownloadMenu align="end" className={viewer.end} onDownload={onDownload} />
     </div>
   );
 }

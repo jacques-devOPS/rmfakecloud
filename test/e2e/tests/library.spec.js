@@ -77,15 +77,85 @@ test("select all in list and grid; Rename needs one item", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Rename" })).toBeEnabled();
 });
 
-test("download the selected documents", async ({ page }) => {
+// Download (#191): one menu and one function for the library and the viewer
+const downloadButton = (page) => page.getByRole("button", { name: "Download", exact: true });
+const formats = (page) => page.locator(".dropdown-menu.show").getByRole("button").allTextContents();
+const messages = (page, text) => page.locator(".Toastify__toast", { hasText: text });
+
+test("Download offers the same formats in the library and in the viewer", async ({ page }) => {
   await login(page);
   // no space in the name: WebKit turns spaces in download names into "_"
   const name = `l1-dl-${runId()}`;
   await upload(page, name);
+  const save = async (format) => {
+    await downloadButton(page).click();
+    expect(await formats(page)).toEqual(["Download PDF", "Download .rmdoc"]);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${format}` }).click();
+    const file = await download;
+    const start = require("fs").readFileSync(await file.path()).subarray(0, 4).toString("latin1");
+    return [file.suggestedFilename(), start];
+  };
   await select(page, name);
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
-  expect((await download).suggestedFilename()).toBe(`${name}.pdf`);
+  expect(await save("PDF")).toEqual([`${name}.pdf`, "%PDF"]);
+  expect(await save(".rmdoc")).toEqual([`${name}.rmdoc`, "PK\u0003\u0004"]);
+  await row(page, name).getByText(name).click();
+  expect(await save("PDF")).toEqual([`${name}.pdf`, "%PDF"]);
+  expect(await save(".rmdoc")).toEqual([`${name}.rmdoc`, "PK\u0003\u0004"]);
+});
+
+test("Download with several documents: a file each, in the format chosen; off with a folder", async ({ page }) => {
+  await login(page);
+  const id = runId();
+  await createFolder(page, n("L1 Download"));
+  await row(page, n("L1 Download")).getByText(n("L1 Download")).click();
+  await upload(page, `l1-dl-a-${id}`, `l1-dl-b-${id}`);
+  await page.getByLabel("Select all").check();
+  const names = [];
+  page.on("download", (d) => names.push(d.suggestedFilename()));
+  await downloadButton(page).click();
+  await page.getByRole("button", { name: "Download .rmdoc" }).click();
+  await expect.poll(() => [...names].sort()).toEqual([`l1-dl-a-${id}.rmdoc`, `l1-dl-b-${id}.rmdoc`]);
+
+  await createFolder(page, n("L1 Inside"));
+  await select(page, n("L1 Inside"));
+  await expect(downloadButton(page)).toBeDisabled();
+});
+
+test("a download that fails says so and saves nothing, in the library and in the viewer", async ({ page }) => {
+  await login(page);
+  const bad = `l1-dl-bad-${runId()}`, good = `l1-dl-good-${runId()}`;
+  await createFolder(page, n("L1 Fails"));
+  await row(page, n("L1 Fails")).getByText(n("L1 Fails")).click();
+  await upload(page, bad, good);
+  // the server's own failure has no body; one from a program in front of it has a page
+  const answers = [{ status: 500 }, { status: 502, contentType: "text/html", body: "<html>Bad gateway</html>" }];
+  const names = [];
+  page.on("download", (d) => names.push(d.suggestedFilename()));
+
+  for (const answer of answers) {
+    await page.route(/\/ui\/api\/documents\/[^/?]+\?type=/, (route) => route.fulfill(answer), { times: 1 });
+    await page.getByLabel("Select all").check();
+    await downloadButton(page).click();
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(messages(page, "Could not download")).toHaveCount(1);
+    await expect.poll(() => names.length).toBe(1); // the other one goes on
+    names.length = 0;
+    await page.locator(".Toastify__close-button").first().click();
+    await expect(messages(page, "Could not download")).toHaveCount(0);
+    await page.getByTestId("action-bar").getByRole("checkbox").uncheck();
+  }
+
+  await row(page, bad).getByText(bad).click();
+  for (const answer of answers) {
+    await page.route(/\/ui\/api\/documents\/[^/?]+\?type=/, (route) => route.fulfill(answer), { times: 1 });
+    await downloadButton(page).click();
+    await page.getByRole("button", { name: "Download .rmdoc" }).click();
+    await expect(messages(page, `Could not download "${bad}"`)).toHaveCount(1);
+    await page.locator(".Toastify__close-button").first().click();
+    await expect(messages(page, "Could not download")).toHaveCount(0);
+  }
+  expect(names).toEqual([]);
 });
 
 test("a folder is never offered as a destination inside itself", async ({ page }) => {

@@ -181,8 +181,9 @@ class ApiServices {
     if (exportType) url += `?type=${exportType}`;
     return fetch(url, {
       method: "GET",
-    }).then((r) => {
-      handleError(r);
+    }).then(async (r) => {
+      await handleError(r);
+      if (!r.ok) throw new Error(`Download failed (${r.status})`); // never an error's text as the file
       return r.blob();
     });
   }

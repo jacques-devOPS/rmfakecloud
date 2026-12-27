@@ -3,7 +3,8 @@ import { Button, Form } from "react-bootstrap";
 import { toast } from "react-toastify";
 
 import apiservice from "../../services/api.service";
-import { saveBlob } from "../../common/download";
+import { downloadDocuments } from "../../common/download";
+import DownloadMenu from "./DownloadMenu";
 import MoveDialog from "./MoveDialog";
 import styles from "./Documents.module.scss";
 
@@ -43,15 +44,6 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
     if (!window.confirm(`Delete ${count(ids.length)} permanently? This cannot be undone.`)) return;
     run(() => apiservice.deleteDocuments(ids), `Deleted ${count(ids.length)}`);
   };
-  const download = async () => {
-    for (const item of items) {
-      try {
-        saveBlob(await apiservice.download(item.id), `${item.data.name}.pdf`);
-      } catch (e) {
-        toast.error(`Could not download "${item.data.name}"`);
-      }
-    }
-  };
 
   return (
     <div className={styles.actionbar} data-testid="action-bar">
@@ -70,8 +62,8 @@ export default function ActionBar({ items, total, onToggleAll, inTrash, entries,
           <Button size="sm" variant="outline" disabled={busy || items.length !== 1}
             onClick={() => onRename(items[0].id)}>Rename</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setMoving(true)}>Move to…</Button>
-          <Button size="sm" variant="outline" disabled={busy || hasFolder}
-            title={hasFolder ? "Folders cannot be downloaded" : undefined} onClick={download}>Download</Button>
+          <DownloadMenu variant="outline" disabled={busy || hasFolder}
+            title={hasFolder ? "Folders cannot be downloaded" : undefined} onDownload={(format) => downloadDocuments(items, format)}>Download</DownloadMenu>
           <Button size="sm" variant="outline" disabled={busy} onClick={trash}>Move to Trash</Button>
         </>
       )}

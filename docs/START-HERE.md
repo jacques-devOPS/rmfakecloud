@@ -228,6 +228,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer: Width margin, a share of the area (#181) | Merged (#182), tested on desktop and a phone |
 | Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
+| Download, the same everywhere: one function, one menu (PDF, .rmdoc) for the library and the viewer; a failed download says so (#191) | Design approved 2026-12-27; built, in review |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
 | DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |

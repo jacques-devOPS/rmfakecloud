@@ -5,7 +5,7 @@ import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonSh
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG,DOWNLOADS} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -344,7 +344,7 @@ const FILES=[['f','Folder A','—','2026-11-02'],['f','Folder B','—','2026-10-
 function libBar(){
   const n=UI.sel.length,b=(a,i,t,show=1)=>show?`<button class="btn" data-a="${a}" title="${t}" aria-label="${t}">${ICON[i]}${narrow()?'':' '+t}</button>`:'';
   const pos=S.lib.bar,cls=pos==='float'?'float':pos==='bottom'?'bottom':'';
-  const selActs=n&&S.lib.sel==='bar'?`<span class="btn lbl">${n} selected</span>${b('noop','move','Move')}${b('noop','edit','Rename',n===1)}${b('noop','trash','Trash')}${b('clear','plus','Clear')}`:'';
+  const selActs=n&&S.lib.sel==='bar'?`<span class="btn lbl">${n} selected</span>${b('noop','move','Move')}${b('noop','edit','Rename',n===1)}${b('menu:export','dl','Download')}${b('noop','trash','Trash')}${b('clear','plus','Clear')}`:'';
   return `<div class="tb ${cls} r"><div class="zone">${b('noop','up','Upload')}${b('noop','newf','New folder')}${selActs}</div><div class="zone right">
    <span class="grp"><button class="btn" data-a="lv:list" aria-pressed="${S.lib.view==='list'}" aria-label="List">${ICON.list}</button><button class="btn" data-a="lv:grid" aria-pressed="${S.lib.view==='grid'}" aria-label="Grid">${ICON.grid}</button></span></div></div>`;
 }
@@ -388,7 +388,7 @@ function menuFor(anchor){
   const g=S.groups,sec=[];
   const fit=()=>'<h6>Fit</h6>'+Object.entries(FITS).map(([k,v])=>`<button data-a="fit:${k}">${v}<span>${UI.fit===k?'✓':''}</span></button>`).join('');
   const lay=()=>'<h6>Layout</h6>'+Object.entries(LAYS).map(([k,v])=>`<button data-a="layout:${k}">${v}<span>${UI.layout===k?'✓':''}</span></button>`).join('');
-  if(anchor==='export')return '<button>PDF</button><button>PDF pages…</button><button>reMarkable file (.rmdoc)</button>';
+  if(anchor==='export')return DOWNLOADS.map(d=>`<button>${d.name}</button>`).join('')+'<button>PDF pages…</button>';
   // what it holds: the rules shared with the app (schema.js)
   const one={rotate:'<button data-a="rotate">Rotate</button>',thumbs:`<button data-a="thumbs">Thumbnails<span>${UI.thumbs?'✓':''}</span></button>`,props:`<button data-a="props">Properties<span>${UI.props?'✓':''}</span></button>`};
   const ks=menuSections(g,anchor),extra=ks.filter(k=>one[k]).map(k=>one[k]).join('');

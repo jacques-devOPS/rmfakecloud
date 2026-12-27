@@ -17,7 +17,7 @@ import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, vie
 import styles from "./Documents.module.scss"
 import viewer from "./Viewer.module.scss"
 
-import { saveBlob } from "../../common/download";
+import { downloadDocuments } from "../../common/download";
 import { pdfjs, Document } from "react-pdf";
 
 const KINDS = { notebook: "notebook", pdf: "PDF", epub: "EPUB" };
@@ -315,17 +315,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   const first = viewStart(view.layout, page);
   const shownPages = view.layout === "spread" && first + 1 <= pages ? [first, first + 1] : [view.layout === "spread" ? first : page];
 
-  const onDownloadPdf = () => {
-    apiservice.download(data.id)
-      .then(blob => saveBlob(blob, data.name + '.pdf'))
-      .catch(() => {})
-  }
-
-  const onDownloadRmdoc = () => {
-    apiservice.download(data.id, 'rmdoc')
-      .then(blob => saveBlob(blob, data.name + '.rmdoc'))
-      .catch(() => {})
-  }
+  const onDownload = (format) => downloadDocuments([file], format);
 
   // The keys, in one place, decided by where the focus is. Esc: back to the folder the
   // document is in (also the arrow). Arrows, Page Up / Down: pages (continuous: Page Up /
@@ -413,7 +403,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
     layout: view.layout, onLayout: (layout) => { changeView({ layout }); setManual(null); goto(page); },
     onRotate: () => setRotation((r) => (r + 90) % 360),
     thumbnails, onThumbnails: () => setThumbnails((t) => !t),
-    onDownloadPdf, onDownloadRmdoc,
+    onDownload,
   };
   // the top line: the sidebar's button, back to the folder, the Path (the document's name)
   const topline = (

@@ -74,3 +74,11 @@ export const BACK = Object.fromEntries(of("part").filter((b) => b.back).map((b) 
 export const FIXED = new Set(of("part").filter((b) => b.resize === "fixed").map((b) => b.id));
 // parts as large as the items they hold (hug, above)
 export const HUG = new Set(of("part").filter((b) => b.hug).map((b) => b.id));
+
+// What Download offers, wherever the button stands (#191): the viewer's toolbars, the
+// library's action bar and the lab's mock all read this one list. `id`: the server's export
+// type (docs/web-api.md, 3.2) and the ending of the saved file.
+export const DOWNLOADS = [
+  { id: "pdf", name: "Download PDF" },
+  { id: "rmdoc", name: "Download .rmdoc" },
+];
