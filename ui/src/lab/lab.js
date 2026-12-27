@@ -181,7 +181,7 @@ function item(id){
   }
 }
 // can a function work now: the rule is canRun's (functions.js), on the page shown, with what is
-// selected and the parts this design can show. The mock has no Trash and selects no folder
+// selected and the parts this design can show. The mock has no Trash
 const can=f=>canRun(f,{page:S.screen,selected:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')});
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
 // arrow when it opens a list; grey when the one function it runs cannot work now

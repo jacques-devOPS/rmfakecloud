@@ -19,10 +19,9 @@ test("canRun: viewer and library functions where they work, with the documents t
   assert.equal(canRun(f("trash"), { page: "library", selected: 2 }), true);
   assert.equal(canRun(f("rename"), { page: "library", selected: 2 }), false);
   assert.equal(canRun(f("pdf"), { page: "viewer" }), true);
-  assert.equal(canRun(f("pdf"), { page: "library" }), false);
+  assert.equal(canRun(f("pdf"), { page: "library", selected: 1 }), false); // Download is the viewer's
   assert.equal(canRun(f("logout"), { page: "library" }), true);
-  // a folder in the selection: no download; the Trash has its own functions
-  assert.equal(canRun(f("pdf"), { page: "library", selected: 2, folders: true }), false);
+  // the Trash has its own functions
   assert.equal(canRun(f("restore"), { page: "library", selected: 1 }), false);
   assert.equal(canRun(f("restore"), { page: "library", selected: 1, inTrash: true }), true);
   assert.equal(canRun(f("trash"), { page: "library", selected: 1, inTrash: true }), false);

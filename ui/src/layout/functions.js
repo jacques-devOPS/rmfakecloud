@@ -4,8 +4,7 @@
 //
 // - group: where the lab lists it
 // - on: the page it works on, "viewer" or "library"; none: everywhere
-// - needs: what must be selected in the library, "one", "some", or "documents" (no folder; a
-//   download works on the document open in the viewer too, so it has `needs` and no `on`)
+// - needs: what must be selected in the library, "one" or "some"
 // - trash: true: only in the Trash; false: not there
 // - part: the part of the layout it shows or hides
 // - set: a set of choices, one of them ticked: it stands for all of them under one heading
@@ -63,8 +62,8 @@ export const FUNCTIONS = [
   { id: "emptytrash", name: "Empty Trash", group: "Library", on: "library", trash: true },
   { id: "list", name: "Show as list", group: "Library", on: "library" },
   { id: "grid", name: "Show as grid", group: "Library", on: "library" },
-  { id: "pdf", name: "Download PDF", group: "Viewer and library", needs: "documents" },
-  { id: "rmdoc", name: "Download .rmdoc", group: "Viewer and library", needs: "documents" },
+  { id: "pdf", name: "Download PDF", group: "Viewer", on: "viewer" },
+  { id: "rmdoc", name: "Download .rmdoc", group: "Viewer", on: "viewer" },
 ];
 const BY_ID = new Map(FUNCTIONS.map((f) => [f.id, f]));
 
@@ -75,15 +74,14 @@ export const callOf = (id) => `fn:${id}`;
 export const fnOf = (entry) => (typeof entry === "string" && entry.startsWith("fn:") ? BY_ID.get(entry.slice(3)) : undefined);
 
 // can it work now? `where`: { page: "viewer" | "library", selected: how many are selected,
-// folders: is a folder among them, inTrash, parts: the parts that can be shown (all when absent) }
-export function canRun(f, { page: at, selected = 0, folders = false, inTrash = false, parts }) {
+// inTrash, parts: the parts that can be shown (all when absent) }
+export function canRun(f, { page: at, selected = 0, inTrash = false, parts }) {
   if (f.on && f.on !== at) return false;
   if (f.part && parts && !parts.includes(f.part)) return false;
   if (at === "viewer") return true;
   if (f.trash !== undefined && f.trash !== inTrash) return false;
   if (f.needs === "one") return selected === 1;
-  if (f.needs === "some") return selected > 0;
-  return f.needs !== "documents" || (selected > 0 && !folders);
+  return f.needs !== "some" || selected > 0;
 }
 
 // what pressing an item does: the one function it runs, or null when it opens its list

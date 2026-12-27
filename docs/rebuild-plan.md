@@ -94,7 +94,8 @@ None needs its own pull request now.
 ## L1 — Selection and actions
 
 - **User sees:** checkboxes easy to hit; select all in list and grid; an action bar for the
-  selection: Rename, Move to…, Download, Move to trash; in Trash: Restore, Delete
+  selection: Rename, Move to…, Move to trash (its Download was removed on 2026-12-27: the
+  viewer has the one Download); in Trash: Restore, Delete
   permanently, Empty trash. Keyboard shortcuts moved to keyboard navigation (#62).
 - **Approach:** one selection model shared by list and grid; one action bar component.
   Server: rename and move in one update call that validates the destination (exists, is a
