@@ -1701,3 +1701,44 @@ test("a made button is dragged into a menu, the account menu and a block, and ou
   await page.getByTestId("layout-tree").getByRole("button", { name: "Out", exact: true }).click();
   await expect(page).toHaveURL(/\/screenshare$/);
 });
+
+test("a menu inside another's list: a drop lands where it is shown, what it holds is not hidden, an empty one is left out (#256)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newmenu", "Go");
+  await add(page, "rotate");
+  await make(page, "#newbutton", "Empty");
+  // Go, with two entries, and Empty at the start of the account menu
+  const set = (change) => page.evaluate(`(() => { const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3")); (${change})(s); localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s)); })()`).then(() => page.reload());
+  await set(`(s) => {
+    s.tree.c[0].bar = s.tree.c[0].bar.filter((i) => !["dd1", "dd2", "connect", "integrations"].includes(i));
+    s.menus.dd1.items = ["connect", "integrations"];
+    s.menus.account.items = ["dd1", "dd2", "profile", "lab", "layout", "logout"];
+  }`);
+  const connect = page.locator("#items li", { has: page.locator('.it[data-id="connect"]') });
+  await expect(connect.locator(".loc")).toHaveText("in Go ▾");
+  await expect(connect).not.toHaveClass("off");
+  await page.locator("details", { has: page.locator("#items") }).locator("summary").click();
+  await connect.locator(".it").click(); // shown in the preview: the outer list opens
+  await expect(page.locator('#app .ddl[data-menu="account"] [data-id="connect"]')).toBeVisible();
+  const own = page.locator('#app .ddl[data-menu="account"]');
+  await dragItem(page, own.locator('[data-id="logout"]'), async () => { const b = await own.locator('[data-id="profile"]').boundingBox(); return [b.x + 20, b.y + 4]; });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).menus.account.items)).toEqual(["dd1", "dd2", "logout", "profile", "lab", "layout"]);
+  await expect(page.locator('#app [data-id="dd2"]')).toHaveCount(1);
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  if (!(await own.count())) await page.locator('#app [data-dd="account"]').click();
+  await expect(own.locator('[data-id="dd1"]')).toBeVisible();
+  await expect(own.locator('[data-id="dd2"]')).toHaveCount(0);
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  // a top menu down the side: nothing jumps sideways as a drag begins
+  await set(`(s) => { const top = s.tree.c.shift(); s.tree = { d: "row", c: [top, s.tree] }; s.align = { ...s.align, account: "right" }; }`);
+  await expect(page.locator("#app .bar.topmenu.v")).toHaveCount(1);
+  const account = page.locator('#app .it[data-id="account"]'), was = await account.boundingBox();
+  const from = await page.locator('#app .it[data-id="documents"]').boundingBox();
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 18, from.y + from.height / 2, { steps: 2 });
+  await page.waitForTimeout(250); // the glide
+  expect(Math.abs((await account.boundingBox()).x - was.x)).toBeLessThan(3);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+});

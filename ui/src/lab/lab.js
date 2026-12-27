@@ -74,11 +74,13 @@ function barOf(id){return allBars(S.tree).find(b=>b.bar.includes(id))}
 // with what they hold in S.menus: entries, and functions they call (functions.js)
 const isMenu=id=>id==='account'||isDropdown(id);
 const menuOf=id=>Object.keys(S.menus).find(m=>S.menus[m].items.includes(id));
+// the item itself, or the outermost menu holding it (a made menu may sit in another's list)
+const topOf=id=>{const m=menuOf(id);return m?topOf(m):id};
 const nameOf=id=>ITEMS[id]||(S.menus[id]&&S.menus[id].name)||(fnOf(id)&&fnOf(id).name)||id;
 // where an item is, in words: its toolbar (by the block holding it, or numbered when there
 // are several), its group; its dropdown; or Hidden
 function locOf(id){
-  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾'+(barOf(m)?'':' (hidden)');
+  const m=menuOf(id);if(m)return 'in '+nameOf(m)+' ▾'+(barOf(topOf(m))?'':' (hidden)');
   const b=barOf(id);if(!b)return 'Hidden';
   const nb=allNamed(S.tree).find(n=>inside(n,b)),plain=allBars(S.tree).filter(x=>barName(x)==='Toolbar');
   const name=nb?nb.name:barName(b)==='Toolbar'&&plain.length>1?'Toolbar '+(plain.indexOf(b)+1):barName(b);
@@ -130,7 +132,7 @@ app.addEventListener('keydown',e=>{
 app.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('[data-rn]')&&renaming)endRename(true)});
 // shows an item in the preview for a moment: its dropdown opened, or its Hidden chip
 function flash(id){
-  const m=menuOf(id);if(m&&openDD!==m){openDD=m;render()}
+  const m=topOf(id);if(m!==id&&openDD!==m){openDD=m;render()}
   const el=document.querySelector(`#app .it[data-id="${id}"]`)||document.querySelector(`#tray .it[data-id="${id}"]`);if(!el)return;
   el.scrollIntoView({block:'nearest'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
 }
@@ -212,10 +214,12 @@ function removeMade(id){change(()=>{const b=barOf(id),m=menuOf(id),l=b?b.bar:m?S
 // menu's own entries are items too)
 let openDD=null;
 // an item made in the lab, inside a list: a line with its name that runs its function, or its
-// name as a heading and what it holds below
+// name as a heading and what it holds below; holding nothing, it is drawn in Edit only (the app
+// leaves it out)
 function madeLine(id){
-  const m=S.menus[id],f=runsAlone(m.items);
-  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}><span class="lh">${renaming===id?renameBox(m.name):(f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>`)+madeBtns(id)}</span>${f?'':m.items.map(inList).join('')}</span>`;
+  const m=S.menus[id],f=runsAlone(m.items),below=f?'':m.items.map(inList).join('');
+  if(!S.edit&&!f&&!below)return '';
+  return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}><span class="lh">${renaming===id?renameBox(m.name):(f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>`)+madeBtns(id)}</span>${below}</span>`;
 }
 const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):itHTML(i);
 function listHTML(id){
@@ -631,7 +635,8 @@ function placeItem(id,bar,g,i){
 // its name) is added as it is first drawn, and kept while the item stays in that menu; the
 // few px between the name and that list belong to the menu too.
 const rectOf=e=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}};
-const itemsIn=e=>[...e.querySelectorAll('.it')].map(i=>({id:i.dataset.id,...rectOf(i)}));
+// a list's own items, not those below a made item's name in it
+const itemsIn=e=>[...e.querySelectorAll(':scope>.it')].map(i=>({id:i.dataset.id,...rectOf(i)}));
 function mapPlaces(){
   const bars=allBars(S.tree),named=allNamed(S.tree);
   return {
@@ -809,7 +814,7 @@ function controls(){
   $('tray').innerHTML=[...hiddenOf(S),...ALLBTN.filter(id=>!barOf(id)&&!menuOf(id))].map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${esc(nameOf(id))}: hidden, drag into a toolbar to show">${esc(nameOf(id))}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   // each item: where it is, dragged from here into the preview, its name shows it there
   $('items').innerHTML=[...madeIds(),...ALLIDS].map(id=>
-    `<li class="${shown(id)&&(barOf(id)||barOf(menuOf(id)))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
+    `<li class="${shown(id)&&barOf(topOf(id))?'':'off'}"><span class="it" data-id="${id}" role="button" tabindex="0" title="Show it in the preview; in Edit, drag it there">${esc(nameOf(id))}<small class="loc">${esc(locOf(id))}</small></span>${placeSelect(id)}</li>`).join('');
   if(!naming)$('made').innerHTML=madeSettings();
   $('noway').textContent=noWayText();
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
