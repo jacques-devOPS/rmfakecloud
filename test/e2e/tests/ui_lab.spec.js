@@ -1869,3 +1869,66 @@ test("library buttons in other toolbars and menus, with a document open: moved, 
   await page.keyboard.press("ArrowRight");
   expect(await mixed()).toEqual(["upload", "integrations", "newfolder"]);
 });
+
+test("made buttons that show a value: page number, page count, zoom with its choices; the version as a line of a menu (#305)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), look = page.locator("#mk-look"), does = page.locator("#mk-does");
+  const mode = (name) => page.locator("#mode").getByRole("button", { name }).click();
+  await make(page, "#newbutton", "Page"); // dd1
+  await add(page, "pagenumber");
+  await expect(look).toHaveValue("value"); // an empty button given a value shows it
+  await expect(does).toHaveText("It shows: Page number. Pressing does nothing.");
+  await expect(page.locator("#mk-i-grid")).toHaveCount(0); // no icon to choose
+  await make(page, "#newbutton", "Pages"); // dd2
+  await add(page, "pagecount");
+  await expect(it("dd2")).toContainText("/ 288");
+  await make(page, "#newbutton", "Zoom"); // dd3
+  await add(page, "zoomvalue", "fit");
+  await expect(does).toHaveText("It shows: Zoom. Pressed, it opens a list.");
+  await make(page, "#newmenu", "About"); // dd4
+  await add(page, "version", "profile");
+  await expect(look).toHaveValue("text"); // a menu keeps its name
+  await page.reload(); // kept
+  await mode("Try");
+  // the page number is typed in; the original box shows the same
+  const box = it("dd1").getByRole("textbox", { name: "Page" });
+  await box.fill("12");
+  await box.press("Enter");
+  await expect(box).toHaveValue("12");
+  await expect(it("page").getByRole("textbox")).toHaveValue("12");
+  await box.fill("999");
+  await box.press("Enter");
+  await expect(box).toHaveValue("288");
+  // the page count: nothing to press
+  await it("dd2").locator("[data-dd]").click();
+  await expect(page.locator("#app .ddl")).toHaveCount(0);
+  // the zoom's number follows; its list has the choices, not the number again
+  const zoom = it("dd3").getByRole("button"), list = page.locator("#app .ddl");
+  await expect(zoom).toHaveText("78 %");
+  await zoom.click();
+  await expect(list.locator(".fnrow")).toHaveCount(4);
+  await list.getByRole("button", { name: "Width", exact: true }).click();
+  await expect(zoom).toHaveText("112 %");
+  // the version: a line, not a button
+  await page.locator('#app [data-dd="dd4"]').click();
+  await expect(list.locator(".fnrow.val")).toHaveText(/^rmfakecloud \S+$/);
+  await list.locator(".fnrow.val").click();
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(1); // Profile
+  // no document open: a dash, grey; the version as before
+  await screen(page, "Library");
+  await expect(it("dd1").getByRole("textbox")).toBeDisabled();
+  await expect(it("dd1").getByRole("textbox")).toHaveValue("–");
+  await expect(it("dd1").getByRole("textbox")).toHaveCSS("opacity", "0.4");
+  await expect(it("dd2")).toHaveText("–");
+  await expect(it("dd3")).toHaveText("–");
+  await expect(it("dd3").getByRole("button")).toHaveAttribute("aria-disabled", "true");
+  // another look: the value is a line of the list
+  await mode("Edit");
+  await page.locator("#mk-id").selectOption("dd2");
+  await look.selectOption("both");
+  await mode("Try");
+  await screen(page, "Viewer");
+  await it("dd2").getByRole("button").click();
+  await expect(list.locator(".fnrow.val")).toHaveText("Page count288");
+});

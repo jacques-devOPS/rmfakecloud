@@ -104,7 +104,7 @@ export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
   // a menu or button made in the lab: text, drawn as the original entries are, or a button with
   // its icon, drawn as the theme's buttons are; one function runs, anything else opens as a list
   const made = (id, end) => {
-    const m = menus[id], f = runsAlone(m.items), Icon = ICON[m.icon] || ICON.grid, text = !m.look || m.look === "text";
+    const m = menus[id], f = runsAlone(m.items), Icon = ICON[m.icon] || ICON.grid, text = !m.look || m.look === "text" || m.look === "value"; // (values: #305, the next step)
     const face = text ? m.name : <><Icon />{m.look === "both" && <span>{m.name}</span>}</>;
     const look = text ? {} : { size: "sm", variant: "outline-secondary", className: styles.made, "aria-label": m.name, title: m.name };
     if (f) {

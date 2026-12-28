@@ -14,6 +14,8 @@
 // - part: the part of the layout it shows or hides
 // - set: a set of choices, one of them ticked: it stands for all of them under one heading
 // - admin: for admin accounts only
+// - value: it shows a value and runs nothing (#305): on the face of a button whose look is "value",
+//   else as a line of its list; shown as "–" while what it needs is not there
 
 import { ITEMS } from "./blocks.js";
 
@@ -69,6 +71,10 @@ export const FUNCTIONS = [
   { id: "grid", name: "Show as grid", group: "Documents", needs: "list" },
   { id: "pdf", name: "Download PDF", group: "Document", needs: "files" },
   { id: "rmdoc", name: "Download .rmdoc", group: "Document", needs: "files" },
+  { id: "pagenumber", name: "Page number", group: "Shows a value", needs: "page", value: true }, // a box to type in
+  { id: "pagecount", name: "Page count", group: "Shows a value", needs: "page", value: true },
+  { id: "zoomvalue", name: "Zoom", group: "Shows a value", needs: "page", value: true },
+  { id: "version", name: "Name and version", group: "Shows a value", value: true },
 ];
 const BY_ID = new Map(FUNCTIONS.map((f) => [f.id, f]));
 
@@ -100,10 +106,18 @@ export function canRun(f, { open = false, page: shown = false, selected = 0, fol
 // what pressing an item does: the one function it runs, or null when it opens its list
 export function runsAlone(items) {
   const f = items.length === 1 ? fnOf(items[0]) : undefined;
-  return f && !f.set ? f : null;
+  return f && !f.set && !f.value ? f : null;
+}
+// a made item as a button: the value on its face (`face`, with the look "value": the first value
+// it holds, or null), what pressing it does: the one function it runs (`run`, or null), or the
+// list it opens (`opens`) of what else it holds (`rest`). A value alone: pressing does nothing
+export function pressOf({ look, items }) {
+  const face = (look === "value" && items.map(fnOf).find((f) => f?.value)) || null;
+  const rest = face ? items.filter((i) => i !== callOf(face.id)) : items, run = runsAlone(rest);
+  return { face, rest, run, opens: !run && (!face || rest.length > 0) };
 }
 
 // how an item made in the lab looks, and the icons it can have (the name of each: the lab
 // and the app draw them with their own icon sets)
-export const LOOKS = { text: "Text", icon: "Icon", both: "Icon and text" };
+export const LOOKS = { text: "Text", icon: "Icon", both: "Icon and text", value: "Value" };
 export const ICONS = { grid: "Grid", list: "List", eye: "Eye", info: "Info", cog: "Gear", plus: "Plus", minus: "Minus", prev: "Left", next: "Right", up: "Up", dl: "Down", back: "Back", rotate: "Rotate", fit: "Fit", lay: "Two pages", thumbs: "Thumbnails", side: "Side panel", folder: "Folder", file: "File", docs: "Document", move: "Move", edit: "Pen", trash: "Bin", plug: "Plug", link: "Link", screen: "Screen" };
