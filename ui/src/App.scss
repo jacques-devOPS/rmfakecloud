@@ -153,7 +153,7 @@ $app-fill: linear-gradient(var(--app-hover-fill), var(--app-hover-fill));
     }
 
     &:checked,
-    &:indeterminate {
+    &[type="checkbox"]:indeterminate { // (Bootstrap's own rule names the type too)
         background-color: var(--app-accent);
         border-color: var(--app-accent);
     }

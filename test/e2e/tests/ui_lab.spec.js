@@ -1391,7 +1391,7 @@ test("the app: an entry hidden in the lab is gone, a made button for it opens it
   const share = topbar(page).getByRole("button", { name: "Share" });
   await expect(share.locator("svg")).toBeVisible(); // drawn with its icon
   // the app changes the layout (list to grid): what was hidden in the lab stays so in it
-  await page.locator("label[for=grid]").click();
+  await page.getByRole("button", { name: "Show as grid" }).click();
   await expect.poll(() => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("rmfakecloud.layout")).preset.views.desktop; return [d.lib.view, d.hidden]; })).toEqual(["grid", ["screenshare"]]);
   await share.click();
   await expect(page).toHaveURL(/\/screenshare$/);
@@ -1810,7 +1810,7 @@ test("the library's toolbar in Try: a selection's buttons come with a selection;
   await expect(page.locator("#app .lgrid")).toHaveCount(0);
 });
 
-test("a layout saved before keeps its action bar's place, in the lab and in the app; the app keeps its row for now", async ({ page }, info) => {
+test("a layout saved before keeps its action bar's place, in the lab and in the app", async ({ page }, info) => {
   await login(page);
   await page.goto("/ui-lab.html");
   const file = info.outputPath("old.json");
@@ -1822,10 +1822,10 @@ test("a layout saved before keeps its action bar's place, in the lab and in the 
   await expect(page.locator('#tray .it[data-id="rename"]')).toHaveCount(1); // its selection actions were off
   await page.getByRole("button", { name: "Use in the app" }).click();
   await page.goto("/documents");
-  const row = page.getByTestId("library-bar");
+  const row = page.locator("[data-bar]", { has: page.getByRole("button", { name: "Show as list" }) });
   await expect(row.getByRole("button", { name: "Upload" })).toBeVisible();
-  await expect(page.getByTestId("action-bar")).toHaveCount(0);
-  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0); // no empty toolbar beside it
+  await expect(page.locator("#select-all")).toHaveCount(0);
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(1); // no empty toolbar beside it
   const list = await page.getByTestId("content").boundingBox(), y = (await row.boundingBox()).y;
   expect(y).toBeGreaterThan(list.y + list.height / 2); // at the bottom
 });

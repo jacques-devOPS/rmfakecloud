@@ -21,12 +21,13 @@ const NavigationBar = () => {
   // hide while reading (#251): the top menu is a toolbar of the layout, with its own choice
   const top = allBars(shownLayout.tree).find((b) => b.bar.includes("brand"));
   const hide = top && hidesOn(top, kind === "phone") ? "" : undefined;
-  // the items of the other toolbars are drawn there, where a page has toolbars; anywhere else the
-  // top menu shows them too, so none is out of reach
-  const groups = menuGroups(shownLayout, !useActions().now.bars);
   // on a phone the menu is folded: it opens with its button, and any pick closes it
   const [open, setOpen] = useState(false);
   const menu = useMenuItems({ menus: shownLayout.menus, use, hasLab: !!layout, onPick: () => setOpen(false) });
+  // the items of the other toolbars are drawn there, where a page has toolbars; anywhere else the
+  // top menu shows them too, so none is out of reach
+  const { now } = useActions();
+  const groups = menuGroups(shownLayout, !now.bars, { ...menu.on, viewing: !!now.open });
   const brand = (
     <Navbar.Brand key="brand">
       <Nav.Link as={NavLink} to="/" eventKey="/">

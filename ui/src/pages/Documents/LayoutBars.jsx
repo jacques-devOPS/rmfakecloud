@@ -1,10 +1,11 @@
+import { useEffect, useState } from "react";
 import { Button, ButtonGroup, Dropdown, InputGroup } from "react-bootstrap";
 import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
 
 import { ALLBTN } from "../../layout/blocks";
-import { allBars, barGroups, buttonShown, hidesOn, isItem, menuSections, placeOf } from "../../layout/schema";
+import { allBars, barGroups, barShows, hidesOn, menuSections, placeOf } from "../../layout/schema";
 import useMenuItems from "../../components/MenuItems";
 import { percent } from "./zoom";
 import { PageBox, Choices } from "./ViewerToolbar";
@@ -16,12 +17,12 @@ import viewer from "./Viewer.module.scss";
 // buttons are the viewer's own (ViewerToolbar's pieces and handlers); which ones show and
 // what each menu holds follow the rules shared with the lab (buttonShown, menuSections).
 // The menu items and the items made in the lab (#256, step 2) are drawn in them too, by the
-// one component that draws them in the top menu (MenuItems.jsx); in the library a toolbar has
-// those only. Not yet: the Properties button (Properties comes with #155), the viewer's own
+// one component that draws them in the top menu (MenuItems.jsx), and so are the library's buttons
+// (Upload, New folder, …), which make the library's own toolbar. Not yet: the Properties button (Properties comes with #155), the viewer's own
 // buttons in the top menu or in a menu.
 
 // runs of buttons drawn joined, as in the lab
-const JOIN = [["prev", "next", "page", "count"], ["zminus", "zoom", "zplus"]];
+const JOIN = [["prev", "next", "page", "count"], ["zminus", "zoom", "zplus"], ["list", "grid"]];
 
 // a button that opens a menu
 function MenuButton({ id, label, title, sections, v, children, className }) {
@@ -78,24 +79,23 @@ function ViewerButton({ id, layout, v }) {
 
 // a group's ids drawn, runs of joined buttons together
 function Runs({ ids, layout, v, menu, group }) {
-  const out = [];
+  const out = [], draw = (id) => (ALLBTN.includes(id) ? <ViewerButton key={id} id={id} layout={layout} v={v} /> : menu.draw(id, group));
   for (let i = 0; i < ids.length;) {
-    if (isItem(layout, ids[i])) { out.push(menu.draw(ids[i], group)); i++; continue; }
     const set = JOIN.find((j) => j.includes(ids[i]));
     let n = 1;
     while (set && i + n < ids.length && set.includes(ids[i + n])) n++;
-    const run = ids.slice(i, i + n).map((id) => <ViewerButton key={id} id={id} layout={layout} v={v} />);
+    const run = ids.slice(i, i + n).map(draw);
     if (n > 1 && set === JOIN[0]) out.push(<InputGroup key={ids[i]} size="sm" className={viewer.pagesgroup} role="group" aria-label="Pages">{run}</InputGroup>);
-    else if (n > 1) out.push(<ButtonGroup key={ids[i]} aria-label="Zoom">{run}</ButtonGroup>);
+    else if (n > 1) out.push(<ButtonGroup key={ids[i]} aria-label={set === JOIN[1] ? "Zoom" : "List or grid"}>{run}</ButtonGroup>);
     else out.push(...run);
     i += n;
   }
   return out;
 }
 
-// what a toolbar shows: in the viewer its buttons, on both pages its menu items and made items
-// (`menu`: useMenuItems, for what this user has)
-export const barIds = (layout, bar, viewing, menu) => bar.bar.filter((i) => (isItem(layout, i) ? menu.has(i) : viewing && ALLBTN.includes(i) && i !== "props" && buttonShown(layout, i)));
+// what a toolbar shows: the rule shared with the lab (barShows, schema.js), for what is on the
+// screen now and what this user has (`menu`: useMenuItems)
+export const barIds = (layout, bar, viewing, menu) => barShows(layout, bar, { ...menu.on, viewing }).filter((i) => (ALLBTN.includes(i) ? i !== "props" : menu.has(i)));
 export const useBarItems = (layout) => useMenuItems({ menus: layout?.menus, use: "lab", hasLab: true });
 
 // one toolbar of the layout; `v`: the viewer's values and handlers (none: the library)
@@ -103,7 +103,7 @@ export function Bar({ layout, bar, v, floating, narrow }) {
   const menu = useBarItems(layout);
   const g = barGroups(layout, barIds(layout, bar, !!v, menu));
   return (
-    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : ""}`} data-testid={floating ? "layout-float" : "layout-toolbar"} data-hide={floating && hidesOn(bar, narrow) ? "" : undefined}>
+    <div className={`${viewer.toolbar} ${viewer.lbar} ${floating ? viewer.lfloat : ""}`} data-bar="" data-testid={floating ? "layout-float" : "layout-toolbar"} data-hide={floating && hidesOn(bar, narrow) ? "" : undefined}>
       {["left", "center", "right"].map((k) => g[k].length > 0 && (
         <div key={k} className={`${viewer.lgroup} ${viewer["l" + k]}`} data-group={k}><Runs ids={g[k]} layout={layout} v={v} menu={menu} group={k} /></div>
       ))}
@@ -126,4 +126,25 @@ export function FloatingBars({ layout, v, narrow }) {
       </div>
     );
   });
+}
+
+// The room the floating toolbars take at the bottom of the place they float over (px, 0: none),
+// for a list whose last items must scroll above them: [ref of that place, room]
+export function useFloatRoom() {
+  const [box, setBox] = useState(null), [room, setRoom] = useState(0);
+  useEffect(() => {
+    if (!box) { setRoom(0); return undefined; }
+    const bars = () => [...box.querySelectorAll('[data-at^="bottom"]')];
+    const measure = () => {
+      const end = box.getBoundingClientRect().bottom;
+      setRoom(Math.max(0, ...bars().map((b) => Math.ceil(end - b.getBoundingClientRect().top) + 8)));
+    };
+    const size = new ResizeObserver(measure);
+    const watch = () => { size.disconnect(); [box, ...bars()].forEach((b) => size.observe(b)); measure(); };
+    const list = new MutationObserver(watch); // a floating toolbar comes or goes
+    list.observe(box, { childList: true });
+    watch();
+    return () => { size.disconnect(); list.disconnect(); };
+  }, [box]);
+  return [setBox, room];
 }

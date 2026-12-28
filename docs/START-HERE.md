@@ -231,8 +231,8 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | Skeleton (#256), step 1: buttons made in the lab with functions chosen for them; any menu item can be hidden | Merged (#297) |
 | Skeleton (#256), step 2, first part: the app draws the items made in the lab, wherever they are placed, and leaves out hidden entries | Merged (#300) |
-| Skeleton (#256), step 2, second part, lab: the library's row (Upload, New folder, the selection's actions, list and grid) is a toolbar like the others, each button placed, hidden or put in a menu. The app still draws its fixed row, where the lab puts that toolbar | Built, in review |
-| Skeleton (#256), step 2, second part, app: draws the library's toolbar from the lab; made buttons call the library's functions | Next |
+| Skeleton (#256), step 2, second part, lab: the library's row (Upload, New folder, the selection's actions, list and grid) is a toolbar like the others, each button placed, hidden or put in a menu | Merged (#303) |
+| Skeleton (#256), step 2, second part, app: draws the library's toolbar from the lab; made buttons call the library's functions, also with a document open | Built, in review |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
 | DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |

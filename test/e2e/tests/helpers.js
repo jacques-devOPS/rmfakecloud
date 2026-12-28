@@ -51,7 +51,7 @@ async function login(page, { admin = true } = {}) {
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page.locator("#userMenu")).toHaveText(user);
   await page.goto("/documents");
-  await expect(page.getByTestId("action-bar")).toBeVisible();
+  await expect(page.getByTestId("folder-page")).toBeVisible();
 }
 
 const row = (page, name) => page.locator(".filelist-item", { hasText: name });
@@ -63,7 +63,8 @@ async function openTree(page, name) {
 }
 
 async function createFolder(page, name) {
-  await page.getByRole("button", { name: "Create Folder" }).click();
+  // the app's own bar says "Create Folder", the lab's library toolbar "New folder"
+  await page.getByRole("button", { name: /^(Create Folder|New folder)$/ }).click();
   await page.locator(".modal input").fill(name);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(row(page, name)).toBeVisible();
@@ -117,6 +118,12 @@ async function inFolder(page, name) {
 
 // the list/grid switch: the visible part is the radio's label
 async function showGrid(page) {
+  const tool = page.getByRole("button", { name: "Show as grid" }); // the lab's library toolbar
+  if (await tool.count()) {
+    await tool.click();
+    await expect(tool).toHaveAttribute("aria-pressed", "true");
+    return;
+  }
   await page.locator('label[for="grid"]').click();
   await expect(page.locator("#grid")).toBeChecked();
 }
