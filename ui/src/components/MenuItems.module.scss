@@ -25,3 +25,25 @@
   justify-content: space-between;
   gap: 1rem;
 }
+
+// a library button in a toolbar on a phone: the icon alone, as in the lab
+[data-bar] .name {
+  @media (max-width: 767.98px) {
+    display: none;
+  }
+}
+
+.selectall {
+  align-self: center;
+  margin: 0 .5rem;
+  min-height: 0;
+  white-space: nowrap;
+}
+
+// in the top menu folded on a phone (below md, 800 px): on the left, like the other entries
+:global(.navbar-nav) > .made {
+  @media (max-width: 799.98px) {
+    align-self: flex-start;
+    margin-block: .25rem;
+  }
+}

@@ -356,7 +356,8 @@ test("one layout per kind of screen: the library is a list on a wide screen, a g
   await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
 });
 
-// LAB step 5d: the library from the layout
+// LAB step 5d: the library from the layout; its toolbar, #256
+const libBar = (page) => page.locator("[data-bar]", { has: page.getByRole("button", { name: "Show as list" }) });
 test("with the lab's layout: the library's action bar at the bottom, the folder tree left, Grid kept with the layout's card width", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await login(page);
@@ -366,12 +367,12 @@ test("with the lab's layout: the library's action bar at the bottom, the folder 
   await inFolder(page, n("5d"));
   await uploadPdf(page, n("5d-doc"), pdfPages(1));
   await expect(page.getByTestId("layout-tree")).toHaveCount(1);
-  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0); // the viewer's toolbars: not here
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(1); // the library's only: the viewer's are not here
   // the action bar below the items, with the selection actions; the folder tree left of them
-  const bar = page.getByTestId("library-bar");
+  const bar = libBar(page);
   const list = await page.getByTestId("list-scroll").boundingBox();
   expect((await bar.boundingBox()).y).toBeGreaterThanOrEqual(list.y + list.height - 1);
-  await expect(bar.getByTestId("action-bar")).toHaveCount(1);
+  await expect(bar.getByRole("checkbox", { name: "Select all" })).toHaveCount(1);
   const tree = await page.locator("#folders").boundingBox();
   expect(tree.x + tree.width).toBeLessThanOrEqual(list.x);
   // Grid: cards at least the layout's width; kept in the layout after a reload
@@ -406,7 +407,7 @@ for (const c of [
     if (c.docs) await upload(page, ...Array.from({ length: c.docs }, (_, i) => n(`doc ${String(i).padStart(2, "0")}`)));
     await use({ ...PARTS, lib: { view: c.view, bar: "float", card: 130, sel: "none" } });
     try {
-    const bar = page.getByTestId("library-bar"), scroller = page.getByTestId("list-scroll");
+    const bar = libBar(page), scroller = page.getByTestId("list-scroll");
     const gap = async () => { const b = await bar.boundingBox(), a = await scroller.boundingBox(); return a.y + a.height - (b.y + b.height); };
     // an empty folder: the bar at the bottom of the items' area, as the lab places it
     expect(await gap()).toBeLessThan(20);
@@ -421,7 +422,7 @@ for (const c of [
     }, parent);
     await page.reload();
     await expect(bar).toBeVisible();
-    await expect(page.getByTestId("action-bar")).toHaveCount(0); // selection actions hidden
+    await expect(page.locator("#select-all")).toHaveCount(0); // selection actions hidden
     await expect(scroller.getByText(/^f\d\d$/)).toHaveCount(60);
     const items = scroller.locator(".filelist-item, .filegrid-folder-item, .filegrid-file-item"); // whole rows and cards, not their names
     await expect(items).toHaveCount(60 + (c.docs || 0));
@@ -432,10 +433,9 @@ for (const c of [
     expect(b0.x).toBeGreaterThanOrEqual(0);
     expect(b0.x + b0.width).toBeLessThanOrEqual(c.w);
     expect(b0.y + b0.height).toBeLessThanOrEqual(c.h);
-    // a card as wide as its buttons on a desktop; the area's width on a phone
+    // a card as wide as its buttons, as every floating toolbar of the lab
     const area0 = await scroller.boundingBox();
-    if (c.w < 768) expect(b0.width).toBeGreaterThan(area0.width * 0.9);
-    else expect(b0.width).toBeLessThan(area0.width * 0.6);
+    expect(b0.width).toBeLessThan(area0.width * 0.6);
     expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     // scrolled to the end: the last item is above the bar, the bar still at the bottom
     await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -474,7 +474,7 @@ test("a long folder with the lab's layout: the list scrolls inside its place; th
   expect(box.y + box.height).toBeLessThanOrEqual(700);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0); // the page did not grow
   expect(await page.getByTestId("content").evaluate((el) => el.scrollTop)).toBe(0);
-  const upBtn = await page.getByRole("button", { name: "Create Folder" }).boundingBox(); // the action bar, whole
+  const upBtn = await page.getByRole("button", { name: "New folder" }).boundingBox(); // the action bar, whole
   expect(upBtn.y).toBeGreaterThanOrEqual(0);
   expect(upBtn.y + upBtn.height).toBeLessThanOrEqual(700);
   await expect(page.locator("nav").first()).toBeInViewport({ ratio: 1 });
@@ -551,4 +551,154 @@ test("Thumbnails as a part with a long document: the column scrolls inside its p
   expect(pageArea.height).toBeGreaterThan(400);
   expect(await page.getByTestId("content").evaluate((el) => el.scrollTop)).toBe(0);
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+});
+
+// #256, step 2, second part: the library's toolbar and its functions, from the lab's layout
+const TOP = ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"];
+const LIBRARY = ["upload", "newfolder", "selectall", "rename", "move", "trash", "list", "grid"];
+const libLayout = (bar, top = TOP, more = {}) => ({
+  ...PRESET, lib: { view: "list", card: 130 }, align: { account: "right", list: "right", grid: "right" }, menus: { account: { items: ["profile", "lab", "layout", "logout"] }, ...more.menus },
+  hidden: LIBRARY.filter((i) => ![...bar, ...top, ...Object.values(more.menus || {}).flatMap((m) => m.items)].includes(i)), ...more.with,
+  tree: { d: "col", c: [{ bar: top }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["prev", "page", "next", "zoom"] }, ...(bar.length ? [{ bar }] : []), { p: "pages" }] }] }] },
+});
+const useLayout = async (page, p) => {
+  await page.evaluate((p) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", preset: p, pending: true })), p);
+  await page.reload();
+  await expect(page.getByTestId("layout-tree")).toBeVisible();
+};
+const inTree = (page, name) => page.locator(".documents-tree .treeitem-nodename", { hasText: name });
+
+test("the library's toolbar from the lab: each button works, a selection's buttons come with a selection, the Trash has its own (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await useLayout(page, libLayout(LIBRARY));
+  const bar = libBar(page), btn = (name) => bar.getByRole("button", { name, exact: true });
+  await expect(page.getByTestId("action-bar")).toHaveCount(0); // the app's own bars are not there
+  await btn("New folder").click();
+  await page.locator(".modal input").fill(n("tb"));
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await row(page, n("tb")).getByText(n("tb")).click();
+  await expect(bar.getByRole("checkbox", { name: "Select all" })).toBeDisabled(); // an empty folder
+  const chooser = page.waitForEvent("filechooser");
+  await btn("Upload").click();
+  await (await chooser).setFiles([n("a"), n("b")].map((x) => ({ name: `${x}.pdf`, mimeType: "application/pdf", buffer: pdfPages(1) })));
+  await expect(row(page, n("a"))).toBeVisible();
+  await expect(row(page, n("b"))).toBeVisible();
+  await expect(btn("Rename")).toHaveCount(0);
+  await row(page, n("a")).locator(".filelist-select").click();
+  await expect(bar.getByRole("checkbox", { name: "1 selected" })).toBeVisible();
+  const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.mouse.move(0, 0);
+  await expect.poll(async () => (await colour("#select-all")) === (await colour(".filelist-checkbox:checked, .filelist-checkbox input:checked"))).toBe(true); // the theme's accent, as the row's box
+  await btn("Rename").click();
+  await page.getByRole("textbox").last().fill(n("renamed"));
+  await page.keyboard.press("Enter");
+  await expect(row(page, n("renamed"))).toBeVisible();
+  await bar.locator("#select-all").click();
+  await expect(bar.getByRole("checkbox", { name: "2 selected" })).toBeChecked();
+  await expect(btn("Rename")).toBeDisabled(); // one at a time
+  await btn("Move to…").click();
+  await expect(page.getByTestId("move-destinations")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await btn("Show as grid").click();
+  await expect(page.locator(".filegrid-file-item")).toHaveCount(2);
+  await btn("Show as list").click();
+  await expect(btn("Show as list")).toHaveAttribute("aria-pressed", "true");
+  await btn("Move to Trash").click();
+  await expect(row(page, n("renamed"))).toHaveCount(0);
+  // the Trash: Empty Trash, and with a selection Restore and Delete permanently
+  await inTree(page, /^Trash$/).click();
+  await expect(btn("Empty Trash")).toBeEnabled();
+  await expect(btn("Upload")).toHaveCount(0);
+  await expect(btn("New folder")).toHaveCount(0);
+  await row(page, n("b")).locator(".filelist-select").click();
+  await expect(btn("Restore")).toBeVisible();
+  await expect(btn("Move to Trash")).toHaveCount(0);
+  await btn("Delete permanently").click();
+  await expect(row(page, n("b"))).toHaveCount(0);
+});
+
+test("library buttons and made buttons call the same functions, wherever the lab puts them, also with a document open (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  // Upload in the top menu, New folder in the account menu; a made button with functions
+  const p = libLayout(["selectall", "rename", "move", "trash", "list", "grid", "dd1"], ["brand", "documents", "admin", "upload", "dd2", "account"],
+    { menus: { dd1: { name: "Acts", items: ["fn:upload", "fn:rename", "fn:move", "fn:trash", "fn:grid", "fn:list"] }, dd2: { name: "Add", items: ["fn:newfolder"] } } });
+  p.menus.account.items = ["newfolder", ...p.menus.account.items];
+  p.hidden = [];
+  await useLayout(page, p);
+  const top = page.locator("nav").first(), acts = page.getByRole("menu", { name: "Acts" });
+  const act = async (name) => { await page.getByRole("button", { name: "Acts" }).click(); return acts.getByRole("menuitem", { name }); };
+  await top.getByRole("button", { name: "Add", exact: true }).click(); // a made button: New folder
+  await page.locator(".modal input").fill(n("fn"));
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await row(page, n("fn")).getByText(n("fn")).click();
+  await uploadPdf(page, n("doc"), pdfPages(1));
+  await expect(await act("Rename the document")).toBeDisabled(); // there, grey: nothing is selected
+  await page.keyboard.press("Escape");
+  await (await act("Show as grid")).click();
+  await expect(page.locator(".filegrid-file-item")).toHaveCount(1);
+  await (await act("Show as list")).click();
+  await row(page, n("doc")).locator(".filelist-select").click();
+  await (await act("Rename the document")).click();
+  await page.getByRole("textbox").last().fill(n("doc2"));
+  await page.keyboard.press("Enter");
+  await expect(row(page, n("doc2"))).toBeVisible();
+  // the document open: Upload in the top menu puts a file in its folder; the library's own
+  // toolbar shows with what else it holds, its list buttons grey
+  await row(page, n("doc2")).getByText(n("doc2")).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await top.getByRole("button", { name: "Upload" }).click();
+  await (await chooser).setFiles([{ name: `${n("second")}.pdf`, mimeType: "application/pdf", buffer: pdfPages(1) }]);
+  await expect(page.getByText(`Uploaded 1 item to ${n("fn")}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show as grid" })).toBeDisabled();
+  await expect(page.locator("#select-all")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Move to Trash" })).toHaveCount(0);
+  await page.locator("#userMenu").click();
+  await page.getByRole("menuitem", { name: "New folder" }).click(); // the original button, as a line of a menu
+  await page.locator(".modal input").fill(n("inside"));
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText(`Created the folder ${n("inside")}`)).toBeVisible();
+  // the open document renamed in the Path, moved, and put in the Trash: its folder shows again
+  await (await act("Rename the document")).click();
+  await page.locator('[class*="crumbrename"]').fill(n("doc3"));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: n("doc3") })).toBeVisible();
+  await (await act("Move to…")).click();
+  await page.getByTestId("move-destinations").getByText(n("inside")).dblclick();
+  await expect(page.getByTestId("move-destinations")).toHaveCount(0);
+  await expect(page.getByTestId("layout-tree").getByRole("button", { name: n("inside") })).toBeVisible(); // in the Path
+  await expect(slot(page, 1).locator("canvas")).toBeVisible(); // still open
+  await (await act("Move to Trash")).click();
+  await expect(page.getByTestId("folder-page")).toBeVisible();
+  await expect(row(page, n("doc3"))).toHaveCount(0);
+  await page.getByRole("button", { name: n("fn") }).click();
+  await expect(row(page, n("second"))).toBeVisible();
+  // another page: Upload in the top menu is there, grey
+  await page.goto("/integrations");
+  await expect(top.getByRole("button", { name: "Upload" })).toBeDisabled();
+});
+
+test("the library's toolbar taken out in the lab is gone in the app, floating it leaves room under the list, on a phone it shows icons (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await useLayout(page, libLayout([]));
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await useLayout(page, libLayout(LIBRARY));
+  const up = libBar(page).getByRole("button", { name: "Upload" });
+  await expect(up).toBeVisible();
+  await expect(up.getByText("Upload")).toBeHidden();
+  const b = await libBar(page).boundingBox();
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(up.getByText("Upload")).toBeVisible();
+  // the app's own look is as before
+  await page.locator("#userMenu").click();
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(page.getByTestId("action-bar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create Folder" })).toBeVisible();
 });

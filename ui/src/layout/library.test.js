@@ -2,7 +2,7 @@
 // becomes, what shows on which screen.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanSettings, settingsOf, layoutFor, presetOf, fromPreset, hiddenOf, shownOn, isLibraryBar, libraryRow, linesOf, allBars, findPart, parentOf, clone, DEF_LAYOUT } from "./schema.js";
+import { cleanLayout, cleanSettings, settingsOf, layoutFor, presetOf, fromPreset, hiddenOf, shownOn, isLibraryBar, libraryBar, barShows, linesOf, allBars, findPart, parentOf, clone, DEF_LAYOUT } from "./schema.js";
 import { LIBBTN, SELBTN, TOPMENU, ALLBTN } from "./blocks.js";
 import { FUNCTIONS } from "./functions.js";
 
@@ -26,20 +26,18 @@ test("an older layout gets the library's toolbar where its action bar was", () =
   assert.deepEqual(top.lib, { view: "list", card: 130 });
   assert.deepEqual(beside(cleanLayout(old({ bar: "bottom" })))[1], { bar: LIBBTN });
   assert.equal(libBar(cleanLayout(old({ bar: "float" })))[0].o, "float");
-  for (const bar of ["top", "bottom", "float"]) assert.equal(libraryRow(cleanLayout(old({ bar }))).at, bar);
 });
 
 test("an older layout without the selection's actions has them hidden, and they stay hidden", () => {
   const l = cleanLayout(old({ sel: "none" }));
   assert.deepEqual(hiddenOf(l), ["selectall", ...SELBTN]);
-  assert.equal(libraryRow(l).sel, false);
   const again = layoutFor(fromPreset(JSON.parse(JSON.stringify(presetOf(settingsOf(l))))).settings, "desktop");
   assert.deepEqual(hiddenOf(again), ["selectall", ...SELBTN]);
   assert.deepEqual(again.tree, l.tree);
 });
 
 test("a preset without a tree keeps its action bar's place", () => {
-  assert.equal(libraryRow(cleanLayout({ lib: { bar: "bottom" } })).at, "bottom");
+  assert.deepEqual(beside(cleanLayout({ lib: { bar: "bottom" } }))[1], { bar: LIBBTN });
   assert.equal(libBar(cleanLayout({ lib: { bar: "bottom" } })).length, 1);
   assert.deepEqual(hiddenOf(cleanLayout({ lib: { sel: "none" } })), ["selectall", ...SELBTN]);
   assert.deepEqual(cleanLayout({}).tree, DEF_LAYOUT.tree);
@@ -92,4 +90,14 @@ test("the library's toolbar between the folder tree and the pages: one line, as 
     const n = l.tree, lines = linesOf(n, n.c.map((_, i) => i), ctx).filter(Boolean);
     assert.deepEqual(lines.map((x) => [n.c[x.a].p, n.c[x.b].p].sort()), [["pages", "side"]], `${bar} ${flip}`);
   }
+});
+
+test("in the Trash: nothing uploaded, made or renamed; Empty Trash leads the library's toolbar, in the Trash itself", () => {
+  const L = DEF_LAYOUT, bar = libraryBar(L), top = allBars(L.tree).find((b) => b.bar.includes("brand"));
+  assert.equal(bar, libBar(L)[0]);
+  assert.deepEqual(shownOn(L, LIBBTN, { trash: true }), ["selectall", "list", "grid"]);
+  assert.deepEqual(barShows(L, bar, { trash: true, emptying: true, selected: 1 }), ["emptytrash", "selectall", "move", "trash", "list", "grid"]);
+  assert.ok(!barShows(L, bar, { trash: true }).includes("emptytrash")); // a folder in the Trash
+  assert.ok(!barShows(L, top, { trash: true, emptying: true }).includes("emptytrash"));
+  assert.ok(!barShows(L, bar, { trash: true, emptying: true, viewing: true }).includes("emptytrash"));
 });

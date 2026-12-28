@@ -11,7 +11,8 @@ import { hasPart } from "../../layout/schema";
 import Sidebar, { SidebarButton, useSidebar } from "./Sidebar";
 import { toast } from "react-toastify";
 import { useAuthState } from "../../common/useAuthContext";
-import { acceptedFiles, uploadFiles } from "./upload";
+import { ACCEPTED, acceptedFiles, uploadFiles } from "./upload";
+import NewFolder from "./NewFolder";
 
 import styles from "./Layout.module.scss";
 
@@ -167,12 +168,24 @@ export default function DocumentList() {
     setUploads((u) => u + 1);
     try {
       await uploadFiles(ok, folderId);
+      if (viewing) toast.success(`Uploaded ${count(ok.length)} to ${nameOf(folderId)}`); // no list on the screen shows it
     } catch (e) {
       toast.error(`Upload failed: ${e?.message || e}`);
     } finally {
       setUploads((u) => u - 1);
       onUpdate();
     }
+  };
+
+  const onEmptyTrash = async () => {
+    if (!window.confirm("Empty the trash? Everything in it is deleted permanently.")) return;
+    try {
+      await apiservice.emptyTrash();
+      toast.success("Trash emptied");
+    } catch (e) {
+      toast.error(e?.message || String(e));
+    }
+    onUpdate();
   };
 
   // moves items into a folder: dropped from the list or grid
@@ -197,6 +210,24 @@ export default function DocumentList() {
   // The page: the folder sidebar and the content (a folder or the viewer). The content
   // starts its top line with the sidebar's button, so the sidebar can be folded or hidden
   // and every folder is still reached through the breadcrumb and the list.
+  const viewing = !!selected?.isLeaf;
+  // Upload and New folder: into the folder on show, or the one the open document is in. One
+  // file box and one window for every button that asks for them
+  const into = viewing ? selected.parent?.id : selected?.id;
+  const fileInput = useRef(null);
+  const [naming, setNaming] = useState(false);
+  const library = { upload: () => fileInput.current.click(), newfolder: () => setNaming(true), emptytrash: onEmptyTrash };
+  const onFilesChosen = (e) => {
+    const files = Array.from(e.currentTarget.files);
+    e.currentTarget.value = "";
+    if (files.length) uploadInto(into, files);
+  };
+  const asks = (
+    <>
+      <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
+      <NewFolder show={naming} parentId={into} onHide={() => setNaming(false)} onDone={(name) => { if (viewing) toast.success(`Created the folder ${name}`); onUpdate(); }} />
+    </>
+  );
   const lead = <SidebarButton sidebar={sidebar} />;
   // with the lab's layout in use: the page drawn once from it (LAB step 5f B); the folder
   // (5d) or the viewer (5c) fills its places
@@ -204,15 +235,16 @@ export default function DocumentList() {
   const inLayout = use === "lab" && selected;
   const host = useLayoutHostState();
   const menu = useBarItems(lab);
-  const viewing = !!selected?.isLeaf;
-  // what the documents page does, for any button (actions.js): the folder tree. What is there
-  // now: the list of a folder, the parts this layout can show (Properties: #155)
+  // what the documents page does, for any button (actions.js): the folder tree, uploads, a new
+  // folder, Empty Trash. What is there now: the list of a folder, the Trash, the parts this layout
+  // can show (Properties: #155)
   useProvide("documents", {
     // `bars`: the layout's toolbars are on the screen, or about to be (the top menu then leaves
     // them their items); not when the library cannot be loaded
-    now: { bars: use === "lab" && !failed, list: !viewing, inTrash: inTrash(selectedId), parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
+    now: { bars: use === "lab" && !failed, list: !!selected && !viewing, inTrash: inTrash(selectedId), emptying: selectedId === "trash", uploading: uploads > 0, parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
     on: sidebar.shown ? ["tree"] : [],
-    run: { tree: sidebar.toggle },
+    off: [...(!selected ? ["upload", "newfolder"] : uploads > 0 ? ["upload"] : []), ...(selectedId === "trash" && selected?.children.length ? [] : ["emptytrash"])],
+    run: { tree: sidebar.toggle, ...library },
   });
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
@@ -229,7 +261,7 @@ export default function DocumentList() {
                 // Properties: drawn once the app has them (#155)
               }}
               bars={{
-                // the viewer fills its toolbars; in the library they hold menu items and made items
+                // the viewer fills its toolbars; with the list on show they are drawn here
                 shows: (n) => barIds(lab, n, viewing, menu).length > 0,
                 draw: (n, path) => (viewing ? <Slot name={barKey(path)} /> : <Bar layout={lab} bar={n} />),
               }} />
@@ -237,9 +269,10 @@ export default function DocumentList() {
                 (overOn, schema.js; LAB step 5e) */}
             {kind === "phone" && !sidebar.folded && side}
             {viewing
-              ? <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />
-              : <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
+              ? <File key={selected.id} file={selected} entries={entries} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />
+              : <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} library={library} uploading={uploads > 0} lastViewed={lastViewed} />}
           </LayoutHost.Provider>
+          {asks}
         </div>
       </div>
     );
@@ -248,8 +281,9 @@ export default function DocumentList() {
     <div className={styles.documents} style={sidebar.width ? { "--sidebar-width": `${sidebar.width}px` } : undefined}>
       {side}
       <div className={styles.content} data-testid="content">
-        {selected && selected.isLeaf && <File key={selected.id} file={selected} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
-        {selected && !selected.isLeaf && <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} uploading={uploads > 0} lastViewed={lastViewed} />}
+        {selected && selected.isLeaf && <File key={selected.id} file={selected} entries={entries} lead={lead} onSelect={onSelect} onUpdate={onUpdate} />}
+        {selected && !selected.isLeaf && <Folder selection={selected} lead={lead} entries={entries} onSelect={onSelect} onUpdate={onUpdate} onDrop={onDrop} library={library} uploading={uploads > 0} lastViewed={lastViewed} />}
+        {asks}
       </div>
     </div>
   );

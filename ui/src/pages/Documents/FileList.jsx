@@ -43,26 +43,22 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 // The folder's content as a list or a grid. `top` (the folder's top bars) comes first;
 // `head` (the action bar) and the list's column headers form the head, pinned while the
 // items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
-// the page scrolls and `top` goes away. `foot` (the lab's action bar at the bottom or
-// floating, LAB step 5d) comes after the items; `floatFoot` (floating) is the last thing
-// inside the scrolling items, held at the bottom of their area (as the lab places it), so
-// the last items scroll above it; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
+// the page scrolls and `top` goes away. `room`: px kept free under the items, so the last
+// ones scroll above the lab's floating toolbars; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
 // a phone a row is the name, then size and date on a small line below.
-export default function FileListViewer({ top, head, foot, floatFoot, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+export default function FileListViewer({ top, head, room = 0, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
   // (below the head, pinned over the top of the items)
   const lastRef = useRef(null);
   const headRef = useRef(null);
-  const footRef = useRef(null);
   useLayoutEffect(() => {
     const mark = lastRef.current;
     if (!mark) return;
     mark.style.scrollMarginTop = `${headRef.current.offsetHeight}px`;
-    // (and above the floating action bar, held over the bottom of the items)
-    mark.style.scrollMarginBottom = footRef.current ? `${footRef.current.offsetHeight + 24}px` : "";
+    mark.style.scrollMarginBottom = room ? `${room}px` : ""; // (and above the floating toolbars)
     mark.scrollIntoView({ block: "nearest" });
-  }, [lastViewed, listStyle]);
+  }, [lastViewed, listStyle, room]);
   const lastProps = (file) =>
     file.id === lastViewed ? { ref: lastRef, "data-last-viewed": true } : {};
 
@@ -205,7 +201,7 @@ export default function FileListViewer({ top, head, foot, floatFoot, card, listS
   return (
     <>
       <div className="filelist-top">{top}</div>
-      <div className={`filelist-scroll ${floatFoot ? "filelist-scroll-float" : ""}`} data-testid="list-scroll">
+      <div className="filelist-scroll" data-testid="list-scroll" style={room ? { paddingBottom: room } : undefined}>
         <div className="filelist-head" ref={headRef}>
           {head}
           {files && listStyle === "list" && table.getHeaderGroups().map(headerGroup => (
@@ -263,9 +259,7 @@ export default function FileListViewer({ top, head, foot, floatFoot, card, listS
             </div>
           </div>
         )}
-        {floatFoot && <div className="filelist-float" ref={footRef}>{floatFoot}</div>}
       </div>
-      {foot}
     </>
   );
 }

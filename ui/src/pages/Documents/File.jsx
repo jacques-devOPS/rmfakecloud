@@ -5,12 +5,13 @@ import constants from "../../common/constants";
 
 import apiservice from "../../services/api.service"
 import NameTag from "./NameTag"
+import useItemActions from "./useItemActions";
 import ViewerToolbar from "./ViewerToolbar";
 import { Bar, FloatingBars } from "./LayoutBars";
 import useAppLayout from "../../layout/useAppLayout";
 import { useProvide } from "../../layout/actions";
 import { FIT_NAMES, LAYOUT_NAMES } from "../../layout/functions";
-import { allOf, dockedBars, findPart, hidesOn, overOn, hugAt, partWidth, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
+import { allOf, dockedBars, findPart, hasPart, hidesOn, overOn, hugAt, partWidth, thumbBox, thumbVars, DEF_LAYOUT } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
@@ -150,7 +151,7 @@ function Thumbnails({ source, pages, shownPages, size, across = 1, run = "down",
   );
 }
 
-export default function FileViewer({ file, lead, onSelect, onUpdate }) {
+export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) {
   const { data } = file;
 
   const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
@@ -419,13 +420,18 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   };
   // the same, by function, for any button that calls them, wherever it is (#256, actions.js)
   const each = (set, keys, f) => Object.fromEntries(keys.map((k) => [`${set}-${k}`, () => f(k)]));
+  // the open document as an item of the library: moved, or gone from its folder, which then shows
+  const [askName, setAskName] = useState(0);
+  const acts = useItemActions({ items: [file], entries, currentFolderId: file.parent?.id, onDone: (id, ok) => { if (ok && (id === "trash" || id === "delete")) onSelect(file.parent?.id || "root"); onUpdate(); } });
+  const named = !lab || hasPart(lab.tree, "crumbs"); // it is renamed in the Path
   useProvide("viewer", {
     now: { open: true, page: !!source },
     on: [`fit-${bar.fit}`, `margin-${bar.margin}`, `layout-${bar.layout}`, ...(thumbnails ? ["thumbs"] : [])],
-    off: [!bar.canPrev && "prev", !bar.canNext && "next", !bar.canZoomIn && "zoomin", !bar.canZoomOut && "zoomout"].filter(Boolean),
+    off: [!bar.canPrev && "prev", !bar.canNext && "next", !bar.canZoomIn && "zoomin", !bar.canZoomOut && "zoomout", !named && "rename", ...(acts.busy ? Object.keys(acts.run) : [])].filter(Boolean),
     run: {
       prev, next, back, refit, rotate: bar.onRotate, thumbs: bar.onThumbnails, pdf: onDownloadPdf, rmdoc: onDownloadRmdoc,
       zoomin: actions.current.zoomIn, zoomout: actions.current.zoomOut,
+      rename: () => setAskName((n) => n + 1), ...acts.run,
       ...each("fit", Object.keys(FIT_NAMES), bar.onFit), ...each("margin", MARGINS, bar.onMargin), ...each("layout", Object.keys(LAYOUT_NAMES), bar.onLayout),
     },
   });
@@ -437,7 +443,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
         <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
           onClick={back}><FaArrowLeft /></Button>
       </div>
-      <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} />
+      <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} ask={askName} />
     </div>
   );
   // the pages area
@@ -463,6 +469,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
   if (lab) {
     const outer = (
       <>
+        {acts.dialog}
         <Fill name="crumbs">{topline}</Fill>
         {dockedBars(lab).map(({ bar: b, key }) => <Fill key={key} name={key}><Bar layout={lab} bar={b} v={bar} /></Fill>)}
       </>
@@ -500,6 +507,7 @@ export default function FileViewer({ file, lead, onSelect, onUpdate }) {
       <ViewerToolbar {...bar} hide={hidesOn(dockedBars(DEF_LAYOUT)[0].bar, narrow) ? "" : undefined} />
 
       {pagesArea}
+      {acts.dialog}
     </div>
   );
 }

@@ -628,29 +628,29 @@ export function buttonShown(layout, id) {
 // What a toolbar holding `ids` shows on a screen, for the lab and the app. The viewer's buttons:
 // with a document open (`viewing`). The library's: with the list on the screen, those of a
 // selection only when something is selected (`selected`); with a document open, only in a toolbar
-// that is there for something else too (Upload in the top menu), and none of the selection's.
-// Menu items and made items: always. `all`: the lab's Edit, where every button can be dragged
-export function shownOn(layout, ids, { viewing = false, selected = 0, all = false }) {
+// that is there for something else too (Upload in the top menu), and none of the selection's; in
+// the Trash (`trash`) nothing is uploaded, made or renamed. Menu items and made items: always.
+// `all`: the lab's Edit, where every button can be dragged
+export function shownOn(layout, ids, { viewing = false, selected = 0, trash = false, all = false }) {
   const lib = (i) => LIBBTN.includes(i), btn = (i) => ALLBTN.includes(i) && !!viewing && buttonShown(layout, i);
   const other = ids.some((i) => !lib(i) && (!ALLBTN.includes(i) || btn(i)));
-  return ids.filter((i) => (lib(i) ? (viewing ? other && !SELBTN.includes(i) : all || selected > 0 || !SELBTN.includes(i)) : ALLBTN.includes(i) ? btn(i) : true));
+  const library = (i) => (trash && NOTRASH.includes(i) ? false : viewing ? other && !SELBTN.includes(i) : all || selected > 0 || !SELBTN.includes(i));
+  return ids.filter((i) => (lib(i) ? library(i) : ALLBTN.includes(i) ? btn(i) : true));
 }
+const NOTRASH = ["upload", "newfolder", "rename"];
 // a toolbar of the library's buttons only: its name, and no place in the viewer
 export const isLibraryBar = (n) => !!n.bar && n.bar.length > 0 && n.bar.every((i) => LIBBTN.includes(i));
 // a box of the pages and the library's toolbar: named "Pages", as the pages alone
 export const isPagesBox = (n) => !!n.c && hasPart(n, "pages") && n.c.every((k) => k.p === "pages" || isLibraryBar(k));
 
-// Where the app draws the library's fixed row until it draws that toolbar itself (#256, the
-// step after this one): as the toolbar holding most of its buttons is placed, and with the
-// selection's actions unless all of them were taken out
-export function libraryRow(layout) {
-  const bars = allBars(layout.tree), n = (b) => b.bar.filter((i) => LIBBTN.includes(i)).length;
-  const bar = bars.reduce((a, b) => (n(b) > (a ? n(a) : 0) ? b : a), null);
-  const flat = allOf(layout.tree, (k) => !k.c);
-  const at = !bar ? "top" : bar.o === "float" ? "float" : flat.indexOf(bar) > flat.findIndex((k) => k.p === "pages") ? "bottom" : "top";
-  const hidden = hiddenOf(layout);
-  return { at, sel: SELBTN.some((i) => !hidden.includes(i)) };
+// the library's toolbar of a layout: the one holding most of its buttons (undefined: none does)
+export function libraryBar(layout) {
+  const n = (b) => b.bar.filter((i) => LIBBTN.includes(i)).length;
+  return allBars(layout.tree).filter(n).sort((a, b) => n(b) - n(a))[0];
 }
+// what a toolbar of the layout shows in the app: shownOn, and Empty Trash first in the library's
+// toolbar while the Trash itself is on show (`emptying`)
+export const barShows = (layout, bar, on) => [...(on.emptying && !on.viewing && bar === libraryBar(layout) ? ["emptytrash"] : []), ...shownOn(layout, bar.bar, on)];
 
 // what a viewer menu holds, in order (LAB step 5b, shared): for the menu that opens from
 // `anchor` ("view", "zoom", "count", "fitbtn", "layoutbtn"): "fit", "layout", then the
@@ -672,11 +672,12 @@ export function barGroups(layout, ids, keep = () => true) {
 export const isItem = (layout, i) => MENU.includes(i) || Object.hasOwn(layout.menus || {}, i);
 // the app's top menu from a layout (LAB step 3): the items of the toolbar holding the name, left,
 // centre and right, in order. `all`: with those of the other toolbars, at the end of their group
-// (for a page that draws no toolbars)
-export function menuGroups(layout, all = true) {
-  const bars = allBars(layout.tree);
+// (for a page that draws no toolbars). `on`: what is on the screen (shownOn), for the library's
+// buttons placed in it
+export function menuGroups(layout, all = true, on = {}) {
+  const bars = allBars(layout.tree), items = (b) => b.bar.filter((i) => isItem(layout, i));
   const home = bars.find((b) => b.bar.includes("brand")) || { bar: [] };
-  return barGroups(layout, [home, ...(all ? bars.filter((b) => b !== home) : [])].flatMap((b) => b.bar.filter((i) => isItem(layout, i))));
+  return barGroups(layout, [...barShows(layout, home, on).filter((i) => !ALLBTN.includes(i)), ...(all ? bars.filter((b) => b !== home).flatMap(items) : [])]);
 }
 
 // One layout per kind of screen, one theme (LAB step 5e, #227). The saved settings:
