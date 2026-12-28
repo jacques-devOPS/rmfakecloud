@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveShare, moveSteps, overOn, weightsOf } from "../../layout/schema";
+import { THUMB, acrossOf, cellOf, dirOf, drawnIn, hiddenOn, hidesOn, hugSize, linesOf, minOf, moveShare, moveSteps, overOn, weightsOf, isPagesBox } from "../../layout/schema";
 import { barWidth } from "../../layout/scrollbar";
 export { barKey } from "../../layout/schema"; // the place of a toolbar (index.jsx)
 import { keepView } from "../../layout/store";
@@ -134,7 +134,7 @@ function Node({ n, path, layout, slots, bars, kind, onSizes, onAcross }) {
   // (one rule for the lab and the app: linesOf, schema.js)
   const lines = linesOf(n, kids.map((o) => o.i), ctx);
   const strip = cellOf(n, kids[0].k, kids[0].i, ctx).strip; // a row of strips: the Path, toolbars
-  const name = (k) => (k.p ? { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" }[k.p] : k.bar ? "Toolbar" : "blocks");
+  const name = (k) => (k.p ? { side: "Folder tree", crumbs: "Path", pages: "Pages", thumbs: "Thumbnails", props: "Properties" }[k.p] : k.bar ? "Toolbar" : isPagesBox(k) ? "Pages" : "blocks");
   const out = [];
   kids.forEach((o, j) => {
     const ln = j ? lines[j - 1] : null;

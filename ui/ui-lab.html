@@ -127,17 +127,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .work{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 10px;position:relative}
 .crumbs{display:flex;gap:10px;align-items:center;padding:4px 0 10px;white-space:nowrap;overflow:hidden}.crumbs i{opacity:.5;font-style:normal}
 .crumbs .ic{cursor:pointer;display:inline-flex}
-.tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 0 8px;position:relative}
-.tb.bottom{padding:8px 0 0}
-.tb.float{position:absolute;z-index:12;left:50%;bottom:16px;transform:translateX(-50%);background:var(--b1);padding:6px 8px;border-radius:calc(var(--rad) + 8px);box-shadow:0 8px 24px rgba(0,0,0,.45);flex-wrap:nowrap;max-width:calc(100% - 24px);overflow-x:auto}
-.tb.inline{padding:0;flex:1}
 .hrow{display:flex;gap:10px;align-items:center;padding-bottom:8px}.hrow .crumbs{padding:0;flex:none;max-width:40%}
-.zone{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:var(--h);min-width:20px}
-.tb.float .zone{flex-wrap:nowrap}
-.narrow .tb.float,.narrow .tb.float .zone{flex-wrap:wrap;justify-content:center}.narrow .tb.float{left:8px;right:8px;transform:none;max-width:none}
-.zone.center{margin-inline:auto}.zone.right{margin-left:auto}.zone.center+.zone.right{margin-left:0}
-.edit .zone{outline:1px dashed color-mix(in srgb,var(--f2) 35%,transparent);outline-offset:3px;border-radius:4px}
-.app:not(.edit) .zone:empty{display:none}
 .grp{display:inline-flex}
 .btn{height:var(--h);min-width:var(--h);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 9px;background:transparent;color:var(--f2);border:1px solid var(--f2);border-radius:var(--rad);cursor:pointer;font:inherit;position:relative;white-space:nowrap}
 .app.filled .btn{background:color-mix(in srgb,var(--f2) 14%,transparent);border-color:transparent}
@@ -146,6 +136,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .btn:focus-visible{outline:none;box-shadow:0 0 0 var(--ring) var(--ac);z-index:1}
 .btn[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--b2)}
 .btn.anchor::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:4px}
+.btn.chk,.app.filled .btn.chk{background:none;border-color:transparent}
 .btn.lbl{cursor:default}.btn.lbl:hover{background:transparent;border-color:var(--f2)}
 .grp .btn{border-radius:0;margin-left:-1px}.grp>:first-child .btn{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>:last-child .btn{border-radius:0 var(--rad) var(--rad) 0}
 .grp>.btn:first-child{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>.btn:last-child{border-radius:0 var(--rad) var(--rad) 0}
@@ -164,7 +155,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
    schema.js): this stylesheet writes none. One pixel of the part's edge is left spare. */
 .leaf.thumbs{display:grid;align-content:start;justify-content:center;padding:calc(var(--t-edge) - 1px);box-sizing:border-box}
 .thumbs>div{width:var(--t-cw);height:var(--t-ch);box-sizing:border-box;padding:var(--t-room);display:flex;flex-direction:column;align-items:center;font-size:.8em;line-height:var(--t-num);color:var(--f2);cursor:pointer}
-.thumbs .tb{flex:none;width:var(--t-w);height:var(--t-h);display:flex;align-items:center;justify-content:center}
+.thumbs .tb{flex:none;gap:6px;flex-wrap:wrap;padding:0 0 8px;position:relative;width:var(--t-w);height:var(--t-h);display:flex;align-items:center;justify-content:center}
 .thumbs .cur .tb{outline:2px solid var(--ac);outline-offset:2px}
 .thumbs .pg{display:block;box-sizing:border-box;padding:14% 12%;background:repeating-linear-gradient(transparent 0 6px,#d9d9d9 6px 8px) content-box,#fff;transition:none}
 .pages{flex:1;overflow:auto;scrollbar-gutter:stable;/* room kept for a scroll bar, as in the app: the page does not move when one appears */display:flex;gap:10px;align-items:flex-start;justify-content:center;min-width:0;background:var(--cv);border-radius:var(--rad);padding:8px}
@@ -305,7 +296,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .icons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.icons button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);cursor:pointer}.icons [aria-pressed=true]{background:var(--hi);color:var(--panel)}
 .calls{list-style:none;margin:0 0 6px;padding:0;border:1px solid var(--line);border-radius:8px}.calls li{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;align-items:center;padding:0 2px 0 10px;border-top:1px solid var(--line)}.calls li:first-child{border-top:0}.calls button{border:0;background:none;color:var(--ink);min-height:36px;cursor:pointer}.calls button:disabled{opacity:.35;cursor:default}
 .ddl{overflow:auto}.ddl.up{top:auto;bottom:100%;margin:0 0 4px}.ddl>*{flex:none}
-.ddl .it.line{padding:0;display:flex;flex-direction:column;align-items:stretch;text-align:left}.edit .ddl .it.line .fnrow{pointer-events:none}.ddl .lh{display:flex;align-items:center}.ddl .lh>:first-child{flex:1}.edit .ddl .it.line{cursor:pointer}
+.ddl .it.line{padding:0;display:flex;flex-direction:column;align-items:stretch;text-align:left}.edit .ddl .it .fnrow{pointer-events:none}.ddl .lh{display:flex;align-items:center}.ddl .lh>:first-child{flex:1}.edit .ddl .it.line{cursor:pointer}
 .ddl h6{margin:4px 6px 0;font-size:.8em;font-weight:500;opacity:.7}.fnrow{display:flex;justify-content:space-between;gap:14px;border:0;background:none;color:var(--f1);font:inherit;text-align:left;padding:5px 6px;white-space:nowrap;cursor:pointer}.fnrow:hover{background:var(--hov)}
 .app [aria-disabled=true]{opacity:.4;cursor:default}
 .said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;background:#EE7B30;color:#111;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}.said.on{opacity:1}

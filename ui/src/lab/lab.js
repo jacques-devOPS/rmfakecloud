@@ -1,12 +1,12 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,buttonShown,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
-import {NAMES,PARTS,SIZES,ALLBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
+import {NAMES,PARTS,SIZES,ALLBTN,LIBBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
@@ -29,6 +29,7 @@ const ICON={
  list:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>', grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>',
  docs:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>', plug:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
  link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>', screen:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>',
+ check:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>', checked:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg>',
  cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
 
 // the lab's own view of the mock, around the layout
@@ -153,12 +154,11 @@ const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones
 const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
 
 /* ---------- buttons ---------- */
-function shown(id){
-  const g=S.groups;
-  if(MENU.includes(id)||isMenu(id))return true; // menu items and items made in the lab: on every screen
-  if(S.screen==='library')return false; // the viewer's buttons: in the viewer only
-  return buttonShown(S,id); // the rules shared with the app (schema.js)
-}
+// the items of a toolbar that show on this screen: the rule shared with the app (schema.js); in
+// Edit a selection's buttons show without one, so they can be dragged
+const shownIn=ids=>shownOn(S,ids,{viewing:S.screen==='viewer',selected:UI.sel.length,all:S.edit});
+const shown=id=>{if(LIBBTN.includes(id)&&menuOf(id))return true; // a menu shows its entries on every screen
+  const b=barOf(id);return shownIn(b?b.bar:[id]).includes(id)};
 const zoomPct=()=>({page:78,width:112,height:78,actual:100}[UI.fit]);
 function item(id){
   const b=(a,c,t,p)=>`<button class="btn ${c||''}" data-a="${a}" title="${t}" aria-label="${t}"${p!==undefined?` aria-pressed="${p}"`:''}>`;
@@ -177,6 +177,11 @@ function item(id){
    case 'view':return b('menu:view','anchor','View')+ICON.eye+' View</button>';
    case 'props':return b('props','','Properties',UI.props)+ICON.info+'</button>';
    case 'export':return b('menu:export','anchor','Export')+ICON.dl+'</button>';
+   // the library's buttons: each calls the function of its id (functions.js), as a made item does
+   case 'upload':case 'newfolder':case 'selectall':case 'rename':case 'move':case 'trash':case 'list':case 'grid':{
+    const f=fnOf(callOf(id)),n=UI.sel.length,sw=id==='list'||id==='grid';
+    const t=id==='selectall'&&n?n+' selected':ITEMS[id],i={upload:'up',newfolder:'newf',selectall:n?'checked':'check',rename:'edit'}[id]||id;
+    return `<button class="btn${id==='selectall'?' chk':''}" data-fn="${id}" title="${ITEMS[id]}" aria-label="${t}"${sw?` aria-pressed="${isOn(f)}"`:''}${can(f)?'':' aria-disabled="true"'}>${ICON[i]}${sw||narrow()&&id!=='selectall'?'':' '+t}</button>`}
    // the menu items (LAB step 3): text in a row, icon and short name when stacked
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
@@ -202,11 +207,11 @@ const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${ca
 // what an item calls, in its open list: a set of choices under its heading
 const callHTML=f=>f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
 const MENUICON={profile:[ICON.info,'Profile'],lab:[ICON.grid,'Appearance lab'],layout:[ICON.lay,'Layout'],logout:[ICON.back,'Log out'],documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
-const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus']];
+const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus'],['list','grid']];
 
 let LEAF=[]; // DOM index -> tree node, rebuilt on every render
 const alignOf=id=>S.align[id]||'left';
-const itHTML=r=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${item(r)}</span>`;
+const itHTML=(r,html)=>`<span class="it${drag&&drag.on&&drag.id===r?' drag':''}" data-id="${r}"${S.edit?` tabindex="0" aria-label="${esc(nameOf(r))}: drag, or arrow keys to move"`:''}>${html||item(r)}</span>`;
 // an item made in the lab goes for good: the entries it holds go back into its toolbar or menu, or stay
 // hidden when it was hidden
 function removeMade(id){change(()=>{const b=barOf(id),m=menuOf(id),l=b?b.bar:m?S.menus[m].items:null;if(l)l.splice(l.indexOf(id),1,...S.menus[id].items.filter(i=>!fnOf(i)));delete S.menus[id];delete S.align[id]})}
@@ -221,7 +226,8 @@ function madeLine(id){
   if(!S.edit&&!f&&!below)return '';
   return `<span class="it line${drag&&drag.on&&drag.id===id?' drag':''}" data-id="${id}"${S.edit?` tabindex="0" aria-label="${esc(m.name)}: drag to move"`:''}><span class="lh">${renaming===id?renameBox(m.name):(f?fnRow(f,esc(m.name)):`<h6>${esc(m.name)}</h6>`)+madeBtns(id)}</span>${below}</span>`;
 }
-const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):itHTML(i);
+// (a button of the library in a list: a line with its name)
+const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):LIBBTN.includes(i)?itHTML(i,fnRow(fnOf(callOf(i)),ITEMS[i])):itHTML(i);
 function listHTML(id){
   const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
   if(openDD!==id&&!hover)return '';
@@ -240,9 +246,9 @@ function runsHTML(ids){
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
 // a toolbar's name: its own (a block made in the lab), or what it holds
-const barName=n=>n.bar.includes('brand')?'Top menu':'Toolbar';
+const barName=n=>n.bar.includes('brand')?'Top menu':n.bar.some(i=>LIBBTN.includes(i))&&!n.bar.some(i=>ALLBTN.includes(i))?'Library toolbar':'Toolbar';
 function barHTML(n,vertical,cls){
-  const ids=n.bar.filter(shown);if(!ids.length&&n.bar.length&&S.screen==='library')return ''; // the viewer's buttons only: as before, not on the library
+  const ids=shownIn(n.bar);if(!ids.length&&n.bar.length&&(S.screen==='library'||isLibraryBar(n)))return ''; // only buttons of the other screen
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   const hide=cls&&hidesOn(n,narrow())?' data-hide':''; // over the pages: the block itself folds (reading.js)
   cls=(cls||'')+menu;
@@ -359,7 +365,7 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
     const hide=hidesOn(k,narrow())?' data-hide':''; // hide while reading (schema.js, reading.js)
     out.push({i,k,html:`<div class="${grow?'b-grow':'b-fix'} box b-${k.c?dirOf(k):d}" data-ci="${i}"${hide}${st?` style="${st}"`:''}>${inner}</div>`});
   });
-  const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||'blocks';
+  const name=k=>k.p?NAMES[k.p]:k.bar?barName(k):k.name||(isPagesBox(k)?NAMES.pages:'blocks');
   // which line stands in each gap: a share line, a stepping line beside Thumbnails, or none
   // (linesOf, schema.js; none on the phone)
   const lines=linesOf(n,out.map(o=>o.i),SCTX());
@@ -374,21 +380,12 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
 
 /* ---------- library ---------- */
 const FILES=[['f','Folder A','—','2026-11-02'],['f','Folder B','—','2026-10-21'],['d','Sample document','8.85 MB','2026-03-08'],['d','Notes, week 12','1.2 MB','2026-11-30'],['d','Sample book','3.4 MB','2026-09-14'],['d','Meeting notebook','640 KB','2026-12-01'],['d','Reading list','95 KB','2026-08-19'],['d','Sketches','4.1 MB','2026-07-05']];
-function libBar(){
-  const n=UI.sel.length,b=(a,i,t,show=1)=>show?`<button class="btn" data-a="${a}" title="${t}" aria-label="${t}">${ICON[i]}${narrow()?'':' '+t}</button>`:'';
-  const pos=S.lib.bar,cls=pos==='float'?'float':pos==='bottom'?'bottom':'';
-  const selActs=n&&S.lib.sel==='bar'?`<span class="btn lbl">${n} selected</span>${b('noop','move','Move')}${b('noop','edit','Rename',n===1)}${b('noop','trash','Trash')}${b('clear','plus','Clear')}`:'';
-  return `<div class="tb ${cls} r"><div class="zone">${b('noop','up','Upload')}${b('noop','newf','New folder')}${selActs}</div><div class="zone right">
-   <span class="grp"><button class="btn" data-a="lv:list" aria-pressed="${S.lib.view==='list'}" aria-label="List">${ICON.list}</button><button class="btn" data-a="lv:grid" aria-pressed="${S.lib.view==='grid'}" aria-label="Grid">${ICON.grid}</button></span></div></div>`;
-}
-
 function libraryHTML(){
   const sel=i=>UI.sel.includes(i);
   const items=S.lib.view==='list'
    ?`<div class="lrow lhead bd"><span></span><span>Name</span><span>Size</span><span class="d">Modified</span></div>`+FILES.map(([k,n,s,d],i)=>`<div class="lrow bd ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${ICON[k==='f'?'folder':'file']}<span class="n">${n}</span><span class="m">${s}</span><span class="m d">${d}</span></div>`).join('')
    :`<div class="lgrid" style="--card:${S.lib.card}px">`+FILES.map(([k,n],i)=>`<div class="card ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${k==='f'?`<div class="fold">${ICON.folder}</div>`:pageHTML(i===2?1:i,S.lib.card,0)}<span>${n}</span></div>`).join('')+'</div>';
-  const bar=libBar();
-  return `${S.lib.bar==='top'?bar:''}<div class="lib r">${items}${S.lib.bar==='float'?bar:''}</div>${S.lib.bar==='bottom'?bar:''}
+  return `<div class="lib r">${items}</div>
    <p style="font-size:.8em;color:var(--f2);opacity:.7;margin:6px 0 0">Click to select a document; double-click to open it.</p>`;
 }
 
@@ -481,7 +478,8 @@ function act(a){
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
-  else if(k==='all')UI.sel=FILES.flatMap(([t],i)=>t==='d'?[i]:[]);else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
+  else if(k==='all'){const all=FILES.map((_,i)=>i).filter(i=>FILES[i][0]==='d');UI.sel=UI.sel.length===all.length?[]:all} // all, or none when all are
+  else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
   closeMenu();render();
 }
 // a function called from an item made in the lab: the mock does it where it can; for the
@@ -516,7 +514,7 @@ function pick(what){
     // inside: a block made in the lab takes any block; a toolbar takes a toolbar's items
     const into=n.name&&n.c||n.bar&&moving.bar?b('into','◎','Inside '+name):'';
     // over the pages: the choices of the block being moved, each with its words
-    const ovs=n.p==='pages'&&S.screen==='viewer'?OVER[moving.bar?'bar':moving.p]:null;
+    const ovs=n.p==='pages'&&(moving.bar||S.screen==='viewer')?OVER[moving.bar?'bar':moving.p]:null;
     const ovb=ovs?`<div class="ovs">${Object.entries(ovs).map(([o,l])=>`<button type="button" class="zn ovz" data-e="into" data-to="ov:${o}" data-box="${x},${y},${w},${hh}" title="${l}" aria-label="${l}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')}</div>`:'';
     h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${into}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div>${ovb}</div>`;
   });
@@ -618,12 +616,14 @@ function slide(f,drawn){
     e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:150,easing:'ease-out'});
   });
 }
-// the item into a toolbar: group g, place i among that group's items shown
+// the item into a toolbar: group g, place i among that group's items shown (with the item in it:
+// what a toolbar shows depends on what it holds); an item not shown stays after the same item
 function placeItem(id,bar,g,i){
   takeItem(id);
-  const on=bar.bar.filter(shown),off=bar.bar.filter(x=>!shown(x)),grp=a=>on.filter(x=>alignOf(x)===a);
+  const vis=shownIn([...bar.bar,id]),on=bar.bar.filter(x=>vis.includes(x)),grp=a=>on.filter(x=>alignOf(x)===a);
+  const off={'':[]};let last='';for(const x of bar.bar)if(vis.includes(x))off[last=x]=[];else off[last].push(x);
   if(g==='left')delete S.align[id];else S.align[id]=g;
-  bar.bar=Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).concat(off);
+  bar.bar=[...off[''],...Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).flatMap(x=>[x,...off[x]||[]])];
 }
 // Where a dragged item would land is read from the places as they were when the drag began
 // (`drag.map`), never from the preview. The preview draws the item at its new place, so the
@@ -807,7 +807,7 @@ function controls(){
   // hide while reading: every part but the pages, every toolbar (the property: schema.js hidesOn)
   // (not a part this screen does not draw, or opens on demand over the pages: hiddenOn, overOn)
   const label=n=>n.p?NAMES[n.p]:esc(barName(n))+(n.bar.includes('brand')?'':' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')');
-  const hs=[];const each=(n,box)=>{const ov=ovOf(n);if(((n.p&&n.p!=='pages')||n.bar)&&(!ov||ov==='float')&&!(box&&hiddenOn(box,n,SCTX())))hs.push(n);(n.c||[]).forEach(k=>each(k,n))};each(S.tree);HIDES=hs;
+  const hs=[];const each=(n,box)=>{const ov=ovOf(n);if(((n.p&&n.p!=='pages')||n.bar&&!isLibraryBar(n))&&(!ov||ov==='float')&&!(box&&hiddenOn(box,n,SCTX())))hs.push(n);(n.c||[]).forEach(k=>each(k,n))};each(S.tree);HIDES=hs;
   $('hides').innerHTML=hs.map((n,i)=>`<div class="row"><label for="hw${i}">${label(n)}</label><input type="checkbox" id="hw${i}" data-hw="${i}"${hidesOn(n,narrow())?' checked':''}></div>`).join('');
   const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
   $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${label(n)}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
@@ -818,8 +818,6 @@ function controls(){
   if(!naming)$('made').innerHTML=madeSettings();
   $('noway').textContent=noWayText();
   $('lib').innerHTML=`<div class="row"><label for="l-view">View</label><select id="l-view" data-l="view">${opt({list:'List',grid:'Grid'},S.lib.view)}</select></div>
-   <div class="row"><label for="l-bar">Action bar</label><select id="l-bar" data-l="bar">${opt({top:'Top',bottom:'Bottom',float:'Floating'},S.lib.bar)}</select></div>
-   <div class="row"><label for="l-sel">Selection actions</label><select id="l-sel" data-l="sel">${opt({bar:'In the action bar',none:'Hidden'},S.lib.sel)}</select></div>
    <div class="row"><label for="l-card">Grid card width, px</label><input type="number" id="l-card" data-l="card" min="90" max="220" step="10" value="${S.lib.card}"></div>`;
   const t=S.theme,num=(k,l,min,max)=>`<div class="row"><label for="t-${k}">${l}</label><input type="number" id="t-${k}" data-t="${k}" min="${min}" max="${max}" value="${t[k]}"></div>`;
   const col=(k,l)=>`<div class="row"><label for="t-${k}">${l}</label><input type="color" id="t-${k}" data-t="${k}" value="${t[k]}"></div>`;
@@ -872,10 +870,10 @@ function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()
 function output(){
   const t=S.theme;
   return `Layout: ${treeText(S.tree)}
-Toolbar groups: centre ${ALLBTN.filter(i=>alignOf(i)==='center').map(i=>ITEMS[i]).join(', ')||'—'}; right ${ALLBTN.filter(i=>alignOf(i)==='right').map(i=>ITEMS[i]).join(', ')||'—'}
+Toolbar groups: centre ${[...ALLBTN,...LIBBTN].filter(i=>alignOf(i)==='center').map(i=>ITEMS[i]).join(', ')||'—'}; right ${[...ALLBTN,...LIBBTN].filter(i=>alignOf(i)==='right').map(i=>ITEMS[i]).join(', ')||'—'}
 Sizes: folder tree ${S.size.side}px, thumbnails ${S.size.thumbs}px, properties ${S.size.props}px
 Menus: ${Object.entries(S.groups).map(([g,w])=>GROUPS[g]+' → '+WHERE[w]).join('; ')}
-Library: ${S.lib.view}, action bar ${S.lib.bar}, selection actions ${S.lib.sel}, card ${S.lib.card}px
+Library: ${S.lib.view}, card ${S.lib.card}px
 
 // ui/src/theme.scss
 $background1: ${t.b1};

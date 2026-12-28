@@ -12,14 +12,15 @@
 //   look?, icon?}}). `items`: the entries it holds and the functions it calls ("fn:rotate",
 //   functions.js); look: text when absent. The top menu is a toolbar of menu items
 //   (LAB step 3); a layout saved before it has a part {p:'nav'}, read as that toolbar.
-// - hidden: the menu items and made items the user took out (in Hidden buttons), written only
-//   when saved (layoutOnly). A menu item that is nowhere and not in it goes back into the top
+// - hidden: the menu items, the library's buttons and the made items the user took out (in
+//   Hidden buttons), written only when saved (layoutOnly). A menu item that is nowhere and not in it goes back into the top
 //   menu: a layout saved before an item existed, or before items could be hidden, has them all.
+//   So does a library button, into the library's toolbar (withLibrary).
 // - size: widths in px; groups: where a menu's choices open; lib: the library's settings;
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG, ITEMS } from "./blocks.js";
+import { NAMES, PARTS, SIZES, ALLBTN, LIBBTN, SELBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG, ITEMS } from "./blocks.js";
 import { callOf, fnOf, LOOKS, ICONS } from "./functions.js";
 
 // the blocks themselves are in blocks.js, the one list of them
@@ -106,13 +107,13 @@ export const PRESET_NAMES = {
 };
 export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', inter: "Inter,system-ui,sans-serif", serif: '"Source Serif 4",Georgia,serif', mono: "ui-monospace,Menlo,monospace" };
 
-export const DEFTREE = { d: "col", c: [{ bar: [...TOPMENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
+export const DEFTREE = { d: "col", c: [{ bar: [...TOPMENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { bar: [...LIBBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
 export const DEF_LAYOUT = {
   tree: DEFTREE,
   size: { ...WIDTHS },
   groups: { fit: "zoom", layout: "count", rotate: "button", thumbs: "button", props: "button" },
-  lib: { view: "list", bar: "top", card: 130, sel: "bar" },
-  align: { props: "right", export: "right", account: "right" },
+  lib: { view: "list", card: 130 },
+  align: { props: "right", export: "right", account: "right", list: "right", grid: "right" },
   menus: { account: { items: [...ACCOUNT_OWN] } },
   theme: { ...PRESET.app },
 };
@@ -200,12 +201,12 @@ export function sortBars(n, align) {
 
 export const cleanTree = (t) => cleanTreeAdding(t, {}).tree;
 
-// what the user took out of a layout: the menu items and the made items that are in no
+// what the user took out of a layout: the menu items, the library's buttons and the made items that are in no
 // toolbar and in no menu. Not the name and version: the toolbar holding it is the top menu
 export function hiddenOf(layout) {
   const menus = obj(layout.menus);
   const placed = new Set([...allBars(layout.tree).flatMap((b) => b.bar), ...Object.values(menus).flatMap((m) => m.items)]);
-  return [...MENU, ...Object.keys(menus).filter(isDropdown)].filter((i) => i !== "brand" && !placed.has(i));
+  return [...MENU, ...LIBBTN, ...Object.keys(menus).filter(isDropdown)].filter((i) => i !== "brand" && !placed.has(i));
 }
 
 // the ways out that no button of a layout leads to, by name: signing out, the lab, the layout
@@ -258,7 +259,7 @@ function cleanTreeAdding(t, menus, hidden) {
       return o;
     }
     if ((n.d === "row" || n.d === "col") && Array.isArray(n.c) && depth < 8) {
-      const c = n.c.slice(0, 16).map((k) => walk(k, depth + 1)).filter(Boolean);
+      const c = n.c.slice(0, 24).map((k) => walk(k, depth + 1)).filter(Boolean);
       const name = cleanName(n.name); // a block made in the lab: kept when empty
       if (!c.length && !name) return null;
       const o = { d: n.d, c };
@@ -315,6 +316,33 @@ function keepMenu(r, missing) {
   return r;
 }
 
+// The library's buttons that are nowhere in a layout from outside (`src`), and that the user did
+// not take out, go back: beside the others, or, when all are missing, into a toolbar of their
+// own. A layout saved before they were blocks (#256) says where that toolbar was (`old.bar`: at
+// the top of the pages, at the bottom, floating) and whether it had the selection's actions
+// (`old.sel`): it keeps its look.
+function withLibrary(o, old, src) {
+  const all = () => allBars(o.tree);
+  if (!src.tree && (["bottom", "float"].includes(old.bar) || old.sel === "none")) all().forEach((b) => (b.bar = b.bar.filter((i) => !LIBBTN.includes(i))));
+  const placed = new Set([...all().flatMap((b) => b.bar), ...Object.values(o.menus).flatMap((m) => m.items)]);
+  const out = new Set(Array.isArray(src.hidden) ? src.hidden : []);
+  let ids = LIBBTN.filter((i) => !placed.has(i) && !out.has(i));
+  if (!ids.length) return;
+  for (const i of ["list", "grid"]) if (ids.includes(i) && !Object.hasOwn(obj(src.align), i)) o.align[i] = "right";
+  const home = all().find((b) => b.bar.some((i) => LIBBTN.includes(i)));
+  if (home) { home.bar.push(...ids); return; }
+  if (old.sel === "none") ids = ids.filter((i) => i !== "selectall" && !SELBTN.includes(i));
+  const pages = findPart(o.tree, "pages"), bar = { bar: ids, ...(old.bar === "float" ? { o: "float" } : {}) };
+  const [box, at] = parentOf(o.tree, pages), after = old.bar === "bottom";
+  if (box.d === "col") {
+    box.c.splice(after ? at + 1 : at, 0, bar);
+    if (box.sz) box.sz.splice(after ? at + 1 : at, 0, 0); // a toolbar has no share
+  } else if (depthOf(o.tree, pages) < 8) box.c[at] = { d: "col", c: after ? [pages, bar] : [bar, pages] };
+  else o.tree = { d: "col", c: o.tree.d === "col" ? [...o.tree.c, bar] : [o.tree, bar] };
+  o.tree = tidy(o.tree);
+}
+// how deep a block sits in a tree (the tree itself: 0)
+const depthOf = (t, k) => { const b = boxOf(t, k); return b ? depthOf(t, b) + 1 : 0; };
 
 // a layout from outside (storage, a preset file): only known keys with allowed values are
 // taken; anything else keeps its default
@@ -327,14 +355,13 @@ export function cleanLayout(src) {
   for (const [g, v] of Object.entries(obj(src.groups))) if (Object.hasOwn(GROUPS, g) && Object.hasOwn(WHERE, v)) o.groups[g] = v;
   const l = obj(src.lib);
   if (["list", "grid"].includes(l.view)) o.lib.view = l.view;
-  if (["top", "bottom", "float"].includes(l.bar)) o.lib.bar = l.bar;
-  if (["bar", "none"].includes(l.sel)) o.lib.sel = l.sel;
   if (intIn(l.card, 90, 220)) o.lib.card = l.card;
   if (src.align) {
     o.align = {};
     for (const [i, v] of Object.entries(obj(src.align))) if ((ALLIDS.includes(i) || Object.hasOwn(o.menus, i)) && (v === "center" || v === "right")) o.align[i] = v;
     if (added.includes("account") && !Object.hasOwn(o.align, "account")) o.align.account = "right";
   }
+  withLibrary(o, l, src);
   for (const [k, v] of Object.entries(obj(src.theme))) {
     if (["b1", "b2", "f1", "f2", "ac", "cv", "nav"].includes(k)) { if (typeof v === "string" && HEX.test(v)) o.theme[k] = v.toLowerCase(); }
     else if (THEME_NUM[k]) { if (intIn(v, ...THEME_NUM[k])) o.theme[k] = v; }
@@ -559,12 +586,15 @@ export function stepsAt(n, a, b, ctx) {
 // one answer for each gap between two neighbours, for the lab and the app: a stepping line
 // ({ step }: the hug block it steps); a share line ({ a, b }: the two blocks whose shares it
 // changes: the nearest block that resizes on each side, so a hug block standing between
-// them is stepped over and the blocks around it can still be resized); or null.
+// them is stepped over and the blocks around it can still be resized). The library's toolbar
+// belongs to the pages: it is stepped over too, with no line between the two. Or null.
 export function linesOf(n, drawn, ctx) {
-  const res = (i) => resizes(n, n.c[i], ctx), hug = (i) => hugs(n, n.c[i], ctx);
+  const lib = (i) => isLibraryBar(n.c[i]), pages = (i) => hasPart(n.c[i], "pages");
+  const res = (i) => resizes(n, n.c[i], ctx), hug = (i) => hugs(n, n.c[i], ctx) || lib(i);
   return drawn.slice(1).map((next, g) => {
     const step = stepsAt(n, drawn[g], next, ctx);
     if (step >= 0) return { step };
+    if ((lib(next) && pages(drawn[g])) || (lib(drawn[g]) && pages(next))) return null;
     let l = g, r = g + 1;
     while (l >= 0 && hug(drawn[l])) l--;
     while (r < drawn.length && hug(drawn[r])) r++;
@@ -593,6 +623,33 @@ export function buttonShown(layout, id) {
   if (id === "layoutbtn") return g.layout === "button";
   if (id === "view") return Object.values(g).includes("view");
   return true;
+}
+
+// What a toolbar holding `ids` shows on a screen, for the lab and the app. The viewer's buttons:
+// with a document open (`viewing`). The library's: with the list on the screen, those of a
+// selection only when something is selected (`selected`); with a document open, only in a toolbar
+// that is there for something else too (Upload in the top menu), and none of the selection's.
+// Menu items and made items: always. `all`: the lab's Edit, where every button can be dragged
+export function shownOn(layout, ids, { viewing = false, selected = 0, all = false }) {
+  const lib = (i) => LIBBTN.includes(i), btn = (i) => ALLBTN.includes(i) && !!viewing && buttonShown(layout, i);
+  const other = ids.some((i) => !lib(i) && (!ALLBTN.includes(i) || btn(i)));
+  return ids.filter((i) => (lib(i) ? (viewing ? other && !SELBTN.includes(i) : all || selected > 0 || !SELBTN.includes(i)) : ALLBTN.includes(i) ? btn(i) : true));
+}
+// a toolbar of the library's buttons only: its name, and no place in the viewer
+export const isLibraryBar = (n) => !!n.bar && n.bar.length > 0 && n.bar.every((i) => LIBBTN.includes(i));
+// a box of the pages and the library's toolbar: named "Pages", as the pages alone
+export const isPagesBox = (n) => !!n.c && hasPart(n, "pages") && n.c.every((k) => k.p === "pages" || isLibraryBar(k));
+
+// Where the app draws the library's fixed row until it draws that toolbar itself (#256, the
+// step after this one): as the toolbar holding most of its buttons is placed, and with the
+// selection's actions unless all of them were taken out
+export function libraryRow(layout) {
+  const bars = allBars(layout.tree), n = (b) => b.bar.filter((i) => LIBBTN.includes(i)).length;
+  const bar = bars.reduce((a, b) => (n(b) > (a ? n(a) : 0) ? b : a), null);
+  const flat = allOf(layout.tree, (k) => !k.c);
+  const at = !bar ? "top" : bar.o === "float" ? "float" : flat.indexOf(bar) > flat.findIndex((k) => k.p === "pages") ? "bottom" : "top";
+  const hidden = hiddenOf(layout);
+  return { at, sel: SELBTN.some((i) => !hidden.includes(i)) };
 }
 
 // what a viewer menu holds, in order (LAB step 5b, shared): for the menu that opens from

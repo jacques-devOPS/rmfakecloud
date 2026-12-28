@@ -126,8 +126,9 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
   await expect(page.locator("#t-h")).toHaveValue("40");
   // the layout keeps only known parts and buttons, once each
   const kept0 = JSON.parse(await page.evaluate(() => localStorage.getItem("rmf-ui-lab-3")));
-  // a layout without the menu items gets them back at the top: no menu item is ever lost
-  expect(kept0.tree).toEqual({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { p: "pages" }, { bar: ["next"] }] });
+  // a layout without the menu items gets them back at the top, and without the library's buttons gets
+  // their toolbar above the pages: nothing is ever lost
+  expect(kept0.tree).toEqual({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { bar: ["upload", "newfolder", "selectall", "rename", "move", "trash", "list", "grid"] }, { p: "pages" }, { bar: ["next"] }] });
   await expect(page.locator("#s-props")).toHaveValue("300");
   await expect(page.locator("img[src=x]")).toHaveCount(0);
   // the cleaned state is what the browser keeps
@@ -1741,4 +1742,130 @@ test("a menu inside another's list: a drop lands where it is shown, what it hold
   expect(Math.abs((await account.boundingBox()).x - was.x)).toBeLessThan(3);
   await page.keyboard.press("Escape");
   await page.mouse.up();
+});
+
+// #256, step 2, second part: the library's row is a toolbar like the others
+test("the library's toolbar: each button is dragged, hidden, or put in a menu; the default is one click away", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await screen(page, "Library");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), to = (id, where) => at(page, `#app .it[data-id="${id}"]`, where);
+  const bar = page.locator('#app .bar[data-name="Library toolbar"]');
+  const ids = () => bar.locator(".it").evaluateAll((els) => els.map((e) => e.dataset.id));
+  const ALL = ["upload", "newfolder", "selectall", "rename", "move", "trash", "list", "grid"];
+  expect(await ids()).toEqual(ALL); // in Edit all of them, to be dragged
+  await expect(bar.getByRole("button", { name: "Rename", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("#l-bar, #l-sel")).toHaveCount(0); // the controls it replaces
+  // into the top menu, beside Admin; into a menu; into Hidden buttons
+  await dragItem(page, it("upload"), to("admin", "end"));
+  await expect(page.locator('#app .bar.topmenu .it[data-id="upload"]')).toHaveCount(1);
+  await dragItem(page, it("newfolder"), to("account"));
+  await dragItem(page, it("trash"), at(page, "#tray"));
+  await expect(page.locator('#tray .it[data-id="trash"]')).toHaveText("Move to Trash");
+  expect(await ids()).toEqual(["selectall", "rename", "move", "list", "grid"]);
+  await expect(page.locator("#out")).toContainText("Log out, New folder]");
+  await page.reload();
+  expect(await ids()).toEqual(["selectall", "rename", "move", "list", "grid"]); // kept
+  // the toolbar moves like a block: under the pages
+  await bar.locator(".hd").click();
+  await (await arrow(page, "Below Pages")).click();
+  await expect.poll(async () => (await bar.boundingBox()).y).toBeGreaterThan((await page.locator('#app [data-part="pages"]').boundingBox()).y);
+  // with a document open: Upload stays in the top menu, the library's toolbar is not there
+  await screen(page, "Viewer");
+  await expect(page.locator('#app .bar.topmenu .it[data-id="upload"]')).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+  await page.locator("#reset").click();
+  await screen(page, "Library");
+  expect(await ids()).toEqual(ALL);
+});
+
+test("the library's toolbar in Try: a selection's buttons come with a selection; they and a made button call the same functions", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await screen(page, "Library");
+  await make(page, "#newbutton", "Acts");
+  await add(page, "upload", "rename", "grid");
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  const bar = page.locator('#app .bar[data-name="Library toolbar"]'), said = page.locator("#said");
+  await expect(bar.getByRole("button", { name: "Rename", exact: true })).toHaveCount(0);
+  const made = page.locator('#app [data-dd="dd1"]'), row = (name) => page.locator("#app .ddl").getByRole("button", { name });
+  await made.click();
+  await expect(row("Rename the document")).toHaveAttribute("aria-disabled", "true"); // in a made button: there, grey
+  await row("Upload").click();
+  await expect(said).toHaveText("In the app: Upload");
+  await bar.getByRole("button", { name: "Upload" }).click();
+  await expect(said).toHaveText("In the app: Upload");
+  await page.locator("#app .lrow", { hasText: "Sample document" }).click();
+  await expect(bar.getByRole("button", { name: "1 selected" })).toBeVisible();
+  await bar.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(said).toHaveText("In the app: Rename the document");
+  await bar.getByRole("button", { name: "1 selected" }).click(); // all, then none
+  await expect(bar.getByRole("button", { name: "6 selected" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Rename", exact: true })).toHaveAttribute("aria-disabled", "true"); // one at a time
+  await bar.getByRole("button", { name: "6 selected" }).click();
+  await expect(bar.getByRole("button", { name: "Move to Trash" })).toHaveCount(0);
+  await made.click();
+  await row("Show as grid").click();
+  await expect(page.locator("#app .lgrid")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Show as grid" })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Show as list" }).click();
+  await expect(page.locator("#app .lgrid")).toHaveCount(0);
+});
+
+test("a layout saved before keeps its action bar's place, in the lab and in the app; the app keeps its row for now", async ({ page }, info) => {
+  await login(page);
+  await page.goto("/ui-lab.html");
+  const file = info.outputPath("old.json");
+  require("fs").writeFileSync(file, JSON.stringify({ ...STACKED, lib: { ...STACKED.lib, bar: "bottom", sel: "none" } }));
+  await page.locator("#presetfile").setInputFiles(file);
+  await screen(page, "Library");
+  const bar = page.locator('#app .bar[data-name="Library toolbar"]');
+  expect((await bar.boundingBox()).y).toBeGreaterThan((await page.locator('#app [data-part="pages"]').boundingBox()).y);
+  await expect(page.locator('#tray .it[data-id="rename"]')).toHaveCount(1); // its selection actions were off
+  await page.getByRole("button", { name: "Use in the app" }).click();
+  await page.goto("/documents");
+  const row = page.getByTestId("library-bar");
+  await expect(row.getByRole("button", { name: "Upload" })).toBeVisible();
+  await expect(page.getByTestId("action-bar")).toHaveCount(0);
+  await expect(page.getByTestId("layout-toolbar")).toHaveCount(0); // no empty toolbar beside it
+  const list = await page.getByTestId("content").boundingBox(), y = (await row.boundingBox()).y;
+  expect(y).toBeGreaterThan(list.y + list.height / 2); // at the bottom
+});
+
+test("library buttons in other toolbars and menus, with a document open: moved, greyed, and × with Undo", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await screen(page, "Library");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), to = (id, where) => at(page, `#app .it[data-id="${id}"]`, where);
+  const bar = page.locator('#app .bar[data-name="Library toolbar"]');
+  const top = () => page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).tree.c[0].bar);
+  // × on the toolbar hides its buttons; Undo brings it back
+  await bar.locator(".hd .rmx").click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('#tray .it[data-id="upload"]')).toHaveCount(1);
+  await page.locator("#undo").click();
+  await expect(bar.locator(".it")).toHaveCount(8);
+  await dragItem(page, it("grid"), to("admin", "end"));
+  await dragItem(page, it("rename"), to("admin", "end"));
+  await dragItem(page, it("upload"), to("admin", "end"));
+  await dragItem(page, it("newfolder"), to("account"));
+  // a document open: Upload works, the list's buttons are grey, a selection's are not there
+  await screen(page, "Viewer");
+  await expect(it("upload").locator("button")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(it("grid").locator("button")).toHaveAttribute("aria-disabled", "true");
+  await expect(it("rename")).toHaveCount(0);
+  // the entry in the account menu is shown, and the list on the left says so
+  await expect(page.locator("#items li", { has: page.locator('.it[data-id="newfolder"]') })).not.toHaveClass("off");
+  // an item moved here leaves the hidden Rename after the same button
+  const was = await top();
+  expect(was.indexOf("rename")).toBe(was.indexOf("upload") + 1);
+  await it("documents").focus();
+  await page.keyboard.press("ArrowRight");
+  const now = await top();
+  expect(now.indexOf("documents")).toBe(was.indexOf("documents") + 1);
+  expect(now.indexOf("rename")).toBe(now.indexOf("upload") + 1);
+  // the only item that is no library button moves past them too
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3")); s.tree.c.push({ bar: ["integrations", "upload", "newfolder"] }); s.tree.c[0].bar = s.tree.c[0].bar.filter((i) => !["integrations", "upload"].includes(i)); s.menus.account.items = s.menus.account.items.filter((i) => i !== "newfolder"); localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s)); });
+  await page.reload();
+  const mixed = () => page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).tree.c.at(-1).bar);
+  await it("integrations").focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await mixed()).toEqual(["upload", "integrations", "newfolder"]);
 });
