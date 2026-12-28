@@ -702,3 +702,95 @@ test("the library's toolbar taken out in the lab is gone in the app, floating it
   await expect(page.getByTestId("action-bar")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create Folder" })).toBeVisible();
 });
+
+// the review of #306
+const ACTS = () => libLayout(LIBRARY, [...TOP.slice(0, 6), "dd2", "account"], { menus: { dd1: { name: "x", items: [] }, dd2: { name: "Acts", items: ["fn:rename", "fn:move", "fn:trash"] } } });
+const acts = async (page, name) => { await page.getByRole("button", { name: "Acts", exact: true }).click(); await page.getByRole("menuitem", { name }).click(); };
+
+test("a made menu's actions: the name box takes the typing, Esc in Move to… stays on the document, a slow Move to Trash does not pull the user back (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await useLayout(page, ACTS());
+  await inFolder(page, n("rv"));
+  await uploadPdf(page, n("rv-doc"), pdfPages(2));
+  await row(page, n("rv-doc")).locator(".filelist-select").click();
+  await acts(page, "Rename the document");
+  await expect(page.getByRole("textbox", { name: "New name" })).toBeFocused(); // not the menu's button
+  await page.keyboard.type(n("typed"));
+  await page.keyboard.press("Enter");
+  await expect(row(page, n("typed"))).toBeVisible();
+  await row(page, n("typed")).getByText(n("typed")).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  // renamed once, cancelled: the box does not come back when the Path is drawn again
+  await acts(page, "Rename the document");
+  await expect(page.getByRole("textbox", { name: "New name" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "New name" })).toHaveCount(0);
+  await page.evaluate(() => { const v = JSON.parse(localStorage.getItem("rmfakecloud.layout")), c = v.preset.tree.c[1].c[1].c; c.push(c.shift()); localStorage.setItem("rmfakecloud.layout", JSON.stringify(v)); window.dispatchEvent(new Event("rmfakecloud:layout")); });
+  await expect.poll(async () => (await page.getByRole("button", { name: "Back to the folder" }).boundingBox()).y).toBeGreaterThan(400); // the Path, now below
+  await expect(page.getByRole("textbox", { name: "New name" })).toHaveCount(0);
+  const url = page.url();
+  await acts(page, "Move to…");
+  await expect(page.getByTestId("move-destinations")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("move-destinations")).toHaveCount(0);
+  expect(page.url()).toBe(url);
+  await expect(page.getByRole("textbox", { name: "Page" })).toHaveValue("1");
+  let release; const gate = new Promise((r) => (release = r));
+  await page.route("**/ui/api/documents", async (route) => { if (route.request().method() === "PUT") await gate; await route.continue(); });
+  await acts(page, "Move to Trash");
+  await page.locator("nav").first().getByRole("link", { name: "Documents", exact: true }).click();
+  await expect(page).toHaveURL(/\/documents$/);
+  release();
+  await expect(page.getByText("Moved 1 item to Trash")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/documents$/);
+});
+
+test("the library's buttons only in a menu: in the Trash they restore and delete, and Empty Trash is in the top menu (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await login(page);
+  await useLayout(page, libLayout([], ["brand", "documents", "dd1", "account"], { menus: { dd1: { name: "Acts", items: ["upload", "rename", "move", "trash"] } } }));
+  await page.locator('input[type="file"]').setInputFiles([{ name: `${n("only")}.pdf`, mimeType: "application/pdf", buffer: pdfPages(1) }]);
+  await row(page, n("only")).locator(".filelist-select").click();
+  await expect(page.getByRole("button", { name: "Empty Trash" })).toHaveCount(0);
+  await acts(page, "Move to Trash");
+  await expect(row(page, n("only"))).toHaveCount(0);
+  await page.goto("/documents/trash");
+  await expect(page.locator("nav").first().getByRole("button", { name: "Empty Trash" })).toBeEnabled();
+  await row(page, n("only")).locator(".filelist-select").click();
+  await page.getByRole("button", { name: "Acts", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete permanently" })).toBeEnabled();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(row(page, n("only"))).toHaveCount(0);
+  await page.goto("/documents");
+  await expect(row(page, n("only"))).toBeVisible();
+});
+
+test("a floating library toolbar that grows with a selection does not scroll the list back to the last document (#256)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await login(page);
+  const p = libLayout(LIBRARY);
+  p.tree.c[1].c[1].c.find((b) => b.bar?.includes("trash")).o = "float";
+  await useLayout(page, p);
+  await inFolder(page, n("jump"));
+  await uploadPdf(page, n("jump-doc"), pdfPages(1));
+  await page.evaluate(async (parentId) => {
+    for (let i = 0; i < 40; i++) await fetch("/ui/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `f${String(i).padStart(2, "0")}`, parentId }) });
+  }, page.url().split("/").pop());
+  await page.reload();
+  const list = page.getByTestId("list-scroll"), top = () => list.evaluate((e) => e.scrollTop);
+  await row(page, n("jump-doc")).getByText(n("jump-doc")).click();
+  await expect(slot(page, 1).locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await expect(row(page, n("jump-doc"))).toBeInViewport();
+  // and it is above the toolbar, not under it
+  const doc = await row(page, n("jump-doc")).boundingBox(), bar = await libBar(page).boundingBox();
+  expect(doc.y + doc.height).toBeLessThanOrEqual(bar.y + 1);
+  const before = await list.evaluate((e) => e.style.paddingBottom);
+  await list.evaluate((e) => { e.scrollTop = 0; });
+  await row(page, "f01").locator(".filelist-select").click();
+  await expect.poll(() => list.evaluate((e) => e.style.paddingBottom)).not.toBe(before); // the toolbar has grown
+  expect(await top()).toBeLessThan(5);
+});

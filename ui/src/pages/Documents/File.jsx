@@ -343,6 +343,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   useEffect(() => {
     const onKey = (e) => {
       const t = e.target;
+      if (document.querySelector(".modal.show")) return; // an open window (Move to…) has the keys
       if (t.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (t.closest?.(".dropdown-menu, .dropdown-toggle[aria-expanded='true']")) return;
       const a = actions.current;
@@ -421,8 +422,10 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   // the same, by function, for any button that calls them, wherever it is (#256, actions.js)
   const each = (set, keys, f) => Object.fromEntries(keys.map((k) => [`${set}-${k}`, () => f(k)]));
   // the open document as an item of the library: moved, or gone from its folder, which then shows
-  const [askName, setAskName] = useState(0);
-  const acts = useItemActions({ items: [file], entries, currentFolderId: file.parent?.id, onDone: (id, ok) => { if (ok && (id === "trash" || id === "delete")) onSelect(file.parent?.id || "root"); onUpdate(); } });
+  const [askName, setAskName] = useState(false);
+  const here = useRef(true); // still on the screen: an action that ends later never pulls the user back
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const acts = useItemActions({ items: [file], entries, currentFolderId: file.parent?.id, onDone: (id, ok) => { if (ok && here.current && (id === "trash" || id === "delete")) onSelect(file.parent?.id || "root"); onUpdate(); } });
   const named = !lab || hasPart(lab.tree, "crumbs"); // it is renamed in the Path
   useProvide("viewer", {
     now: { open: true, page: !!source },
@@ -431,7 +434,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
     run: {
       prev, next, back, refit, rotate: bar.onRotate, thumbs: bar.onThumbnails, pdf: onDownloadPdf, rmdoc: onDownloadRmdoc,
       zoomin: actions.current.zoomIn, zoomout: actions.current.zoomOut,
-      rename: () => setAskName((n) => n + 1), ...acts.run,
+      rename: () => setAskName(true), ...acts.run,
       ...each("fit", Object.keys(FIT_NAMES), bar.onFit), ...each("margin", MARGINS, bar.onMargin), ...each("layout", Object.keys(LAYOUT_NAMES), bar.onLayout),
     },
   });
@@ -443,7 +446,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
         <Button variant="outline" aria-label="Back to the folder" title="Back to the folder (Esc)"
           onClick={back}><FaArrowLeft /></Button>
       </div>
-      <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} ask={askName} />
+      <NameTag node={file} onSelect={onSelect} onRenamed={onUpdate} ask={askName} onAsked={() => setAskName(false)} />
     </div>
   );
   // the pages area

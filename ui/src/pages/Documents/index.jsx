@@ -215,17 +215,18 @@ export default function DocumentList() {
   // file box and one window for every button that asks for them
   const into = viewing ? selected.parent?.id : selected?.id;
   const fileInput = useRef(null);
-  const [naming, setNaming] = useState(false);
-  const library = { upload: () => fileInput.current.click(), newfolder: () => setNaming(true), emptytrash: onEmptyTrash };
+  const [naming, setNaming] = useState(null); // the folder it was asked for: kept if another one shows meanwhile
+  const uploadTo = useRef(null);
+  const library = { upload: () => { uploadTo.current = into; fileInput.current.click(); }, newfolder: () => setNaming(into), emptytrash: onEmptyTrash };
   const onFilesChosen = (e) => {
     const files = Array.from(e.currentTarget.files);
     e.currentTarget.value = "";
-    if (files.length) uploadInto(into, files);
+    if (files.length) uploadInto(uploadTo.current || into, files);
   };
   const asks = (
     <>
       <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED.join(",")} onChange={onFilesChosen} />
-      <NewFolder show={naming} parentId={into} onHide={() => setNaming(false)} onDone={(name) => { if (viewing) toast.success(`Created the folder ${name}`); onUpdate(); }} />
+      <NewFolder show={!!naming} parentId={naming} onHide={() => setNaming(null)} onDone={(name) => { if (viewing) toast.success(`Created the folder ${name}`); onUpdate(); }} />
     </>
   );
   const lead = <SidebarButton sidebar={sidebar} />;

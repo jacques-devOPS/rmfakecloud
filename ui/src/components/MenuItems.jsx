@@ -31,6 +31,7 @@ const ICON = {
 // the library's buttons: the icon, and in the Trash the function that takes the place of theirs
 const LIBRARY = { upload: BsBoxArrowUp, newfolder: BsFolderPlus, rename: BsPencil, move: BsFolderSymlink, trash: BsTrash, list: BsListUl, grid: BsGrid, emptytrash: BsTrash };
 const IN_TRASH = { move: "restore", trash: "delete" };
+const TRASH_NAMES = { restore: "Restore", delete: "Delete permanently", emptytrash: "Empty Trash" };
 const PAGES = { documents: "/documents", integrations: "/integrations", connect: "/connect", screenshare: "/screenshare", admin: "/admin", profile: "/profile" };
 const LAB = "/ui-lab.html";
 
@@ -71,10 +72,13 @@ export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
     ? [<Dropdown.Header key={callOf(f.id)}>{f.heading}</Dropdown.Header>, ...f.set.map((id) => fnOf(callOf(id))).map((c) => row(c, c.choice))]
     : mine(f) ? [row(f)] : []);
 
+  // a button of the library: the function it calls now, and its name (in the Trash, others)
+  const calls = (id) => fnOf(callOf((actions.now.inTrash && IN_TRASH[id]) || id));
+  const nameNow = (id) => TRASH_NAMES[calls(id).id] || ITEMS[id];
   // an original entry inside a menu: a page, the lab, the layout choice (a header and its two
   // choices, only once a lab layout is kept), log out (a line above it unless first)
   const entry = (i, first) => {
-    if (LIBBTN.includes(i)) return [<Fragment key={i}>{row(fnOf(callOf(i)), ITEMS[i])}</Fragment>];
+    if (LIBBTN.includes(i)) return [<Fragment key={i}>{row(calls(i), nameNow(i))}</Fragment>];
     if (PAGES[i]) return i === "admin" && !isAdmin ? [] : [<NavDropdown.Item key={i} as={NavLink} to={PAGES[i]} eventKey={PAGES[i]}>{ITEMS[i]}</NavDropdown.Item>];
     if (i === "lab") return [<NavDropdown.Item key={i} href={LAB} target="_blank" rel="noopener">{ITEMS.lab}</NavDropdown.Item>];
     if (i === "layout") return hasLab ? [<NavDropdown.Header key={i}>Layout</NavDropdown.Header>, ...choices()] : [];
@@ -118,10 +122,10 @@ export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
   // a button of the library: its icon and its name (the icon alone on a phone); list and grid
   // are the icon alone; Select all is a box that says how many are selected
   const library = (id) => {
-    const { inTrash, selected = 0, total = 0, uploading } = actions.now;
-    const f = fnOf(callOf((inTrash && IN_TRASH[id]) || id)), choice = id === "list" || id === "grid";
+    const { selected = 0, total = 0, uploading } = actions.now;
+    const f = calls(id), choice = id === "list" || id === "grid";
     if (id === "selectall") return <SelectAll key={id} selected={selected} total={total} disabled={!can(f)} onToggle={pick(id)} className={styles.selectall} />;
-    const name = f.id === "upload" && uploading ? "Uploading…" : { restore: "Restore", delete: "Delete permanently", emptytrash: "Empty Trash" }[f.id] || ITEMS[id];
+    const name = f.id === "upload" && uploading ? "Uploading…" : nameNow(id);
     const Icon = LIBRARY[id], danger = f.id === "delete" || f.id === "emptytrash";
     return (
       <Button key={id} size="sm" variant={danger ? "outline-danger" : "outline-secondary"} className={styles.made} aria-label={name} title={name}

@@ -52,11 +52,17 @@ export default function FileListViewer({ top, head, room = 0, card, listStyle, f
   // (below the head, pinned over the top of the items)
   const lastRef = useRef(null);
   const headRef = useRef(null);
+  // (once for each: not again when a floating toolbar grows, with a selection, under a list the
+  // user has scrolled)
+  const scrolled = useRef(null);
   useLayoutEffect(() => {
     const mark = lastRef.current;
     if (!mark) return;
     mark.style.scrollMarginTop = `${headRef.current.offsetHeight}px`;
     mark.style.scrollMarginBottom = room ? `${room}px` : ""; // (and above the floating toolbars)
+    const what = `${lastViewed} ${listStyle} ${room > 0}`;
+    if (scrolled.current === what) return;
+    scrolled.current = what;
     mark.scrollIntoView({ block: "nearest" });
   }, [lastViewed, listStyle, room]);
   const lastProps = (file) =>

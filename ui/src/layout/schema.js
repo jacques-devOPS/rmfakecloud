@@ -643,10 +643,12 @@ export const isLibraryBar = (n) => !!n.bar && n.bar.length > 0 && n.bar.every((i
 // a box of the pages and the library's toolbar: named "Pages", as the pages alone
 export const isPagesBox = (n) => !!n.c && hasPart(n, "pages") && n.c.every((k) => k.p === "pages" || isLibraryBar(k));
 
-// the library's toolbar of a layout: the one holding most of its buttons (undefined: none does)
+// the library's toolbar of a layout: the one holding most of its buttons; when none does, the
+// one with the name (the top menu), so Empty Trash always has a place
 export function libraryBar(layout) {
   const n = (b) => b.bar.filter((i) => LIBBTN.includes(i)).length;
-  return allBars(layout.tree).filter(n).sort((a, b) => n(b) - n(a))[0];
+  const bars = allBars(layout.tree);
+  return bars.filter(n).sort((a, b) => n(b) - n(a))[0] || bars.find((b) => b.bar.includes("brand"));
 }
 // what a toolbar of the layout shows in the app: shownOn, and Empty Trash first in the library's
 // toolbar while the Trash itself is on show (`emptying`)
