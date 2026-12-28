@@ -2,11 +2,13 @@
 // The lab and the app read it; nothing else names blocks. Pure data: no DOM, no storage.
 //
 // - kind: "part" (a block of a page), "toolbar" (a row of buttons or menu items, a block
-//   of its own), "button" (a toolbar button of the viewer) or "item" (a menu item: the top
+//   of its own), "button" (a toolbar button of the viewer, or of the library) or "item" (a menu item: the top
 //   menu's parts, LAB step 3). Buttons and items go in toolbars, in any order and place.
 //   Menu items are the original entries of rmfakecloud, with fixed names: the default layout
 //   has them all, and the user can take any of them out, but the name and version (#256).
-// - page: the page the block belongs to ("all": on every page).
+// - page: the page the block belongs to ("all": on every page; a button: "documents", the
+//   viewer's, or "library", which has the id of the function it calls, functions.js).
+// - selection: the button shows in its toolbar only while something is selected.
 // - resize: "fixed" (keeps its size: no resize line next to it), "fill" (takes the room
 //   left, shared with its neighbours by dragging) or [min, max] (a width in px, dragged).
 // - width: its width in the default layout (for [min, max] blocks).
@@ -39,6 +41,14 @@ export const BLOCKS = [
   { id: "view", kind: "button", page: "documents", name: "View menu" },
   { id: "props", kind: "button", page: "documents", name: "Properties toggle" },
   { id: "export", kind: "button", page: "documents", name: "Export" },
+  { id: "upload", kind: "button", page: "library", name: "Upload" },
+  { id: "newfolder", kind: "button", page: "library", name: "New folder" },
+  { id: "selectall", kind: "button", page: "library", name: "Select all" },
+  { id: "rename", kind: "button", page: "library", name: "Rename", selection: true },
+  { id: "move", kind: "button", page: "library", name: "Move to…", selection: true },
+  { id: "trash", kind: "button", page: "library", name: "Move to Trash", selection: true },
+  { id: "list", kind: "button", page: "library", name: "Show as list" },
+  { id: "grid", kind: "button", page: "library", name: "Show as grid" },
   { id: "brand", kind: "item", page: "all", name: "Name and version" },
   { id: "documents", kind: "item", page: "all", name: "Documents" },
   { id: "integrations", kind: "item", page: "all", name: "Integrations" },
@@ -60,13 +70,15 @@ export const NAMES = Object.fromEntries(of("part").map((b) => [b.id, b.name]));
 export const PARTS = Object.keys(NAMES);
 export const SIZES = Object.fromEntries(of("part").filter((b) => Array.isArray(b.resize)).map((b) => [b.id, b.resize]));
 export const WIDTHS = Object.fromEntries(of("part").filter((b) => b.width).map((b) => [b.id, b.width]));
-export const ALLBTN = of("button").map((b) => b.id);
+export const ALLBTN = of("button").filter((b) => b.page !== "library").map((b) => b.id); // the viewer's
+export const LIBBTN = of("button").filter((b) => b.page === "library").map((b) => b.id); // the library's
+export const SELBTN = of("button").filter((b) => b.selection).map((b) => b.id);
 // the menu items; those of the top menu and of the account menu by default
 export const MENU = of("item").map((b) => b.id);
 export const TOPMENU = of("item").filter((b) => !b.home).map((b) => b.id);
 export const ACCOUNT_OWN = of("item").filter((b) => b.home === "account").map((b) => b.id);
-// what a toolbar may hold: the viewer's buttons and the menu items
-export const ALLIDS = [...MENU, ...ALLBTN];
+// what a toolbar may hold: the viewer's buttons, the library's and the menu items
+export const ALLIDS = [...MENU, ...ALLBTN, ...LIBBTN];
 export const ITEMS = Object.fromEntries([...of("button"), ...of("item")].map((b) => [b.id, b.name]));
 export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.over && b.kind !== "button").map((b) => [b.kind === "toolbar" ? "bar" : b.id, b.over]));
 // the side of the pages a hidden part comes back on

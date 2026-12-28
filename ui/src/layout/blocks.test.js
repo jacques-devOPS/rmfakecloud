@@ -32,8 +32,8 @@ test("the default layout holds exactly the blocks of the list, each once", () =>
   buttons.push(...DEF_LAYOUT.menus.account.items); // the account menu's own entries
   assert.deepEqual([...parts].sort(), [...PARTS].sort());
   assert.deepEqual([...buttons].sort(), [...ALLIDS].sort());
-  // two toolbars by default: the top menu (menu items) and the viewer's
-  assert.equal(bars, 2);
+  // three toolbars by default: the top menu (menu items), the viewer's and the library's
+  assert.equal(bars, 3);
   assert.deepEqual(DEF_LAYOUT.size, WIDTHS);
 });
 

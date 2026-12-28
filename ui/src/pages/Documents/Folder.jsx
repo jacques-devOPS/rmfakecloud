@@ -17,6 +17,7 @@ import NameTag from "./NameTag"
 import { toast } from "react-toastify";
 import useAppLayout from "../../layout/useAppLayout";
 import { keepView } from "../../layout/store";
+import { libraryRow } from "../../layout/schema";
 import { FloatingBars } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 import { Fill } from "./LayoutTree";
@@ -142,10 +143,9 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
     />
   );
 
-  // where the bars go: the lab's action bar at the top, the bottom or floating over the
-  // items; its selection actions shown or hidden (as in the lab)
-  const at = lab ? lab.lib.bar : "top";
-  const showSel = !lab || lab.lib.sel === "bar";
+  // where the bars go: as the lab places the library's toolbar, until the app draws that
+  // toolbar itself (#256, the next step; libraryRow, schema.js)
+  const { at, sel: showSel } = lab ? libraryRow(lab) : { at: "top", sel: true };
   // the lab's action bar below the items or floating over them (FileList: foot, floatFoot)
   const libBar = (
     <div className={`${styles.libfoot} ${at === "float" ? styles.libfloat : ""}`} data-testid="library-bar">

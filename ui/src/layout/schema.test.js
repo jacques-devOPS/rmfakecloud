@@ -1,7 +1,7 @@
 // node --test ui/src/layout/schema.test.js: the checks every layout from outside goes through
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES, settingsOf, layoutFor, withView, viewOf, cleanSettings, overOn, hiddenOn, resizes } from "./schema.js";
+import { allBars, cleanLayout, cleanTree, fromPreset, presetOf, menuGroups, DEF_LAYOUT, DEFTREE, PRESET_FORMAT, PRESET, PRESET_NAMES, settingsOf, layoutFor, withView, viewOf, cleanSettings, overOn, hiddenOn, resizes } from "./schema.js";
 import { TOPMENU } from "./blocks.js";
 import { contrast } from "./theme.js";
 
@@ -26,11 +26,11 @@ test("cleanLayout: unknown keys and bad values keep the default", () => {
   assert.equal(o.theme.fs, DEF_LAYOUT.theme.fs);
   assert.equal(o.theme.style, "filled");
   assert.equal(o.theme.x, undefined);
-  assert.equal(o.lib.bar, "float");
+  assert.ok(allBars(o.tree).some((b) => b.o === "float" && b.bar.includes("upload"))); // an older layout's action bar: the library's toolbar (library.test.js)
   assert.equal(o.lib.card, DEF_LAYOUT.lib.card);
   assert.deepEqual(o.groups, { ...DEF_LAYOUT.groups, fit: "view" });
   // no tree: the default one, whose top menu keeps the account menu on the right
-  assert.deepEqual(o.align, { rotate: "center", account: "right" });
+  assert.deepEqual(o.align, { rotate: "center", account: "right", list: "right", grid: "right" });
 });
 
 test("cleanTree: unknown parts, repeated parts and buttons go; a tree without pages is the default", () => {
