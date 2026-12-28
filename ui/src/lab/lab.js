@@ -200,7 +200,7 @@ function madeHTML(id){
   const m=S.menus[id],look=m.look||'text',{face,run:f,opens}=pressOf(m),name=esc(m.name),off=((f?!can(f):face&&!can(face))?' aria-disabled="true"':'')+(f&&f.part?` aria-pressed="${isOn(f)}"`:'');
   if(face){
     // the box cannot sit in a button: beside it, the arrow of the list, or the function's button
-    if(face.id==='pagenumber')return `<span class="grp vface" data-dd="${id}">${faceHTML(face)}${f||opens?`<button type="button" class="btn${f?'':' anchor'}" title="${name}" aria-label="${name}">${f?esc(f.name):''}</button>`:''}</span>`;
+    if(face.id==='pagenumber')return `<span class="grp vface" data-dd="${id}">${faceHTML(face)}${f||opens?`<button type="button" class="btn${f?'':' anchor'}" title="${f?esc(f.name):name}" aria-label="${f?esc(f.name):name}"${f?off:''}>${f?esc(f.name):''}</button>`:''}</span>`;
     const cls=face.id==='version'?'vface':'btn'+(f||opens?'':' lbl');
     return f||opens?`<button type="button" class="${cls}${opens?' anchor':''}" data-dd="${id}" title="${name}" aria-label="${name}: ${valueText(face)}"${off}>${faceHTML(face)}</button>`:`<span class="${cls}" data-dd="${id}" title="${name}"${off}>${faceHTML(face)}</span>`;
   }
@@ -286,8 +286,8 @@ function pagesHTML(){
   let w;
   if(UI.fit==='width')w=(W*(1-UI.margin/50)-10*(cols-1))/cols;else if(UI.fit==='actual')w=Math.min(500,W);else w=Math.min(Hh*ar,(W-10*(cols-1))/cols);
   w=Math.max(60,Math.floor(w));
-  if(UI.layout==='continuous')return [0,1,2].map(k=>pageHTML(UI.page+k,w,1)).join('');
-  return two?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
+  if(UI.layout==='continuous')return [0,1,2].map(k=>UI.page+k).filter(n=>n<=PAGES).map(n=>pageHTML(n,w,1)).join('');
+  return two&&UI.page<PAGES?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
 }
 
 const SHAPES=[[842,595],[210,297],[595,1250]]; // the mock document's page shapes, by page number
@@ -489,14 +489,24 @@ app.addEventListener('click',e=>{
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
   act(a);
 });
-// a page typed in its box, wherever the box is
-app.addEventListener('change',e=>{if(e.target.matches('.pin')){const n=parseInt(e.target.value,10);if(n)UI.page=Math.min(PAGES,Math.max(1,n));render()}});
+// a page typed in its box, wherever the box is. Leaving the box says it too: the mock is drawn
+// again only after the click that left it has done its work, and the focus stays where it went
+let pressed=false;
+document.addEventListener('pointerdown',()=>{pressed=true},true);
+for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{pressed=false},true);
+function redrawPage(){
+  if(pressed){document.addEventListener('pointerup',()=>setTimeout(redrawPage),{once:true});return}
+  const all=()=>[...app.querySelectorAll('button,input,select,[tabindex]')],at=all().indexOf(document.activeElement);
+  render();if(at>=0)all()[at]?.focus();
+}
+app.addEventListener('change',e=>{if(e.target.matches('.pin')){const n=parseInt(e.target.value,10);if(n)UI.page=Math.min(PAGES,Math.max(1,n));setTimeout(redrawPage)}});
 // what the mock does, by its action's name
 function act(a){
   const [k,v]=a.split(':');
   if(k==='fit')UI.fit=v;else if(k==='margin')UI.margin=+v;else if(k==='layout')UI.layout=v;else if(k==='rotate')UI.rot=(UI.rot+90)%360;
   else if(k==='thumbs')UI.thumbs=!UI.thumbs;else if(k==='props')UI.props=!UI.props;else if(k==='side')UI.side=!UI.side;
-  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next')UI.page=Math.min(287,UI.page+(UI.layout==='spread'?2:1));
+  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next'){const two=UI.layout==='spread'?1:0;UI.page=Math.max(UI.page,Math.min(PAGES-two,UI.page+1+two))} // two pages: the last pair
+ 
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}

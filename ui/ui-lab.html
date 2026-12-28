@@ -301,6 +301,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .app [aria-disabled=true]{opacity:.4;cursor:default}
 /* a value: on the face of a made button, or a line of a list (nothing to press) */
 .vface{display:inline-flex;align-items:center;background:none;border:0;padding:0;color:inherit;font:inherit}.vface .pin{margin:0;border-radius:var(--rad)}.vface .pin:disabled{opacity:.4}.vface .pin:not(:last-child){border-radius:var(--rad) 0 0 var(--rad)}.vface .pin+.btn{border-radius:0 var(--rad) var(--rad) 0;margin-left:-1px}
+.bar.v .vface{min-width:var(--h);flex-direction:column;align-items:stretch}.bar.v .vface .pin:not(:only-child){width:0;min-width:100%;box-sizing:border-box;border-radius:var(--rad) var(--rad) 0 0}.bar.v .vface .pin+.btn{border-radius:0 0 var(--rad) var(--rad);margin:-1px 0 0}
 .fnrow.val{cursor:default;align-items:center}.fnrow.val:hover{background:none}.fnrow.val .pin{margin:-4px 0;height:calc(var(--h) - 6px);border-radius:var(--rad)}
 .said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;background:#EE7B30;color:#111;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}.said.on{opacity:1}
 #tray.over{outline:2px solid #EE7B30}
