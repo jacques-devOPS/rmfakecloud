@@ -2,7 +2,7 @@
 // becomes, what shows on which screen.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanLayout, cleanSettings, settingsOf, layoutFor, presetOf, fromPreset, hiddenOf, shownOn, isLibraryBar, libraryRow, allBars, findPart, parentOf, clone, DEF_LAYOUT } from "./schema.js";
+import { cleanLayout, cleanSettings, settingsOf, layoutFor, presetOf, fromPreset, hiddenOf, shownOn, isLibraryBar, libraryRow, linesOf, allBars, findPart, parentOf, clone, DEF_LAYOUT } from "./schema.js";
 import { LIBBTN, SELBTN, TOPMENU, ALLBTN } from "./blocks.js";
 import { FUNCTIONS } from "./functions.js";
 
@@ -83,4 +83,13 @@ test("shownOn: what a toolbar shows on each screen", () => {
   assert.deepEqual(shownOn(L, ["prev", "upload"], { viewing: true }), ["prev", "upload"]);
   assert.deepEqual(shownOn(L, ["prev", "upload"], {}), ["upload"]);
   assert.ok(isLibraryBar({ bar: ["upload"] }) && !isLibraryBar({ bar: ["upload", "dd1"] }) && !isLibraryBar({ bar: [] }) && !isLibraryBar({ p: "pages" }));
+});
+
+test("the library's toolbar between the folder tree and the pages: one line, as before it was there", () => {
+  const ctx = { shown: () => true, over: (n) => !!n.o, narrow: false, size: DEF_LAYOUT.size };
+  for (const bar of ["top", "bottom"]) for (const flip of [false, true]) {
+    const two = [{ p: "side" }, { p: "pages" }], l = cleanLayout(old({ bar }, { d: "col", c: [{ bar: [...TOPMENU] }, ...(flip ? two.reverse() : two)] }));
+    const n = l.tree, lines = linesOf(n, n.c.map((_, i) => i), ctx).filter(Boolean);
+    assert.deepEqual(lines.map((x) => [n.c[x.a].p, n.c[x.b].p].sort()), [["pages", "side"]], `${bar} ${flip}`);
+  }
 });

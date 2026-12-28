@@ -157,7 +157,8 @@ const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f
 // the items of a toolbar that show on this screen: the rule shared with the app (schema.js); in
 // Edit a selection's buttons show without one, so they can be dragged
 const shownIn=ids=>shownOn(S,ids,{viewing:S.screen==='viewer',selected:UI.sel.length,all:S.edit});
-const shown=id=>{const b=barOf(id);return shownIn(b?b.bar:[id]).includes(id)};
+const shown=id=>{if(LIBBTN.includes(id)&&menuOf(id))return true; // a menu shows its entries on every screen
+  const b=barOf(id);return shownIn(b?b.bar:[id]).includes(id)};
 const zoomPct=()=>({page:78,width:112,height:78,actual:100}[UI.fit]);
 function item(id){
   const b=(a,c,t,p)=>`<button class="btn ${c||''}" data-a="${a}" title="${t}" aria-label="${t}"${p!==undefined?` aria-pressed="${p}"`:''}>`;
@@ -615,12 +616,14 @@ function slide(f,drawn){
     e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:150,easing:'ease-out'});
   });
 }
-// the item into a toolbar: group g, place i among that group's items shown
+// the item into a toolbar: group g, place i among that group's items shown (with the item in it:
+// what a toolbar shows depends on what it holds); an item not shown stays after the same item
 function placeItem(id,bar,g,i){
   takeItem(id);
-  const on=bar.bar.filter(shown),off=bar.bar.filter(x=>!shown(x)),grp=a=>on.filter(x=>alignOf(x)===a);
+  const vis=shownIn([...bar.bar,id]),on=bar.bar.filter(x=>vis.includes(x)),grp=a=>on.filter(x=>alignOf(x)===a);
+  const off={'':[]};let last='';for(const x of bar.bar)if(vis.includes(x))off[last=x]=[];else off[last].push(x);
   if(g==='left')delete S.align[id];else S.align[id]=g;
-  bar.bar=Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).concat(off);
+  bar.bar=[...off[''],...Object.keys(ALIGN).flatMap(a=>{const m=grp(a);if(a===g)m.splice(Math.min(i,m.length),0,id);return m}).flatMap(x=>[x,...off[x]||[]])];
 }
 // Where a dragged item would land is read from the places as they were when the drag began
 // (`drag.map`), never from the preview. The preview draws the item at its new place, so the

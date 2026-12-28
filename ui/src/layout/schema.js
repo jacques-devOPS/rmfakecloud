@@ -586,12 +586,15 @@ export function stepsAt(n, a, b, ctx) {
 // one answer for each gap between two neighbours, for the lab and the app: a stepping line
 // ({ step }: the hug block it steps); a share line ({ a, b }: the two blocks whose shares it
 // changes: the nearest block that resizes on each side, so a hug block standing between
-// them is stepped over and the blocks around it can still be resized); or null.
+// them is stepped over and the blocks around it can still be resized). The library's toolbar
+// belongs to the pages: it is stepped over too, with no line between the two. Or null.
 export function linesOf(n, drawn, ctx) {
-  const res = (i) => resizes(n, n.c[i], ctx), hug = (i) => hugs(n, n.c[i], ctx);
+  const lib = (i) => isLibraryBar(n.c[i]), pages = (i) => hasPart(n.c[i], "pages");
+  const res = (i) => resizes(n, n.c[i], ctx), hug = (i) => hugs(n, n.c[i], ctx) || lib(i);
   return drawn.slice(1).map((next, g) => {
     const step = stepsAt(n, drawn[g], next, ctx);
     if (step >= 0) return { step };
+    if ((lib(next) && pages(drawn[g])) || (lib(drawn[g]) && pages(next))) return null;
     let l = g, r = g + 1;
     while (l >= 0 && hug(drawn[l])) l--;
     while (r < drawn.length && hug(drawn[r])) r++;

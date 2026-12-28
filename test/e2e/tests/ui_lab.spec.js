@@ -1826,4 +1826,46 @@ test("a layout saved before keeps its action bar's place, in the lab and in the 
   await expect(row.getByRole("button", { name: "Upload" })).toBeVisible();
   await expect(page.getByTestId("action-bar")).toHaveCount(0);
   await expect(page.getByTestId("layout-toolbar")).toHaveCount(0); // no empty toolbar beside it
+  const list = await page.getByTestId("content").boundingBox(), y = (await row.boundingBox()).y;
+  expect(y).toBeGreaterThan(list.y + list.height / 2); // at the bottom
+});
+
+test("library buttons in other toolbars and menus, with a document open: moved, greyed, and × with Undo", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await screen(page, "Library");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), to = (id, where) => at(page, `#app .it[data-id="${id}"]`, where);
+  const bar = page.locator('#app .bar[data-name="Library toolbar"]');
+  const top = () => page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).tree.c[0].bar);
+  // × on the toolbar hides its buttons; Undo brings it back
+  await bar.locator(".hd .rmx").click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('#tray .it[data-id="upload"]')).toHaveCount(1);
+  await page.locator("#undo").click();
+  await expect(bar.locator(".it")).toHaveCount(8);
+  await dragItem(page, it("grid"), to("admin", "end"));
+  await dragItem(page, it("rename"), to("admin", "end"));
+  await dragItem(page, it("upload"), to("admin", "end"));
+  await dragItem(page, it("newfolder"), to("account"));
+  // a document open: Upload works, the list's buttons are grey, a selection's are not there
+  await screen(page, "Viewer");
+  await expect(it("upload").locator("button")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(it("grid").locator("button")).toHaveAttribute("aria-disabled", "true");
+  await expect(it("rename")).toHaveCount(0);
+  // the entry in the account menu is shown, and the list on the left says so
+  await expect(page.locator("#items li", { has: page.locator('.it[data-id="newfolder"]') })).not.toHaveClass("off");
+  // an item moved here leaves the hidden Rename after the same button
+  const was = await top();
+  expect(was.indexOf("rename")).toBe(was.indexOf("upload") + 1);
+  await it("documents").focus();
+  await page.keyboard.press("ArrowRight");
+  const now = await top();
+  expect(now.indexOf("documents")).toBe(was.indexOf("documents") + 1);
+  expect(now.indexOf("rename")).toBe(now.indexOf("upload") + 1);
+  // the only item that is no library button moves past them too
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("rmf-ui-lab-3")); s.tree.c.push({ bar: ["integrations", "upload", "newfolder"] }); s.tree.c[0].bar = s.tree.c[0].bar.filter((i) => !["integrations", "upload"].includes(i)); s.menus.account.items = s.menus.account.items.filter((i) => i !== "newfolder"); localStorage.setItem("rmf-ui-lab-3", JSON.stringify(s)); });
+  await page.reload();
+  const mixed = () => page.evaluate(() => JSON.parse(localStorage.getItem("rmf-ui-lab-3")).tree.c.at(-1).bar);
+  await it("integrations").focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await mixed()).toEqual(["upload", "integrations", "newfolder"]);
 });
