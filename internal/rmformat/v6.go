@@ -226,7 +226,7 @@ func (p *pen) segmentWidth(pt rmscene.Point, last float64) float64 {
 		w := 0.7 * ((((0.8 * p.baseWidth) + (0.5 * pressure)) * width) - (0.25 * math.Pow(t, 1.8)) - (0.6 * (speed / 50.0)))
 		return math.Min(w, p.baseWidth*10)
 	case penBrush:
-		return 0.7 * (((1 + (1.4 * pressure)) * width) - (0.5 * t) - (speed / 50.0))
+		return 0.8 * width // measured on a tablet's screen; pressure and speed are in it already
 	case penCalligraphy:
 		return 0.9*(((1+pressure)*width)-(0.3*t)) + 0.1*last
 	}
@@ -241,8 +241,6 @@ func (p *pen) segmentColor(pt rmscene.Point) Color {
 	case penBallpoint:
 		intensity := clamp01((0.1 * -(speed / 35.0)) + (1.2 * pressure) + 0.5)
 		return scale(1 - math.Min(math.Abs(intensity-1), 0.235))
-	case penBrush:
-		return scale(clamp01(math.Pow(pressure, 1.5) - 0.2*(speed/50.0)))
 	}
 	return p.color
 }

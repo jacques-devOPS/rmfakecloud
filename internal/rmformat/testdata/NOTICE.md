@@ -5,3 +5,4 @@ Test files from:
 - `selfparent.rm`, `fanout.rm`, `alloc.rm`, `nan.rm`: crafted for this repository's tests
 - `bullet2_tablet_edit.rm`: a test page written by another program and edited on a tablet; only the header and the text block, as the tablet wrote them (#286)
 - `Accents_plain.rm`: written for this repository's tests with rmscene 0.8.0 (`simple_text_document`)
+- `layers_and_letters.rm`: written for this repository's tests with rmscene 0.8.0: two layers, handwriting anchored to a letter and to the end of the text, a moved stroke

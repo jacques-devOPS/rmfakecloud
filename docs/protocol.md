@@ -412,7 +412,7 @@ Image blocks, as described in an unmerged rmscene proposal with a sample page fr
 
 **Scene model.** The page is a tree of groups (layers and groups). The root group is `(0, 1)`. Each group holds a CRDT sequence of items: child groups, lines, glyph ranges. Typed text is a separate CRDT sequence of characters (root text). **[code]** `scene_stream.go` (`NewSceneTree`)
 
-**`0x01` scene tree** (declares a group and its parent). **(this server)** also adds the group to its parent's sequence with no left/right links, so sibling layers are ordered by the tie-break rule of section 7.3.5 only. This is the only way groups reach their parent in this server (see the group item note). **[code]** `readSceneTreeBlock`
+**`0x01` scene tree** (declares a group and its parent). **(this server)** the group item (section 7.3.4) puts the group in its place among the others; a group without one is added to its parent with no left/right links. **[code]** `readSceneTreeBlock`
 ```
 tag 1 (0xF) tree id          the group being declared
 tag 2 (0xF) node id
@@ -457,7 +457,7 @@ An item without subblock 6 carries no value (usually a deleted item). **(this se
   - The pieces take the old stroke's place in the order: the first has the old stroke as its left id, the second has the first piece. Their right id is the item that came after the old stroke, `(0, 0)` when there was none.
 - **Moving strokes** with the selection tool: **[open]**.
 
-**(this server)** never attaches a group item: it looks for subblock 6 by peeking 10 bytes, and a group item's subblock 6 is 9 bytes at the end of the block, so the peek fails. Seen in every group item of the 24 version 6 test files. Groups still appear through the scene tree block (#131). **[code]** `block_reader.go` (`HasSubblock`)
+**Order of layers:** the group items of the root hold it. A second layer made on the tablet names the item of the first one as its left id, and lies on top of it. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0, one crossing of two strokes.
 
 - **Group item** value: `tag 2 (0xF)` the child group's id.
 - **Line item** value:
@@ -472,7 +472,8 @@ optional tag 7 (0xF) move id
 optional colour override: tag 8 (0x4) per rmscene **[docs]**, value 4 bytes B, G, R, A (uint32 little-endian A<<24 | R<<16 | G<<8 | B)
 ```
   Point, block current version other than `1` (14 bytes): float32 x, float32 y, uint16 speed, uint16 width, uint8 direction, uint8 pressure. Block current version `1` (24 bytes): float32 x, y, speed, direction, width, pressure; this server converts them to the version 2 scale as speed × 4, direction × 255 / 2π, width × 4, pressure × 255, truncated to integers. **[code]** `readPoint`
-  **(this server)** never reads the move id: it checks for tag 7 as a subblock (`0xC`) rather than a CRDT id (`0xF`). It reads the colour override as "if at least 6 bytes remain in the block, skip 2 bytes (assumed to be the tag, not checked) and read B, G, R, A", so when a move id is present the colour is read from the move id's bytes. **[code]** `readLine`, `parseColorOverride`
+  **Move id:** when the tablet writes a stroke again in another group, the new stroke's move id is the id of the old one, whose item is left without a value. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0: 11 strokes. The page of 2026-12-28 in section 7.3.6 has it on all 646 strokes.
+  **(this server)** reads the colour override as "if at least 6 bytes remain in the block, skip 2 bytes (assumed to be the tag, not checked) and read B, G, R, A". **[code]** `readLine`, `parseColorOverride`
 
   **Perfect shapes** (the pen held still at the end of a stroke) are ordinary line items: a circle of 65 points and a straight line of 443 points, one item each. Nothing in the item marks them as a shape. How a box is stored: **[open]**. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0.
 
@@ -553,11 +554,14 @@ For text, deleted characters stay in the sequence (others may link to them) but 
   If that holds, and if the top centre of the PDF crop box is `.rm` (0, 0) (both **[open]**), a PDF point (origin bottom left; crop box origin `cx, cy`, width `W`, height `H`) maps to `x = (pdf_x − cx − W/2) × 227/72`, `y = (cy + H − pdf_y) × 227/72`.
 - Anchored groups **[code]** `v6text.go` (`groupAnchor`), `internal/rmformat/v6.go` (`group`):
   - The anchor applies only when the anchor id and anchor origin x are both present.
-  - x offset = anchor origin x; when the anchor type is 1 and origin x is 0, the x of the anchor character in the laid-out text (or the text box x).
+  - x offset, anchor type 2: anchor origin x.
+  - x offset, anchor type 1 (to a character): the x of that character in the laid-out text, not origin x. A line break counts as standing at the end of the line before it; the bottom of the text as the last character. Seen in two ways: a group anchored to the bottom moved sideways with every letter typed on the tablet (**[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0), and on a page with seven groups on single letters, corrections written by hand over them, the marks fall on their letters only this way (page stored 2026-11-24, firmware not known).
   - y offset = the y of the anchor id in the laid-out text (0 if unknown); the special ids give the top or bottom of the text.
   - Offsets add up through nested groups; groups without an anchor add nothing.
   - Handwriting written on the tablet below the typed text went into a group of its own, anchored to the bottom of the text (`(0, 0xffffffffffff)`) with anchor type 2. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 (#286). Anchor types other than 1 and 2: **[open]**.
-  - **Text under handwriting:** the tablet has no text beside handwriting. It puts empty lines there, and the groups of strokes are anchored to the line breaks of those empty lines, also with anchor type 2, with anchor origin x -464 (the text box began at -468) and threshold 35.748. The text under the handwriting comes after the empty lines. A group holds one stroke or many (1 to 210 seen on one page), and there are anchored groups without strokes; the anchor's timestamp can be much later than the group, so the tablet anchors groups anew. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
+  - **Text under handwriting:** when text is typed under handwriting on the tablet, it puts empty lines beside the handwriting, and the groups of strokes are anchored to the line breaks of those empty lines, also with anchor type 2, with anchor origin x -464 (the text box began at -468) and threshold 35.748. The text under the handwriting comes after the empty lines. A group holds one stroke or many (1 to 210 seen on one page), and there are anchored groups without strokes; the anchor's timestamp can be much later than the group, so the tablet anchors groups anew. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
+  - **Text inside a drawing:** a line can be typed on one of those empty lines; the drawing stays and the text stands in it. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0.
+  - **Not anchored:** strokes in the layer itself, in no anchored group, stay where they are when text is typed above them. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0.
   - Concluded, not a rule of the tablet: which lines stand under the handwriting can be told from the order alone: those after the last character that a group with strokes is anchored to. A group anchored to the bottom of the text has no line under it. It holds for lines with text: empty lines after the last anchor can still stand beside strokes. This fails when that character is deleted (next point). Used by [logseq-remarkable #36, both sides of the handwriting](https://github.com/jacques-devOPS/logseq-remarkable/pull/36).
   - **An anchor can name a line break that is deleted.** Seen on one page: 30 line breaks of empty lines were deleted, a new text item with 30 line breaks stands in the same place, and the groups still name the deleted ones. The groups had been anchored to 17 different ones of the 30. Whether the tablet shows such a page as before: **[open]**, not looked at. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
   - **Strokes put into new groups:** on that page all 646 strokes stood in one group before. In the version saved after, they stand in 6 anchored groups, every one with a new id and with coordinates that count from the new anchor, and the old items are left without a value. So an item without a value does not mean that a stroke was erased. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.

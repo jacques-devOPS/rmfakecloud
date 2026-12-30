@@ -3,6 +3,7 @@ package rmformat
 import (
 	"bytes"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -270,3 +271,69 @@ func TestCraftedFiles(t *testing.T) {
 		}
 	}
 }
+
+// A page as the tablet writes it: the blue stroke is on layer 2 and crosses the black one
+// of layer 1; one group is anchored to the letter F, one to the bottom of the text, both
+// with an origin x that is somewhere else; a stroke with a move id has a colour of its own.
+func TestLayersAndHandwritingOnLetters(t *testing.T) {
+	p, err := Decode(read(t, "layers_and_letters.rm"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the order of drawing: what comes later lies on top
+	at := map[string]int{}
+	var brush []Path
+	var letter, bottom Point
+	for i, path := range p.Paths {
+		first := path.Points[0]
+		switch {
+		case first.X == -200 && first.Y == 900:
+			at["layer 1"] = i
+		case first.X == 0 && first.Y == 700:
+			at["layer 2"] = i
+		case first.X == 100:
+			brush = append(brush, path)
+		case first.X == 300:
+			if want := (Color{10. / 255, 200. / 255, 30. / 255}); !near(path.Color.R, want.R) || !near(path.Color.G, want.G) || !near(path.Color.B, want.B) {
+				t.Errorf("the moved stroke is drawn in %v, want its own colour %v", path.Color, want)
+			}
+		case letter == (Point{}):
+			letter = first
+		default:
+			bottom = first
+		}
+	}
+	if len(at) != 2 || at["layer 2"] < at["layer 1"] {
+		t.Errorf("layer 2 must lie on top of layer 1: drawn at %v", at)
+	}
+
+	// "mmmmFm": the F stands behind four m, the last m behind the F
+	var m, f float64
+	for _, run := range p.Text {
+		if strings.Contains(run.Text, "mmmmFm") {
+			m = advance(run.Face, 'm') * run.Size
+			f = advance(run.Face, 'F') * run.Size
+		}
+	}
+	if m == 0 {
+		t.Fatal("the typed line was not found")
+	}
+	if want := -468 + 4*m; math.Abs(letter.X-want) > 0.5 {
+		t.Errorf("handwriting on the F starts at %.1f, the F at %.1f", letter.X, want)
+	}
+	if want := -468 + 4*m + f; math.Abs(bottom.X-want) > 0.5 {
+		t.Errorf("handwriting at the end of the text starts at %.1f, the last letter at %.1f", bottom.X, want)
+	}
+
+	// pressed lightly, then hard: one colour, as wide as the file says
+	if len(brush) < 2 {
+		t.Fatalf("%d brush segments", len(brush))
+	}
+	for _, s := range brush {
+		if s.Color != v6Palette[rmscene.ColorRed] || !near(s.Width, 8) {
+			t.Errorf("brush segment %v, width %.1f; want %v, 8", s.Color, s.Width, v6Palette[rmscene.ColorRed])
+		}
+	}
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 0.003 }

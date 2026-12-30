@@ -130,28 +130,7 @@ func (tbr *TaggedBlockReader) ReadSubblock(index int) (uint32, error) {
 
 // HasSubblock checks if a subblock with the given index exists
 func (tbr *TaggedBlockReader) HasSubblock(index int) bool {
-	// Peek at the next bytes
-	peek, err := tbr.reader.Peek(10) // enough to read a varuint tag
-	if err != nil {
-		return false
-	}
-
-	// Parse the tag from peeked bytes
-	var result uint64
-	var shift uint
-	for i := 0; i < len(peek); i++ {
-		b := peek[i]
-		result |= uint64(b&0x7F) << shift
-		shift += 7
-		if (b & 0x80) == 0 {
-			break
-		}
-	}
-
-	tagIndex := int(result >> 4)
-	tagType := TagType(result & 0xF)
-
-	return tagIndex == index && tagType == TagTypeLength4
+	return tbr.HasTag(index, TagTypeLength4)
 }
 
 // HasTag checks if the next tag has the given index and type (rmfakecloud addition)
