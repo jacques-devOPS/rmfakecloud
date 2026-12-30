@@ -588,7 +588,7 @@ Keys and entries:
 | `xref:<8 characters>` | `name`, `level`, `targetDocId`, `targetPageKey`, `targetDocName`, `afterEntry` | a page of another document |
 | any other | not seen in the file at hand | **[open]** |
 
-- Keys that begin with `_` hold settings, not entries (`_numberStyle` seen).
+- Keys that begin with `_` are not entries. The Logseq plugin treats them as settings (example: `_numberStyle`) and keeps them as they are.
 - **Order:** `afterEntry` holds the key of the entry before it, `null` for the first. The order of the keys in the JSON means nothing.
 - `level` is the indent, 0 for the first level.
 - `scroll` `{x: 0, y: 1080}` is written for a page shown from its top.
