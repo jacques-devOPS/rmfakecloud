@@ -444,10 +444,11 @@ optional subblock 6 { uint8 item type; value fields }
 ```
 An item without subblock 6 carries no value (usually a deleted item). **(this server)** drops such items, so links to them are treated as start or end. Item type byte: `0x02` group, `0x03` line per rmscene **[docs]**; for glyphs **[open]**; this server reads and ignores it for all three. **[code]** `readSceneGroupItemBlock`, `readSceneLineItemBlock`, `readSceneGlyphItemBlock`
 
-**Erased and undone strokes** (a notebook drawn on the tablet, changed by another program, then edited on the tablet with known actions; strokes compared byte by byte). **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0, unless marked otherwise.
+**Empty items and cut strokes** (a notebook drawn on the tablet, changed by another program, then edited on the tablet with known actions; strokes compared byte by byte). **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0, unless marked otherwise.
 
 - **An empty item:** the stroke's item stays with its id and its left and right ids, `deleted length` is set, and there is no subblock 6. The pen, the colour and the points are gone from the file.
-- **It does not say why the stroke is gone.** A stroke cut by the eraser and a line taken back with the undo button both left such an item. So does a stroke that was put into another group: it is written again there with a new id (section 7.3.6, "Strokes put into new groups"). Nor does the item say who removed it.
+- **Where empty items came from:** a stroke cut with the eraser left one (seen twice, a known action), and so did a stroke that was put into another group and written again there with a new id (section 7.3.6, "Strokes put into new groups"). One more stood in the file after a line had been drawn and taken back with the undo button; that it comes from the undo is concluded from the ids, not from a test of its own.
+- **Whether an erase, an undo and other causes can be told apart: [open].** Not tested one by one.
 - **One empty item can stand for several strokes in a row:** `deleted length` counts the ids, starting at the item's own id. When the tablet wrote the page again it joined neighbouring empty items: `(1, 19)` and `(1, 20)`, each with length 1, became `(1, 19)` with length 2. The next item can name the last id of the run as its left id, an id that no item in the file carries.
 - **Cutting a piece out of a stroke** (seen twice: on a stroke of the tablet and on one written by another program):
   - The old stroke becomes an empty item, and each piece that is left becomes a new stroke with a new id, by the tablet's author.
@@ -844,7 +845,7 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.
 - [x] `.rm` v6 field layout of the blocks this server reads (section 7.3, pass 2).
 - [ ] `.rm` v6 layout of the skipped blocks: migration info, text item, tombstone, author ids, page info, scene info; the glyph item type byte.
-- [ ] Strokes: what the tablet writes when a selection is moved, scaled or recoloured; width against pressure for the other pens and thicknesses (section 7.3.4).
+- [ ] Strokes: whether an empty item tells an erase from an undo, or who removed the stroke; what the tablet writes when a selection is moved, scaled or recoloured; width against pressure for the other pens and thicknesses (section 7.3.4).
 - [ ] `.pagedata`, `.highlights`, `.thumbnails` layout, other files the tablet writes; the tablet's own `.rmdoc`.
 - [ ] `.content`: order of `cPages.pages` relative to `idx`; keys of `.metadata` beyond those listed.
 - [ ] Paragraph format: the meaning of tags 2 and 3 after the style; why the tablet deleted another program's inline bold and italic items; anchor types other than 1 and 2 (sections 7.3.4, 7.3.6).
