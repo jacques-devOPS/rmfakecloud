@@ -444,6 +444,18 @@ optional subblock 6 { uint8 item type; value fields }
 ```
 An item without subblock 6 carries no value (usually a deleted item). **(this server)** drops such items, so links to them are treated as start or end. Item type byte: `0x02` group, `0x03` line per rmscene **[docs]**; for glyphs **[open]**; this server reads and ignores it for all three. **[code]** `readSceneGroupItemBlock`, `readSceneLineItemBlock`, `readSceneGlyphItemBlock`
 
+**Erased and undone strokes** (a notebook drawn on the tablet, changed by another program, then edited on the tablet with known actions; strokes compared byte by byte). **[captured]** 2026-12-30, firmware to be added, unless marked otherwise.
+
+- **An empty item:** the stroke's item stays with its id and its left and right ids, `deleted length` is set, and there is no subblock 6. The pen, the colour and the points are gone from the file.
+- **It does not say why the stroke is gone.** A stroke cut by the eraser and a line taken back with the undo button both left such an item. Nor does the item say who removed it.
+- **One empty item can stand for several strokes in a row:** `deleted length` counts the ids, starting at the item's own id. When the tablet wrote the page again it joined neighbouring empty items: `(1, 19)` and `(1, 20)`, each with length 1, became `(1, 19)` with length 2. The next item can name the last id of the run as its left id, an id that no item in the file carries.
+- **Cutting a piece out of a stroke** (seen twice: on a stroke of the tablet and on one written by another program):
+  - The old stroke becomes an empty item, and each piece that is left becomes a new stroke with a new id, by the tablet's author.
+  - The points that are left are copied unchanged. One point is added at each cut end; its speed, width, direction and pressure are those of a point beside it.
+  - `starting length` (tag 4) of a piece is the distance along the old stroke from its start to the start of the piece: 0 for the first piece, 135.757 and 328.546 for the second pieces, equal to the lengths worked out from the points.
+  - The pieces take the old stroke's place in the order: the first has the old stroke as its left id, the second has the first piece. Their right id is the item that came after the old stroke, `(0, 0)` when there was none.
+- **Moving strokes** with the selection tool: **[open]**.
+
 **(this server)** never attaches a group item: it looks for subblock 6 by peeking 10 bytes, and a group item's subblock 6 is 9 bytes at the end of the block, so the peek fails. Seen in every group item of the 24 version 6 test files. Groups still appear through the scene tree block (#131). **[code]** `block_reader.go` (`HasSubblock`)
 
 - **Group item** value: `tag 2 (0xF)` the child group's id.
@@ -459,6 +471,13 @@ optional tag 7 (0xF) move id
 optional colour override: tag 8 (0x4) per rmscene **[docs]**, value 4 bytes B, G, R, A (uint32 little-endian A<<24 | R<<16 | G<<8 | B)
 ```
   Point, block current version other than `1` (14 bytes): float32 x, float32 y, uint16 speed, uint16 width, uint8 direction, uint8 pressure. Block current version `1` (24 bytes): float32 x, y, speed, direction, width, pressure; this server converts them to the version 2 scale as speed × 4, direction × 255 / 2π, width × 4, pressure × 255, truncated to integers. **[code]** `readPoint`
+  **Perfect shapes** (the pen held still at the end of a stroke) are ordinary line items: a circle of 65 points and a straight line of 443 points, one item each. Nothing in the item marks them as a shape. How a box is stored: **[open]**. **[captured]** 2026-12-30, firmware to be added.
+  **Width and pressure,** ballpoint (pen id 15), thickness scale 2, black: the width of a point follows from its pressure alone in all 1984 points at hand, strokes of the tablet only. **[captured]** 2026-12-30, firmware to be added. Other pens and thicknesses: **[open]**.
+
+  | Width | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
+  |---|---|---|---|---|---|---|---|
+  | Pressure | 4–179 | 179–194 | 194–208 | 208–222 | 222–237 | 237–250 | 251–255 |
+
   **(this server)** never reads the move id: it checks for tag 7 as a subblock (`0xC`) rather than a CRDT id (`0xF`). It reads the colour override as "if at least 6 bytes remain in the block, skip 2 bytes (assumed to be the tag, not checked) and read B, G, R, A", so when a move id is present the colour is read from the move id's bytes. **[code]** `readLine`, `parseColorOverride`
 - **Glyph item** value (highlight of PDF/EPUB text):
 ```
@@ -545,6 +564,7 @@ What is known about `.rm` version 6 pages that the tablet did not write. This se
 | New pages written from scratch | Accepted by the tablet | [rmlines-swift](https://github.com/altessa-s/rmlines-swift) |
 | Notebooks with real strokes, uploaded as `.rmdoc` | Strokes can be erased, moved and recoloured on the tablet | [rmink](https://pypi.org/project/rmink/), [drawj2d](https://sourceforge.net/p/drawj2d/wiki/reMarkable) |
 | Four pages made outside the tablet: two copied unchanged under new page ids, two with typed text only; then opened, some edited, and synced | All accepted. The pages not edited stayed byte for byte the same. In the edited ones the tablet kept the existing strokes and text items as they were, apart from one word erased by hand as part of the test, and the inline bold and italic items (section 7.3.4) | #286 **[captured]** 2026-12-27, firmware to be added |
+| A page of the tablet changed by another program: three strokes replaced by empty items, five strokes added at the end by a second author with its own UUID in the author ids block and in `cPages.uuids`; uploaded as a new document, opened, edited and synced | Shown as meant. Uploaded and downloaded again without an edit, the page was the same byte for byte. After an edit on the tablet the strokes it had not touched were unchanged, those of the second author included; it cut one of that author's strokes as it cuts its own (section 7.3.4) | **[captured]** 2026-12-30, firmware to be added |
 
 How the tablet merges such a page when it also changed it since the last sync: **[open]** (section 4.5).
 
@@ -775,6 +795,7 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.
 - [x] `.rm` v6 field layout of the blocks this server reads (section 7.3, pass 2).
 - [ ] `.rm` v6 layout of the skipped blocks: migration info, text item, tombstone, author ids, page info, scene info; the glyph item type byte.
+- [ ] Strokes: what the tablet writes when a selection is moved, scaled or recoloured; width against pressure for the other pens and thicknesses; tablet model and firmware of the capture of 2026-12-30 (sections 7.3.4, 7.3.7).
 - [ ] `.pagedata`, `.highlights`, `.thumbnails` layout, other files the tablet writes; the tablet's own `.rmdoc`.
 - [ ] `.content`: order of `cPages.pages` relative to `idx`; keys of `.metadata` beyond those listed.
 - [ ] Tablet model and firmware of the captures of 2026-12-27 (#286: sections 7.3.4, 7.3.6, 7.3.7).
