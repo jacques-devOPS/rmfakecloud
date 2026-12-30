@@ -508,7 +508,16 @@ Items of a group, and characters of the text, are put in order from their left a
 2. Among items whose constraints are met, the next one is the item with the higher author, then the lower counter.
 3. **(this server)** If the links are inconsistent (a cycle), the file order is used.
 
-For text, deleted characters stay in the sequence (others may link to them) but are not drawn. For scene items see the note on items without a value (section 7.3.4).
+**How the tablet handles the pieces of typed text** (a piece is one text item of section 7.3.4). Found while text was changed by the Logseq plugin and by the tablet in turn, [logseq-remarkable #24, edits back into the notebook](https://github.com/jacques-devOPS/logseq-remarkable/issues/24). What was seen is **[captured]** 2026-12-28, firmware to be added; what is concluded from it says so.
+
+- **Order in the file:** in all 9 different pages at hand that have more than one piece and show right, the pieces stand in the file in reading order. One page came back from the tablet with two pieces exchanged, in the order in which it showed them. Concluded: the tablet writes the pieces in the order it shows. A file whose order and links disagree is a sign that the tablet shows that text in another place than a reader that goes by the links, such as this server.
+- **Splitting a piece:** the tablet keeps the right id of the whole piece in **both** parts. The second part's left id is the last character of the first part.
+- **A right id that got lost:** two pieces, with the ids `(2, 7)` and `(2, 22)`, both had left id `(0, 0)`. Piece `(2, 22)` also had right id `(2, 7)`, which was lost when another program split it. The tablet then put `(2, 7)` first, though the line break after `(2, 22)` still named `(2, 7)` as its right. The result on the tablet: the last line glued in front of the first. This server showed the wanted order (rule 1 above, through that line break).
+- **A corrected link did not help:** the right id was put back in the file (same id, right link corrected) and synced. The tablet went on showing the wrong order. A rule that fits this and every other order seen: the tablet merges by id, keeps the links of a piece it already has, and takes over only new pieces and deletions. **[open]**: not seen directly, only through a model that gives the same results.
+- **For a program that writes text,** if that rule holds: do not change the links of a piece that a tablet may have. To put text in another place, delete the piece and write a new one with a new id; text moved that way was shown right by the tablet; seen only for pieces without a line break. Paragraph styles (section 7.3.4) and anchored handwriting (section 7.3.6) name the id of a line break: when a piece with a line break is written anew, both have to be written for the new id, or the line break is left where it is. Do not name a deleted piece that stands in the wrong place as left or right of new text.
+- **For a test:** the fault only shows when the tablet gets the piece for the first time after its link was lost. Keep the tablet offline between two changes.
+
+For text, deleted characters stay in the sequence (others may link to them) but are not drawn. A deleted text item keeps its ids, its links and its length; the characters themselves are gone. So the file does not tell whether it was words or line breaks, when it was deleted, or by which author. For scene items see the note on items without a value (section 7.3.4).
 
 #### 7.3.6 Version 6: coordinates and values
 
@@ -521,6 +530,13 @@ For text, deleted characters stay in the sequence (others may link to them) but 
   - y offset = the y of the anchor id in the laid-out text (0 if unknown); the special ids give the top or bottom of the text.
   - Offsets add up through nested groups; groups without an anchor add nothing.
   - Handwriting written on the tablet below the typed text went into a group of its own, anchored to the bottom of the text (`(0, 0xffffffffffff)`) with anchor type 2. **[captured]** 2026-12-27, firmware to be added (#286). Anchor types other than 1 and 2: **[open]**.
+  - **Text under handwriting:** the tablet has no text beside handwriting. It puts empty lines there, and the groups of strokes are anchored to the line breaks of those empty lines, also with anchor type 2, with anchor origin x -464 (the text box began at -468) and threshold 35.748. The text under the handwriting comes after the empty lines. A group holds one stroke or many (1 to 210 seen on one page), and there are anchored groups without strokes; the anchor's timestamp can be much later than the group, so the tablet anchors groups anew. **[captured]** 2026-12-28, firmware to be added.
+  - Concluded, not a rule of the tablet: which lines stand under the handwriting can be told from the order alone: those after the last character that a group with strokes is anchored to. A group anchored to the bottom of the text has no line under it. It holds for lines with text: empty lines after the last anchor can still stand beside strokes. This fails when that character is deleted (next point). Used by [logseq-remarkable #36, both sides of the handwriting](https://github.com/jacques-devOPS/logseq-remarkable/pull/36).
+  - **An anchor can name a line break that is deleted.** Seen on one page: 30 line breaks of empty lines were deleted, a new text item with 30 line breaks stands in the same place, and the groups still name the deleted ones. The groups had been anchored to 17 different ones of the 30. Whether the tablet shows such a page as before: **[open]**, not looked at. **[captured]** 2026-12-28, firmware to be added.
+  - **Strokes put into new groups:** on that page all 646 strokes stood in one group before. In the version saved after, they stand in 6 anchored groups, every one with a new id and with coordinates that count from the new anchor, and the old items are left without a value. So an item without a value does not mean that a stroke was erased. **[captured]** 2026-12-28, firmware to be added.
+  - Concluded from that page: the place can still be read. The timestamp of the anchor (LWW 7) is in the same count as the ids of the text; the counters are compared, whatever the author. Taken with the text as it stood at that time, deleted line breaks included and later ones left out, all 646 strokes stand where they stood in the version of the page before that (written by the Logseq plugin; the strokes were the tablet's). On 7 other pages, what an anchor names is older than the anchor's timestamp in 17 of 17 groups. Limit: a line break that was already deleted when the group was anchored would be counted too. Used by [logseq-remarkable #63, the handwriting keeps its place](https://github.com/jacques-devOPS/logseq-remarkable/pull/63).
+  - **Text on a page that had only handwriting:** when strokes are put into a group anchored to the bottom of the text, anchor type 2, origin x 0, the tablet shows them below the text and moves them with it. The strokes themselves stay the same; only their parent group is another one. Written by another program and shown so by the tablet. **[captured]** 2026-12-27, firmware to be added.
+  - **Height of a line:** an empty plain line is 69.546875 units high, worked out from the strokes of one page that the tablet anchored to other lines without moving them. **[captured]** 2026-12-28, firmware to be added. This server's layout uses 69.5. Headings, lists and checkboxes: **[open]**.
   - Where a character sits depends on how the text is laid out (font, line breaks), so this is **(this server)**'s approximation of the tablet's layout; the tablet's exact layout rules: **[open]**.
 
 Pen ids **[code]** `internal/rmscene/types.go`: 0 paintbrush, 1 pencil, 2 ballpoint, 3 marker, 4 fineliner, 5 highlighter, 6 eraser, 7 mechanical pencil, 8 area eraser, 12 paintbrush 2, 13 mechanical pencil 2, 14 pencil 2, 15 ballpoint 2, 16 marker 2, 17 fineliner 2, 18 highlighter 2, 21 calligraphy, 23 shader.
@@ -553,12 +569,38 @@ How the tablet merges such a page when it also changed it since the last sync: *
 - `.pagedata`: template name per page, one per line **[docs]**. Not read by this server. Firmware 3.x keeps the template of each page in `cPages.pages[].template` **[docs]** [go-remarkable-cloud #4](https://github.com/alexgorbatchev/go-remarkable-cloud/issues/4); whether `.pagedata` is still written: **[open]**.
 - `.highlights/`, `.thumbnails/` and any other files the tablet writes: not read by this server. Layout: **[open]**.
 
+#### 7.4.1 `toc.rm`: the table of contents of betterToC
+
+Written by the XOVI extension [xovi-bettertoc](https://github.com/rmitchellscott/xovi-bettertoc), not by the tablet itself. It lies at `<docid>/toc.rm`, beside the pages, and syncs like one. It is not a page: `cPages` does not list it. **[captured]** 2026-12-27, firmware to be added; read and written by the Logseq plugin, and the changed table shown by the tablet.
+
+```
+43 bytes   the header of a page file, version 6 (section 7.3.1)
+uint32 LE  length of the JSON
+4 bytes    zero
+JSON       an object: key -> entry
+```
+
+Keys and entries:
+
+| Key | Entry | Leads to |
+|---|---|---|
+| `toc:<8 characters>` | `name`, `level`, `targetPageId`, `scroll` `{x, y}`, `afterEntry` | a page of the same document |
+| `xref:<8 characters>` | `name`, `level`, `targetDocId`, `targetPageKey`, `targetDocName`, `afterEntry` | a page of another document |
+| any other | not seen in the file at hand | **[open]** |
+
+- Keys that begin with `_` are not entries. The Logseq plugin treats them as settings (example: `_numberStyle`) and keeps them as they are.
+- **Order:** `afterEntry` holds the key of the entry before it, `null` for the first. The order of the keys in the JSON means nothing.
+- `level` is the indent, 0 for the first level.
+- `scroll` `{x: 0, y: 1080}` is written for a page shown from its top.
+- Another program changed the name of an entry, and the tablet showed it. The plugin can also change the level and the target, and add and remove entries; whether the tablet shows those right: **[open]**. A program that writes the file has to keep every other key and set `afterEntry` anew.
+
 ### 7.5 `.rmdoc` archive
 
 A ZIP holding one document's files under the same names as in its index (`<docid>.metadata`, `<docid>.content`, `<docid>/<pageid>.rm`, …). **[code]** `internal/storage/fs/blobstore.go` (`ExportRmDoc`, `createFromRmDoc`)
 
 - **Export (this server):** every file of the document, as stored.
 - **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The archive's `.metadata` is stored with `parent` set to the folder chosen on upload (`""` for My Files, whatever the archive named) and `synced`, `metadatamodified` set to `true`; every other key and value is kept as in the archive, rewritten as compact JSON with the keys in alphabetical order and `<`, `>`, `&` escaped as `\u003c`, `\u003e`, `\u0026` (#130). **[code]** `setMetadataKeys`. A `.metadata` that is not a JSON object is refused. Those other keys last until the first rename or move, which rewrites the file from the known keys only (section 7.1, Unknown keys). Before #130 only the server's cache got the chosen folder and the stored `.metadata` kept the archive's `parent`, so the tablet placed the document elsewhere.
+- **No entries for folders.** Some ZIP programs write an entry `<docid>/` for the folder itself (`zip -r` does; `zip -rD` does not). Import stores it as an empty file of the document with that name. **[code]** `createFromRmDoc`. A document uploaded that way was shown by the web interface and by a client that reads the library, and did not appear on the tablet. The same page packed again without the entry, under a new id and name, did appear. **[captured]** 2026-12-28, firmware to be added. So the folder entry is probably the cause; the id and the name were other ones too, so it is not proven; what the tablet does with it was not seen: **[open]**.
 - Whether the tablet's own `.rmdoc` export (desktop app) holds more than these files: **[open]**.
 
 ## 8. Handwriting recognition (Convert to text)
@@ -777,8 +819,11 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] `.rm` v6 layout of the skipped blocks: migration info, text item, tombstone, author ids, page info, scene info; the glyph item type byte.
 - [ ] `.pagedata`, `.highlights`, `.thumbnails` layout, other files the tablet writes; the tablet's own `.rmdoc`.
 - [ ] `.content`: order of `cPages.pages` relative to `idx`; keys of `.metadata` beyond those listed.
-- [ ] Tablet model and firmware of the captures of 2026-12-27 (#286: sections 7.3.4, 7.3.6, 7.3.7).
+- [ ] Tablet model and firmware of the captures of 2026-12-27 and 2026-12-28 (#286: sections 7.3.4 to 7.3.7, 7.4.1, 7.5).
 - [ ] Paragraph format: the meaning of tags 2 and 3 after the style; why the tablet deleted another program's inline bold and italic items; anchor types other than 1 and 2 (sections 7.3.4, 7.3.6).
+- [ ] Text pieces: whether the tablet keeps the links of a piece it already has, seen in a page saved by the tablet after its links were corrected (section 7.3.5).
+- [ ] `.rmdoc` import: whether an entry for a folder keeps a document off the tablet; if so, import should leave such entries out (section 7.5).
+- [ ] What the tablet shows when groups are anchored to deleted line breaks (section 7.3.6).
 - [ ] How the tablet lays out typed text (font metrics, line breaks), which anchored groups depend on.
 - [ ] Deletion and the tablet's own restore as seen on the wire.
 - [ ] Passcode reset, integrations and calendar request and response bodies.
