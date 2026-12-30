@@ -234,6 +234,7 @@ type textLayout struct {
 	anchorX        map[rmscene.CrdtID]float64
 	softOffset     map[rmscene.CrdtID]float64
 	newlineOffsets map[rmscene.CrdtID]float64
+	breakX         map[rmscene.CrdtID]float64 // line breaks: the end of the line before; the bottom of the text: its last character
 	textX          float64
 	hasText        bool
 	maxY           float64
@@ -262,6 +263,7 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 		anchorX:        map[rmscene.CrdtID]float64{},
 		softOffset:     map[rmscene.CrdtID]float64{},
 		newlineOffsets: map[rmscene.CrdtID]float64{},
+		breakX:         map[rmscene.CrdtID]float64{},
 	}
 	if t == nil {
 		return tl
@@ -276,6 +278,7 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 
 	yOffset := textTopY
 	firstLineHeight := -1.0
+	end, last := t.PosX, t.PosX // of the text so far: where it ends, where its last character stands
 	var prev *styleConfig
 	counters := map[string]int{}
 
@@ -305,7 +308,10 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 				off += bulletSectionGap
 			}
 			tl.newlineOffsets[p.startID] = off
+			tl.breakX[p.startID] = end
+			last = end
 		}
+		end = t.PosX
 
 		available := float64(t.Width) - textWrapMargin - style.indentPt/scale
 		sizeScreen := style.sizePt * dpi / 72
@@ -333,6 +339,7 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 			}
 			if !c.deleted && c.r == ' ' {
 				tl.setAnchor(c.id, t.PosX+x, ypos+soft, soft)
+				last, end = t.PosX+x, t.PosX+x+w
 				cur.chars = append(cur.chars, placedChar{c, x})
 				x += w
 				wordStart = x
@@ -360,6 +367,9 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 			}
 			tl.setAnchor(c.id, t.PosX+x, ypos+soft, soft)
 			cur.chars = append(cur.chars, placedChar{c, x})
+			if !c.deleted {
+				last, end = t.PosX+x, t.PosX+x+w
+			}
 			x += w
 		}
 
@@ -377,6 +387,7 @@ func layoutText(t *rmscene.Text, dpi float64) *textLayout {
 
 	tl.anchorY[rmscene.CrdtID{Part1: 0, Part2: textTopAnchorID}] = t.PosY + textTopY + firstLineHeight
 	tl.anchorY[rmscene.CrdtID{Part1: 0, Part2: textBottomAnchor}] = t.PosY + yOffset
+	tl.breakX[rmscene.CrdtID{Part1: 0, Part2: textBottomAnchor}] = last
 	return tl
 }
 
@@ -394,11 +405,15 @@ func (tl *textLayout) groupAnchor(g *rmscene.Group) (float64, float64) {
 	id := g.AnchorID.Value
 	charAnchor := g.AnchorType != nil && g.AnchorType.Value == textCharAnchor
 
+	// Tied to a character: its place gives x, not the origin x in the file. Seen on the
+	// tablet (docs/protocol.md, 7.3.6).
 	x := float64(g.AnchorOriginX.Value)
-	if charAnchor && x == 0 {
+	if charAnchor {
 		if ax, ok := tl.anchorX[id]; ok {
 			x = ax
-		} else {
+		} else if ax, ok := tl.breakX[id]; ok {
+			x = ax
+		} else if x == 0 {
 			x = tl.textX
 		}
 	}

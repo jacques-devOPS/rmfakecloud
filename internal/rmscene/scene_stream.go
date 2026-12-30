@@ -32,7 +32,12 @@ type SceneTree struct {
 	Root     *Group
 	RootText *Text
 	Nodes    map[CrdtID]*Group
+
+	declared []declaration   // groups with the parent their tree block names, in file order
+	placed   map[CrdtID]bool // groups that a group item puts in their place among the others
 }
+
+type declaration struct{ parent, child CrdtID }
 
 // NewSceneTree creates a new empty scene tree
 func NewSceneTree() *SceneTree {
@@ -42,6 +47,8 @@ func NewSceneTree() *SceneTree {
 	return &SceneTree{
 		Root:  root,
 		Nodes: map[CrdtID]*Group{rootID: root},
+
+		placed: map[CrdtID]bool{},
 	}
 }
 
@@ -72,6 +79,14 @@ func ReadSceneTree(r io.Reader) (*SceneTree, error) {
 
 		if err := reader.EndBlock(); err != nil {
 			return nil, fmt.Errorf("failed to end block: %w", err)
+		}
+	}
+
+	// The group items hold the order (of the layers too). A group without one still
+	// belongs to its parent, but where is not known.
+	for _, d := range tree.declared {
+		if !tree.placed[d.child] {
+			tree.Nodes[d.parent].Children.Add(CrdtSequenceItem{ItemID: d.child, Value: tree.Nodes[d.child]})
 		}
 	}
 
@@ -144,12 +159,7 @@ func (st *SceneTree) readSceneTreeBlock(reader *TaggedBlockReader) error {
 		st.Nodes[parentID] = NewEmptyGroup(parentID)
 	}
 
-	// Add tree_id node to parent
-	parent := st.Nodes[parentID]
-	parent.Children.Add(CrdtSequenceItem{
-		ItemID: treeID,
-		Value:  st.Nodes[treeID],
-	})
+	st.declared = append(st.declared, declaration{parentID, treeID})
 
 	return nil
 }
@@ -283,6 +293,7 @@ func (st *SceneTree) readSceneGroupItemBlock(reader *TaggedBlockReader) error {
 		st.Nodes[*nodeID] = childNode
 	}
 
+	st.placed[*nodeID] = true
 	parent.Children.Add(CrdtSequenceItem{
 		ItemID:        itemID,
 		LeftID:        leftID,
@@ -577,11 +588,12 @@ func readLine(reader *TaggedBlockReader, version uint8) (*Line, error) {
 
 	// Try to read move_id (optional)
 	var moveID *CrdtID
-	if reader.HasSubblock(7) {
+	if reader.HasTag(7, TagTypeID) {
 		id, err := reader.ReadID(7)
-		if err == nil {
-			moveID = &id
+		if err != nil {
+			return nil, fmt.Errorf("failed to read move id: %w", err)
 		}
+		moveID = &id
 	}
 
 	// Check for color override (highlight/shader colors)
