@@ -11,7 +11,7 @@ Every statement carries its source:
 | Mark | Meaning |
 |---|---|
 | **[code]** | Read from rmfakecloud source. Upstream `ddvk/rmfakecloud` at `962a73b` (2026-10-28); `internal/app` is identical on this repository's `rebuild` branch. Paths are relative to the repository root. Line numbers go stale; statements added from pass 1 on name the file and function instead, read on `rebuild` on 2026-12-02. |
-| **[captured]** | Seen in real traffic from a tablet. Firmware and date given. |
+| **[captured]** | Seen in real traffic from a tablet. Firmware and date given. For 2026-12-27 and 2026-12-28 the firmware was read from the tablet on 2026-12-30, not at the time of the capture. |
 | **[docs]** | From published documentation or upstream issues. Link given. |
 | **[open]** | Not known yet. Listed under "Gaps" at the end. |
 
@@ -401,7 +401,7 @@ After the header, the file is a list of blocks until the end of the file. Block 
 | `0x0E` | image info (images placed on the page; seen in a page from firmware 3.28) | skipped as an unknown type **[code]** `scene_stream.go` (`processBlock`) |
 | `0x0F` | image placement | skipped as an unknown type **[code]** same |
 
-Author ids (`0x09`): an author's UUID stands in the block in the same byte order as it is written in `cPages.uuids` (section 7.2). In a page written by another program with the first three parts of the UUID byte-swapped, the tablet did not recognise the author and added itself as author 2. **[captured]** 2026-12-27, firmware to be added (#286)
+Author ids (`0x09`): an author's UUID stands in the block in the same byte order as it is written in `cPages.uuids` (section 7.2). In a page written by another program with the first three parts of the UUID byte-swapped, the tablet did not recognise the author and added itself as author 2. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 (#286)
 
 Layout of the other skipped blocks, and the rest of this one: **[open]**; see [ricklupton/rmscene](https://github.com/ricklupton/rmscene) **[docs]**.
 
@@ -444,10 +444,10 @@ optional subblock 6 { uint8 item type; value fields }
 ```
 An item without subblock 6 carries no value (usually a deleted item). **(this server)** drops such items, so links to them are treated as start or end. Item type byte: `0x02` group, `0x03` line per rmscene **[docs]**; for glyphs **[open]**; this server reads and ignores it for all three. **[code]** `readSceneGroupItemBlock`, `readSceneLineItemBlock`, `readSceneGlyphItemBlock`
 
-**Erased and undone strokes** (a notebook drawn on the tablet, changed by another program, then edited on the tablet with known actions; strokes compared byte by byte). **[captured]** 2026-12-30, firmware to be added, unless marked otherwise.
+**Erased and undone strokes** (a notebook drawn on the tablet, changed by another program, then edited on the tablet with known actions; strokes compared byte by byte). **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0, unless marked otherwise.
 
 - **An empty item:** the stroke's item stays with its id and its left and right ids, `deleted length` is set, and there is no subblock 6. The pen, the colour and the points are gone from the file.
-- **It does not say why the stroke is gone.** A stroke cut by the eraser and a line taken back with the undo button both left such an item. Nor does the item say who removed it.
+- **It does not say why the stroke is gone.** A stroke cut by the eraser and a line taken back with the undo button both left such an item. So does a stroke that was put into another group: it is written again there with a new id (section 7.3.6, "Strokes put into new groups"). Nor does the item say who removed it.
 - **One empty item can stand for several strokes in a row:** `deleted length` counts the ids, starting at the item's own id. When the tablet wrote the page again it joined neighbouring empty items: `(1, 19)` and `(1, 20)`, each with length 1, became `(1, 19)` with length 2. The next item can name the last id of the run as its left id, an id that no item in the file carries.
 - **Cutting a piece out of a stroke** (seen twice: on a stroke of the tablet and on one written by another program):
   - The old stroke becomes an empty item, and each piece that is left becomes a new stroke with a new id, by the tablet's author.
@@ -471,14 +471,21 @@ optional tag 7 (0xF) move id
 optional colour override: tag 8 (0x4) per rmscene **[docs]**, value 4 bytes B, G, R, A (uint32 little-endian A<<24 | R<<16 | G<<8 | B)
 ```
   Point, block current version other than `1` (14 bytes): float32 x, float32 y, uint16 speed, uint16 width, uint8 direction, uint8 pressure. Block current version `1` (24 bytes): float32 x, y, speed, direction, width, pressure; this server converts them to the version 2 scale as speed × 4, direction × 255 / 2π, width × 4, pressure × 255, truncated to integers. **[code]** `readPoint`
-  **Perfect shapes** (the pen held still at the end of a stroke) are ordinary line items: a circle of 65 points and a straight line of 443 points, one item each. Nothing in the item marks them as a shape. How a box is stored: **[open]**. **[captured]** 2026-12-30, firmware to be added.
-  **Width and pressure,** ballpoint (pen id 15), thickness scale 2, black: the width of a point follows from its pressure alone in all 1984 points at hand, strokes of the tablet only. **[captured]** 2026-12-30, firmware to be added. Other pens and thicknesses: **[open]**.
-
-  | Width | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
-  |---|---|---|---|---|---|---|---|
-  | Pressure | 4–179 | 179–194 | 194–208 | 208–222 | 222–237 | 237–250 | 251–255 |
-
   **(this server)** never reads the move id: it checks for tag 7 as a subblock (`0xC`) rather than a CRDT id (`0xF`). It reads the colour override as "if at least 6 bytes remain in the block, skip 2 bytes (assumed to be the tag, not checked) and read B, G, R, A", so when a move id is present the colour is read from the move id's bytes. **[code]** `readLine`, `parseColorOverride`
+
+  **Perfect shapes** (the pen held still at the end of a stroke) are ordinary line items: a circle of 65 points and a straight line of 443 points, one item each. Nothing in the item marks them as a shape. How a box is stored: **[open]**. **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0.
+
+  **Width and pressure,** ballpoint (pen id 15), the pressure at which each width was seen:
+
+  | Thickness scale | Points | Narrowest | | | | | | Widest |
+  |---|---|---|---|---|---|---|---|---|
+  | 2 | 1984 | 12: 4–179 | 13: 179–194 | 14: 194–208 | 15: 208–222 | 16: 222–237 | 17: 237–250 | 18: 251–255 |
+  | 1 | 148864 | 8: 2–181 | 9: 181–202 | 10: 202–223 | 11: 223–244 | | | 12: 244–255 |
+
+  - Thickness 2: **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0. Thickness 1: one notebook as stored on 2026-11-24, firmware of its strokes not known. Black strokes of the tablet only.
+  - A pressure on the border between two widths occurs with both (181 with width 8 in 67 points and with width 9 in 419). Every other pressure has one width. Concluded: the tablet works out the width from a finer pressure value than the whole number it stores.
+  - Other pens and thicknesses: **[open]**.
+
 - **Glyph item** value (highlight of PDF/EPUB text):
 ```
 optional tag 2 (0x4) start (character offset)     optional since firmware 3.6
@@ -512,10 +519,10 @@ paragraph format:
 ```
 **[code]** `readRootTextBlock`, `readTextItem`, `readTextFormat`
 
-- Subblock 2 of a paragraph format can be longer than tag 1 and the style (two bytes), so a reader must go by its length. Seen for style 5 (second-level bullet) on a page edited on a tablet: `11 05 21 03 34 01 00 00 00`, that is, after the style, tag 2 (0x1) with the value 3 and tag 3 (0x4) with the value 1. The other styles on that page had two bytes. **[captured]** 2026-12-27, firmware to be added (#286; `internal/rmformat/testdata/bullet2_tablet_edit.rm`). Meaning of the two values: **[open]**. **(this server)** skips them. **[code]** `readTextFormat`
+- Subblock 2 of a paragraph format can be longer than tag 1 and the style (two bytes), so a reader must go by its length. Seen for style 5 (second-level bullet) on a page edited on a tablet: `11 05 21 03 34 01 00 00 00`, that is, after the style, tag 2 (0x1) with the value 3 and tag 3 (0x4) with the value 1. The other styles on that page had two bytes. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 (#286; `internal/rmformat/testdata/bullet2_tablet_edit.rm`). Meaning of the two values: **[open]**. **(this server)** skips them. **[code]** `readTextFormat`
 
 - A text item's string holds several characters; character *k* (counting Unicode code points from 0) has the id `(author, counter + k)`. Inside an item, character *k* is linked to *k − 1* and *k + 1*; the first keeps the item's left id, the last its right id. Left and right ids of other items may name any single character. A deleted item stands for `deleted length` deleted characters with consecutive ids. A format-code item takes one id and is not expanded. **[code]** `internal/rmformat/v6text.go` (`textParagraphs`)
-- An empty string with a format code is an inline marker: `1` bold on, `2` bold off, `3` italic on, `4` italic off. **[code]** `readTextItem`, `textParagraphs`; codes beyond these: **[open]**. Four such items written by another program came back deleted after the page was edited on a tablet, and the tablet showed those words plain; their fields were laid out as in the sample page `Normal_A_stroke_2_layers_v3.3.2.rm`, but all four had right id `(0, 0)`, while in the sample most name the character that follows. **[captured]** 2026-12-27, firmware to be added (#286). Why: **[open]**.
+- An empty string with a format code is an inline marker: `1` bold on, `2` bold off, `3` italic on, `4` italic off. **[code]** `readTextItem`, `textParagraphs`; codes beyond these: **[open]**. Four such items written by another program came back deleted after the page was edited on a tablet, and the tablet showed those words plain; their fields were laid out as in the sample page `Normal_A_stroke_2_layers_v3.3.2.rm`, but all four had right id `(0, 0)`, while in the sample most name the character that follows. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 (#286). Why: **[open]**.
 - Paragraphs are split at each `\n` that is not deleted. A paragraph's style is the format entry keyed by the id of the `\n` that starts it; the first paragraph has no `\n` and takes the entry keyed `(0, 0)`, if any. Without an entry a paragraph is plain. **[code]** `textParagraphs`
 - Special anchor ids for groups placed relative to the text: `(0, 0xfffffffffffe)` top of the text, `(0, 0xffffffffffff)` bottom of the text. **[code]** `v6text.go`
 
@@ -527,7 +534,16 @@ Items of a group, and characters of the text, are put in order from their left a
 2. Among items whose constraints are met, the next one is the item with the higher author, then the lower counter.
 3. **(this server)** If the links are inconsistent (a cycle), the file order is used.
 
-For text, deleted characters stay in the sequence (others may link to them) but are not drawn. For scene items see the note on items without a value (section 7.3.4).
+**How the tablet handles the pieces of typed text** (a piece is one text item of section 7.3.4). Found while text was changed by the Logseq plugin and by the tablet in turn, [logseq-remarkable #24, edits back into the notebook](https://github.com/jacques-devOPS/logseq-remarkable/issues/24). What was seen is **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0; what is concluded from it says so.
+
+- **Order in the file:** in all 9 different pages at hand that have more than one piece and show right, the pieces stand in the file in reading order. One page came back from the tablet with two pieces exchanged, in the order in which it showed them. Concluded: the tablet writes the pieces in the order it shows. A file whose order and links disagree is a sign that the tablet shows that text in another place than a reader that goes by the links, such as this server.
+- **Splitting a piece:** the tablet keeps the right id of the whole piece in **both** parts. The second part's left id is the last character of the first part.
+- **A right id that got lost:** two pieces, with the ids `(2, 7)` and `(2, 22)`, both had left id `(0, 0)`. Piece `(2, 22)` also had right id `(2, 7)`, which was lost when another program split it. The tablet then put `(2, 7)` first, though the line break after `(2, 22)` still named `(2, 7)` as its right. The result on the tablet: the last line glued in front of the first. This server showed the wanted order (rule 1 above, through that line break).
+- **A corrected link did not help:** the right id was put back in the file (same id, right link corrected) and synced. The tablet went on showing the wrong order. A rule that fits this and every other order seen: the tablet merges by id, keeps the links of a piece it already has, and takes over only new pieces and deletions. **[open]**: not seen directly, only through a model that gives the same results.
+- **For a program that writes text,** if that rule holds: do not change the links of a piece that a tablet may have. To put text in another place, delete the piece and write a new one with a new id; text moved that way was shown right by the tablet; seen only for pieces without a line break. Paragraph styles (section 7.3.4) and anchored handwriting (section 7.3.6) name the id of a line break: when a piece with a line break is written anew, both have to be written for the new id, or the line break is left where it is. Do not name a deleted piece that stands in the wrong place as left or right of new text.
+- **For a test:** the fault only shows when the tablet gets the piece for the first time after its link was lost. Keep the tablet offline between two changes.
+
+For text, deleted characters stay in the sequence (others may link to them) but are not drawn. A deleted text item keeps its ids, its links and its length; the characters themselves are gone. So the file does not tell whether it was words or line breaks, when it was deleted, or by which author. For scene items see the note on items without a value (section 7.3.4).
 
 #### 7.3.6 Version 6: coordinates and values
 
@@ -539,7 +555,14 @@ For text, deleted characters stay in the sequence (others may link to them) but 
   - x offset = anchor origin x; when the anchor type is 1 and origin x is 0, the x of the anchor character in the laid-out text (or the text box x).
   - y offset = the y of the anchor id in the laid-out text (0 if unknown); the special ids give the top or bottom of the text.
   - Offsets add up through nested groups; groups without an anchor add nothing.
-  - Handwriting written on the tablet below the typed text went into a group of its own, anchored to the bottom of the text (`(0, 0xffffffffffff)`) with anchor type 2. **[captured]** 2026-12-27, firmware to be added (#286). Anchor types other than 1 and 2: **[open]**.
+  - Handwriting written on the tablet below the typed text went into a group of its own, anchored to the bottom of the text (`(0, 0xffffffffffff)`) with anchor type 2. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 (#286). Anchor types other than 1 and 2: **[open]**.
+  - **Text under handwriting:** the tablet has no text beside handwriting. It puts empty lines there, and the groups of strokes are anchored to the line breaks of those empty lines, also with anchor type 2, with anchor origin x -464 (the text box began at -468) and threshold 35.748. The text under the handwriting comes after the empty lines. A group holds one stroke or many (1 to 210 seen on one page), and there are anchored groups without strokes; the anchor's timestamp can be much later than the group, so the tablet anchors groups anew. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
+  - Concluded, not a rule of the tablet: which lines stand under the handwriting can be told from the order alone: those after the last character that a group with strokes is anchored to. A group anchored to the bottom of the text has no line under it. It holds for lines with text: empty lines after the last anchor can still stand beside strokes. This fails when that character is deleted (next point). Used by [logseq-remarkable #36, both sides of the handwriting](https://github.com/jacques-devOPS/logseq-remarkable/pull/36).
+  - **An anchor can name a line break that is deleted.** Seen on one page: 30 line breaks of empty lines were deleted, a new text item with 30 line breaks stands in the same place, and the groups still name the deleted ones. The groups had been anchored to 17 different ones of the 30. Whether the tablet shows such a page as before: **[open]**, not looked at. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
+  - **Strokes put into new groups:** on that page all 646 strokes stood in one group before. In the version saved after, they stand in 6 anchored groups, every one with a new id and with coordinates that count from the new anchor, and the old items are left without a value. So an item without a value does not mean that a stroke was erased. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0.
+  - Concluded from that page: the place can still be read. The timestamp of the anchor (LWW 7) is in the same count as the ids of the text; the counters are compared, whatever the author. Taken with the text as it stood at that time, deleted line breaks included and later ones left out, all 646 strokes stand where they stood in the version of the page before that (written by the Logseq plugin; the strokes were the tablet's). On 7 other pages, what an anchor names is older than the anchor's timestamp in 17 of 17 groups. Limit: a line break that was already deleted when the group was anchored would be counted too. Used by [logseq-remarkable #63, the handwriting keeps its place](https://github.com/jacques-devOPS/logseq-remarkable/pull/63).
+  - **Text on a page that had only handwriting:** when strokes are put into a group anchored to the bottom of the text, anchor type 2, origin x 0, the tablet shows them below the text and moves them with it. The strokes themselves stay the same; only their parent group is another one. Written by another program and shown so by the tablet. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0.
+  - **Height of a line:** an empty plain line is 69.546875 units high, worked out from the strokes of one page that the tablet anchored to other lines without moving them. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0. This server's layout uses 69.5. Headings, lists and checkboxes: **[open]**.
   - Where a character sits depends on how the text is laid out (font, line breaks), so this is **(this server)**'s approximation of the tablet's layout; the tablet's exact layout rules: **[open]**.
 
 Pen ids **[code]** `internal/rmscene/types.go`: 0 paintbrush, 1 pencil, 2 ballpoint, 3 marker, 4 fineliner, 5 highlighter, 6 eraser, 7 mechanical pencil, 8 area eraser, 12 paintbrush 2, 13 mechanical pencil 2, 14 pencil 2, 15 ballpoint 2, 16 marker 2, 17 fineliner 2, 18 highlighter 2, 21 calligraphy, 23 shader.
@@ -563,8 +586,8 @@ What is known about `.rm` version 6 pages that the tablet did not write. This se
 | Strokes written with CRDT author `0` | When the tablet next edits the page it deletes them and draws them again under its own author | same |
 | New pages written from scratch | Accepted by the tablet | [rmlines-swift](https://github.com/altessa-s/rmlines-swift) |
 | Notebooks with real strokes, uploaded as `.rmdoc` | Strokes can be erased, moved and recoloured on the tablet | [rmink](https://pypi.org/project/rmink/), [drawj2d](https://sourceforge.net/p/drawj2d/wiki/reMarkable) |
-| Four pages made outside the tablet: two copied unchanged under new page ids, two with typed text only; then opened, some edited, and synced | All accepted. The pages not edited stayed byte for byte the same. In the edited ones the tablet kept the existing strokes and text items as they were, apart from one word erased by hand as part of the test, and the inline bold and italic items (section 7.3.4) | #286 **[captured]** 2026-12-27, firmware to be added |
-| A page of the tablet changed by another program: three strokes replaced by empty items, five strokes added at the end by a second author with its own UUID in the author ids block and in `cPages.uuids`; uploaded as a new document, opened, edited and synced | Shown as meant. Uploaded and downloaded again without an edit, the page was the same byte for byte. After an edit on the tablet the strokes it had not touched were unchanged, those of the second author included; it cut one of that author's strokes as it cuts its own (section 7.3.4) | **[captured]** 2026-12-30, firmware to be added |
+| Four pages made outside the tablet: two copied unchanged under new page ids, two with typed text only; then opened, some edited, and synced | All accepted. The pages not edited stayed byte for byte the same. In the edited ones the tablet kept the existing strokes and text items as they were, apart from one word erased by hand as part of the test, and the inline bold and italic items (section 7.3.4) | #286 **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0 |
+| A page of the tablet changed by another program: three strokes replaced by empty items, five strokes added at the end by a second author with its own UUID in the author ids block and in `cPages.uuids`; uploaded as a new document, opened, edited and synced | Shown as meant. Opened on the tablet without an edit, then downloaded from the server, the page was the same byte for byte; whether the tablet had sent it again is not known. After an edit on the tablet the strokes it had not touched were unchanged, those of the second author included; it cut one of that author's strokes as it cuts its own (section 7.3.4) | **[captured]** 2026-12-30, Paper Pro, firmware 3.29.1.0 |
 
 How the tablet merges such a page when it also changed it since the last sync: **[open]** (section 4.5).
 
@@ -573,12 +596,38 @@ How the tablet merges such a page when it also changed it since the last sync: *
 - `.pagedata`: template name per page, one per line **[docs]**. Not read by this server. Firmware 3.x keeps the template of each page in `cPages.pages[].template` **[docs]** [go-remarkable-cloud #4](https://github.com/alexgorbatchev/go-remarkable-cloud/issues/4); whether `.pagedata` is still written: **[open]**.
 - `.highlights/`, `.thumbnails/` and any other files the tablet writes: not read by this server. Layout: **[open]**.
 
+#### 7.4.1 `toc.rm`: the table of contents of betterToC
+
+Written by the XOVI extension [xovi-bettertoc](https://github.com/rmitchellscott/xovi-bettertoc), not by the tablet itself. It lies at `<docid>/toc.rm`, beside the pages, and syncs like one. It is not a page: `cPages` does not list it. **[captured]** 2026-12-27, Paper Pro, firmware 3.29.1.0; read and written by the Logseq plugin, and the changed table shown by the tablet.
+
+```
+43 bytes   the header of a page file, version 6 (section 7.3.1)
+uint32 LE  length of the JSON
+4 bytes    zero
+JSON       an object: key -> entry
+```
+
+Keys and entries:
+
+| Key | Entry | Leads to |
+|---|---|---|
+| `toc:<8 characters>` | `name`, `level`, `targetPageId`, `scroll` `{x, y}`, `afterEntry` | a page of the same document |
+| `xref:<8 characters>` | `name`, `level`, `targetDocId`, `targetPageKey`, `targetDocName`, `afterEntry` | a page of another document |
+| any other | not seen in the file at hand | **[open]** |
+
+- Keys that begin with `_` are not entries. The Logseq plugin treats them as settings (example: `_numberStyle`) and keeps them as they are.
+- **Order:** `afterEntry` holds the key of the entry before it, `null` for the first. The order of the keys in the JSON means nothing.
+- `level` is the indent, 0 for the first level.
+- `scroll` `{x: 0, y: 1080}` is written for a page shown from its top.
+- Another program changed the name of an entry, and the tablet showed it. The plugin can also change the level and the target, and add and remove entries; whether the tablet shows those right: **[open]**. A program that writes the file has to keep every other key and set `afterEntry` anew.
+
 ### 7.5 `.rmdoc` archive
 
 A ZIP holding one document's files under the same names as in its index (`<docid>.metadata`, `<docid>.content`, `<docid>/<pageid>.rm`, …). **[code]** `internal/storage/fs/blobstore.go` (`ExportRmDoc`, `createFromRmDoc`)
 
 - **Export (this server):** every file of the document, as stored.
 - **Import (this server):** the document id is the name of the first `*.metadata` entry without the extension; every other entry becomes a file of the document under its own name; the document keeps that id, so importing the same archive twice fails. The archive's `.metadata` is stored with `parent` set to the folder chosen on upload (`""` for My Files, whatever the archive named) and `synced`, `metadatamodified` set to `true`; every other key and value is kept as in the archive, rewritten as compact JSON with the keys in alphabetical order and `<`, `>`, `&` escaped as `\u003c`, `\u003e`, `\u0026` (#130). **[code]** `setMetadataKeys`. A `.metadata` that is not a JSON object is refused. Those other keys last until the first rename or move, which rewrites the file from the known keys only (section 7.1, Unknown keys). Before #130 only the server's cache got the chosen folder and the stored `.metadata` kept the archive's `parent`, so the tablet placed the document elsewhere.
+- **No entries for folders.** Some ZIP programs write an entry `<docid>/` for the folder itself (`zip -r` does; `zip -rD` does not). Import stores it as an empty file of the document with that name. **[code]** `createFromRmDoc`. A document uploaded that way was shown by the web interface and by a client that reads the library, and did not appear on the tablet. The same page packed again without the entry, under a new id and name, did appear. **[captured]** 2026-12-28, Paper Pro, firmware 3.29.1.0. So the folder entry is probably the cause; the id and the name were other ones too, so it is not proven; what the tablet does with it was not seen: **[open]**.
 - Whether the tablet's own `.rmdoc` export (desktop app) holds more than these files: **[open]**.
 
 ## 8. Handwriting recognition (Convert to text)
@@ -795,11 +844,13 @@ Tracked in #105. To be filled as work touches each area. Each needs a capture fr
 - [ ] What the tablet sends in `check-files` and what it does with a non-empty answer.
 - [x] `.rm` v6 field layout of the blocks this server reads (section 7.3, pass 2).
 - [ ] `.rm` v6 layout of the skipped blocks: migration info, text item, tombstone, author ids, page info, scene info; the glyph item type byte.
-- [ ] Strokes: what the tablet writes when a selection is moved, scaled or recoloured; width against pressure for the other pens and thicknesses; tablet model and firmware of the capture of 2026-12-30 (sections 7.3.4, 7.3.7).
+- [ ] Strokes: what the tablet writes when a selection is moved, scaled or recoloured; width against pressure for the other pens and thicknesses (section 7.3.4).
 - [ ] `.pagedata`, `.highlights`, `.thumbnails` layout, other files the tablet writes; the tablet's own `.rmdoc`.
 - [ ] `.content`: order of `cPages.pages` relative to `idx`; keys of `.metadata` beyond those listed.
-- [ ] Tablet model and firmware of the captures of 2026-12-27 (#286: sections 7.3.4, 7.3.6, 7.3.7).
 - [ ] Paragraph format: the meaning of tags 2 and 3 after the style; why the tablet deleted another program's inline bold and italic items; anchor types other than 1 and 2 (sections 7.3.4, 7.3.6).
+- [ ] Text pieces: whether the tablet keeps the links of a piece it already has, seen in a page saved by the tablet after its links were corrected (section 7.3.5).
+- [ ] `.rmdoc` import: whether an entry for a folder keeps a document off the tablet; if so, import should leave such entries out (section 7.5).
+- [ ] What the tablet shows when groups are anchored to deleted line breaks (section 7.3.6).
 - [ ] How the tablet lays out typed text (font metrics, line breaks), which anchored groups depend on.
 - [ ] Deletion and the tablet's own restore as seen on the wire.
 - [ ] Passcode reset, integrations and calendar request and response bodies.
