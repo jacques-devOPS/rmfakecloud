@@ -4,6 +4,7 @@ import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
+import {layFields} from '../layout/fields.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,LIBBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
@@ -292,7 +293,7 @@ function pagesHTML(){
 
 const SHAPES=[[842,595],[210,297],[595,1250]]; // the mock document's page shapes, by page number
 function partInner(p,dir,withPages,along){
-  const lib=S.screen==='library',r=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const lib=S.screen==='library',r=(k,v)=>`<div title="${k}: ${v}"><dt>${k}</dt><dd>${v}</dd></div>`;
   switch(p){
    case 'side':{const f=n=>`<div class="in" data-a="open-lib">${ICON.folder} ${n}</div>`;return `<div data-a="open-lib">${ICON.folder} My Files</div>${f('Folder A')}${f('Folder B')}${f('Sample folder')}${f('Folder C')}<div>${ICON.trash} Trash</div>`}
    case 'crumbs':return `${drawerOn()?`<span class="ic" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</span>`:''}<span class="ic" data-a="open-lib" title="Back">${ICON.back}</span> My Files <i>›</i> Sample folder${lib?'':' <i>›</i> Sample document'}`;
@@ -302,8 +303,8 @@ function partInner(p,dir,withPages,along){
    // change and while an item is dragged, so 60 of them must stay light
    case 'thumbs':{const b=thumbBox(S.size.thumbs,along);return Array.from({length:60},(_,i)=>{const n=i+1,[w,h]=SHAPES[n%3],f=Math.min(b.width/w,b.height/h);return `<div class="${n===UI.page||(UI.layout==='spread'&&n===UI.page+1)?'cur':''}" data-a="goto:${n}"><span class="tb"><i class="pg" style="width:${Math.floor(w*f)}px;aspect-ratio:${w}/${h}"></i></span>${n}</div>`}).join('')}
    case 'props':return `<header><h3>Properties</h3><button class="x" data-a="props" aria-label="Close properties">✕</button></header>
-     <h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl>
-     <h4>PDF file</h4><dl>${r('Producer','Sample PDF library')+r('Page size','178 × 254 mm')+r('PDF version','1.4')+r('File size','8.51 MB')}</dl>`;
+     <div class="fields"><section><h4>Document</h4><dl>${r('Type','PDF')+r('Size','8.85 MB')+r('Pages','288')+r('Folder','Sample folder')+r('Last page read','101')+r('Orientation','Portrait')}</dl></section>
+     <section><h4>PDF file</h4><dl>${r('PDF version','1.4')+r('File size','8.51 MB')+r('Page size','178 × 254 mm')+r('Producer','Sample PDF library')}</dl></section></div>`;
    case 'pages':return lib?libraryHTML():`<div class="pages ${UI.layout==='continuous'?'cont':''}"></div>`;
   }
 }
@@ -428,7 +429,14 @@ function render(){
   }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
   fitList();
+  watchFields();
   controls();
+}
+// Properties: its columns follow the width of its block, also while a line is dragged (fields.js)
+const fieldsRo=new ResizeObserver(es=>es.forEach(e=>layFields(e.target.querySelector('.fields'))));
+function watchFields(){
+  fieldsRo.disconnect();
+  app.querySelectorAll('.props').forEach(el=>{layFields(el.querySelector('.fields'));fieldsRo.observe(el)});
 }
 
 // an open list stays inside the preview: above its button when there is more room there, moved
