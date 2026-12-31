@@ -43,30 +43,37 @@ func (app *ReactAppWrapper) updateDocument(c *gin.Context) {
 	libraryResponse(c, backend, uid, "update", backend.UpdateDocuments(uid, ids, upd.Name, upd.ParentID))
 }
 
-// deleteDocument removes one item in the trash for good
+// deleteDocument removes one item in the trash for good (DELETE documents/:docid)
 func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
-	uid := userID(c)
-	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, []string{c.Param(docIDParam)}))
+	ids := []string{c.Param(docIDParam)}
+	app.removeForGood(c, "delete", func(b backend, uid string) error { return b.DeleteDocuments(uid, ids) })
 }
 
-// deleteDocuments removes items in the trash for good
+// deleteDocuments removes items in the trash for good (POST documents/delete)
 func (app *ReactAppWrapper) deleteDocuments(c *gin.Context) {
 	req := viewmodel.DocumentIDs{}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badReq(c, err.Error())
 		return
 	}
-	uid := userID(c)
-	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "delete", backend.DeleteDocuments(uid, req.DocumentIDs))
+	app.removeForGood(c, "delete", func(b backend, uid string) error { return b.DeleteDocuments(uid, req.DocumentIDs) })
 }
 
 // emptyTrash removes everything in the trash for good
 func (app *ReactAppWrapper) emptyTrash(c *gin.Context) {
+	app.removeForGood(c, "empty trash", func(b backend, uid string) error { return b.EmptyTrash(uid) })
+}
+
+// removeForGood runs a permanent removal, answers, and after a removal forgets the
+// viewer positions of what is gone: the one place the three delete handlers do it
+func (app *ReactAppWrapper) removeForGood(c *gin.Context, what string, remove func(b backend, uid string) error) {
 	uid := userID(c)
-	backend := app.getBackend(c)
-	libraryResponse(c, backend, uid, "empty trash", backend.EmptyTrash(uid))
+	b := app.getBackend(c)
+	err := remove(b, uid)
+	libraryResponse(c, b, uid, what, err)
+	if err == nil {
+		app.forgetDeletedPositions(b, uid)
+	}
 }
 
 // libraryResponse answers a library action and tells the tablet to sync after a

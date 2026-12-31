@@ -7,6 +7,8 @@ package storage
 import (
 	"errors"
 	"fmt"
+
+	"github.com/ddvk/rmfakecloud/internal/common"
 )
 
 // WebRootID is the web interface's id for My Files. In the sync data My Files is the
@@ -32,11 +34,36 @@ func NormalizeParent(parent string) string {
 	return parent
 }
 
+// PrepareChange readies a move or rename from the web, before the library is read:
+// repeated ids are dropped, a new name is allowed on one item only, and My Files is
+// translated (NormalizeParent). With no ids it gives no ids and no error, and the caller
+// has nothing to do.
+func PrepareChange(ids []string, name, parent *string) ([]string, *string, error) {
+	ids = Unique(ids)
+	if len(ids) == 0 {
+		return nil, parent, nil
+	}
+	if name != nil && len(ids) != 1 {
+		return nil, nil, fmt.Errorf("%w: a name can only be set on one item", ErrInvalidMove)
+	}
+	if parent != nil {
+		p := NormalizeParent(*parent)
+		parent = &p
+	}
+	return ids, parent, nil
+}
+
 // Item is what the rules need to know about a document or folder.
 type Item struct {
 	ID       string
 	Parent   string
 	IsFolder bool
+}
+
+// ItemOf is one library item as these rules see it, from what both ways of syncing
+// store for it: its id, its parent and its type (common.CollectionType for a folder).
+func ItemOf(id, parent string, kind common.EntryType) Item {
+	return Item{ID: id, Parent: parent, IsFolder: kind == common.CollectionType}
 }
 
 // Items indexes a library by id.
@@ -66,6 +93,33 @@ func (items Items) CheckDestination(id, parent string) error {
 			return fmt.Errorf("%w: destination is not a folder", ErrInvalidMove)
 		}
 		p = it.Parent
+	}
+	return nil
+}
+
+// CheckChange refuses a move or rename before anything is written: every item must
+// still exist, and for a move (parent given) the destination must be allowed
+// (CheckDestination).
+func (items Items) CheckChange(ids []string, parent *string) error {
+	for _, id := range ids {
+		if parent != nil {
+			if err := items.CheckDestination(id, *parent); err != nil {
+				return err
+			}
+		} else if _, ok := items[id]; !ok {
+			return fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+	}
+	return nil
+}
+
+// CheckDelete refuses a permanent delete unless every item is in the trash
+// (CheckInTrash).
+func (items Items) CheckDelete(ids []string) error {
+	for _, id := range ids {
+		if err := items.CheckInTrash(id); err != nil {
+			return err
+		}
 	}
 	return nil
 }

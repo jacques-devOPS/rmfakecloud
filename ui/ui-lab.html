@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rmfakecloud UI lab</title>
+<!-- Part of rmfakecloud (#165): the layout and theme lab, a second page of the web build
+     (script: src/lab/lab.js). It loads nothing from outside the server; it changes the app
+     only through "Use in the app", for the user's account (the app sends it, 5g). Its own settings stay in this browser, or
+     in a preset file the user saves. Fonts are the device's own. -->
+<style>
+/* VOICE: a workbench, quiet; the preview is the loud part.
+   IDEA: a test bench beside the device under test: knobs on the left, the app live on the right, every part movable by hand.
+   PICTURE: the rmfakecloud web app itself, working, in its own theme; parts carry drag handles in edit mode.
+   COLOUR and TYPE: neutral bench (#f4f3f0 / #16181b); the app's orange only inside the preview. Inter.
+   LAYOUT: controls column 340px, preview fills the rest; stacked under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#16181b);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1b1d20,#ecebe8);--ink2:light-dark(#5d6168,#a3a7ad);--line:light-dark(#dcd9d2,#33373d);--hi:light-dark(#1b1d20,#ecebe8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.themes{display:flex;flex-direction:column;gap:6px}.themes h3{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.themes .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.themes button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
+.themes button[aria-pressed=true]{outline:2px solid #EE7B30}.themes .sw{display:flex;height:14px;border-radius:4px;overflow:hidden}.themes .sw i{flex:1}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
+</style>
+</head>
+<body>
+<style>
+.bench{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:100vh}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}.ctl{order:2}}
+.ctl{background:var(--panel);border-right:1px solid var(--line);padding:16px 18px 40px;overflow-y:auto;max-height:100vh;position:sticky;top:0}
+@media(max-width:900px){.ctl{position:static;max-height:none;border-right:0;border-top:1px solid var(--line)}}
+/* on a phone (LAB step 5e, #239): the controls open over the preview, from the Settings button */
+.ctltoggle{display:none}
+@media(max-width:767px){
+  .ctl{position:fixed;inset:0;z-index:50;max-height:none;border:0;display:none}
+  body.ctlopen .ctl{display:block}
+  .ctltoggle{display:inline-block}
+}
+.ctl h1{font-size:20px;line-height:1.1;margin:0 0 4px}
+.labver{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--ink)}#labbuild{font-family:ui-monospace,monospace}
+.ctl .sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
+.ctl details{border-top:1px solid var(--line);padding:4px 0}
+.ctl summary{font-weight:600;cursor:pointer;padding:10px 0;list-style-position:inside}
+.ctl h3{font-size:12px;font-weight:600;color:var(--ink2);margin:12px 0 4px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0}
+.seg button{flex:1;border:0;background:none;color:var(--ink);padding:8px 6px;cursor:pointer;min-height:38px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--hi);color:var(--panel)}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:4px 0}
+.row select,.row input[type=number]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;min-height:36px;max-width:150px}
+.row input[type=number]{width:84px}
+.row .rng{display:flex;align-items:center;gap:8px}.row input[type=range]{width:110px;accent-color:#EE7B30}.row output{min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.row input[type=color]{width:48px;height:32px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
+.row.sel{background:color-mix(in srgb,#EE7B30 14%,transparent);border-radius:6px;padding-inline:6px;margin-inline:-6px}
+.items{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}
+.items li{display:grid;grid-template-columns:1fr auto auto auto;gap:4px;align-items:center;padding:3px 6px 3px 10px;border-top:1px solid var(--line)}
+.items li:first-child{border-top:0}.items li.off{color:var(--ink2)}
+.items button,.items select{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;min-width:32px;min-height:32px;cursor:pointer}
+.items select{font-size:13px;padding:0 4px}
+.note{font-size:12px;color:var(--ink2);margin:6px 0 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.acts button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+.acts button.main{background:var(--hi);color:var(--panel);border-color:var(--hi)}
+pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,monospace;overflow:auto;max-height:240px}
+:focus-visible{outline:2px solid #EE7B30;outline-offset:2px}
+</style>
+
+<div class="bench">
+<aside class="ctl" aria-label="Controls">
+  <button id="ctlclose" class="sb ctltoggle" aria-label="Close settings">× Close</button>
+  <h1>rmfakecloud UI lab</h1>
+  <p class="labver" id="labver" data-step="3">Step 3 (top menu) · build <span id="labbuild"></span></p>
+  <p class="sub"><a href="/" id="back">← Back to rmfakecloud</a></p>
+  <div class="seg" id="screen"><button data-s="viewer">Viewer</button><button data-s="library">Library</button></div>
+  <div class="seg" id="vp"><button data-v="desktop">Desktop</button><button data-v="tablet">Tablet</button><button data-v="phone">Phone</button></div>
+  <div class="row"><label for="editmode">Edit mode (handles, drag)</label><input type="checkbox" id="editmode"></div>
+  <section class="tray" aria-labelledby="tray-h"><h2 id="tray-h">Hidden buttons</h2><div id="tray"></div>
+    <p class="note">Drag a button or a menu entry here to hide it. Drag it back to show it.</p><p class="note warn" id="noway" role="status"></p></section>
+  <div class="news"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button><button type="button" class="sb" id="newbutton">+ New button</button></div>
+  <section id="made" aria-label="Settings of a made menu or button"></section>
+
+  <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
+    <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
+  <details><summary>Hide while reading</summary><div id="hides"></div>
+    <p class="note">A checked block folds away while the pages scroll down, and comes back on scrolling up, at the top, or with a tap on the pages. Set for the screen shown (Desktop, Tablet, Phone). Try it: switch to Try, pick the Continuous layout from the page count, and scroll the pages. A block opened on demand (a drawer, a card) is not listed.</p></details>
+  <details open><summary>Floating: where each sits over the pages</summary><div id="floats"></div>
+    <p class="note">Or drag a floating block by its handle: it snaps to the nearest of nine places. Arrow keys on its handle move it one place.</p></details>
+  <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
+    <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
+  <details><summary>Toolbar buttons and menu items</summary><ul class="items" id="items"></ul>
+    <p class="note">A hidden button comes back at the end of the first toolbar.</p></details>
+  <details><summary>Library</summary><div id="lib"></div></details>
+  <details><summary>Theme</summary>
+    <div id="presets" class="themes" role="group" aria-label="Theme presets"></div>
+    <div id="theme"></div></details>
+  <details open><summary>Result</summary>
+    <div class="acts"><button id="undo">Undo</button><button id="reset">Reset all</button></div>
+    <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
+    <div class="acts"><button id="useapp">Use in the app</button></div>
+    <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
+    <p class="note" id="pmsg" role="status"></p>
+    <pre class="out" id="out"></pre>
+    <div class="acts"><button class="main" id="copy">Copy settings</button></div></details>
+</aside>
+
+<style>
+.stage{padding:20px;display:flex;justify-content:center;align-items:flex-start;overflow:auto}
+.stage>div{width:100%;display:flex;flex-direction:column;align-items:center}
+.frame{width:100%;height:calc(100vh - 56px);min-height:560px;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.25);position:relative;transition:width .25s}
+.frame.tablet{width:1024px;max-width:100%}.frame.phone{width:396px;height:780px}
+@media(max-width:900px){.frame{height:640px;min-height:0}}
+.samp{font-size:11px;color:var(--ink2);margin:6px 0 0}
+/* the app, in its own theme */
+.app{--b1:#212529;--b2:#0f0f0f;--f1:#f8f7f6;--f2:#e8e3d9;--ac:#EE7B30;--cv:#2b3035;--hov:rgba(255,255,255,.12);--ring:2px;--rad:4px;--h:32px;--fs:14px;--ln:1px;--sh:none;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  height:100%;display:flex;flex-direction:column;background:var(--b1);color:var(--f1);font-size:var(--fs);font-family:var(--font);position:relative}
+.app svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bd{border-color:color-mix(in srgb,var(--f2) 25%,transparent)!important;border-width:0;border-style:solid}
+.r{position:relative}
+.mid{flex:1;display:flex;min-height:0}
+.side{flex:none;padding:10px 12px;overflow:auto;background:var(--b1)}
+.side.left{border-right-width:var(--ln)}.side.right{border-left-width:var(--ln)}
+.side.cover{position:absolute;z-index:15;top:0;bottom:0;left:0;box-shadow:0 0 30px rgba(0,0,0,.5)}
+.side div{padding:5px 4px;display:flex;gap:8px;align-items:center;white-space:nowrap;cursor:pointer;border-radius:var(--rad)}.side .in{padding-left:22px}.side div:hover{background:var(--hov)}
+.work{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 10px;position:relative}
+.crumbs{display:flex;gap:10px;align-items:center;padding:4px 0 10px;white-space:nowrap;overflow:hidden}.crumbs i{opacity:.5;font-style:normal}
+.crumbs .ic{cursor:pointer;display:inline-flex}
+.hrow{display:flex;gap:10px;align-items:center;padding-bottom:8px}.hrow .crumbs{padding:0;flex:none;max-width:40%}
+.grp{display:inline-flex}
+.btn{height:var(--h);min-width:var(--h);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 9px;background:transparent;color:var(--f2);border:1px solid var(--f2);border-radius:var(--rad);cursor:pointer;font:inherit;position:relative;white-space:nowrap}
+.app.filled .btn{background:color-mix(in srgb,var(--f2) 14%,transparent);border-color:transparent}
+.app.ghost .btn{border-color:transparent}
+.btn:hover{background:var(--hov);border-color:var(--ac);z-index:1}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 var(--ring) var(--ac);z-index:1}
+.btn[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--b2)}
+.btn.anchor::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:4px}
+.btn.chk,.app.filled .btn.chk{background:none;border-color:transparent}
+.btn.lbl{cursor:default}.btn.lbl:hover{background:transparent;border-color:var(--f2)}
+.grp .btn{border-radius:0;margin-left:-1px}.grp>:first-child .btn{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>:last-child .btn{border-radius:0 var(--rad) var(--rad) 0}
+.grp>.btn:first-child{border-radius:var(--rad) 0 0 var(--rad);margin-left:0}.grp>.btn:last-child{border-radius:0 var(--rad) var(--rad) 0}
+.pin{width:3.2em;height:var(--h);text-align:center;background:var(--b1);color:var(--f1);border:1px solid var(--f2);margin-left:-1px;font:inherit}
+.it{display:inline-flex;align-items:center}.edit .it{cursor:grab}
+/* in edit mode a field inside a toolbar item takes no input: a press drags the item, like a button */
+.edit .it input:not(.rename){pointer-events:none}.it.drag{opacity:.35}.it.over{box-shadow:-3px 0 0 var(--ac)}
+.menu{position:absolute;z-index:30;min-width:200px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 40%,transparent);border-radius:6px;padding:6px 0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.menu h6{margin:6px 14px 2px;font-size:.8em;font-weight:500;color:var(--f2);opacity:.7}
+.menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:var(--f1);padding:7px 14px;font:inherit;cursor:pointer;text-align:left}
+.menu button:hover{background:var(--hov)}.menu hr{border:0;border-top:1px solid color-mix(in srgb,var(--f2) 25%,transparent);margin:5px 0}
+.body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.brow{flex:1;display:flex;min-height:0;gap:10px}
+/* Thumbnails (LAB step 5k): every thumbnail in the same box, its page fitted inside; the
+   current page's outline on the box. Every size comes from the shared rule (thumbVars,
+   schema.js): this stylesheet writes none. One pixel of the part's edge is left spare. */
+.leaf.thumbs{display:grid;align-content:start;justify-content:center;padding:calc(var(--t-edge) - 1px);box-sizing:border-box}
+.thumbs>div{width:var(--t-cw);height:var(--t-ch);box-sizing:border-box;padding:var(--t-room);display:flex;flex-direction:column;align-items:center;font-size:.8em;line-height:var(--t-num);color:var(--f2);cursor:pointer}
+.thumbs .tb{flex:none;gap:6px;flex-wrap:wrap;padding:0 0 8px;position:relative;width:var(--t-w);height:var(--t-h);display:flex;align-items:center;justify-content:center}
+.thumbs .cur .tb{outline:2px solid var(--ac);outline-offset:2px}
+.thumbs .pg{display:block;box-sizing:border-box;padding:14% 12%;background:repeating-linear-gradient(transparent 0 6px,#d9d9d9 6px 8px) content-box,#fff;transition:none}
+.pages{flex:1;overflow:auto;scrollbar-gutter:stable;/* room kept for a scroll bar, as in the app: the page does not move when one appears */display:flex;gap:10px;align-items:flex-start;justify-content:center;min-width:0;background:var(--cv);border-radius:var(--rad);padding:8px}
+.pages.cont{flex-direction:column;align-items:center}
+.pg{background:#fff;color:#222;aspect-ratio:178/254;position:relative;overflow:hidden;flex:none;transition:transform .2s;box-shadow:var(--sh)}
+.pg .ln{position:absolute;left:12%;right:12%;height:3.5%;background:#d9d9d9;border-radius:2px}
+.pg .tt{position:absolute;left:12%;right:20%;top:12%;height:7%;background:#333;border-radius:2px}
+.pg .no{position:absolute;bottom:3%;right:6%;font-size:10px;color:#999}
+.props{flex:none;overflow-y:auto;padding:0 4px 0 12px;background:var(--b1)}
+.props.right{border-left-width:var(--ln)}.props.left{border-right-width:var(--ln);padding:0 12px 0 4px}
+.props.bottom{border-top-width:var(--ln);padding:6px 4px 0}
+.props.bottom dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
+.props.float{position:absolute;z-index:11;top:10px;right:10px;max-height:calc(100% - 20px);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:calc(var(--rad) + 4px);padding:4px 12px 10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.props.cover{position:absolute;z-index:11;inset:0;padding:0 8px}
+.props header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--b1);z-index:1}
+.props h3{font-size:1em;margin:4px 0}.props h4{font-size:.75em;margin:12px 0 2px;color:var(--f2);opacity:.8;text-transform:uppercase}
+.props dl{margin:0}.props dt{color:var(--f2);opacity:.8;font-size:.9em;margin-top:6px}.props dd{margin:0}
+.props .x{background:none;border:0;color:var(--f2);cursor:pointer;font-size:1.1em;padding:4px}
+/* library */
+.lib{flex:1;overflow:auto;min-height:0}
+.lrow{display:grid;grid-template-columns:28px minmax(0,1fr) 90px 150px;gap:8px;align-items:center;padding:calc(var(--h) / 5) 6px;border-bottom-width:var(--ln);cursor:pointer;border-radius:var(--rad)}
+.lrow:hover{background:var(--hov)}.lrow.sel{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.lrow .m{color:var(--f2);opacity:.8;font-size:.9em;white-space:nowrap}.lrow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lhead{font-size:.8em;color:var(--f2);opacity:.7;cursor:default}.lhead:hover{background:none}
+.narrow .lrow{grid-template-columns:28px minmax(0,1fr) 70px}.narrow .lrow .d{display:none}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card),1fr));gap:14px;padding:4px}
+.card{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:calc(var(--rad) + 2px);cursor:pointer;font-size:.9em}
+.card:hover{background:var(--hov)}.card.sel{box-shadow:0 0 0 2px var(--ac)}
+.card .pg{width:100%!important}.card .fold{aspect-ratio:178/254;display:grid;place-items:center;background:color-mix(in srgb,var(--f2) 10%,transparent);border-radius:var(--rad)}.card .fold svg{width:40%;height:40%;color:var(--f2)}
+.card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* edit handles and drop targets */
+
+/* ---------- above the preview: Edit or Try, full screen ---------- */
+.stagebar{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 8px;width:100%}
+.stagebar .seg{margin:0;min-width:180px}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)}body.full .stage{padding:8px}body.full .frame:not(.phone):not(.tablet){height:calc(100vh - 70px)}
+/* ---------- blocks: the layout is a tree of rows and columns ---------- */
+.split{flex:none;position:relative;z-index:6;background:transparent;touch-action:none}
+.split.s-row{width:8px;margin:0 -4px;cursor:col-resize}.split.s-col{height:8px;margin:-4px 0;cursor:row-resize}
+.split::after{content:"";position:absolute;inset:3px;border-radius:2px;background:transparent;transition:background .1s}
+.split:hover::after,.split:focus-visible::after,.split.drag::after{background:var(--ac)}
+.split:focus-visible{outline:none}
+.box{display:flex;min-width:0;min-height:0}.box.b-row{flex-direction:row}.box.b-col{flex-direction:column}
+.b-grow{flex:1 1 0;min-width:0;min-height:0}.b-fix{flex:none}
+.leaf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+.leaf.pagesleaf{padding:8px 12px 10px;position:relative}
+/* toolbar groups: left (top), centre, right (bottom) */
+.bz{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bar.v .bz{flex-direction:column}
+.bz-center{margin-inline:auto}.bz-right{margin-left:auto}.bz-center+.bz-right{margin-left:0}
+.bar.v .bz-center{margin:auto 0}.bar.v .bz-right{margin:auto 0 0}.bar.v .bz-center+.bz-right{margin-top:0}
+/* blocks over the pages */
+.ov{position:absolute;z-index:11;background:var(--b1);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ov.ov-float{left:50%;bottom:16px;transform:translateX(-50%);padding:6px 10px;border-radius:calc(var(--rad) + 8px);flex-wrap:nowrap;max-width:calc(100% - 24px);overflow-x:auto}
+.ov.ov-float .bz{flex-wrap:nowrap;margin:0}.ov.ov-float{gap:14px}.narrow .ov.ov-float{left:8px;right:8px;transform:none;max-width:none;flex-wrap:wrap;justify-content:center}
+.ov.ov-card{top:10px;right:10px;max-height:calc(100% - 20px);overflow-y:auto;border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:calc(var(--rad) + 4px);padding:4px 12px 10px}
+.ov.ov-cover{inset:0;overflow-y:auto;padding:0 8px;box-shadow:none}
+.ov.ov-drawer{z-index:15;top:0;bottom:0;left:0;overflow:auto;max-width:85%}
+.ov-tog,.ov-tog:hover,.ov-tog:focus-visible{position:absolute;z-index:16;top:8px;left:8px}.leaf.pagesleaf.has-tog{padding-left:52px}.has-tog>.ov-drawer{padding-top:48px}
+.leaf.crumbs{flex-direction:row}
+/* a block fills the place its box gives it; what does not fit scrolls inside it */
+.box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
+.bar.topmenu{background:var(--nav);gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
+.mi{display:inline-flex;align-items:center;gap:5px;color:var(--f2);opacity:.85}.mi.on{color:var(--ac);opacity:1}.mi b{font-size:1.15em;font-weight:600;color:var(--f1)}.mi .ver{opacity:.55;margin-left:6px}
+.mi[aria-pressed=true]{color:var(--ac);opacity:1}
+.mi svg{display:none;width:1.3em;height:1.3em}.bar.v .mi{flex-direction:column;font-size:.75em}.bar.v .mi svg{display:block}
+.bar.v{flex-direction:column;flex-wrap:nowrap;padding:10px 6px;overflow:auto}
+.bar.v .grp{flex-direction:column}.bar.v .grp .btn{border-radius:0;margin-left:0;margin-top:-1px}
+.bar.v .grp>:first-child .btn{border-radius:var(--rad) var(--rad) 0 0}.bar.v .grp>:last-child .btn{border-radius:0 0 var(--rad) var(--rad)}
+.bar.v .pin{margin-left:0;margin-top:-1px;width:var(--h)}
+.edit .bar{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;min-height:calc(var(--h) + 12px);min-width:calc(var(--h) + 12px)}
+.side.l-strip{width:auto!important;max-height:200px;border-bottom-width:var(--ln)}
+.side.l-col{border-right-width:var(--ln)}
+/* down a column: as many per row as fit the part's width; along a row: the part's rows.
+   The scroll bar is always there (overflow: scroll), so its room is the one the rule adds
+   to the part (barWidth, scrollbar.js): the thumbnails never lose room to it */
+.thumbs[data-run=down]{grid-template-columns:repeat(auto-fill,var(--t-cw));overflow:hidden scroll}
+.thumbs[data-run=along]{grid-auto-flow:column;grid-template-rows:repeat(var(--t-n),var(--t-ch));grid-auto-columns:var(--t-cw);justify-content:start;overflow:scroll hidden}
+.props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
+.props.l-strip dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 16px}
+.edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
+.leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
+.hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
+.app:not(.edit) .hd{display:none}
+.edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
+@media (hover:none){.edit .hd{opacity:1}}
+.zones{position:absolute;inset:0;z-index:50;display:none}.zones.on{display:block;background:rgba(0,0,0,.12)}
+/* one dock compass per block: arrows at its centre; the shade shows where the block lands */
+.cmp{position:absolute;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:2px;transform:translate(-50%,-50%);z-index:2}
+.cmp.flat{grid-template-columns:repeat(5,30px);grid-template-rows:30px}
+.zn{width:30px;height:30px;padding:0;cursor:pointer;display:grid;place-items:center;font:700 15px/1 system-ui,sans-serif;color:#111;background:#EE7B30;border:1px solid #111;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.zn.into{font-size:12px}
+.zn:hover,.zn:focus-visible,.zn.over{background:#fff;outline:2px solid #EE7B30;outline-offset:1px}
+.cmp:not(.flat) .zn[data-e=top]{grid-area:1/2}.cmp:not(.flat) .zn[data-e=left]{grid-area:2/1}.cmp:not(.flat) .zn[data-e=into]{grid-area:2/2}.cmp:not(.flat) .zn[data-e=right]{grid-area:2/3}.cmp:not(.flat) .zn[data-e=bottom]{grid-area:3/2}
+.shade{position:absolute;z-index:1;background:color-mix(in srgb,#EE7B30 35%,transparent);border:2px solid #EE7B30;border-radius:6px;pointer-events:none;display:none;place-items:center;color:#fff;font:600 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
+.shade.on{display:grid}
+.tgt{position:absolute;border:1px dashed rgba(255,255,255,.25);border-radius:4px}
+.tgt .cmp{left:50%;top:50%;opacity:0;pointer-events:none;transition:opacity .1s}
+.tgt:hover .cmp,.tgt:focus-within .cmp,.tgt.show .cmp{opacity:1;pointer-events:auto}
+.tgt:hover,.tgt.show{border-color:#EE7B30}
+/* moving a button: a mark between every two buttons of every toolbar */
+.edit .it,.edit .fl .hd{touch-action:none}.it:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+#items .it{display:flex;flex-direction:column;cursor:pointer;touch-action:none;min-width:0}.edit-on #items .it{cursor:grab}#items .loc{opacity:.65;font-size:11px}
+@keyframes flash{0%,60%{outline:3px solid #EE7B30;outline-offset:2px}100%{outline:3px solid transparent;outline-offset:6px}}.it.flash{animation:flash 1.2s ease-out}
+.rename{font:inherit;width:12em;padding:1px 4px;border:1px solid var(--ac);border-radius:4px;background:var(--b1);color:var(--f1)}
+.dragcopy{position:fixed;z-index:1000;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));color:var(--f1)}
+.dragging .bz:empty{min-width:calc(var(--h) + 8px);min-height:var(--h);border:1px dashed color-mix(in srgb,var(--ac) 60%,transparent);border-radius:var(--rad)}
+/* the top menu never wraps: its empty middle place takes only room that is free (its size and the
+   gap it adds), so nothing moves away from the pointer when a drag begins on a full menu */
+.dragging .bar.topmenu:not(.v) .bz-center:empty{min-width:0;flex:0 9999 calc(var(--h) + 8px);box-sizing:border-box}
+.dragging .bar.topmenu:not(.v) .bz-center:empty+.bz-right{margin-left:-16px}
+.rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
+.nbox{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:44px;min-width:0}.nbox.nb-row{flex-direction:row}
+.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}.hd>.rmx{margin-left:6px;padding:0 3px;color:inherit;font:inherit;line-height:1}.nbox>.rnb{right:26px}
+.nb-empty{margin:auto;padding:8px;opacity:.6}
+.ddw{position:relative;display:inline-flex}.mi[data-dd]{cursor:pointer}.ddl{position:absolute;top:100%;left:0;z-index:20;min-width:170px;display:flex;flex-direction:column;gap:2px;padding:6px;margin-top:4px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:var(--rad);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.bz-right .ddl{left:auto;right:0}.ddl .it{padding:4px 6px}.ddl .mi svg{display:none}.ddl .own{padding:4px 6px;opacity:.6}.ddl hr{width:100%;border:0;border-top:1px solid color-mix(in srgb,var(--f2) 30%,transparent);margin:3px 0}
+.ovs{position:absolute;left:50%;top:calc(50% + 52px);transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;z-index:2;opacity:0;pointer-events:none}.tgt:hover .ovs,.tgt:focus-within .ovs,.tgt.show .ovs{opacity:1;pointer-events:auto}
+.zn.ovz{width:auto;height:auto;padding:5px 10px;font:600 12px system-ui,sans-serif;white-space:nowrap}.zn.ovz[aria-pressed=true]{background:#fff}
+.fl{position:absolute;z-index:11;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;max-width:calc(100% - 24px);transform:translate(var(--tx,0),var(--ty,0))}
+.fl.v-top{top:12px;flex-direction:column}.fl.v-bottom{bottom:12px}.fl.v-middle{top:50%;--ty:-50%}
+.fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
+.fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
+.fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
+/* Thumbnails over the pages: the room around them is the rule's (--t-edge, thumbVars), as in the app, where a 1 px border takes one of those px; no height limit of the stylesheet's own */
+.fl .leaf.thumbs.ov.ov-float{height:auto;gap:0;padding:var(--t-edge);border-radius:calc(var(--rad) + 8px)}
+.flgrid{position:absolute;inset:0;z-index:10;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);pointer-events:none}
+.flgrid span{border:1px dashed color-mix(in srgb,var(--ac) 45%,transparent)}.flgrid span.on{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.nbox.nb-floats{flex:0 0 auto;min-height:0;padding-top:0}.edit .nbox.nb-floats{min-height:20px}.app:not(.edit) .nbox.nb-floats{display:none}
+.leaf.thumbs.ov.ov-card{right:auto;left:10px;padding:calc(var(--t-edge) - 1px)}
+.leaf.thumbs.ov.ov-cover{padding:var(--t-edge)}
+.tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
+#tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
+.warn:not(:empty){color:var(--ink);border-left:3px solid #EE7B30;padding-left:8px}
+.news{display:flex;flex-wrap:wrap;gap:6px}.news .sb{flex:1 1 auto}
+#made:not(:empty){margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}#made svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#made select,#made input[type=text]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;min-height:36px;max-width:170px;width:170px}#made .sb{margin-top:6px}#made #mk-add{max-width:none;width:100%}
+.icons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.icons button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);cursor:pointer}.icons [aria-pressed=true]{background:var(--hi);color:var(--panel)}
+.calls{list-style:none;margin:0 0 6px;padding:0;border:1px solid var(--line);border-radius:8px}.calls li{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;align-items:center;padding:0 2px 0 10px;border-top:1px solid var(--line)}.calls li:first-child{border-top:0}.calls button{border:0;background:none;color:var(--ink);min-height:36px;cursor:pointer}.calls button:disabled{opacity:.35;cursor:default}
+.ddl{overflow:auto}.ddl.up{top:auto;bottom:100%;margin:0 0 4px}.ddl>*{flex:none}
+.ddl .it.line{padding:0;display:flex;flex-direction:column;align-items:stretch;text-align:left}.edit .ddl .it .fnrow{pointer-events:none}.ddl .lh{display:flex;align-items:center}.ddl .lh>:first-child{flex:1}.edit .ddl .it.line{cursor:pointer}
+.ddl h6{margin:4px 6px 0;font-size:.8em;font-weight:500;opacity:.7}.fnrow{display:flex;justify-content:space-between;gap:14px;border:0;background:none;color:var(--f1);font:inherit;text-align:left;padding:5px 6px;white-space:nowrap;cursor:pointer}.fnrow:hover{background:var(--hov)}
+.app [aria-disabled=true]{opacity:.4;cursor:default}
+/* a value: on the face of a made button, or a line of a list (nothing to press) */
+.vface{display:inline-flex;align-items:center;background:none;border:0;padding:0;color:inherit;font:inherit}.vface .pin{margin:0;border-radius:var(--rad)}.vface .pin:disabled{opacity:.4}.vface .pin:not(:last-child){border-radius:var(--rad) 0 0 var(--rad)}.vface .pin+.btn{border-radius:0 var(--rad) var(--rad) 0;margin-left:-1px}
+.bar.v .vface{min-width:var(--h);flex-direction:column;align-items:stretch}.bar.v .vface .pin:not(:only-child){width:0;min-width:100%;box-sizing:border-box;border-radius:var(--rad) var(--rad) 0 0}.bar.v .vface .pin+.btn{border-radius:0 0 var(--rad) var(--rad);margin:-1px 0 0}
+.fnrow.val{cursor:default;align-items:center}.fnrow.val:hover{background:none}.fnrow.val .pin{margin:-4px 0;height:calc(var(--h) - 6px);border-radius:var(--rad)}
+.said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;background:#EE7B30;color:#111;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s}.said.on{opacity:1}
+#tray.over{outline:2px solid #EE7B30}
+.zones .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:500 12px system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
+</style>
+<main class="stage">
+  <div>
+    <div class="stagebar"><button id="ctltoggle" class="sb ctltoggle" aria-expanded="false">Settings</button><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button></div>
+    <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div><div class="said" id="said" role="status"></div></div>
+    <p class="samp">Sample library and document, for layout only.</p>
+  </div>
+</main>
+</div>
+
+<script type="module" src="/src/lab/lab.js"></script>
+</body>
+</html>

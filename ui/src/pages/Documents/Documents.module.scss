@@ -20,7 +20,7 @@
     align-items: center;
     gap: .25rem;
     padding: .5rem 0;
-    border-bottom: 2px solid $foreground1;
+    border-bottom: 2px solid var(--app-f1);
 }
 
 .viewswitch {
@@ -39,6 +39,16 @@
     }
 }
 
+// the folder page in the lab's layout (LAB step 5d): it fills its place at every width,
+// only the items scroll; the action bar below the items, or floating over them
+.inlib {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    // FileList.scss's rule from md up, here at every width: in the lab's layout the place
+    // has its own height on a phone too
+    :global(.filelist-scroll) { flex: 1 1 auto; min-height: 0; overflow: auto; }
+}
 // a folder (row, grid item, sidebar folder or the folder page) a drag is over
 :global(.drop-over) {
     outline: 2px dashed var(--app-accent);

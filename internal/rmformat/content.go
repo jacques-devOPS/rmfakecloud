@@ -27,6 +27,15 @@ var (
 	DeviceRMPP = Device{1620, 2160, 229}
 )
 
+// OrRM2 is the screen; or, when it is not known (no dpi), the reMarkable 1 and 2 screen,
+// which older notebooks were written on.
+func (d Device) OrRM2() Device {
+	if d.DPI == 0 {
+		return DeviceRM2
+	}
+	return d
+}
+
 type contentFile struct {
 	Pages       []string `json:"pages"`
 	Redirection []int    `json:"redirectionPageMap"`

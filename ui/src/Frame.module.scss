@@ -12,3 +12,6 @@
   min-height: 0;
   overflow: auto;
 }
+
+// Hide while reading (#251): the top bar folds like every block that carries the choice
+// (data-hide; the one rule is in layout/reading.js).

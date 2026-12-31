@@ -71,6 +71,7 @@ Workflow: idea → issue (labelled by area and type) → board column Backlog �
 | Properties panel: type, pages, author, notebook data | done (#12) |
 | E-ink preview filter | #13 |
 | EPUB | #14 |
+| Notebooks: the viewer asks only for the pages it shows; display copies kept and made after a sync (design: `docs/rebuild-plan.md`, DC) | #192 |
 
 ## D. Page operations
 

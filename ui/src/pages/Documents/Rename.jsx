@@ -29,6 +29,13 @@ export default function RenameInput({ item, onDone, onRenamed, className }) {
     onRenamed(); // also after a failure: the library may have changed on the tablet
   };
 
+  // opened from a menu: the menu gives the focus back to its button as it closes, after the box
+  // was drawn; the box takes it again
+  useEffect(() => {
+    const t = setTimeout(() => { if (box.current && document.activeElement !== box.current) box.current.focus(); });
+    return () => clearTimeout(t);
+  }, []);
+
   // a click anywhere else on the page saves
   useEffect(() => {
     const outside = (e) => {

@@ -7,5 +7,5 @@
   // above the page, so its menus open over the page's pinned bars
   z-index: $zindex-sticky;
   backdrop-filter: blur(12px);
-  background-color: $background1;
+  background-color: var(--app-nav);
 }

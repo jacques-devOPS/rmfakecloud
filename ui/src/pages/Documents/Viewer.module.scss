@@ -8,6 +8,9 @@
   height: 100%;
 }
 
+// Hide while reading (#180, #251): the Path and the toolbars fold like every block that
+// carries the choice (data-hide; the one rule is in layout/reading.js).
+
 // The toolbar (ViewerToolbar.jsx): one row. The pages and zoom part (.strip) scrolls
 // sideways when it holds more than fits, by swipe, trackpad or Shift + wheel, with no
 // visible scroll bar: the page never moves. The View and export menus sit outside it.
@@ -60,7 +63,7 @@
 // One control size for the whole toolbar: every button, the page box and "/ n" are the
 // same height, set here only. Groups join their controls edge to edge.
 .toolbar {
-  --control-height: 2rem;
+  --control-height: var(--app-control-height, 2rem);
 
   :global(.btn),
   :global(.form-control),
@@ -89,19 +92,26 @@
   width: auto;
 
   // the page number box: as wide as three digits (Bootstrap would stretch a field in a
-  // group); 16 px text, or iPhones zoom the whole page when it gets the focus
+  // group); the toolbar's small text, like "/ n" next to it (#177), but 16 px when any
+  // pointer is a finger (phones, tablets, touch laptops), or iPhones and iPads zoom the
+  // whole page when it gets the focus
   .pagebox_input {
     flex: none;
-    width: 2.75em;
+    width: 3.25em;
     text-align: center;
-    font-size: 1rem;
+    font-size: .875rem;
     padding-left: .25rem;
     padding-right: .25rem;
+
+    @media (any-pointer: coarse) {
+      font-size: 1rem;
+      width: 2.75em;
+    }
   }
 }
 
 .pages {
-  color: $foreground2;
+  color: var(--app-f2);
 
   .pagesgroup & {
     padding-left: .375rem;
@@ -135,7 +145,7 @@
 // the loading and error text, in the page area
 .status {
   margin: 1rem;
-  color: $foreground2;
+  color: var(--app-f2);
 }
 
 // export at the end of the toolbar
@@ -151,28 +161,73 @@
   padding-bottom: .5rem;
 }
 
+// Thumbnails (File.jsx, LAB step 5k): every thumbnail in the same box, its page fitted
+// inside; the current page's outline on the box. Every size comes from the rule shared with
+// the lab (thumbVars, schema.js): this stylesheet writes none. One pixel of the part's edge
+// is left spare. Down a column: as many per row as fit the part's width. Along a row: the
+// part's rows. The scroll bar is always there (overflow: scroll), so its room is the one
+// the rule adds to the part (barWidth, scrollbar.js): thumbnails never lose room to it.
 .thumbs {
   flex: none;
-  width: 7.5rem;
-  overflow-y: auto;
-  padding-right: .5rem;
+  display: grid;
+  align-content: start;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: calc(var(--t-edge) - 1px);
+
+  &[data-run="down"] {
+    grid-template-columns: repeat(auto-fill, var(--t-cw));
+    overflow: hidden scroll;
+  }
+
+  &[data-run="along"] {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--t-n), var(--t-ch));
+    grid-auto-columns: var(--t-cw);
+    justify-content: start;
+    overflow: scroll hidden;
+  }
+}
+
+// the default layout: a line between the thumbnails and the pages
+.body > .thumbs {
   margin-right: .5rem;
-  border-right: 1px solid var(--bs-border-color);
+  border-right: var(--app-line) solid var(--bs-border-color);
+}
+
+.tbox {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--t-w);
+  height: var(--t-h);
+  overflow: hidden;
+}
+
+.tnum {
+  display: block;
+  text-align: center;
 }
 
 .thumb {
-  display: block;
-  width: 100%;
-  margin-bottom: .5rem;
-  padding: .25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--t-cw);
+  height: var(--t-ch);
+  padding: var(--t-room);
   background: none;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--bs-border-radius);
   color: inherit;
   font-size: .8em;
+  line-height: var(--t-num);
 
-  &[aria-current] {
-    border-color: var(--app-accent);
+  &[aria-current] .tbox {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
   }
 
   // hover and focus like every button (App.scss, #141)
@@ -183,11 +238,6 @@
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 var(--app-focus-ring-width) var(--app-accent);
-  }
-
-  span {
-    display: block;
-    text-align: center;
   }
 }
 
@@ -200,6 +250,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   outline: none;
+  background-color: var(--app-canvas); // behind the pages (a theme's; none by default)
 }
 
 // one page or two side by side
@@ -224,5 +275,256 @@
 .pageslot {
   flex: none;
   margin: 0 auto;
-  background-color: $background2;
+  background-color: var(--app-b2);
+  box-shadow: var(--app-page-shadow);
+}
+
+// page by page (design DC): each page is its own PDF inside its slot; react-pdf's wrapper
+// takes no room of its own
+.pagedoc {
+  display: contents;
+}
+// a page that could not be shown: a line in its place
+.pagefail {
+  margin: 0;
+  padding: 1rem;
+  color: $foreground2;
+  text-align: center;
+}
+
+// the text layer's text stays invisible when selected: only the selection's colour
+// shows, over the drawn page (react-pdf's TextLayer.css makes the text transparent but
+// leaves selected text to the browser, which paints it in its own font and colour, #168)
+.pageslot :global(.textLayer) ::selection {
+  color: transparent;
+  background: rgba(0, 110, 255, 0.3);
+}
+// a line break is never tinted (pdf.js's fix for stray blocks in Chrome, which the rule
+// above would otherwise override)
+.pageslot :global(.textLayer) br::selection {
+  background: transparent;
+}
+
+// The layout's toolbars (LayoutBars.jsx, LAB step 5b): groups left, centre and right as in
+// the lab; floating toolbars in one stack per place over the pages (.stage), as wide as
+// what they hold.
+// (as in the lab: what does not fit goes on a line below, never off the screen)
+.toolbar.lbar {
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+
+.toolbar > .lgroup {
+  flex: 0 1 auto; // a group wider than the screen wraps inside
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+}
+
+.lcenter {
+  margin-inline: auto;
+}
+
+.lright {
+  margin-left: auto;
+}
+
+.lcenter + .lright {
+  margin-left: 0;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  > :first-child {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+.fl {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: .5rem;
+  max-width: calc(100% - 1.5rem);
+  transform: translate(var(--tx, 0), var(--ty, 0));
+}
+
+.v_top { top: .75rem; flex-direction: column; }
+.v_bottom { bottom: .75rem; }
+.v_middle { top: 50%; --ty: -50%; }
+.h_left { left: .75rem; align-items: flex-start; }
+.h_right { right: .75rem; align-items: flex-end; }
+.h_center { left: 50%; --tx: -50%; }
+
+.lfloat {
+  padding: .375rem .5rem;
+  background: var(--app-b1, #{$body-bg});
+  border: 1px solid var(--app-line, rgba(127, 127, 127, .35));
+  border-radius: calc(var(--app-radius, .375rem) + .25rem);
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
+}
+
+// The page drawn from the lab's layout (LayoutTree.jsx, LAB step 5c): rows and columns,
+// cells sized as in the lab, resize lines between blocks that resize.
+.ltree {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  > .lbox {
+    flex: 1 1 auto;
+  }
+}
+
+.lbox {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lb_row,
+.lb_strip {
+  flex-direction: row;
+}
+
+.lb_strip {
+  align-items: center;
+}
+
+.lb_col {
+  flex-direction: column;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lpart {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.lcell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+// What fills a cell or a place (Slot) takes its size and no more: a long Thumbnails column
+// or a long list scrolls inside it instead of growing to its full height and pushing the
+// page out of view. A toolbar and the Path keep their own height.
+.lcell,
+.slot {
+  > * {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  > .toolbar,
+  > [class*="topline"] {
+    flex: none;
+  }
+}
+
+.lb_strip > .lcell > * {
+  flex: none;
+}
+
+.split {
+  flex: none;
+  touch-action: none;
+  outline: none;
+
+  &:hover,
+  &:focus-visible {
+    background-color: color-mix(in srgb, var(--app-accent) 40%, transparent);
+  }
+}
+
+.s_row {
+  width: .5rem;
+  cursor: col-resize;
+  border-left: var(--app-line) solid var(--bs-border-color);
+}
+
+.s_col {
+  height: .5rem;
+  cursor: row-resize;
+  border-top: var(--app-line) solid var(--bs-border-color);
+}
+
+// the thumbnails as a part, and over the pages (card, cover, float): the same thumbnails
+// (.thumbs above), with no size of their own here
+.lthumbs {
+  display: flex;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
+}
+
+.tover {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  overflow: hidden;
+  background: var(--app-b2, #{$body-bg});
+  border: 1px solid var(--bs-border-color);
+  border-radius: calc(var(--app-radius, .375rem) + .25rem);
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35);
+}
+
+// a column as wide as one thumbnail: the card's own width, border included, is the rule's
+// (partWidth, set in File.jsx, as the lab's card); the thumbnails fill it
+.tover_card {
+  top: .75rem;
+  left: .75rem;
+  bottom: .75rem;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
+}
+
+// over all the pages: as many per row as fit
+.tover_cover {
+  inset: 0;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
+}
+
+// one row, as high as its thumbnails
+.tover_float {
+  left: .75rem;
+  right: .75rem;
+  bottom: .75rem;
+
+  > .thumbs {
+    flex: 1 1 auto;
+  }
+}
+
+// react-pdf's document holding the viewer's fills (LAB step 5f B): no box of its own in the
+// page (its children are portals drawn in the tree's places)
+.ldoc {
+  display: contents;
 }

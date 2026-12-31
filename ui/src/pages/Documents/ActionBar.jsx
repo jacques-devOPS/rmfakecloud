@@ -1,95 +1,30 @@
-import { useState } from "react";
-import { Button, Form } from "react-bootstrap";
-import { toast } from "react-toastify";
+import { Button } from "react-bootstrap";
 
-import apiservice from "../../services/api.service";
-import { saveBlob } from "../../common/download";
-import MoveDialog from "./MoveDialog";
+import SelectAll from "../../components/SelectAll";
 import styles from "./Documents.module.scss";
 
-const count = (n) => (n === 1 ? "1 item" : `${n} items`);
-
-// Actions on the selected items of a folder. Outside the trash: Rename (in place),
-// Move to…,
-// Download, Move to Trash. In the trash: Restore, Delete permanently.
+// The app's own action bar (without the lab's layout): the actions on the selected items of a
+// folder. Outside the trash: Rename (in place), Move to…, Move to Trash. In the trash: Restore,
+// Delete permanently. What they do: useItemActions.jsx.
 // Keyboard shortcuts are planned with keyboard navigation (#62).
-export default function ActionBar({ items, total, onToggleAll, inTrash, entries, currentFolderId, onDone, onRename }) {
-  const [moving, setMoving] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const ids = items.map((i) => i.id);
-  const hasFolder = items.some((i) => !i.isLeaf);
-  const allSelected = total > 0 && items.length === total;
-
-  const run = async (action, success) => {
-    setBusy(true);
-    try {
-      await action();
-      toast.success(success);
-      onDone();
-    } catch (e) {
-      toast.error(e?.message || String(e));
-      onDone(); // reload: the library may have changed on the tablet
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const moveTo = (parentId, success) =>
-    run(() => apiservice.updateDocuments(ids, { parentId }), success);
-  const trash = () => moveTo("trash", `Moved ${count(ids.length)} to Trash`);
-  const restore = () => moveTo("", `Restored ${count(ids.length)} to My Files`);
-  const deleteForGood = () => {
-    if (!window.confirm(`Delete ${count(ids.length)} permanently? This cannot be undone.`)) return;
-    run(() => apiservice.deleteDocuments(ids), `Deleted ${count(ids.length)}`);
-  };
-  const download = async () => {
-    for (const item of items) {
-      try {
-        saveBlob(await apiservice.download(item.id), `${item.data.name}.pdf`);
-      } catch (e) {
-        toast.error(`Could not download "${item.data.name}"`);
-      }
-    }
-  };
-
+export default function ActionBar({ items, total, onToggleAll, inTrash, acts, onRename }) {
+  const { busy, run } = acts;
   return (
     <div className={styles.actionbar} data-testid="action-bar">
-      <Form.Check
-        type="checkbox"
-        id="select-all"
-        className={styles.selectall}
-        label={items.length ? `${items.length} selected` : "Select all"}
-        checked={allSelected}
-        ref={(el) => el && (el.indeterminate = items.length > 0 && !allSelected)}
-        disabled={total === 0}
-        onChange={() => onToggleAll(!allSelected)}
-      />
+      <SelectAll selected={items.length} total={total} onToggle={onToggleAll} className={styles.selectall} />
       {items.length > 0 && !inTrash && (
         <>
-          <Button size="sm" variant="outline" disabled={busy || items.length !== 1}
-            onClick={() => onRename(items[0].id)}>Rename</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setMoving(true)}>Move to…</Button>
-          <Button size="sm" variant="outline" disabled={busy || hasFolder}
-            title={hasFolder ? "Folders cannot be downloaded" : undefined} onClick={download}>Download</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={trash}>Move to Trash</Button>
+          <Button size="sm" variant="outline" disabled={busy || items.length !== 1} onClick={onRename}>Rename</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={run.move}>Move to…</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={run.trash}>Move to Trash</Button>
         </>
       )}
       {items.length > 0 && inTrash && (
         <>
-          <Button size="sm" variant="outline" disabled={busy} onClick={restore}>Restore</Button>
-          <Button size="sm" variant="outline-danger" disabled={busy} onClick={deleteForGood}>Delete permanently</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={run.restore}>Restore</Button>
+          <Button size="sm" variant="outline-danger" disabled={busy} onClick={run.delete}>Delete permanently</Button>
         </>
       )}
-
-      <MoveDialog
-        show={moving}
-        items={items}
-        entries={entries}
-        currentFolderId={currentFolderId}
-        onHide={() => setMoving(false)}
-        onMove={(parentId) => { setMoving(false); moveTo(parentId, `Moved ${count(ids.length)}`); }}
-      />
     </div>
   );
 }

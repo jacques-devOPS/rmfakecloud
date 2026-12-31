@@ -1,4 +1,5 @@
-import { defineConfig} from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 
 // https://vite.dev/config/
@@ -6,6 +7,11 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
+      // two pages: the app, and the UI lab (#165), which shares the layout's code with it
+      input: {
+        main: fileURLToPath(new URL('index.html', import.meta.url)),
+        lab: fileURLToPath(new URL('ui-lab.html', import.meta.url)),
+      },
       // external:["pdfjs-dist"],
       output: {
         manualChunks: function (id) {

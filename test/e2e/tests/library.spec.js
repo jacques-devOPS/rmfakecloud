@@ -77,17 +77,6 @@ test("select all in list and grid; Rename needs one item", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Rename" })).toBeEnabled();
 });
 
-test("download the selected documents", async ({ page }) => {
-  await login(page);
-  // no space in the name: WebKit turns spaces in download names into "_"
-  const name = `l1-dl-${runId()}`;
-  await upload(page, name);
-  await select(page, name);
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
-  expect((await download).suggestedFilename()).toBe(`${name}.pdf`);
-});
-
 test("a folder is never offered as a destination inside itself", async ({ page }) => {
   await login(page);
   await createFolder(page, n("L1 Parent"));

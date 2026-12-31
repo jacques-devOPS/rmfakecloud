@@ -29,7 +29,7 @@
   flex-direction: column;
   padding: 0 .5rem;
   background-color: var(--bs-body-bg);
-  border-right: 1px solid var(--bs-border-color);
+  border-right: var(--app-line) solid var(--bs-border-color);
   outline: none;
   visibility: hidden;
   transform: translateX(-100%);
@@ -122,7 +122,7 @@
     flex: none;
     width: .5rem;
     margin-left: .25rem;
-    border-left: 1px solid var(--bs-border-color);
+    border-left: var(--app-line) solid var(--bs-border-color);
     cursor: col-resize;
     touch-action: none;
     outline: none;
@@ -134,6 +134,33 @@
     }
 
     &[data-folded] {
+      display: none;
+    }
+  }
+}
+
+// The folder tree placed by the lab's layout (LAB step 5c): its cell sets its width, the
+// layout's resize lines replace the sidebar's own edge.
+.inlayout {
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  @include media-breakpoint-up(md) {
+    // its cell also sets its height, and its folders scroll inside (.tree): kept at its own
+    // height (flex: none, above) a long list of folders made it taller than its cell and
+    // the whole page scrolled (#264)
+    .sidebar {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      min-height: 0;
+    }
+
+    .edge {
       display: none;
     }
   }

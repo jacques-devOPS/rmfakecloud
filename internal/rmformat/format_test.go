@@ -5,9 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ddvk/rmfakecloud/internal/rmscene"
 )
 
 func read(t testing.TB, name string) []byte {
@@ -70,6 +73,50 @@ func TestTypedText(t *testing.T) {
 	}
 }
 
+// The tablet can write more than the style into a paragraph's format (#286): seen for a
+// second-level bullet, after which every later entry was read from the wrong place and
+// the page came out with no text and no error. So this test looks at the text.
+func TestTypedTextWithALongParagraphFormat(t *testing.T) {
+	p, err := Decode(read(t, "bullet2_tablet_edit.rm"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range p.Text {
+		got = append(got, r.Text)
+	}
+	want := []string{
+		"Lines typed on the PC", "A bold line", "A plain line with bold and italic words",
+		"First bullet", "Bullet one level down", "Open task", "Finished task",
+		"1.", "Numbered line", "2.", "Numbered line", "Accents: é à ç ü ñ",
+		"EDIT ME: change this line on the tablet", "Added new line",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("text %q, want %q", got, want)
+	}
+	// every entry keeps its style: the long one, and those after it in the file
+	scene, err := rmscene.ReadSceneTree(bytes.NewReader(read(t, "bullet2_tablet_edit.rm")))
+	if err != nil || scene.RootText == nil {
+		t.Fatalf("scene: %v, or no text block", err)
+	}
+	styles := map[uint64]rmscene.ParagraphStyle{}
+	for id, s := range scene.RootText.Styles {
+		if id.Part1 == 1 { // the author; the first paragraph is (0, 0)
+			styles[id.Part2] = s.Value
+		} else if s.Value != rmscene.StyleHeading {
+			t.Errorf("first paragraph: style %d", s.Value)
+		}
+	}
+	wantStyles := map[uint64]rmscene.ParagraphStyle{
+		37: rmscene.StyleBold, 49: rmscene.StylePlain, 93: rmscene.StyleBullet, 106: rmscene.StyleBullet2,
+		128: rmscene.StyleCheckbox, 138: rmscene.StyleCheckboxChecked, 152: rmscene.StyleNumbered,
+		166: rmscene.StyleNumbered, 180: rmscene.StylePlain, 199: rmscene.StylePlain,
+	}
+	if len(scene.RootText.Styles) != 11 || !reflect.DeepEqual(styles, wantStyles) {
+		t.Errorf("%d styles %v, want 11: %v and the heading", len(scene.RootText.Styles), styles, wantStyles)
+	}
+}
+
 func TestUnknownVersionFallsBack(t *testing.T) {
 	v7 := withVersion(read(t, "Normal_AB.rm"), 7)
 	p, err := Decode(v7, Options{})
@@ -117,12 +164,54 @@ func TestAttemptProtections(t *testing.T) {
 	if _, err := attempt(panicky{}, nil, Options{}); err == nil {
 		t.Error("panic not reported")
 	}
-	if testing.Short() {
-		return
-	}
+	shortTimeout(t)
 	start := time.Now()
-	if _, err := attempt(slow{}, nil, Options{}); err == nil || time.Since(start) > decodeTimeout+time.Second {
+	if _, err := attempt(slow{}, nil, Options{}); !errors.Is(err, ErrTimeout) || time.Since(start) > decodeTimeout+time.Second {
 		t.Errorf("timeout not applied: %v", err)
+	}
+}
+
+// shortTimeout makes a reader run out of time after 50 ms for the length of one test
+func shortTimeout(t *testing.T) {
+	t.Helper()
+	was := decodeTimeout
+	decodeTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { decodeTimeout = was })
+}
+
+// slow77 is a reader for version 77 that never finishes
+type slow77 struct{ slow }
+
+func (slow77) Versions() []int { return []int{77} }
+
+// A page whose reading ran out of time is reported as ErrTimeout by Decode, so that the
+// caller can tell "try again later" from "this file will never be read": for a format
+// with its own reader, and for a format without one, where the nearest readers are tried.
+func TestDecodeReportsATimeout(t *testing.T) {
+	shortTimeout(t)
+	Register(slow77{})
+	t.Cleanup(func() { delete(registry, 77) })
+	if _, err := Decode(withVersion(make([]byte, 64), 77), Options{}); !errors.Is(err, ErrTimeout) {
+		t.Errorf("a format with its own reader: %v, want ErrTimeout", err)
+	}
+	// version 78 has no reader; among the nearest readers tried, the one for 77 runs out
+	// of time
+	_, err := Decode(withVersion(make([]byte, 64), 78), Options{})
+	if !errors.Is(err, ErrTimeout) {
+		t.Errorf("a format without a reader, one nearest reader out of time: %v, want ErrTimeout", err)
+	}
+	var unsupported ErrUnsupported
+	if errors.As(err, &unsupported) {
+		t.Errorf("a timeout reported as an unsupported format: %v", err)
+	}
+}
+
+// without a timeout, an unknown format stays "unsupported"
+func TestDecodeUnknownFormatIsUnsupported(t *testing.T) {
+	_, err := Decode(withVersion(make([]byte, 64), 78), Options{})
+	var unsupported ErrUnsupported
+	if !errors.As(err, &unsupported) || errors.Is(err, ErrTimeout) {
+		t.Errorf("got %v, want ErrUnsupported", err)
 	}
 }
 

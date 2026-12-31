@@ -4,6 +4,7 @@ import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus, FaCheck } from "react-i
 import { AiOutlineDownload } from "react-icons/ai";
 import { BsEye } from "react-icons/bs";
 
+import { FIT_NAMES, LAYOUT_NAMES, MARGINS, marginName } from "../../layout/functions";
 import { percent } from "./zoom";
 import viewer from "./Viewer.module.scss";
 
@@ -12,10 +13,8 @@ import viewer from "./Viewer.module.scss";
 // sideways if it ever holds more than fits, with no visible scroll bar, so the page never
 // moves; the two menus stay outside it, so nothing cuts them.
 
-const FIT_NAMES = { page: "Whole page", width: "Width", height: "Height", actual: "Tablet size (100 %)" };
-const LAYOUT_NAMES = { single: "One page", continuous: "Continuous", spread: "Two pages" };
 
-function Choice({ checked, onClick, children }) {
+export function Choice({ checked, onClick, children }) {
   return (
     <Dropdown.Item as="button" role="menuitemradio" aria-checked={checked} onClick={onClick} className={viewer.choice}>
       <span>{children}</span>
@@ -24,8 +23,55 @@ function Choice({ checked, onClick, children }) {
   );
 }
 
+// the choices of a viewer menu, in sections (menuSections in layout/schema.js): "fit" (with
+// the margin at Width), "layout", then "rotate" and "thumbs"; `v` holds the values and
+// handlers, `idp` makes the group ids unique when several menus exist (LAB step 5b)
+export function Choices({ sections, v, idp = "view" }) {
+  const out = [];
+  const line = (k) => out.length > 0 && out.push(<Dropdown.Divider key={`d-${k}`} />);
+  if (sections.includes("fit")) {
+    out.push(
+      <div key="fit" role="group" aria-labelledby={`${idp}-fit`}>
+        <Dropdown.Header id={`${idp}-fit`}>Fit</Dropdown.Header>
+        {Object.entries(FIT_NAMES).map(([key, name]) => (
+          <Choice key={key} checked={v.fit === key} onClick={() => v.onFit(key)}>{name}</Choice>
+        ))}
+      </div>,
+      <Dropdown.Divider key="d-m" />,
+      <div key="margin" role="group" aria-labelledby={`${idp}-margin`}>
+        <Dropdown.Header id={`${idp}-margin`}>Margin at Width</Dropdown.Header>
+        {MARGINS.map((m) => (
+          <Choice key={m} checked={v.margin === m} onClick={() => v.onMargin(m)}>{marginName(m)}</Choice>
+        ))}
+      </div>,
+    );
+  }
+  if (sections.includes("layout")) {
+    line("l");
+    out.push(
+      <div key="layout" role="group" aria-labelledby={`${idp}-layout`}>
+        <Dropdown.Header id={`${idp}-layout`}>Layout</Dropdown.Header>
+        {Object.entries(LAYOUT_NAMES).map(([key, name]) => (
+          <Choice key={key} checked={v.layout === key} onClick={() => v.onLayout(key)}>{name}</Choice>
+        ))}
+      </div>,
+    );
+  }
+  if (sections.includes("rotate") || sections.includes("thumbs")) line("o");
+  if (sections.includes("rotate")) out.push(<Dropdown.Item key="rotate" as="button" role="menuitem" onClick={v.onRotate}>Rotate</Dropdown.Item>);
+  if (sections.includes("thumbs")) {
+    out.push(
+      <Dropdown.Item key="thumbs" as="button" role="menuitemcheckbox" aria-checked={v.thumbnails} onClick={v.onThumbnails} className={viewer.choice}>
+        <span>Thumbnails</span>
+        {v.thumbnails && <FaCheck aria-hidden="true" />}
+      </Dropdown.Item>,
+    );
+  }
+  return out;
+}
+
 // the page box: type a page number, Enter jumps; leaving it shows the page again
-function PageBox({ page, pages, onPage, disabled }) {
+export function PageBox({ page, pages, onPage, disabled }) {
   const [draft, setDraft] = useState(String(page));
   useEffect(() => setDraft(String(page)), [page]);
   const go = () => {
@@ -58,11 +104,11 @@ function PageBox({ page, pages, onPage, disabled }) {
 export default function ViewerToolbar({
   loaded, page, pages, onPage, onPrev, onNext, canPrev, canNext,
   zoom, onZoomIn, onZoomOut, onRefit, canZoomIn, canZoomOut,
-  fit, onFit, layout, onLayout, onRotate, thumbnails, onThumbnails,
-  onDownloadPdf, onDownloadRmdoc,
+  fit, onFit, margin, onMargin, layout, onLayout, onRotate, thumbnails, onThumbnails,
+  onDownloadPdf, onDownloadRmdoc, hide,
 }) {
   return (
-    <div className={viewer.toolbar} data-testid="viewer-toolbar">
+    <div className={viewer.toolbar} data-testid="viewer-toolbar" data-hide={hide}>
       <div className={viewer.strip} data-testid="viewer-strip">
         {/* one group: previous, next, the page box and "/ n", joined, one height */}
         <InputGroup size="sm" className={viewer.pagesgroup} aria-label="Pages" role="group">
@@ -86,25 +132,7 @@ export default function ViewerToolbar({
           <BsEye /> <span className={viewer.label}>View</span>
         </Dropdown.Toggle>
         <Dropdown.Menu role="menu" aria-label="View">
-          <div role="group" aria-labelledby="view-fit">
-            <Dropdown.Header id="view-fit">Fit</Dropdown.Header>
-            {Object.entries(FIT_NAMES).map(([key, name]) => (
-              <Choice key={key} checked={fit === key} onClick={() => onFit(key)}>{name}</Choice>
-            ))}
-          </div>
-          <Dropdown.Divider />
-          <div role="group" aria-labelledby="view-layout">
-            <Dropdown.Header id="view-layout">Layout</Dropdown.Header>
-            {Object.entries(LAYOUT_NAMES).map(([key, name]) => (
-              <Choice key={key} checked={layout === key} onClick={() => onLayout(key)}>{name}</Choice>
-            ))}
-          </div>
-          <Dropdown.Divider />
-          <Dropdown.Item as="button" role="menuitem" onClick={onRotate}>Rotate</Dropdown.Item>
-          <Dropdown.Item as="button" role="menuitemcheckbox" aria-checked={thumbnails} onClick={onThumbnails} className={viewer.choice}>
-            <span>Thumbnails</span>
-            {thumbnails && <FaCheck aria-hidden="true" />}
-          </Dropdown.Item>
+          <Choices sections={["fit", "layout", "rotate", "thumbs"]} v={{ fit, onFit, margin, onMargin, layout, onLayout, onRotate, thumbnails, onThumbnails }} />
         </Dropdown.Menu>
       </Dropdown>
 

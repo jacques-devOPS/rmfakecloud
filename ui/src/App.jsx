@@ -1,9 +1,9 @@
-import {useEffect} from "react";
+import {useEffect, useLayoutEffect} from "react";
 import { BrowserRouter as Router, Route, Switch } from "react-router-dom";
 import { ToastContainer } from 'react-toastify';
 
 import apiService from "./services/api.service";
-import { AuthProvider } from "./common/useAuthContext";
+import { AuthProvider, useAuthState } from "./common/useAuthContext";
 import Role from "./common/Role";
 import { PrivateRoute } from "./components/PrivateRoute";
 import Navigationbar from "./components/Navigation";
@@ -22,6 +22,19 @@ import NoMatch from "./pages/404";
 import "react-toastify/dist/ReactToastify.css";
 
 import frame from "./Frame.module.scss";
+import useAppLayout from "./layout/useAppLayout";
+import { applyTheme, clearTheme } from "./layout/applyTheme";
+import useSettingsSync from "./layout/useSettingsSync";
+import { installHideStyle } from "./layout/reading";
+
+installHideStyle(); // hide while reading (#251): the one look, shared with the lab
+
+// the settings follow the signed-in user's account (LAB step 5g)
+function SettingsSync() {
+  const { state } = useAuthState();
+  useSettingsSync(state.user ? state.user.UserID : null);
+  return null;
+}
 
 import { pdfjs } from "react-pdf";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -30,6 +43,15 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 ).toString(); 
 
 export default function App() {
+  // which layout the app uses (#165 step 3): on <html> for the stylesheets, and the lab's
+  // theme put on or taken off (stage 2)
+  const { use, layout } = useAppLayout();
+  // before the first paint, so a page load never shows the default first
+  useLayoutEffect(() => {
+    document.documentElement.dataset.layout = use;
+    if (use === "lab" && layout) applyTheme(layout.theme);
+    else clearTheme();
+  }, [use, layout]);
 
   useEffect(() => {
     apiService.checkLogin()
@@ -38,6 +60,7 @@ export default function App() {
   return (
     <>
       <AuthProvider>
+        <SettingsSync />
         <Router>
           <div className={frame.app}>
             <Navigationbar />

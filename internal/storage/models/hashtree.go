@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/ddvk/rmfakecloud/internal/common"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -87,8 +88,7 @@ func (t *HashTree) Save(cacheFile string) error {
 	if err != nil {
 		return err
 	}
-	err = os.WriteFile(cacheFile, b, 0644)
-	return err
+	return common.WriteFileSafely(cacheFile, b, 0644)
 }
 
 func parseEntry(line string) (*HashEntry, error) {
