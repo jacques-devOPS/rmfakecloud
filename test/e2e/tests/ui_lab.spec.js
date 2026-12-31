@@ -1896,9 +1896,9 @@ test("made buttons that show a value: page number, page count, zoom with its cho
   await box.press("Enter");
   await expect(box).toHaveValue("12");
   await expect(it("page").getByRole("textbox")).toHaveValue("12");
-  await box.fill("999");
+  await box.fill("999"); // no such page: the page shown stays, as in the app
   await box.press("Enter");
-  await expect(box).toHaveValue("288");
+  await expect(box).toHaveValue("12");
   // the page count: nothing to press
   await it("dd2").locator("[data-dd]").click();
   await expect(page.locator("#app .ddl")).toHaveCount(0);
@@ -1933,7 +1933,7 @@ test("made buttons that show a value: page number, page count, zoom with its cho
   await expect(list.locator(".fnrow.val")).toHaveText("Page count288");
 });
 
-test("a page typed in a made button's box: the next click counts, the focus stays, the last page is the last; its function's button beside it (#305)", async ({ page }) => {
+test("a page typed in a made button's box: Enter goes to it, leaving the box does not, the next click counts, the focus stays, the last page is the last; its function's button beside it (#305)", async ({ page }) => {
   await page.goto("/ui-lab.html");
   const it = (id) => page.locator(`#app .it[data-id="${id}"]`), mode = (name) => page.locator("#mode").getByRole("button", { name }).click();
   await make(page, "#newbutton", "Jump"); // dd1
@@ -1944,15 +1944,29 @@ test("a page typed in a made button's box: the next click counts, the focus stay
   await add(page, "pagenumber", "connect");
   await mode("Try");
   const box = it("dd1").getByRole("textbox"), next = page.locator('#app .it[data-id="next"] button');
-  // typed, then a click elsewhere without Enter: both count (Two pages: a step of 2)
+  // Enter goes to the page typed. Without it, as in the app, the click counts from the page
+  // shown and the number typed is dropped (Two pages: a step of 2)
   await box.fill("12");
+  await box.press("Enter");
+  await expect(it("page").getByRole("textbox")).toHaveValue("12");
+  await box.fill("30");
   await next.click();
+  await expect(box).toHaveValue("14");
+  await box.fill("30");
+  await page.locator('#app .it[data-id="zplus"] button').click();
+  await expect(box).toHaveValue("14");
+  await box.fill("30");
+  await box.press("Escape");
+  await expect(box).toHaveValue("14");
+  await expect(box).not.toBeFocused();
+  await box.fill("289"); // no such page
+  await box.press("Enter");
   await expect(box).toHaveValue("14");
   await page.locator('#app [data-dd="dd3"]').click();
   await page.locator("#app .ddl").getByRole("textbox").fill("40");
   await page.locator("#app .ddl").getByRole("button", { name: "Connect" }).click();
   await expect(page.locator("#said")).toHaveText("In the app: Connect");
-  await expect(box).toHaveValue("40");
+  await expect(box).toHaveValue("14");
   // the focus: kept by Enter, moved on by Tab
   await box.fill("20");
   await box.press("Enter");
@@ -1960,7 +1974,7 @@ test("a page typed in a made button's box: the next click counts, the focus stay
   await expect(box).toBeFocused();
   await box.fill("21");
   await box.press("Tab");
-  await expect(it("page").getByRole("textbox")).toHaveValue("21");
+  await expect(it("page").getByRole("textbox")).toHaveValue("20");
   await expect(it("dd1").getByRole("button", { name: "Previous page" })).toBeFocused(); // named as it reads
   // the last page: no page after it, and Next stays
   await box.fill("288");

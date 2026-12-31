@@ -489,17 +489,17 @@ app.addEventListener('click',e=>{
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
   act(a);
 });
-// a page typed in its box, wherever the box is. Leaving the box says it too: the mock is drawn
-// again only after the click that left it has done its work, and the focus stays where it went
-let pressed=false;
-document.addEventListener('pointerdown',()=>{pressed=true},true);
-for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{pressed=false},true);
-function redrawPage(){
-  if(pressed){document.addEventListener('pointerup',()=>setTimeout(redrawPage),{once:true});return}
-  const all=()=>[...app.querySelectorAll('button,input,select,[tabindex]')],at=all().indexOf(document.activeElement);
-  render();if(at>=0)all()[at]?.focus();
-}
-app.addEventListener('change',e=>{if(e.target.matches('.pin')){const n=parseInt(e.target.value,10);if(n)UI.page=Math.min(PAGES,Math.max(1,n));setTimeout(redrawPage)}});
+// a page typed in its box, wherever the box is, as in the app (PageBox, ViewerToolbar.jsx):
+// Enter goes to it; Esc, or leaving the box, shows the current page again
+app.addEventListener('keydown',e=>{
+  if(!e.target.matches('.pin')||S.edit)return;
+  if(e.key==='Escape'){e.stopPropagation();e.target.blur();return} // only the box: a list or the full screen stays
+  if(e.key!=='Enter')return;
+  const n=parseInt(e.target.value.replace(/\D/g,''),10),boxes=()=>[...app.querySelectorAll('.pin')],at=boxes().indexOf(e.target);
+  if(n>=1&&n<=PAGES)UI.page=n;
+  render();boxes()[at]?.focus(); // the focus stays in the box
+});
+app.addEventListener('focusout',e=>{if(e.target.matches('.pin:enabled'))e.target.value=UI.page});
 // what the mock does, by its action's name
 function act(a){
   const [k,v]=a.split(':');
