@@ -1869,3 +1869,122 @@ test("library buttons in other toolbars and menus, with a document open: moved, 
   await page.keyboard.press("ArrowRight");
   expect(await mixed()).toEqual(["upload", "integrations", "newfolder"]);
 });
+
+test("made buttons that show a value: page number, page count, zoom with its choices; the version as a line of a menu (#305)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), look = page.locator("#mk-look"), does = page.locator("#mk-does");
+  const mode = (name) => page.locator("#mode").getByRole("button", { name }).click();
+  await make(page, "#newbutton", "Page"); // dd1
+  await add(page, "pagenumber");
+  await expect(look).toHaveValue("value"); // an empty button given a value shows it
+  await expect(does).toHaveText("It shows: Page number. Pressing does nothing.");
+  await expect(page.locator("#mk-i-grid")).toHaveCount(0); // no icon to choose
+  await make(page, "#newbutton", "Pages"); // dd2
+  await add(page, "pagecount");
+  await expect(it("dd2")).toContainText("/ 288");
+  await make(page, "#newbutton", "Zoom"); // dd3
+  await add(page, "zoomvalue", "fit");
+  await expect(does).toHaveText("It shows: Zoom. Pressed, it opens a list.");
+  await make(page, "#newmenu", "About"); // dd4
+  await add(page, "version", "profile");
+  await expect(look).toHaveValue("text"); // a menu keeps its name
+  await page.reload(); // kept
+  await mode("Try");
+  // the page number is typed in; the original box shows the same
+  const box = it("dd1").getByRole("textbox", { name: "Page" });
+  await box.fill("12");
+  await box.press("Enter");
+  await expect(box).toHaveValue("12");
+  await expect(it("page").getByRole("textbox")).toHaveValue("12");
+  await box.fill("999"); // no such page: the page shown stays, as in the app
+  await box.press("Enter");
+  await expect(box).toHaveValue("12");
+  // the page count: nothing to press
+  await it("dd2").locator("[data-dd]").click();
+  await expect(page.locator("#app .ddl")).toHaveCount(0);
+  // the zoom's number follows; its list has the choices, not the number again
+  const zoom = it("dd3").getByRole("button"), list = page.locator("#app .ddl");
+  await expect(zoom).toHaveText("78 %");
+  await zoom.click();
+  await expect(list.locator(".fnrow")).toHaveCount(4);
+  await list.getByRole("button", { name: "Width", exact: true }).click();
+  await expect(zoom).toHaveText("112 %");
+  // the version: a line, not a button
+  await page.locator('#app [data-dd="dd4"]').click();
+  await expect(list.locator(".fnrow.val")).toHaveText(/^rmfakecloud \S+$/);
+  await list.locator(".fnrow.val").click();
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(1); // Profile
+  // no document open: a dash, grey; the version as before
+  await screen(page, "Library");
+  await expect(it("dd1").getByRole("textbox")).toBeDisabled();
+  await expect(it("dd1").getByRole("textbox")).toHaveValue("–");
+  await expect(it("dd1").getByRole("textbox")).toHaveCSS("opacity", "0.4");
+  await expect(it("dd2")).toHaveText("–");
+  await expect(it("dd3")).toHaveText("–");
+  await expect(it("dd3").getByRole("button")).toHaveAttribute("aria-disabled", "true");
+  // another look: the value is a line of the list
+  await mode("Edit");
+  await page.locator("#mk-id").selectOption("dd2");
+  await look.selectOption("both");
+  await mode("Try");
+  await screen(page, "Viewer");
+  await it("dd2").getByRole("button").click();
+  await expect(list.locator(".fnrow.val")).toHaveText("Page count288");
+});
+
+test("a page typed in a made button's box: Enter goes to it, leaving the box does not, the next click counts, the focus stays, the last page is the last; its function's button beside it (#305)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const it = (id) => page.locator(`#app .it[data-id="${id}"]`), mode = (name) => page.locator("#mode").getByRole("button", { name }).click();
+  await make(page, "#newbutton", "Jump"); // dd1
+  await add(page, "pagenumber", "prev");
+  await make(page, "#newbutton", "Strip"); // dd2
+  await add(page, "pagenumber", "thumbs");
+  await make(page, "#newmenu", "About"); // dd3
+  await add(page, "pagenumber", "connect");
+  await mode("Try");
+  const box = it("dd1").getByRole("textbox"), next = page.locator('#app .it[data-id="next"] button');
+  // Enter goes to the page typed. Without it, as in the app, the click counts from the page
+  // shown and the number typed is dropped (Two pages: a step of 2)
+  await box.fill("12");
+  await box.press("Enter");
+  await expect(it("page").getByRole("textbox")).toHaveValue("12");
+  await box.fill("30");
+  await next.click();
+  await expect(box).toHaveValue("14");
+  await box.fill("30");
+  await page.locator('#app .it[data-id="zplus"] button').click();
+  await expect(box).toHaveValue("14");
+  await box.fill("30");
+  await box.press("Escape");
+  await expect(box).toHaveValue("14");
+  await expect(box).not.toBeFocused();
+  await box.fill("289"); // no such page
+  await box.press("Enter");
+  await expect(box).toHaveValue("14");
+  await page.locator('#app [data-dd="dd3"]').click();
+  await page.locator("#app .ddl").getByRole("textbox").fill("40");
+  await page.locator("#app .ddl").getByRole("button", { name: "Connect" }).click();
+  await expect(page.locator("#said")).toHaveText("In the app: Connect");
+  await expect(box).toHaveValue("14");
+  // the focus: kept by Enter, moved on by Tab
+  await box.fill("20");
+  await box.press("Enter");
+  await expect(it("page").getByRole("textbox")).toHaveValue("20");
+  await expect(box).toBeFocused();
+  await box.fill("21");
+  await box.press("Tab");
+  await expect(it("page").getByRole("textbox")).toHaveValue("20");
+  await expect(it("dd1").getByRole("button", { name: "Previous page" })).toBeFocused(); // named as it reads
+  // the last page: no page after it, and Next stays
+  await box.fill("288");
+  await box.press("Enter");
+  await expect(box).toHaveValue("288");
+  await next.click();
+  await expect(box).toHaveValue("288");
+  await expect(page.locator('#app [data-part="pages"] .pg .no')).toHaveText(["288"]);
+  // the function's button beside the box: pressed in, and grey, as any other
+  await expect(it("dd2").getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  await screen(page, "Library");
+  await expect(it("dd1").getByRole("button")).toHaveAttribute("aria-disabled", "true");
+});

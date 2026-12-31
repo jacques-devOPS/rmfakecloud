@@ -2,7 +2,7 @@
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
-import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
+import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
@@ -166,7 +166,7 @@ function item(id){
    case 'thumbs':return b('thumbs','','Thumbnails',UI.thumbs)+ICON.thumbs+'</button>';
    case 'prev':return b('prev','','Previous page')+ICON.prev+'</button>';
    case 'next':return b('next','','Next page')+ICON.next+'</button>';
-   case 'page':return `<input class="pin" value="${UI.page}" aria-label="Page" data-a="page"${S.edit?' tabindex="-1" readonly':''}>`;
+   case 'page':return pageBox();
    case 'count':return S.groups.layout==='count'?b('menu:count','anchor','Layout')+'/ 288</button>':'<span class="btn lbl">/ 288</span>';
    case 'zminus':return b('zminus','','Zoom out')+ICON.minus+'</button>';
    case 'zoom':return S.groups.fit==='zoom'?b('menu:zoom','anchor','Fit')+zoomPct()+' %</button>':'<span class="btn lbl">'+zoomPct()+' %</span>';
@@ -197,15 +197,33 @@ const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,page:open,lis
 // arrow when it opens a list; pressed in while the part it shows is there; grey when the one
 // function it runs cannot work now
 function madeHTML(id){
-  const m=S.menus[id],look=m.look||'text',f=runsAlone(m.items),name=esc(m.name),off=(f&&!can(f)?' aria-disabled="true"':'')+(f&&f.part?` aria-pressed="${isOn(f)}"`:'');
-  if(look==='text')return `<span class="mi dd" data-dd="${id}"${off}>${name}${f?'':' ▾'}</span>`;
+  const m=S.menus[id],look=m.look||'text',{face,run:f,opens}=pressOf(m),name=esc(m.name),off=((f?!can(f):face&&!can(face))?' aria-disabled="true"':'')+(f&&f.part?` aria-pressed="${isOn(f)}"`:'');
+  if(face){
+    // the box cannot sit in a button: beside it, the arrow of the list, or the function's button
+    if(face.id==='pagenumber')return `<span class="grp vface" data-dd="${id}">${faceHTML(face)}${f||opens?`<button type="button" class="btn${f?'':' anchor'}" title="${f?esc(f.name):name}" aria-label="${f?esc(f.name):name}"${f?off:''}>${f?esc(f.name):''}</button>`:''}</span>`;
+    const cls=face.id==='version'?'vface':'btn'+(f||opens?'':' lbl');
+    return f||opens?`<button type="button" class="${cls}${opens?' anchor':''}" data-dd="${id}" title="${name}" aria-label="${name}: ${valueText(face)}"${off}>${faceHTML(face)}</button>`:`<span class="${cls}" data-dd="${id}" title="${name}"${off}>${faceHTML(face)}</span>`;
+  }
+  if(look==='text'||look==='value')return `<span class="mi dd" data-dd="${id}"${off}>${name}${f?'':' ▾'}</span>`;
   return `<button type="button" class="btn${f?'':' anchor'}" data-dd="${id}" title="${name}" aria-label="${name}"${off}>${ICON[m.icon||'grid']}${look==='both'?`<span>${name}</span>`:''}</button>`;
 }
+// a value (functions.js) as it is now; "–" while there is nothing to show it of
+const PAGES=288;
+const pageBox=off=>`<input class="pin" value="${off?'–':UI.page}" aria-label="Page" data-a="page"${off?' disabled':S.edit?' tabindex="-1" readonly':''}>`;
+const valueText=f=>!can(f)?'–':{pagecount:PAGES,zoomvalue:zoomPct()+' %',pagenumber:UI.page,version:`rmfakecloud ${esc(BUILD)}`}[f.id];
+// on the face of a button, as the original one shows it
+function faceHTML(f){
+  if(f.id==='pagenumber')return pageBox(!can(f));
+  if(f.id==='pagecount')return can(f)?'/ '+PAGES:'–';
+  return f.id==='version'?item('brand'):valueText(f);
+}
+// in a list: its name and the value; the version says what it is by itself
+const valueRow=f=>`<div class="fnrow val"${can(f)?'':' aria-disabled="true"'}>${f.id==='version'?valueText(f):`${f.name}<span>${f.id==='pagenumber'?pageBox(!can(f)):valueText(f)}</span>`}</div>`;
 // is this function a choice that is on now (ticked in a list)
 const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',(!drawerOn()||UI.side)&&'tree',S.lib.view].includes(f.id);
 const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${isOn(f)?'✓':''}</span></button>`;
 // what an item calls, in its open list: a set of choices under its heading
-const callHTML=f=>f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
+const callHTML=f=>f.value?valueRow(f):f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
 const MENUICON={profile:[ICON.info,'Profile'],lab:[ICON.grid,'Appearance lab'],layout:[ICON.lay,'Layout'],logout:[ICON.back,'Log out'],documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
 const JOIN=[['prev','next','page','count'],['zminus','zoom','zplus'],['list','grid']];
 
@@ -231,7 +249,7 @@ const inList=i=>fnOf(i)?callHTML(fnOf(i)):isDropdown(i)?madeLine(i):LIBBTN.inclu
 function listHTML(id){
   const hover=drag&&drag.on&&drag.at&&drag.at.menu===id;
   if(openDD!==id&&!hover)return '';
-  const items=((S.menus[id]||{}).items||[]).map(inList).join('');
+  const items=(isDropdown(id)&&S.menus[id]?pressOf(S.menus[id]).rest:(S.menus[id]||{}).items||[]).map(inList).join('');
   return `<span class="ddl" data-menu="${id}">${items||'<span class="note">Drag items here'+(id==='account'?'':', or add functions in the controls')+'</span>'}</span>`;
 }
 function runsHTML(ids){
@@ -268,8 +286,8 @@ function pagesHTML(){
   let w;
   if(UI.fit==='width')w=(W*(1-UI.margin/50)-10*(cols-1))/cols;else if(UI.fit==='actual')w=Math.min(500,W);else w=Math.min(Hh*ar,(W-10*(cols-1))/cols);
   w=Math.max(60,Math.floor(w));
-  if(UI.layout==='continuous')return [0,1,2].map(k=>pageHTML(UI.page+k,w,1)).join('');
-  return two?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
+  if(UI.layout==='continuous')return [0,1,2].map(k=>UI.page+k).filter(n=>n<=PAGES).map(n=>pageHTML(n,w,1)).join('');
+  return two&&UI.page<PAGES?pageHTML(UI.page,w,1)+pageHTML(UI.page+1,w,1):pageHTML(UI.page,w,1);
 }
 
 const SHAPES=[[842,595],[210,297],[595,1250]]; // the mock document's page shapes, by page number
@@ -457,10 +475,12 @@ app.addEventListener('click',e=>{
   const rb=e.target.closest('[data-rnm]');if(rb){const w=rb.dataset.rnm;return startRename(isDropdown(w)?w:LEAF[+w])}
   const rd=e.target.closest('[data-rmdd]');if(rd)return removeMade(rd.dataset.rmdd); 
   const fr=e.target.closest('[data-fn]');if(fr){if(!S.edit&&fr.getAttribute('aria-disabled')!=='true'){openDD=null;runFn(fnOf(callOf(fr.dataset.fn)))}return}
+  if(!S.edit&&e.target.closest('.pin'))return; // typed in
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}
-    const id=dd.dataset.dd,f=isDropdown(id)&&runsAlone(S.menus[id].items);
+    const id=dd.dataset.dd,{run:f,opens}=isDropdown(id)?pressOf(S.menus[id]):{opens:true};
     if(S.edit&&isDropdown(id))made=id; // its settings, in the controls
     if(f){openDD=null;if(S.edit)render();else if(can(f))runFn(f);return}
+    if(!opens){openDD=null;render();return} // a value alone: nothing to open
     openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   const ln=S.edit&&e.target.closest('.it.line');if(ln&&!e.target.closest('.rename')){const id=ln.dataset.id;if(twice(id))return startRename(id);made=id;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
@@ -469,12 +489,24 @@ app.addEventListener('click',e=>{
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
   act(a);
 });
+// a page typed in its box, wherever the box is, as in the app (PageBox, ViewerToolbar.jsx):
+// Enter goes to it; Esc, or leaving the box, shows the current page again
+app.addEventListener('keydown',e=>{
+  if(!e.target.matches('.pin')||S.edit)return;
+  if(e.key==='Escape'){e.stopPropagation();e.target.blur();return} // only the box: a list or the full screen stays
+  if(e.key!=='Enter')return;
+  const n=parseInt(e.target.value.replace(/\D/g,''),10),boxes=()=>[...app.querySelectorAll('.pin')],at=boxes().indexOf(e.target);
+  if(n>=1&&n<=PAGES)UI.page=n;
+  render();boxes()[at]?.focus(); // the focus stays in the box
+});
+app.addEventListener('focusout',e=>{if(e.target.matches('.pin:enabled'))e.target.value=UI.page});
 // what the mock does, by its action's name
 function act(a){
   const [k,v]=a.split(':');
   if(k==='fit')UI.fit=v;else if(k==='margin')UI.margin=+v;else if(k==='layout')UI.layout=v;else if(k==='rotate')UI.rot=(UI.rot+90)%360;
   else if(k==='thumbs')UI.thumbs=!UI.thumbs;else if(k==='props')UI.props=!UI.props;else if(k==='side')UI.side=!UI.side;
-  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next')UI.page=Math.min(287,UI.page+(UI.layout==='spread'?2:1));
+  else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next'){const two=UI.layout==='spread'?1:0;UI.page=Math.max(UI.page,Math.min(PAGES-two,UI.page+1+two))} // two pages: the last pair
+ 
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
@@ -664,7 +696,7 @@ function placeAt(x,y){
   // but not onto a drawn button that runs one function, nor into its own list; the edges of a menu's
   // name are the places beside it)
   const made=isDropdown(drag.id),contains=(a,b)=>a===b||((S.menus[a]||{}).items||[]).some(i=>isDropdown(i)&&contains(i,b));
-  const intoMenu=drag.id!=='brand'&&drag.id!=='account',takes=id=>!made||(!contains(drag.id,id)&&!(isDropdown(id)&&S.menus[id]&&S.menus[id].look&&runsAlone(S.menus[id].items)));
+  const intoMenu=drag.id!=='brand'&&drag.id!=='account',takes=id=>!made||(!contains(drag.id,id)&&!(isDropdown(id)&&S.menus[id]&&S.menus[id].look&&pressOf(S.menus[id]).run));
   const list=m.lists.find(l=>hit(l)&&takes(l.menu)&&(openDD===l.menu||(drag.at&&drag.at.menu===l.menu))); // a list that is open now
   if(list&&intoMenu){const its=list.its.filter(other);let i=its.findIndex(e=>y<(e.t+e.b)/2);if(i<0)i=its.length;return {menu:list.menu,i}}
   const inside=n=>{const [a,b,q]=n.v?[n.t,n.b,y]:[n.l,n.r,x],e=Math.min(12,(b-a)/4);return q>=a+e&&q<b-e};
@@ -842,14 +874,14 @@ function madeSettings(){
   const ids=madeIds();if(!ids.length)return '';
   if(!ids.includes(made))made=ids[ids.length-1];
   const m=S.menus[made],look=m.look||'text',calls=m.items.filter(fnOf),groups=[...new Set(FUNCTIONS.map(f=>f.group))];
-  const f=runsAlone(m.items);
+  const {face,run:f,opens}=pressOf(m),shows=face?`It shows: ${face.name}.`:look==='value'?'Add a function that shows a value: until then, its name shows.':'';
   return `<div class="row"><label for="mk-id">Settings of</label><select id="mk-id">${opt(Object.fromEntries(ids.map(i=>[i,esc(S.menus[i].name)])),made)}</select></div>
    <div class="row"><label for="mk-name">Name</label><input type="text" id="mk-name" maxlength="40" value="${esc(m.name)}"></div>
    <div class="row"><label for="mk-look">Look</label><select id="mk-look">${opt(LOOKS,look)}</select></div>
-   ${look==='text'?'':`<div class="icons" role="group" aria-label="Icon">${Object.entries(ICONS).map(([k,n])=>`<button type="button" id="mk-i-${k}" data-mi="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===(m.icon||'grid')}">${ICON[k]}</button>`).join('')}</div>`}
+   ${look==='text'||look==='value'?'':`<div class="icons" role="group" aria-label="Icon">${Object.entries(ICONS).map(([k,n])=>`<button type="button" id="mk-i-${k}" data-mi="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===(m.icon||'grid')}">${ICON[k]}</button>`).join('')}</div>`}
    <h3>Functions</h3>${calls.length?`<ul class="calls">${calls.map((c,i)=>{const n=esc(fnOf(c).name);return `<li><span>${n}</span><button type="button" id="mk-u-${i}" data-mu="${i}" aria-label="Move ${n} up"${i?'':' disabled'}>↑</button><button type="button" id="mk-d-${i}" data-md="${i}" aria-label="Move ${n} down"${i<calls.length-1?'':' disabled'}>↓</button><button type="button" data-mx="${i}" aria-label="Take out ${n}">×</button></li>`}).join('')}</ul>`:''}
    <select id="mk-add" aria-label="Add a function"><option value="">+ Add function</option>${groups.map(g=>`<optgroup label="${g}">${FUNCTIONS.filter(x=>x.group===g).map(x=>`<option value="${x.id}"${m.items.includes(callOf(x.id))?' disabled':''}>${x.name}${x.admin?' (admin accounts)':''}</option>`).join('')}</optgroup>`).join('')}</select>
-   <p class="note" id="mk-does">${!m.items.length?'No function yet.':f?`Pressed, it runs: ${f.name}.`:'Pressed, it opens a list.'}</p>
+   <p class="note" id="mk-does">${[shows,!m.items.length?(shows?'':'No function yet.'):f?`Pressed, it runs: ${f.name}.`:opens?'Pressed, it opens a list.':'Pressing does nothing.'].filter(Boolean).join(' ')}</p>
    <div class="row"><label for="mk-at">Place</label>${placeSelect(made,'id="mk-at"')}</div>
    <button type="button" class="sb" id="mk-rm">Remove this item</button>`;
 }
@@ -987,7 +1019,9 @@ ctl.addEventListener('change',e=>{
   if(el.id==='mk-name'){const v=cleanName(el.value)||S.menus[made].name;el.value=v;
     naming=true;change(()=>{S.menus[made].name=v});naming=false;$('mk-id').selectedOptions[0].textContent=v;return}
   if(el.id==='mk-look')return change(()=>{const m=S.menus[made];if(el.value==='text')delete m.look;else m.look=el.value});
-  if(el.id==='mk-add')return el.value&&change(()=>S.menus[made].items.push(callOf(el.value)));
+  if(el.id==='mk-add')return el.value&&change(()=>{const m=S.menus[made],c=callOf(el.value);
+    if(m.look&&!m.items.length&&fnOf(c).value)m.look='value'; // an empty button given a value shows it
+    m.items.push(c)});
   if(d.b&&el.value==='in')return; // already in its dropdown
   if(d.b)return change(()=>{const b=barOf(d.b);if(el.value==='off'){takeItem(d.b);return}if(!b){takeItem(d.b);showButton(d.b)}if(el.value==='left')delete S.align[d.b];else if(ALIGN[el.value])S.align[d.b]=el.value});
   // a width set here wins over dragged sizes: the row where that part's width is shared goes

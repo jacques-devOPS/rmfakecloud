@@ -1,7 +1,7 @@
 // The functions a button can call (#256): run with `node --test`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FUNCTIONS, callOf, fnOf, canRun, runsAlone } from "./functions.js";
+import { FUNCTIONS, callOf, fnOf, canRun, runsAlone, pressOf } from "./functions.js";
 import { cleanLayout, cleanSettings, settingsOf, layoutFor, hiddenOf, noWayOut, menuGroups, DEF_LAYOUT } from "./schema.js";
 
 const f = (id) => fnOf(callOf(id));
@@ -103,4 +103,20 @@ test("a made item in another's list is kept, once, never in itself", () => {
   assert.ok(!o.menus.dd4 && !o.menus.dd5); // in no toolbar and no menu
   assert.deepEqual(hiddenOf(o), []);
   assert.ok(!noWayOut(o).includes("Log out")); // reached through two lists
+});
+
+test("a value: on the face with the look value, a line of the list otherwise; it runs nothing (#305)", () => {
+  const is = (look, ...items) => { const p = pressOf({ look, items }); return [p.face?.id || null, p.run?.id || null, p.opens, p.rest.length]; };
+  assert.deepEqual(is("value", "fn:pagecount"), ["pagecount", null, false, 0]); // alone: nothing to press
+  assert.deepEqual(is("value", "fn:zoomvalue", "fn:fit"), ["zoomvalue", null, true, 1]); // 78 % and the Fit choices
+  assert.deepEqual(is("value", "fn:refit", "fn:zoomvalue"), ["zoomvalue", "refit", false, 1]); // 78 %, back to the fit
+  assert.deepEqual(is("value", "fn:zoomvalue", "fn:pagecount"), ["zoomvalue", null, true, 1]); // the second one is a line
+  assert.deepEqual(is(undefined, "fn:version", "profile"), [null, null, true, 2]); // About, with the version as a line
+  assert.deepEqual(is("both", "fn:version"), [null, null, true, 1]);
+  assert.deepEqual(is("value", "fn:rotate"), [null, "rotate", false, 1]); // no value: its name
+  assert.deepEqual(is("value"), [null, null, true, 0]);
+  assert.equal(canRun(f("pagecount"), {}), false);
+  assert.equal(canRun(f("version"), {}), true);
+  const l = cleanLayout({ tree: tree("brand", "dd1"), menus: { dd1: { name: "Zoom", look: "value", items: ["fn:zoomvalue", "fn:fit"] } } });
+  assert.deepEqual(l.menus.dd1, { name: "Zoom", look: "value", items: ["fn:zoomvalue", "fn:fit"] });
 });
