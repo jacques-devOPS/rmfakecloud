@@ -783,6 +783,9 @@ const fieldsOf = (page) => page.locator('#app [data-part="props"]').evaluate((el
     return { cols: [...cols.values()], edges: [...new Set(edges)].join(), top: Math.round(box(dl).top), end: Math.round(box(dl).bottom), size: getComputedStyle(dl).fontSize };
   });
   if (el.scrollWidth > el.clientWidth) faults.push("scrolls sideways");
+  // the fields use the whole width: the last values end at the right edge of the block
+  const edge = box(el.querySelector(".fields")).right, last = Math.max(...[...el.querySelectorAll("dd")].map((v) => box(v).right));
+  if (Math.abs(edge - last) > 1) faults.push(`values end ${Math.round(edge - last)} px before the edge`);
   return { cols: lists.map((l) => l.cols), aligned: lists[0].edges === lists[1].edges, nextTo: lists[0].top === lists[1].top, size: lists[0].size, high: Math.max(...lists.map((l) => l.end)) - lists[0].top, scrolls: el.scrollHeight > el.clientHeight, faults };
 });
 

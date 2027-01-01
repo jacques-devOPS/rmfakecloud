@@ -174,7 +174,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 /* name and value side by side; the columns come from the shared rule (layFields, fields.js):
    filled from the top down, each field two cells. Groups one above the other share their
    columns, so their values line up; next to each other each has its own */
-.props .fields,.props section,.props dl{display:grid;column-gap:.5em;justify-content:start}
+.props .fields,.props section,.props dl{display:grid;column-gap:.5em}
 .props .fields{grid-template-columns:repeat(var(--most,1),max-content minmax(0,auto));padding-bottom:6px}
 .props section,.props dl,.props section h4{grid-column:1/-1}
 .props section,.props dl,.props dl>div{grid-template-columns:subgrid;min-width:0}
