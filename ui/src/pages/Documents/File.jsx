@@ -399,7 +399,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // Properties (#155): a part of the lab's layout, where it puts it; over the pages it is a card
   // as wide as the layout says, or covers them (always on a phone)
-  const propsEl = properties && <Properties file={file} onClose={propsPanel.close} />;
+  const propsEl = properties && <Properties file={file} entries={entries} onClose={propsPanel.close} />;
   const propsInPart = !!(propsEl && !overProps);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
   // update returns the same state when nothing changes, so the page does not render again

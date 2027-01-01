@@ -2286,3 +2286,22 @@ test("the app: the folder tree, Thumbnails and Properties are open at the start 
   await expect(page.locator("canvas").first()).toBeVisible();
   await expect(props).toHaveCount(0);
 });
+
+// #331: the document stores a template of the library as "<entry id>:<more>"
+test("the app: Properties names the templates of the library; a built-in one and one the library does not have stay as stored (#331)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 950 });
+  const gone = "00000000-0000-4000-8000-000000000000:p", name = `template-${Date.now()}`;
+  let id;
+  await page.route(/\/documents\/[^/]+\/metadata$/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), templates: [`${id}:p`, "P Dots S", gone] } });
+  });
+  await giveApp(page, { tree: { d: "col", c: [PROPS_BARS[0], { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, PROPS_BARS[1], { p: "pages" }, { p: "props" }] }] }] } });
+  await page.goto("/documents");
+  await uploadPdf(page, name, pdfPages(1, 595, 842));
+  id = (await (await page.request.get("/ui/api/documents")).json()).Entries.find((e) => e.name === name).id;
+  await page.getByText(name).first().click();
+  const panel = page.getByTestId("viewer-properties");
+  await expect(fieldOf(panel, "Content", "Templates")).toHaveText(`${name}, P Dots S, ${gone}`);
+  expect((await fieldsOf(page, panel)).faults).toEqual([]);
+});

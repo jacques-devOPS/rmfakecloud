@@ -5,6 +5,7 @@ import moment from "moment";
 import apiservice from "../../services/api.service";
 import { formatBytes } from "../../common/size";
 import { layFields } from "../../layout/fields";
+import { templateName } from "./templates";
 import viewer from "./Viewer.module.scss";
 
 // Properties (#155): what the server reads from the document's files (GET
@@ -20,7 +21,7 @@ const list = (a) => a?.join(", ");
 const yes = (b) => (b ? "Yes" : null);
 const bytes = (n) => (n ? formatBytes(n) : null);
 
-function groups(info, file) {
+function groups(info, file, entries) {
   const pdf = info.pdf || {};
   return [
     ["Document", [
@@ -61,7 +62,7 @@ function groups(info, file) {
     ["Content", [
       ["Page files", info.pagesWithInk],
       ["Typed text", yes(info.typedText)],
-      ["Templates", list(info.templates)],
+      ["Templates", list(info.templates?.map((t) => templateName(t, entries)))],
       ["Page format", info.linesFormat],
     ]],
   ]
@@ -69,7 +70,7 @@ function groups(info, file) {
     .filter(([, rows]) => rows.length);
 }
 
-export default function Properties({ file, onClose }) {
+export default function Properties({ file, entries, onClose }) {
   const [info, setInfo] = useState(null); // null: not read yet; false: could not be read
   useEffect(() => {
     let live = true;
@@ -85,7 +86,7 @@ export default function Properties({ file, onClose }) {
     layFields(fields.current);
     size.observe(fields.current.parentElement);
     return () => size.disconnect();
-  }, [info]);
+  }, [info, entries]); // entries: a template renamed in the library
 
   return (
     <aside className={viewer.props} data-testid="viewer-properties" aria-label="Properties">
@@ -96,7 +97,7 @@ export default function Properties({ file, onClose }) {
       {!info && <p>{info === null ? "Reading…" : "The properties could not be read."}</p>}
       {info && (
         <div className="fields" ref={fields}>
-          {groups(info, file).map(([name, rows]) => (
+          {groups(info, file, entries).map(([name, rows]) => (
             <section key={name} aria-label={name}>
               <h4>{name}</h4>
               <dl>{rows.map(([k, v, full = v]) => <div key={k} title={`${k}: ${full}`}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
