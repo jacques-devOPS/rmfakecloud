@@ -771,10 +771,11 @@ const fieldsOf = (page) => page.locator('#app [data-part="props"]').evaluate((el
       const [n, v] = [box(f.children[0]), box(f.children[1])];
       if (v.left < n.right || Math.abs((n.top + n.bottom) - (v.top + v.bottom)) > 8) faults.push(`${f.textContent}: value not beside its name`);
       if (v.right > el.getBoundingClientRect().right + 1) faults.push(`${f.textContent}: outside the block`);
-      // where the value's text ends: the same place for every value of a column
+      // the value's text ends at the right of its column; one cut with "…" fills the column
+      // (its measured text runs on past it, as with a wide system font)
       const text = document.createRange();
       text.selectNodeContents(f.children[1]);
-      if (Math.abs(text.getBoundingClientRect().right - v.right) > 1) faults.push(`${f.textContent}: value not at the right`);
+      if (text.getBoundingClientRect().right < v.right - 1) faults.push(`${f.textContent}: value not at the right`);
       const x = Math.round(n.left);
       cols.set(x, (cols.get(x) || 0) + 1);
       edges.push(`${x} ${Math.round(v.left)}`);
