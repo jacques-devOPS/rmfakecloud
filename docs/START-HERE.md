@@ -233,7 +233,8 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Skeleton (#256), step 2, first part: the app draws the items made in the lab, wherever they are placed, and leaves out hidden entries | Merged (#300) |
 | Skeleton (#256), step 2, second part, lab: the library's row (Upload, New folder, the selection's actions, list and grid) is a toolbar like the others, each button placed, hidden or put in a menu | Merged (#303) |
 | Skeleton (#256), step 2, second part, app: draws the library's toolbar from the lab; made buttons call the library's functions, also with a document open | Merged (#306) |
-| Made buttons that show a value (#305): page number, page count, zoom, name and version, on the button's face or as a line of its list; the lab. Next: the app, then the join option and more icons | Built, in review |
+| Made buttons that show a value (#305): page number, page count, zoom, name and version, on the button's face or as a line of its list; the lab. Next: the app, then the join option | Built, in review |
+| The lab's list works as the app's (#316): checkboxes, a click opens, sorting; My Files, Trash, Search folders and Sort for made buttons; 18 more icons, one set for the lab and the app (#305). The lab. Next: the app connects the four functions | Built, in review |
 | DC Display copies, page by page (#192): design | Merged (#197); words in "Words" (#196) |
 | DC1 The server can send the page list of a notebook, and any single page of it; the rule "Storing and display" and its doorway | Merged (#198), tested on a phone by the maintainer; no change on screen |
 | DC2 For notebooks, the viewer asks only for the pages it shows | Merged (#200) |

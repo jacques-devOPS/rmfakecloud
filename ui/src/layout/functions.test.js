@@ -37,6 +37,12 @@ test("canRun: a function works where what it needs is there, whatever the screen
   assert.equal(canRun(f("restore"), list(1)), false);
   assert.equal(canRun(f("restore"), list(1, { inTrash: true })), true);
   assert.equal(canRun(f("trash"), list(1, { inTrash: true })), false);
+  // the search is in the folder tree
+  assert.equal(canRun(f("search"), { parts: ["side"] }), true);
+  assert.equal(canRun(f("search"), { parts: ["thumbs"] }), false);
+  // sorting takes a list on the screen
+  assert.equal(canRun(f("sort-name"), list(0)), true);
+  assert.equal(canRun(f("sort-name"), reading), false);
   // a part the layout does not show
   assert.equal(canRun(f("props"), { ...reading, parts: ["thumbs"] }), false);
 });

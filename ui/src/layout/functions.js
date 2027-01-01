@@ -9,7 +9,7 @@
 // - needs: "page": a page of a document on the screen; "open": a document open, its pages shown or
 //   not; "one", "some": that many documents, the
 //   open one or those selected; "files": the same, with no folder among them; "list": the list
-//   of documents on the screen; "selection": something selected in it; none: nothing
+//   of documents on the screen; "tree": the folder tree in the layout; "selection": something selected in it; none: nothing
 // - trash: true: only for what is in the Trash; false: not for that
 // - part: the part of the layout it shows or hides
 // - set: a set of choices, one of them ticked: it stands for all of them under one heading
@@ -24,10 +24,12 @@ export const FIT_NAMES = { page: "Whole page", width: "Width", height: "Height",
 export const LAYOUT_NAMES = { single: "One page", continuous: "Continuous", spread: "Two pages" };
 // the margin left on each side by "Width", in % of the page area's width (#181)
 export const MARGINS = [0, 5, 7, 10, 15];
+// the columns a folder's items are sorted by (sort.js), named as the list's headings
+export const SORT_NAMES = { name: "Name", metadata: "Size", lastModified: "Last Modified" };
 export const marginName = (m) => (m ? `${m} % a side` : "None");
-const choices = (set, name, o) => [
-  { id: set, name: `${name}: all choices`, group: "Reading", needs: "page", set: Object.keys(o).map((k) => `${set}-${k}`), heading: name },
-  ...Object.entries(o).map(([k, v]) => ({ id: `${set}-${k}`, name: `${name}: ${v}`, choice: v, group: "Reading", needs: "page" })),
+const choices = (set, name, o, group = "Reading", needs = "page") => [
+  { id: set, name: `${name}: all choices`, group, needs, set: Object.keys(o).map((k) => `${set}-${k}`), heading: name },
+  ...Object.entries(o).map(([k, v]) => ({ id: `${set}-${k}`, name: `${name}: ${v}`, choice: v, group, needs })),
 ];
 
 // a page of the app, named as its original entry (blocks.js)
@@ -44,6 +46,9 @@ export const FUNCTIONS = [
   { id: "use-lab", name: "Layout: From the lab", group: "Account" },
   { id: "use-default", name: "Layout: Default", group: "Account" },
   { id: "logout", name: "Log out", group: "Account" },
+  { id: "myfiles", name: "My Files", group: "Documents" },
+  { id: "gotrash", name: "Trash", group: "Documents" },
+  { id: "search", name: "Search folders", group: "Documents", needs: "tree" },
   { id: "tree", name: "Folder tree", group: "Documents", part: "side" },
   { id: "back", name: "Back to the folder", group: "Documents", needs: "open" },
   { id: "prev", name: "Previous page", group: "Reading", needs: "page" },
@@ -67,6 +72,7 @@ export const FUNCTIONS = [
   { id: "restore", name: "Restore from Trash", group: "Document", needs: "some", trash: true },
   { id: "delete", name: "Delete permanently", group: "Document", needs: "some", trash: true },
   { id: "emptytrash", name: "Empty Trash", group: "Documents", trash: true },
+  ...choices("sort", "Sort", SORT_NAMES, "Documents", "list"),
   { id: "list", name: "Show as list", group: "Documents", needs: "list" },
   { id: "grid", name: "Show as grid", group: "Documents", needs: "list" },
   { id: "pdf", name: "Download PDF", group: "Document", needs: "files" },
@@ -98,6 +104,7 @@ export function canRun(f, { open = false, page: shown = false, selected = 0, fol
     case "some": return n > 0;
     case "files": return n > 0 && (open || !folders);
     case "list": return list;
+    case "tree": return !parts || parts.includes("side");
     case "selection": return list && selected > 0;
     default: return true;
   }
@@ -117,7 +124,7 @@ export function pressOf({ look, items }) {
   return { face, rest, run, opens: !run && (!face || rest.length > 0) };
 }
 
-// how an item made in the lab looks, and the icons it can have (the name of each: the lab
-// and the app draw them with their own icon sets)
+// how an item made in the lab looks, and the icons it can have (the name of each;
+// the drawings, one set for the lab and the app, are in icons.js)
 export const LOOKS = { text: "Text", icon: "Icon", both: "Icon and text", value: "Value" };
-export const ICONS = { grid: "Grid", list: "List", eye: "Eye", info: "Info", cog: "Gear", plus: "Plus", minus: "Minus", prev: "Left", next: "Right", up: "Up", dl: "Down", back: "Back", rotate: "Rotate", fit: "Fit", lay: "Two pages", thumbs: "Thumbnails", side: "Side panel", folder: "Folder", file: "File", docs: "Document", move: "Move", edit: "Pen", trash: "Bin", plug: "Plug", link: "Link", screen: "Screen" };
+export const ICONS = { grid: "Grid", list: "List", eye: "Eye", info: "Info", cog: "Gear", plus: "Plus", minus: "Minus", prev: "Left", next: "Right", up: "Up", dl: "Down", back: "Back", rotate: "Rotate", fit: "Fit", lay: "Two pages", thumbs: "Thumbnails", side: "Side panel", folder: "Folder", file: "File", docs: "Document", move: "Move", edit: "Pen", trash: "Bin", plug: "Plug", link: "Link", screen: "Screen", search: "Magnifying glass", sort: "Sort", home: "House", check: "Tickbox", close: "Cross", newfolder: "New folder", zoomin: "Zoom in", zoomout: "Zoom out", restore: "Turn back", logout: "Way out", person: "Person", menu: "Three lines", more: "Three dots", numbers: "Numbered list", book: "Book", bookmark: "Bookmark", star: "Star", tag: "Tag" };
