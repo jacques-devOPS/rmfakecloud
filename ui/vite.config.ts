@@ -9,8 +9,8 @@ import { ICON } from './src/layout/icons.js'
 // the icons as text, for the lab (src/layout/icons.js): made here once, so that the lab needs no React
 const iconText = () => ({
   name: 'icon-text',
-  resolveId: (id) => (id === 'virtual:icon-text' ? '\0' + id : null),
-  load: (id) => (id === '\0virtual:icon-text' ? `export default ${JSON.stringify(Object.fromEntries(Object.entries(ICON).map(([k, I]) => [k, renderToStaticMarkup(createElement(I))])))}` : null),
+  resolveId: (id: string) => (id === 'virtual:icon-text' ? '\0' + id : null),
+  load: (id: string) => (id === '\0virtual:icon-text' ? `export default ${JSON.stringify(Object.fromEntries(Object.entries(ICON).map(([k, I]) => [k, renderToStaticMarkup(createElement(I))])))}` : null),
 })
 
 // https://vite.dev/config/
