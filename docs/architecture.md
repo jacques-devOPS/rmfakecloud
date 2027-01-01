@@ -129,6 +129,13 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
   Each page starts its top line with the sidebar's button (`SidebarButton`, passed as
   `lead`), so the sidebar can be folded or left out and every folder is still reached
   through the breadcrumb and the list; drops work on the list and the folder page.
+- Panels (#330, `ui/src/hooks/usePanel.js`): the one show/hide, used by the folder tree,
+  Thumbnails and Properties; every button, menu choice and ✕ calls its `toggle` or `close`.
+  Beside or around the pages: open at the start, then as last left, kept in the browser
+  (`localStorage` keys `rmfakecloud.sidebar`, `.thumbs`, `.props`, field `folded`). Over the
+  pages (drawer, card, cover; always on a phone): closed at the start and not kept. The
+  default layout starts without Thumbnails until they are opened once. A new panel calls
+  `usePanel` and brings its own content.
 - Sidebar (`Sidebar.jsx`, `useSidebar`): wide layout: a column, width set by dragging its
   edge (`role="separator"`, pointer or arrow keys; while dragging, window listeners follow the pointer; 160 px to 60 % of the page)
   and folded by the button; a dragged width and the fold are kept in the browser
@@ -319,7 +326,7 @@ remove, move or swap a piece (top bar, sidebar, toolbars) without breaking anoth
 - Sync 1.5: `backend15.DocumentInfo` → `FileSystemStorage.DocumentInfo` (`blobstore.go`, finds the document in the cached tree; unknown id: `storage.ErrNotFound`, answered `404`) → `models.DocumentInfo` (`internal/storage/models/docinfo.go`).
 - `models.DocumentInfo` reads the document's files once: `.content` (page list and device through `rmformat.ParseContent`, as for export; the other keys in its own `infoContent`), `.pagedata` (firmware 2.x templates), the header of every `.rm` file (`rmformat.Detect` for the versions), up to 300 whole version 6+ files of live pages (`rmformat.Decode` for typed text), the PDF (unipdf, opened lazily; a panic is recovered) or the EPUB (`META-INF/container.xml`, then the package file). "Page files" (`pagesWithInk`) counts live pages that have a `.rm` file. Nothing is guessed: no device, no paper name, no type without `.content` `fileType` or a PDF/EPUB. Nothing is written.
 - Sync 1.0: `backend10.DocumentInfo` answers from the metadata only; an unknown id is `storage.ErrNotFound`.
-- Page: `ui/src/pages/Documents/Properties.jsx`, the block Properties of the lab's layout: drawn by the viewer (`File.jsx`) in the place the layout gives it (`Fill`), or over the pages as a card or a cover (always a cover on a phone). Opened and closed by the Properties button, the View menu when the layout puts the choice there, a made button (function `props`), or its own ✕; only with a document open. Its columns and look are shared with the lab (`layFields`, `FIELDS_CSS`, `ui/src/layout/fields.js`). Without the lab's layout in use there is no Properties. Sizes: `ui/src/common/size.js` (`formatBytes`, shared with the file list).
+- Page: `ui/src/pages/Documents/Properties.jsx`, the block Properties of the lab's layout: drawn by the viewer (`File.jsx`) in the place the layout gives it (`Fill`), or over the pages as a card or a cover (always a cover on a phone). Opened and closed by the Properties button, the View menu when the layout puts the choice there, a made button (function `props`), or its own ✕ (`usePanel`, #330); only with a document open. Its columns and look are shared with the lab (`layFields`, `FIELDS_CSS`, `ui/src/layout/fields.js`). Without the lab's layout in use there is no Properties. Sizes: `ui/src/common/size.js` (`formatBytes`, shared with the file list).
 
 ### One page at a time (design DC, step DC1)
 

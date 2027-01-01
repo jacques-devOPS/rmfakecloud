@@ -15,6 +15,7 @@ import { allOf, dockedBars, findPart, hasPart, hidesOn, overOn, hugAt, partWidth
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
+import { usePanel } from "../../hooks/usePanel";
 import Properties from "./Properties";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, viewStart, zoomIn, zoomOut } from "./zoom";
@@ -307,8 +308,6 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const [manual, setManual] = useState(null); // a zoom set with − or +; null: the fit
   const [zoom, setZoom] = useState(null); // the zoom in use, 1 = real size (PageView reports it)
   const [rotation, setRotation] = useState(0);
-  const [thumbnails, setThumbnails] = useState(false);
-  const [properties, setProperties] = useState(false);
 
   const prev = () => goto(step(view.layout, page, pages, -1));
   const next = () => goto(step(view.layout, page, pages, 1));
@@ -381,6 +380,12 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const host = useLayoutHost();
   const thumbsPart = lab && allOf(lab.tree, (k) => k.p === "thumbs")[0];
   const overThumbs = thumbsPart && thumbsPart.o;
+  const propsPart = lab && findPart(lab.tree, "props");
+  const overProps = propsPart && overOn(propsPart, narrow);
+  // shown and hidden as the folder tree is (usePanel); the default layout starts without Thumbnails
+  const thumbsPanel = usePanel("thumbs", { over: narrow || !!overThumbs, start: !!lab });
+  const propsPanel = usePanel("props", { over: narrow || !!overProps });
+  const thumbnails = (!lab || !!thumbsPart) && thumbsPanel.shown, properties = !!propsPart && propsPanel.shown;
   // Thumbnails (LAB step 5k): their size is the layout's; which way they run and how many
   // across are the rule's (hugAt, schema.js: along a row above or under the pages, and when
   // they float; else down a column). Where no place of the layout gives the part its width
@@ -394,9 +399,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
   // Properties (#155): a part of the lab's layout, where it puts it; over the pages it is a card
   // as wide as the layout says, or covers them (always on a phone)
-  const propsPart = lab && findPart(lab.tree, "props");
-  const overProps = propsPart && overOn(propsPart, narrow);
-  const propsEl = propsPart && properties && <Properties file={file} onClose={() => setProperties(false)} />;
+  const propsEl = properties && <Properties file={file} onClose={propsPanel.close} />;
   const propsInPart = !!(propsEl && !overProps);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
   // update returns the same state when nothing changes, so the page does not render again
@@ -425,8 +428,8 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
     margin: view.margin ?? defaultMargin(), onMargin: (margin) => { changeView({ margin }); if (view.fit === "width") setManual(null); },
     layout: view.layout, onLayout: (layout) => { changeView({ layout }); setManual(null); goto(page); },
     onRotate: () => setRotation((r) => (r + 90) % 360),
-    thumbnails, onThumbnails: () => setThumbnails((t) => !t),
-    properties, onProperties: () => setProperties((p) => !p),
+    thumbnails, onThumbnails: thumbsPanel.toggle,
+    properties, onProperties: propsPanel.toggle,
     onDownloadPdf, onDownloadRmdoc,
   };
   // the same, by function, for any button that calls them, wherever it is (#256, actions.js)

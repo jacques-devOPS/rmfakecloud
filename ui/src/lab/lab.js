@@ -15,6 +15,7 @@ import {NAMES,PARTS,SIZES,ALLBTN,LIBBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} f
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
 // the lab's own view of the mock, around the layout
 const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
+// (thumbs, props: open at the start, as in the app: usePanel, #330)
 const UI={fit:'page',margin:MARGINS[0],layout:'spread',rot:0,thumbs:true,props:true,page:1,side:false,sel:[],sort:DEFAULT_SORT};
 const KEY='rmf-ui-lab-3';
 // a lab state from outside (storage): its view settings, then the layout, checked

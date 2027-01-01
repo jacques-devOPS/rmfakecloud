@@ -156,7 +156,10 @@ test("with the lab's layout: its toolbars, order and groups; the page turn float
   await expect(page.getByRole("menu", { name: "Layout" })).toContainText("Two pages");
   await page.getByRole("menuitemradio", { name: "Two pages" }).click();
   await expect(slot(page, 2).locator("canvas")).toBeVisible();
-  // Thumbnails toggle
+  // Thumbnails toggle: open at the start (#330)
+  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+  await tb.getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
   await tb.getByRole("button", { name: "Thumbnails" }).click();
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
 });
@@ -185,8 +188,7 @@ test("with the lab's layout: the Path beside the toolbar, Thumbnails right of th
   // the folder tree left of the pages
   const tree = await page.locator("#folders").boundingBox(), pages = await slot(page, 1).boundingBox();
   expect(tree.x + tree.width).toBeLessThanOrEqual(pages.x);
-  // Thumbnails right of the pages
-  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  // Thumbnails right of the pages, open at the start (#330)
   const th = await page.getByTestId("viewer-thumbnails").boundingBox();
   expect(th.x).toBeGreaterThan(pages.x + pages.width - 1);
   // the line between the folder tree and the rest: moved, kept after a reload
@@ -218,6 +220,8 @@ const STACKED = {
 test("one sizing rule: the folder tree and Thumbnails stacked keep the folder tree's width; opening Thumbnails moves nothing (#233)", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openWith(page, STACKED);
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click(); // open at the start (#330)
+  await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
   const pagesX = async () => (await slot(page, 1).boundingBox()).x;
   const x0 = await pagesX(), tree = await page.locator("#folders").boundingBox();
   expect(Math.abs(tree.width - 220)).toBeLessThan(4);
@@ -236,6 +240,10 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
     { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
     { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "zoom"] }, { p: "pages" }] }, { p: "thumbs" }, { d: "col", c: [{ p: "props" }] }] },
   ] } });
+  // both closed (open at the start, #330)
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
+  await page.getByTestId("viewer-properties").getByRole("button", { name: "Close properties" }).click();
+  await expect(page.getByTestId("viewer-thumbnails")).toHaveCount(0);
   // the column holding only Properties (not open) takes no room: the column of the pages
   // (its toolbar as wide as it) reaches the edge
   const view = page.viewportSize(), col = await page.getByTestId("layout-toolbar").boundingBox();
@@ -531,7 +539,6 @@ test("Thumbnails as a part with a long document: the column scrolls inside its p
     { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "prev", "next", "zoom"] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] },
   ] } }, 60);
   await page.getByTestId("layout-toolbar").getByRole("button", { name: "Next page" }).click();
-  await page.getByTestId("layout-toolbar").getByRole("button", { name: "Thumbnails" }).click();
   const thumbs = page.getByTestId("viewer-thumbnails");
   await expect(thumbs).toBeVisible();
   // the column is no taller than the window and scrolls by itself
