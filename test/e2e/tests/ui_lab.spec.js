@@ -762,6 +762,63 @@ test("resizing keeps closed parts, fractional drags and set widths working", asy
   await expect.poll(async () => Math.abs((await props.boundingBox()).width - 200)).toBeLessThanOrEqual(2);
 });
 
+// #155: what Properties shows, as drawn: its columns, and what is wrong with them
+const fieldsOf = (page) => page.locator('#app [data-part="props"]').evaluate((el) => {
+  const box = (e) => e.getBoundingClientRect(), faults = [];
+  const lists = [...el.querySelectorAll("dl")].map((dl) => {
+    const cols = new Map(), edges = [];
+    for (const f of dl.children) {
+      const [n, v] = [box(f.children[0]), box(f.children[1])];
+      if (v.left < n.right || Math.abs((n.top + n.bottom) - (v.top + v.bottom)) > 8) faults.push(`${f.textContent}: value not beside its name`);
+      if (v.right > el.getBoundingClientRect().right + 1) faults.push(`${f.textContent}: outside the block`);
+      // the value's text ends at the right of its column; one cut with "…" fills the column
+      // (its measured text runs on past it, as with a wide system font)
+      const text = document.createRange();
+      text.selectNodeContents(f.children[1]);
+      if (text.getBoundingClientRect().right < v.right - 1) faults.push(`${f.textContent}: value not at the right`);
+      const x = Math.round(n.left);
+      cols.set(x, (cols.get(x) || 0) + 1);
+      edges.push(`${x} ${Math.round(v.left)}`);
+    }
+    return { cols: [...cols.values()], edges: [...new Set(edges)].join(), top: Math.round(box(dl).top), end: Math.round(box(dl).bottom), size: getComputedStyle(dl).fontSize };
+  });
+  if (el.scrollWidth > el.clientWidth) faults.push("scrolls sideways");
+  return { cols: lists.map((l) => l.cols), aligned: lists[0].edges === lists[1].edges, nextTo: lists[0].top === lists[1].top, size: lists[0].size, high: Math.max(...lists.map((l) => l.end)) - lists[0].top, scrolls: el.scrollHeight > el.clientHeight, faults };
+});
+
+test("Properties: name and value side by side, in the columns the width allows, while the line is dragged", async ({ page }, info) => {
+  await page.goto("/ui-lab.html");
+  const load = async (name, tree) => {
+    const file = info.outputPath(name);
+    require("fs").writeFileSync(file, JSON.stringify({ ...PLAIN_ROW, tree }));
+    await page.locator("#presetfile").setInputFiles(file);
+    await expect(page.locator("#pmsg")).toContainText(name);
+  };
+  const [top] = PLAIN_ROW.tree.c;
+  // standing, under the folder tree: one column, every field seen, the values of both groups lined up
+  await load("standing.json", { d: "col", c: [top, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }] }, { p: "pages" }] }] });
+  const one = await fieldsOf(page);
+  expect(one).toMatchObject({ cols: [[6], [4]], aligned: true, nextTo: false, scrolls: false, faults: [] });
+  // dragged wider: two equally long columns, lower, the letters unchanged; seen before the line is let go
+  const line = await page.locator("#app .split.s-row").boundingBox(), x = line.x + line.width / 2, y = line.y + line.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 190, y, { steps: 5 });
+  await expect.poll(async () => (await fieldsOf(page)).cols).toEqual([[3, 3], [2, 2]]);
+  const two = await fieldsOf(page);
+  expect(two).toMatchObject({ aligned: true, nextTo: false, size: one.size, faults: [] });
+  expect(two.high).toBeLessThan(one.high);
+  await page.mouse.move(x, y, { steps: 5 });
+  await expect.poll(async () => (await fieldsOf(page)).cols).toEqual([[6], [4]]);
+  await page.mouse.up();
+  // lying, under the pages: the groups next to each other, no scroll bar
+  await load("lying.json", { d: "col", c: [top, { p: "pages" }, { p: "props" }] });
+  await expect.poll(async () => (await fieldsOf(page)).nextTo).toBe(true);
+  const lying = await fieldsOf(page);
+  expect(lying).toMatchObject({ scrolls: false, size: one.size, faults: [] });
+  for (const c of lying.cols.flat()) expect(c, "no field alone in a column").toBeGreaterThan(1);
+});
+
 test("a row of only toolbars and the top menu stays one strip; the top menu stays visible; a layout from before step 3 reads", async ({ page }) => {
   await page.goto("/ui-lab.html");
   await page.evaluate(() => {
