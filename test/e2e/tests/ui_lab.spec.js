@@ -1760,12 +1760,13 @@ test("the app: Properties under the folder tree shows the open document's detail
   expect(one.cols[0]).toHaveLength(1);
   expect(p.y).toBeGreaterThanOrEqual(t.y + t.height);
   expect(p.x + p.width).toBeLessThanOrEqual((await pages.boundingBox()).x + 1);
-  // the line pulled wider: two columns, before it is let go
+  // the line pulled wider, before it is let go: lower, with more columns or the groups next to
+  // each other (which one depends on the width of the system's letters)
   const line = await page.getByRole("separator", { name: "Resize blocks and blocks" }).boundingBox(), x = line.x + line.width / 2, y = line.y + line.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 260, y, { steps: 5 });
-  await expect.poll(async () => (await fieldsOf(page, panel)).cols[0].length).toBe(2);
+  await expect.poll(async () => (await fieldsOf(page, panel)).high).toBeLessThan(one.high * 0.8);
   expect((await fieldsOf(page, panel)).faults).toEqual([]);
   await page.mouse.up();
   await panel.getByRole("button", { name: "Close properties" }).click();
