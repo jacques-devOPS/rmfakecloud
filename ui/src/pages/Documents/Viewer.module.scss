@@ -523,6 +523,44 @@
   }
 }
 
+// Properties (#155): a part, and over the pages (.tover above); its fields are drawn by the look
+// shared with the lab (FIELDS_CSS, fields.js)
+.props {
+  --fields-name: var(--app-f2);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 .75rem;
+}
+
+.propshead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--app-b1, #{$body-bg});
+
+  > h3 {
+    margin: .25rem 0;
+    font-size: 1em;
+    font-weight: 700;
+  }
+}
+
+.pover_card {
+  top: .75rem;
+  right: .75rem;
+  max-height: calc(100% - 1.5rem);
+  background: var(--app-b1, #{$body-bg});
+}
+
+.pover_cover {
+  inset: 0;
+  background: var(--app-b1, #{$body-bg});
+}
+
 // react-pdf's document holding the viewer's fills (LAB step 5f B): no box of its own in the
 // page (its children are portals drawn in the tree's places)
 .ldoc {

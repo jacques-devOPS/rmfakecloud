@@ -4,6 +4,7 @@ import { BsSearch, BsLayoutSidebar } from "react-icons/bs";
 
 import DocumentTree, { folders, INDENT } from "./Tree";
 import { isWide, wideQuery } from "../../common/layout";
+import { usePanel } from "../../hooks/usePanel";
 import styles from "./Layout.module.scss";
 
 // The folder sidebar. Wide layout (md, 800 px, and up): a column beside the list, resized
@@ -14,73 +15,44 @@ import styles from "./Layout.module.scss";
 // Phone layout: a drawer over the list, closed by default, closed after picking a folder,
 // always opening at the top so My Files is fully visible (#79).
 
-const KEY = "rmfakecloud.sidebar";
 const MIN = 160; // px; the most is 60 % of the page (also in Layout.module.scss)
 
-function load() {
-  try {
-    const { width, folded } = JSON.parse(localStorage.getItem(KEY)) || {};
-    return { width: Number.isFinite(width) ? width : null, folded: folded === true };
-  } catch {
-    return { width: null, folded: false };
-  }
-}
-
-function save(state) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // storage refused: the choice lasts until the page is reloaded
-  }
-}
-
-// the sidebar's state, and the one button that shows or hides it, whatever the layout
+// the folder tree's panel (shown, hidden and kept as every panel: usePanel), its width and search
 export function useSidebar() {
-  const [saved, setSaved] = useState(load);
-  const [drawer, setDrawer] = useState(false);
+  const panel = usePanel("sidebar", { over: !isWide() });
   const [fit, setFit] = useState(null); // px: the longest folder name, once per page open
   const [searching, setSearching] = useState(false); // the search box of the folder tree
   const opener = useRef(null); // what had the focus when the drawer was opened
-  const latest = useRef(saved);
-  latest.current = saved;
-  const fold = () => {
-    const next = { ...saved, folded: !saved.folded };
-    setSaved(next);
-    save(next);
-    setSearching(false);
-  };
-  const shown = isWide() ? !saved.folded : drawer; // is the folder tree on the screen
+  const dragged = Number.isFinite(panel.saved.width) ? panel.saved.width : null;
   const toggle = () => {
-    if (isWide()) return fold();
-    opener.current = document.activeElement;
-    setDrawer(true);
+    if (!isWide()) opener.current = document.activeElement;
+    setSearching(false);
+    panel.toggle();
   };
   return {
     // the width in use: dragged (kept in the browser), else fitted to the names
-    width: saved.width ?? fit,
-    dragged: saved.width,
+    width: dragged ?? fit,
+    dragged,
     setFit,
-    folded: saved.folded,
-    drawer,
-    shown,
+    folded: panel.folded,
+    drawer: panel.onDemand,
+    shown: panel.shown, // is the folder tree on the screen
     opener,
     toggle,
     searching,
     // the search box: shown or not; asked for with the folder tree hidden, both show
     search: () => {
-      if (!shown) toggle();
-      setSearching(!shown || !searching);
+      if (!panel.shown) toggle();
+      setSearching(!panel.shown || !searching);
     },
-    close: () => setDrawer(false),
+    close: panel.dismiss, // the drawer
     // while the edge moves; kept in the browser once it is let go (keepWidth)
-    resize: (width) => setSaved((prev) => ({ ...prev, width })),
-    keepWidth: (width) => save({ ...latest.current, width }),
+    resize: (width) => panel.keep({ width }, false),
+    keepWidth: (width) => panel.keep({ width }),
     // back to the fitted width: the dragged width is forgotten
     refit: (width) => {
       setFit(width);
-      const next = { ...latest.current, width: null };
-      setSaved(next);
-      save(next);
+      panel.keep({ width: null });
     },
   };
 }

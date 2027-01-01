@@ -238,11 +238,11 @@ export default function DocumentList() {
   const menu = useBarItems(lab);
   // what the documents page does, for any button (actions.js): the folder tree and its search, My
   // Files, the Trash, uploads, a new folder, Empty Trash. What is there now: the list of a folder, the Trash, the parts this layout
-  // can show (Properties: #155)
+  // can show
   useProvide("documents", {
     // `bars`: the layout's toolbars are on the screen, or about to be (the top menu then leaves
     // them their items); not when the library cannot be loaded
-    now: { bars: use === "lab" && !failed, list: !!selected && !viewing, inTrash: inTrash(selectedId), emptying: selectedId === "trash", uploading: uploads > 0, parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
+    now: { bars: use === "lab" && !failed, list: !!selected && !viewing, inTrash: inTrash(selectedId), emptying: selectedId === "trash", uploading: uploads > 0, parts: inLayout ? ["side", "thumbs", "props"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
     on: sidebar.shown ? ["tree"] : [],
     off: [...(entries ? [] : ["myfiles", "gotrash"]), ...(!selected ? ["upload", "newfolder"] : uploads > 0 ? ["upload"] : []), ...(selectedId === "trash" && selected?.children.length ? [] : ["emptytrash"])],
     run: { tree: sidebar.toggle, search: sidebar.search, myfiles: () => onSelect("root"), gotrash: () => onSelect("trash"), ...library },
@@ -259,7 +259,7 @@ export default function DocumentList() {
                 crumbs: <Slot name="crumbs" />,
                 pages: <Slot name="pages" />,
                 thumbs: viewing && host.shown.thumbs ? <Slot name="thumbs" /> : null,
-                // Properties: drawn once the app has them (#155)
+                props: viewing && host.shown.props ? <Slot name="props" /> : null,
               }}
               bars={{
                 // the viewer fills its toolbars; with the list on show they are drawn here
@@ -295,7 +295,7 @@ export default function DocumentList() {
 // what the content shows now (Thumbnails, Properties: a part drawn or not)
 function useLayoutHostState() {
   const [targets, setTargets] = useState({});
-  const [shown, setShown] = useState({ thumbs: false });
+  const [shown, setShown] = useState({ thumbs: false, props: false });
   const refs = useRef({});
   const refFor = useCallback((name) => {
     if (!refs.current[name]) {

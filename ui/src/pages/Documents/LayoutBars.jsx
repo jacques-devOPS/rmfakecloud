@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, ButtonGroup, Dropdown, InputGroup } from "react-bootstrap";
 import { FaChevronRight, FaChevronLeft, FaMinus, FaPlus } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
-import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
+import { BsEye, BsArrowClockwise, BsArrowsAngleExpand, BsInfoCircle, BsLayoutSplit, BsLayoutSidebar } from "react-icons/bs";
 
 import { ALLBTN } from "../../layout/blocks";
 import { allBars, barGroups, barShows, hidesOn, menuSections, placeOf } from "../../layout/schema";
@@ -18,8 +18,7 @@ import viewer from "./Viewer.module.scss";
 // what each menu holds follow the rules shared with the lab (buttonShown, menuSections).
 // The menu items and the items made in the lab (#256, step 2) are drawn in them too, by the
 // one component that draws them in the top menu (MenuItems.jsx), and so are the library's buttons
-// (Upload, New folder, …), which make the library's own toolbar. Not yet: the Properties button (Properties comes with #155), the viewer's own
-// buttons in the top menu or in a menu.
+// (Upload, New folder, …), which make the library's own toolbar. Not yet: the viewer's own buttons in the top menu or in a menu.
 
 // runs of buttons drawn joined, as in the lab
 const JOIN = [["prev", "next", "page", "count"], ["zminus", "zoom", "zplus"], ["list", "grid"]];
@@ -60,6 +59,7 @@ function ViewerButton({ id, layout, v }) {
     }
     case "rotate": return btn("Rotate", "Rotate", v.onRotate, false, <BsArrowClockwise />);
     case "thumbs": return btn("Thumbnails", "Thumbnails", v.onThumbnails, false, <BsLayoutSidebar />, { "aria-pressed": v.thumbnails, active: v.thumbnails });
+    case "props": return btn("Properties", "Properties", v.onProperties, false, <BsInfoCircle />, { "aria-pressed": v.properties, active: v.properties });
     case "fitbtn": return <MenuButton key={id} id={id} label="Fit" sections={menuSections(g, "fitbtn")} v={v}><BsArrowsAngleExpand /></MenuButton>;
     case "layoutbtn": return <MenuButton key={id} id={id} label="Layout" sections={menuSections(g, "layoutbtn")} v={v}><BsLayoutSplit /></MenuButton>;
     case "view": return <MenuButton key={id} id={id} label="View" sections={menuSections(g, "view")} v={v}><BsEye /> <span className={viewer.label}>View</span></MenuButton>;
@@ -95,7 +95,7 @@ function Runs({ ids, layout, v, menu, group }) {
 
 // what a toolbar shows: the rule shared with the lab (barShows, schema.js), for what is on the
 // screen now and what this user has (`menu`: useMenuItems)
-export const barIds = (layout, bar, viewing, menu) => barShows(layout, bar, { ...menu.on, viewing }).filter((i) => (ALLBTN.includes(i) ? i !== "props" : menu.has(i)));
+export const barIds = (layout, bar, viewing, menu) => barShows(layout, bar, { ...menu.on, viewing }).filter((i) => ALLBTN.includes(i) || menu.has(i));
 export const useBarItems = (layout) => useMenuItems({ menus: layout?.menus, use: "lab", hasLab: true });
 
 // one toolbar of the layout; `v`: the viewer's values and handlers (none: the library)

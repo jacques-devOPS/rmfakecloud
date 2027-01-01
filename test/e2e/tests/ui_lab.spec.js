@@ -3,7 +3,7 @@
 // through "Use in the app" (step 3). No test may leave a script error on the page.
 const { test, expect } = require("@playwright/test");
 
-const { login, perTest, upload } = require("./helpers");
+const { login, perTest, upload, uploadPdf, pdfPages } = require("./helpers");
 
 perTest();
 
@@ -763,7 +763,7 @@ test("resizing keeps closed parts, fractional drags and set widths working", asy
 });
 
 // #155: what Properties shows, as drawn: its columns, and what is wrong with them
-const fieldsOf = (page) => page.locator('#app [data-part="props"]').evaluate((el) => {
+const fieldsOf = (page, block = page.locator('#app [data-part="props"]')) => block.evaluate((el) => {
   const box = (e) => e.getBoundingClientRect(), faults = [];
   const lists = [...el.querySelectorAll("dl")].map((dl) => {
     const cols = new Map(), edges = [];
@@ -1477,16 +1477,26 @@ test("the app: a made menu of viewer functions, grey in the library, works on th
   await upload(page, name);
   await page.getByText(name).first().click();
   await expect(page.locator("canvas").first()).toBeVisible();
+  // open at the start (#330): closed, and opened again
+  const props = page.getByTestId("viewer-properties"), thumbs = page.getByTestId("viewer-thumbnails");
+  await expect(props).toBeVisible();
   await tools.click();
-  await expect(row("Properties")).toBeDisabled(); // not in the app yet (#155)
+  await row("Properties").click();
+  await expect(props).toHaveCount(0);
+  await tools.click();
+  await row("Properties").click();
+  await expect(props).toBeVisible();
+  await tools.click();
+  await expect(row("Properties")).toHaveAttribute("aria-checked", "true");
   await row("Two pages").click();
   await tools.click();
   await expect(row("Two pages")).toHaveAttribute("aria-checked", "true");
   const [file] = await Promise.all([page.waitForEvent("download"), row("Download PDF").click()]);
   expect(file.suggestedFilename()).toBe(`${name}.pdf`);
   await tools.click();
+  await expect(row("Thumbnails")).toHaveAttribute("aria-checked", "true");
   await row("Thumbnails").click();
-  await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
+  await expect(thumbs).toHaveCount(0);
 });
 
 test("the app: made buttons sort the list, search the folders, and open My Files and the Trash (#316)", async ({ page }) => {
@@ -1719,11 +1729,94 @@ test("the app: a text menu or button looks like the entries beside it, whatever 
 });
 
 // a design given to the app as it is saved, for a test that is not about making it
+const setApp = (page, desktop) => page.evaluate((d) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
+  preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: d } } })), desktop);
 const giveApp = async (page, desktop) => {
   await login(page);
-  await page.evaluate((d) => localStorage.setItem("rmfakecloud.layout", JSON.stringify({ use: "lab", pending: true, uid: JSON.parse(localStorage.getItem("currentUser")).UserID,
-    preset: { format: "rmfakecloud-ui-lab/4", theme: {}, views: { desktop: d } } })), desktop);
+  await setApp(page, desktop);
 };
+
+// Properties in the app (#155), where the layout puts the block; the details are the open document's
+const PROPS_BARS = [{ bar: ["brand", "documents", "account"] }, { bar: ["prev", "next", "page", "props"] }];
+const openInLayout = async (page, body) => {
+  await giveApp(page, { tree: { d: "col", c: [PROPS_BARS[0], ...body(PROPS_BARS[1])] } });
+  await page.goto("/documents");
+  const name = `props-${Date.now()}`;
+  await uploadPdf(page, name, pdfPages(3, 595, 842)); // A4 in PDF points
+  await page.getByText(name).first().click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  const panel = page.getByTestId("viewer-properties"), button = page.getByRole("button", { name: "Properties", exact: true });
+  return { name, panel, button, pages: page.getByTestId("viewer-page") };
+};
+const fieldOf = (panel, group, name) => panel.getByRole("region", { name: group }).locator("dt", { hasText: new RegExp(`^${name}$`) }).locator("xpath=following-sibling::dd");
+
+test("the app: Properties under the folder tree shows the open document's details; its columns follow the line; closed, it takes no room (#155)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 950 });
+  const { name, panel, button, pages } = await openInLayout(page, (bar) => [{ d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }] }, { d: "col", c: [{ p: "crumbs" }, bar, { p: "pages" }] }] }]);
+  await expect(panel).toBeVisible(); // open at the start (#330)
+  await button.click();
+  await expect(panel).toHaveCount(0);
+  const tree = page.getByTestId("sidebar"), full = (await tree.boundingBox()).height;
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(fieldOf(panel, "Document", "Type")).toHaveText("PDF");
+  await expect(fieldOf(panel, "Document", "Pages")).toHaveText("3");
+  await expect(fieldOf(panel, "Document", "Folder")).toHaveText("My Files");
+  await expect(fieldOf(panel, "PDF file", "Page size")).toHaveText("210 × 297 mm");
+  await expect(panel.getByRole("region", { name: "Book" })).toHaveCount(0); // no value, no row, no group
+  const one = await fieldsOf(page, panel), t = await tree.boundingBox(), p = await panel.boundingBox();
+  expect(one).toMatchObject({ nextTo: false, aligned: true, scrolls: false, faults: [] });
+  expect(one.cols[0]).toHaveLength(1);
+  expect(p.y).toBeGreaterThanOrEqual(t.y + t.height);
+  expect(p.x + p.width).toBeLessThanOrEqual((await pages.boundingBox()).x + 1);
+  // the line pulled wider, before it is let go: lower, with more columns or the groups next to
+  // each other (which one depends on the width of the system's letters)
+  const line = await page.getByRole("separator", { name: "Resize blocks and blocks" }).boundingBox(), x = line.x + line.width / 2, y = line.y + line.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 260, y, { steps: 5 });
+  await expect.poll(async () => (await fieldsOf(page, panel)).high).toBeLessThan(one.high * 0.8);
+  expect((await fieldsOf(page, panel)).faults).toEqual([]);
+  await page.mouse.up();
+  await panel.getByRole("button", { name: "Close properties" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(async () => (await tree.boundingBox()).height).toBe(full);
+  // not in the library, nor its button
+  await button.click();
+  await page.getByRole("button", { name: "Back to the folder" }).click();
+  await expect(page.getByText(name).first()).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(button).toHaveCount(0);
+});
+
+test("the app: Properties under the pages lies in several columns; as a card it floats at the right; on a phone it covers the pages (#155)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 950 });
+  const { panel, button, pages } = await openInLayout(page, (bar) => [{ d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, bar, { p: "pages" }, { p: "props" }] }] }]);
+  await expect(fieldOf(panel, "Document", "Type")).toHaveText("PDF");
+  const lying = await fieldsOf(page, panel), a = await pages.boundingBox(), p = await panel.boundingBox();
+  expect(lying).toMatchObject({ nextTo: true, scrolls: false, faults: [] });
+  expect(p.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
+  const at = page.url();
+  await setApp(page, { size: { props: 260 }, tree: { d: "col", c: [PROPS_BARS[0], { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, PROPS_BARS[1], { d: "row", c: [{ p: "pages" }, { p: "props", o: "card" }] }] }] }] } });
+  await page.goto(at);
+  await button.click();
+  await expect(fieldOf(panel, "Document", "Type")).toHaveText("PDF");
+  const card = await panel.boundingBox(), over = await pages.boundingBox();
+  expect(Math.abs(card.width - 260)).toBeLessThan(4);
+  expect(over.x + over.width - (card.x + card.width)).toBeLessThan(20);
+  expect(card.y).toBeGreaterThan(over.y);
+  expect((await fieldsOf(page, panel)).faults).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(at);
+  await button.click();
+  await expect(fieldOf(panel, "Document", "Type")).toHaveText("PDF");
+  const cover = await panel.boundingBox(), under = await pages.boundingBox();
+  expect(Math.abs(cover.width - under.width)).toBeLessThan(4);
+  expect(cover.height).toBeGreaterThanOrEqual(under.height - 4);
+  expect((await fieldsOf(page, panel)).faults).toEqual([]);
+  await panel.getByRole("button", { name: "Close properties" }).click();
+  await expect(panel).toHaveCount(0);
+});
 
 test("the app: a floating top menu is the app's top menu, not a toolbar over the pages (#256)", async ({ page }) => {
   await giveApp(page, { tree: { d: "col", c: [{ bar: ["brand", "documents", "account"], o: "float" }, { p: "crumbs" }, { p: "pages" }] } });
@@ -2152,4 +2245,44 @@ test("a page typed in a made button's box: Enter goes to it, leaving the box doe
   await expect(it("dd2").getByRole("button")).toHaveAttribute("aria-pressed", "true");
   await screen(page, "Library");
   await expect(it("dd1").getByRole("button")).toHaveAttribute("aria-disabled", "true");
+});
+
+// #330: one show/hide for every panel (usePanel): as last left, in this browser
+test("the app: the folder tree, Thumbnails and Properties are open at the start and stay as last left; over the pages they start closed (#330)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 950 });
+  const bar = { bar: ["thumbs", "prev", "next", "props"] };
+  await giveApp(page, { tree: { d: "col", c: [PROPS_BARS[0], { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }, { p: "thumbs" }] }, { d: "col", c: [{ p: "crumbs" }, bar, { p: "pages" }] }] }] } });
+  await page.goto("/documents");
+  const names = [1, 2].map((i) => `panel-${Date.now()}-${i}`);
+  for (const n of names) await uploadPdf(page, n, pdfPages(3, 595, 842));
+  const open = async (n) => { await page.getByText(n).first().click(); await expect(page.locator("canvas").first()).toBeVisible(); };
+  const tree = page.locator("#folders"), thumbs = page.getByTestId("viewer-thumbnails"), props = page.getByTestId("viewer-properties");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const are = async (...on) => { for (const [i, p] of [tree, thumbs, props].entries()) await expect(p).toBeVisible({ visible: on[i] }); };
+  await open(names[0]);
+  await are(true, true, true);
+  // one closed: closed in the next document, and after a reload
+  await button("Thumbnails").click();
+  await are(true, false, true);
+  await button("Back to the folder").click();
+  await open(names[1]);
+  await are(true, false, true);
+  await props.getByRole("button", { name: "Close properties" }).click();
+  await button("Thumbnails").click();
+  await page.reload();
+  await are(true, true, false);
+  await button("Folders").click();
+  await page.reload();
+  await are(false, true, false);
+  // as cards over the pages: closed at the start, and again in the next document
+  const at = page.url();
+  await setApp(page, { tree: { d: "col", c: [PROPS_BARS[0], { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, bar, { d: "row", c: [{ p: "pages" }, { p: "props", o: "card" }] }] }] }] } });
+  await page.goto(at);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(props).toHaveCount(0);
+  await button("Properties").click();
+  await expect(props).toBeVisible();
+  await page.reload();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(props).toHaveCount(0);
 });

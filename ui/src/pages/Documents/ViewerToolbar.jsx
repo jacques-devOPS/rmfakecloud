@@ -57,13 +57,14 @@ export function Choices({ sections, v, idp = "view" }) {
       </div>,
     );
   }
-  if (sections.includes("rotate") || sections.includes("thumbs")) line("o");
+  if (["rotate", "thumbs", "props"].some((k) => sections.includes(k))) line("o");
   if (sections.includes("rotate")) out.push(<Dropdown.Item key="rotate" as="button" role="menuitem" onClick={v.onRotate}>Rotate</Dropdown.Item>);
-  if (sections.includes("thumbs")) {
+  for (const [k, name, on, toggle] of [["thumbs", "Thumbnails", v.thumbnails, v.onThumbnails], ["props", "Properties", v.properties, v.onProperties]]) {
+    if (!sections.includes(k)) continue;
     out.push(
-      <Dropdown.Item key="thumbs" as="button" role="menuitemcheckbox" aria-checked={v.thumbnails} onClick={v.onThumbnails} className={viewer.choice}>
-        <span>Thumbnails</span>
-        {v.thumbnails && <FaCheck aria-hidden="true" />}
+      <Dropdown.Item key={k} as="button" role="menuitemcheckbox" aria-checked={on} onClick={toggle} className={viewer.choice}>
+        <span>{name}</span>
+        {on && <FaCheck aria-hidden="true" />}
       </Dropdown.Item>,
     );
   }

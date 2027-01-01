@@ -76,9 +76,12 @@ func ArchiveFromHashDoc(doc *HashDoc, rs RemoteStorage) (*exporter.MyArchive, er
 // documentFiles is what a document's list of files holds, by kind. Sync 1.5 stores each
 // file under its hash.
 type documentFiles struct {
-	content string            // hash of the .content file; "" when there is none
-	docFile string            // hash of the document file (PDF or EPUB); "" when there is none
-	pages   map[string]string // page id -> hash of its page file
+	content  string            // hash of the .content file; "" when there is none
+	docFile  string            // hash of the document file (PDF or EPUB); "" when there is none
+	docName  string            // its entry name (its extension says PDF or EPUB)
+	docSize  int64             // its size in bytes
+	pages    map[string]string // page id -> hash of its page file
+	pagedata string            // hash of the .pagedata file (firmware 2.x templates); "" when none
 }
 
 // filesOf sorts a document's list of files by kind; it reads no file.
@@ -90,9 +93,11 @@ func filesOf(doc *HashDoc) documentFiles {
 		case storage.ContentFileExt:
 			files.content = f.Hash
 		case storage.PdfFileExt, storage.EpubFileExt:
-			files.docFile = f.Hash
+			files.docFile, files.docName, files.docSize = f.Hash, f.EntryName, f.Size
 		case storage.RmFileExt:
 			files.pages[strings.TrimSuffix(path.Base(f.EntryName), ext)] = f.Hash
+		case ".pagedata":
+			files.pagedata = f.Hash
 		}
 	}
 	return files
@@ -102,10 +107,15 @@ func filesOf(doc *HashDoc) documentFiles {
 // (rmformat.MaxPageSize) is cut one byte past that limit, so that the reader of the
 // file reports it as too large; no file of a document is larger in practice.
 func readBlob(rs RemoteStorage, hash string) ([]byte, error) {
+	return readBlobN(rs, hash, rmformat.MaxPageSize+1)
+}
+
+// readBlobN reads at most n bytes of one stored file (a page file's header, for one)
+func readBlobN(rs RemoteStorage, hash string, n int64) ([]byte, error) {
 	reader, err := rs.GetReader(hash)
 	if err != nil {
 		return nil, err
 	}
 	defer reader.Close()
-	return io.ReadAll(io.LimitReader(reader, rmformat.MaxPageSize+1))
+	return io.ReadAll(io.LimitReader(reader, n))
 }

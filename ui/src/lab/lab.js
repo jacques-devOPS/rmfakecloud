@@ -4,7 +4,7 @@ import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName,SORT_NAMES} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
-import {layFields} from '../layout/fields.js';
+import {installFieldStyle,layFields} from '../layout/fields.js';
 import ICON from 'virtual:icon-text'; // the app's icons (icons.js), as text
 import {DEFAULT_SORT,nextSort,sortItems} from '../pages/Documents/sort.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
@@ -15,6 +15,7 @@ import {NAMES,PARTS,SIZES,ALLBTN,LIBBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} f
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
 // the lab's own view of the mock, around the layout
 const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
+// (thumbs, props: open at the start, as in the app: usePanel, #330)
 const UI={fit:'page',margin:MARGINS[0],layout:'spread',rot:0,thumbs:true,props:true,page:1,side:false,sel:[],sort:DEFAULT_SORT};
 const KEY='rmf-ui-lab-3';
 // a lab state from outside (storage): its view settings, then the layout, checked
@@ -422,6 +423,7 @@ function render(){
   controls();
 }
 // Properties: its columns follow the width of its block, also while a line is dragged (fields.js)
+installFieldStyle();
 const fieldsRo=new ResizeObserver(es=>es.forEach(e=>layFields(e.target.querySelector('.fields'))));
 function watchFields(){
   fieldsRo.disconnect();
