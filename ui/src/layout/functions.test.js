@@ -78,8 +78,8 @@ test("an entry taken out stays out once saved; a layout from before has them all
   const { hidden, ...older } = back;
   assert.equal(hidden.length, 3);
   assert.deepEqual(hiddenOf(cleanLayout(older)), []);
-  // the name and version cannot be taken out
-  assert.ok(cleanLayout({ tree: tree("documents"), hidden: ["brand"] }).tree.c[0].bar.includes("brand"));
+  // the name and version too: it marks nothing since the anchor (#328)
+  assert.ok(!cleanLayout({ tree: tree("documents"), hidden: ["brand"] }).tree.c[0].bar.includes("brand"));
 });
 
 test("noWayOut: what no button leads to; a button in a hidden menu does not count", () => {

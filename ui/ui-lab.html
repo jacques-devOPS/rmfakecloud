@@ -84,6 +84,8 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 
   <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
     <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
+  <details open><summary>Anchor: one block of the layout</summary><div id="anchors" role="radiogroup" aria-label="Anchor"></div>
+    <p class="note">The anchor takes the place of the top menu. Always one block; picking another moves it. It can sit or float anywhere, like every block. In Edit it is red; in Try it has its own colour (Theme, Anchor). Set for the screen shown (Desktop, Tablet, Phone).</p><p class="note warn" id="noanchor" role="status"></p></details>
   <details><summary>Hide while reading</summary><div id="hides"></div>
     <p class="note">A checked block folds away while the pages scroll down, and comes back on scrolling up, at the top, or with a tap on the pages. Set for the screen shown (Desktop, Tablet, Phone). Try it: switch to Try, pick the Continuous layout from the page count, and scroll the pages. A block opened on demand (a drawer, a card) is not listed.</p></details>
   <details open><summary>Floating: where each sits over the pages</summary><div id="floats"></div>
@@ -218,7 +220,9 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 /* a block fills the place its box gives it; what does not fit scrolls inside it */
 .box>.leaf{flex:1 1 auto;overflow:auto}.box>.leaf.pagesleaf,.box>.leaf.crumbs{overflow:hidden}.box>.bar{flex:1 1 auto}.leaf.crumbs{padding:6px 12px}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;position:relative}
-.bar.topmenu{background:var(--nav);gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
+.bar.topmenu{gap:16px;flex-wrap:nowrap;white-space:nowrap}.bar.topmenu .bz{gap:16px;flex-wrap:nowrap}
+/* floating, it is as wide as the pages leave it: its names go on a second line, never over each other */
+.fl .bar.topmenu,.fl .bar.topmenu .bz{flex-wrap:wrap;justify-content:center;row-gap:6px}.fl .bar.topmenu .it,.fl .bar.topmenu .ddw{flex:none}
 .mi{display:inline-flex;align-items:center;gap:5px;color:var(--f2);opacity:.85}.mi.on{color:var(--ac);opacity:1}.mi b{font-size:1.15em;font-weight:600;color:var(--f1)}.mi .ver{opacity:.55;margin-left:6px}
 .mi[aria-pressed=true]{color:var(--ac);opacity:1}
 .mi svg{display:none;width:1.3em;height:1.3em}.bar.v .mi{flex-direction:column;font-size:.75em}.bar.v .mi svg{display:block}
@@ -238,6 +242,11 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
 .leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
 .hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
+/* the anchor (#328): its own colour, also behind what it holds; in Edit one red in every theme,
+   and room at its top so its handle hides nothing */
+.app .anchored,.app .anchored .leaf,.app .anchored .props header,.app .leaf.anchored header{background:var(--nav)}
+.edit .bar.anchored,.edit .leaf.anchored,.edit .nbox.anchored{outline:2px solid #e02424;outline-offset:-2px;padding-top:24px}
+.edit .anchored>.hd{background:#c81e1e;color:#fff;opacity:1}
 .app:not(.edit) .hd{display:none}
 .edit .hd{opacity:.45;transition:opacity .15s}.edit .leaf:hover>.hd,.edit .bar:hover>.hd,.edit .picked>.hd,.edit .hd:focus-visible{opacity:1}
 @media (hover:none){.edit .hd{opacity:1}}
@@ -277,6 +286,8 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .fl{position:absolute;z-index:11;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;max-width:calc(100% - 24px);transform:translate(var(--tx,0),var(--ty,0))}
 .fl.v-top{top:12px;flex-direction:column}.fl.v-bottom{bottom:12px}.fl.v-middle{top:50%;--ty:-50%}
 .fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
+/* placed from its middle it would get half the pages' width only */
+.app:not(.narrow) .fl.h-center:not(.wide){width:max-content}
 .fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
 .fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
 /* Thumbnails over the pages: the room around them is the rule's (--t-edge, thumbVars), as in the app, where a 1 px border takes one of those px; no height limit of the stylesheet's own */

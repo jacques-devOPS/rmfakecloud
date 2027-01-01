@@ -152,6 +152,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Lab (UI lab) | A page of the server where any user arranges the interface and its look on a mock, then hands the result to the real app. It changes nothing in the app by itself (#165). Why it exists: "What this is" |
 | Mock | The working copy of the app inside the lab: the same parts, with sample documents, so that layouts can be tried without touching the real library |
 | Block | One part of the interface that the lab can place: dock beside another, float over the pages, resize, or hide. A toolbar is a block (its thickness is fixed), and each of its buttons and menu items is a block too |
+| Anchor | The one block of a layout that takes the place of the top menu (its theme colour too). A property of every block but Pages and what holds them, on for exactly one, chosen in the lab. Built in the lab; the app still draws the top menu at the top, as the toolbar holding the name and version ([#328](https://github.com/jacques-devOPS/rmfakecloud/issues/328), replace top menu with anchor function) |
 | Layout | Where every block is and how large, for every page of the app; a tree of rows and columns |
 | Kind of screen | Desktop, Tablet or Phone: the three screens a layout is made for. Each has its own layout, made in the lab's Desktop, Tablet and Phone views; the app picks one by the window's width (plan step 5e). The maintainer also says "view mode", and "Mobile" for Phone. Not the same as "View" above (One page, Two pages, Continuous) |
 | Block with a size | A block whose size is a number kept in the layout: the folder tree, Properties and Thumbnails (plan step 5l) |
@@ -230,6 +231,7 @@ Not everyone understands a word the same way. These are the meanings used in thi
 | Viewer, phone sizes: bars hide while reading, fold over 200 ms (#180) | Merged (#183), tested on a phone |
 | Viewer: Select all takes only the document's text (#184) | Merged (#185) |
 | Skeleton (#256), step 1: buttons made in the lab with functions chosen for them; any menu item can be hidden | Merged (#297) |
+| Replace top menu with anchor function ([#328](https://github.com/jacques-devOPS/rmfakecloud/issues/328)) | Lab part built, to be tried by the maintainer before the design is final; the app part comes after |
 | Skeleton (#256), step 2, first part: the app draws the items made in the lab, wherever they are placed, and leaves out hidden entries | Merged (#300) |
 | Skeleton (#256), step 2, second part, lab: the library's row (Upload, New folder, the selection's actions, list and grid) is a toolbar like the others, each button placed, hidden or put in a menu | Merged (#303) |
 | Skeleton (#256), step 2, second part, app: draws the library's toolbar from the lab; made buttons call the library's functions, also with a document open | Merged (#306) |

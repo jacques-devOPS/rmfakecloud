@@ -7,7 +7,8 @@
 //   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
 //   ({bar:[button or menu item ids, or dropdown ids], o?:'float'}). A block made in the lab
 //   is a row or column with its own name ({d, c, name}): it holds blocks and stays when
-//   empty. Dropdowns (menus): the account menu and the items made in the lab ("dd1".."dd99":
+//   empty, and floats and hides like a toolbar. `anchor: true`: the one block that takes the
+//   place of the top menu (#328). Dropdowns (menus): the account menu and the items made in the lab ("dd1".."dd99":
 //   "+ New menu", "+ New button", #256), in layout.menus ({account:{items}, dd1:{name, items,
 //   look?, icon?}}). `items`: the entries it holds and the functions it calls ("fn:rotate",
 //   functions.js); look: text when absent. The top menu is a toolbar of menu items
@@ -31,42 +32,42 @@ export const ALIGN = { left: "Left", center: "Centre", right: "Right" };
 export const GORD = { left: 0, center: 1, right: 2 };
 
 export const PRESET = {
-  app: { b1: "#212529", b2: "#0f0f0f", f1: "#f8f7f6", f2: "#e8e3d9", ac: "#ee7b30", cv: "#212529", nav: "#212529", hov: 12, ring: 2, rad: 4, h: 32, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  light: { b1: "#ffffff", b2: "#f1efea", f1: "#1d1f22", f2: "#4a4e55", ac: "#d9621a", cv: "#eceae5", nav: "#ffffff", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "inter", lines: 1, shadow: 1 },
-  eink: { b1: "#ecebe6", b2: "#d6d4cc", f1: "#111111", f2: "#333333", ac: "#111111", cv: "#d9d7d0", nav: "#ecebe6", hov: 10, ring: 3, rad: 2, h: 36, fs: 15, style: "filled", font: "system", lines: 1, shadow: 0 },
-  paper: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#f1ece1", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
+  app: { b1: "#212529", b2: "#0f0f0f", f1: "#f8f7f6", f2: "#e8e3d9", ac: "#ee7b30", cv: "#212529", nav: "#0f0f0f", hov: 12, ring: 2, rad: 4, h: 32, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  light: { b1: "#ffffff", b2: "#f1efea", f1: "#1d1f22", f2: "#4a4e55", ac: "#d9621a", cv: "#eceae5", nav: "#e8e8e8", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "inter", lines: 1, shadow: 1 },
+  eink: { b1: "#ecebe6", b2: "#d6d4cc", f1: "#111111", f2: "#333333", ac: "#111111", cv: "#d9d7d0", nav: "#d6d5d0", hov: 10, ring: 3, rad: 2, h: 36, fs: 15, style: "filled", font: "system", lines: 1, shadow: 0 },
+  paper: { b1: "#faf8f3", b2: "#efe9dc", f1: "#2a2723", f2: "#6b645a", ac: "#2f6f8f", cv: "#e9e4d8", nav: "#e3e2dd", hov: 8, ring: 2, rad: 10, h: 36, fs: 15, style: "ghost", font: "serif", lines: 0, shadow: 1 },
   // 30 more theme presets, inspired by editor colour schemes and desktop themes, with names
   // of their own. Every preset keeps text readable (schema.test.js).
-  "arctic-night": { b1: "#2e3440", b2: "#3b4252", f1: "#eceff4", f2: "#d8dee9", ac: "#88c0d0", cv: "#272c36", nav: "#3b4252", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "harvest": { b1: "#282828", b2: "#3c3836", f1: "#fbf1c7", f2: "#d5c4a1", ac: "#fabd2f", cv: "#1d2021", nav: "#32302f", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "vampire": { b1: "#282a36", b2: "#44475a", f1: "#f8f8f2", f2: "#c2c5d9", ac: "#bd93f9", cv: "#21222c", nav: "#21222c", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "solar-dark": { b1: "#002b36", b2: "#073642", f1: "#fdf6e3", f2: "#93a1a1", ac: "#b58900", cv: "#00212b", nav: "#073642", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "mocha": { b1: "#1e1e2e", b2: "#313244", f1: "#cdd6f4", f2: "#bac2de", ac: "#cba6f7", cv: "#181825", nav: "#11111b", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "night-city": { b1: "#1a1b26", b2: "#24283b", f1: "#c0caf5", f2: "#a9b1d6", ac: "#7aa2f7", cv: "#16161e", nav: "#16161e", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "deep-forest": { b1: "#2d353b", b2: "#343f44", f1: "#d3c6aa", f2: "#a7b3aa", ac: "#a7c080", cv: "#232a2e", nav: "#343f44", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "pine-night": { b1: "#191724", b2: "#1f1d2e", f1: "#e0def4", f2: "#908caa", ac: "#ebbcba", cv: "#12101a", nav: "#1f1d2e", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "great-wave": { b1: "#1f1f28", b2: "#2a2a37", f1: "#dcd7ba", f2: "#c8c093", ac: "#7e9cd8", cv: "#16161d", nav: "#16161d", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "atom": { b1: "#282c34", b2: "#21252b", f1: "#dcdfe4", f2: "#abb2bf", ac: "#61afef", cv: "#1e2127", nav: "#21252b", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "mirage": { b1: "#1f2430", b2: "#242936", f1: "#dfdcd3", f2: "#b8b5ad", ac: "#ffcc66", cv: "#1a1f29", nav: "#171b24", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "lime-night": { b1: "#272822", b2: "#3e3d32", f1: "#f8f8f2", f2: "#cfcfc2", ac: "#a6e22e", cv: "#1e1f1c", nav: "#1e1f1c", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "mono", lines: 1, shadow: 0 },
+  "arctic-night": { b1: "#2e3440", b2: "#3b4252", f1: "#eceff4", f2: "#d8dee9", ac: "#88c0d0", cv: "#272c36", nav: "#21252e", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "harvest": { b1: "#282828", b2: "#3c3836", f1: "#fbf1c7", f2: "#d5c4a1", ac: "#fabd2f", cv: "#1d2021", nav: "#161616", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "vampire": { b1: "#282a36", b2: "#44475a", f1: "#f8f8f2", f2: "#c2c5d9", ac: "#bd93f9", cv: "#21222c", nav: "#181a21", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "solar-dark": { b1: "#002b36", b2: "#073642", f1: "#fdf6e3", f2: "#93a1a1", ac: "#b58900", cv: "#00212b", nav: "#00171d", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "mocha": { b1: "#1e1e2e", b2: "#313244", f1: "#cdd6f4", f2: "#bac2de", ac: "#cba6f7", cv: "#181825", nav: "#07070b", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "night-city": { b1: "#1a1b26", b2: "#24283b", f1: "#c0caf5", f2: "#a9b1d6", ac: "#7aa2f7", cv: "#16161e", nav: "#010102", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "deep-forest": { b1: "#2d353b", b2: "#343f44", f1: "#d3c6aa", f2: "#a7b3aa", ac: "#a7c080", cv: "#232a2e", nav: "#21262b", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "pine-night": { b1: "#191724", b2: "#1f1d2e", f1: "#e0def4", f2: "#908caa", ac: "#ebbcba", cv: "#12101a", nav: "#000000", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "great-wave": { b1: "#1f1f28", b2: "#2a2a37", f1: "#dcd7ba", f2: "#c8c093", ac: "#7e9cd8", cv: "#16161d", nav: "#08080b", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "atom": { b1: "#282c34", b2: "#21252b", f1: "#dcdfe4", f2: "#abb2bf", ac: "#61afef", cv: "#1e2127", nav: "#191c21", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "mirage": { b1: "#1f2430", b2: "#242936", f1: "#dfdcd3", f2: "#b8b5ad", ac: "#ffcc66", cv: "#1a1f29", nav: "#0e1016", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "lime-night": { b1: "#272822", b2: "#3e3d32", f1: "#f8f8f2", f2: "#cfcfc2", ac: "#a6e22e", cv: "#1e1f1c", nav: "#151613", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "mono", lines: 1, shadow: 0 },
   "zen": { b1: "#3f3f3f", b2: "#4f4f4f", f1: "#f6f3e8", f2: "#cfcbb0", ac: "#f0dfaf", cv: "#383838", nav: "#2b2b2b", hov: 12, ring: 2, rad: 2, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "studio": { b1: "#2b2b2b", b2: "#3c3f41", f1: "#e4e4e4", f2: "#a9b7c6", ac: "#cc7832", cv: "#232323", nav: "#3c3f41", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "oblivion": { b1: "#2e3436", b2: "#3b4143", f1: "#eeeeec", f2: "#d3d7cf", ac: "#729fcf", cv: "#262b2d", nav: "#252a2b", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "cobalt": { b1: "#002240", b2: "#00345a", f1: "#ffffff", f2: "#d0e4ff", ac: "#ffc600", cv: "#001b33", nav: "#001b33", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "filled", font: "system", lines: 1, shadow: 0 },
-  "phosphor": { b1: "#0a0f0a", b2: "#111a11", f1: "#7cff7c", f2: "#4fcf4f", ac: "#33ff33", cv: "#152015", nav: "#0a0f0a", hov: 12, ring: 2, rad: 0, h: 34, fs: 14, style: "ghost", font: "mono", lines: 1, shadow: 0 },
-  "amber": { b1: "#120c02", b2: "#1c1405", f1: "#ffb000", f2: "#d99a1c", ac: "#ffcc4d", cv: "#21170a", nav: "#120c02", hov: 12, ring: 2, rad: 0, h: 34, fs: 14, style: "ghost", font: "mono", lines: 1, shadow: 0 },
-  "neon": { b1: "#262335", b2: "#34294f", f1: "#f8f8ff", f2: "#d6c4f0", ac: "#ff7edb", cv: "#1e1a2b", nav: "#241b2f", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "filled", font: "system", lines: 1, shadow: 0 },
-  "deep-sea": { b1: "#0f111a", b2: "#1a1c25", f1: "#d7dae5", f2: "#a6accd", ac: "#84ffff", cv: "#1a1d2b", nav: "#090b10", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
-  "arctic-day": { b1: "#eceff4", b2: "#e5e9f0", f1: "#2e3440", f2: "#434c5e", ac: "#5e81ac", cv: "#d8dee9", nav: "#e5e9f0", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
-  "harvest-light": { b1: "#fbf1c7", b2: "#ebdbb2", f1: "#282828", f2: "#504945", ac: "#af3a03", cv: "#ebdbb2", nav: "#f2e5bc", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "studio": { b1: "#2b2b2b", b2: "#3c3f41", f1: "#e4e4e4", f2: "#a9b7c6", ac: "#cc7832", cv: "#232323", nav: "#1a1a1a", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "oblivion": { b1: "#2e3436", b2: "#3b4143", f1: "#eeeeec", f2: "#d3d7cf", ac: "#729fcf", cv: "#262b2d", nav: "#212527", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "cobalt": { b1: "#002240", b2: "#00345a", f1: "#ffffff", f2: "#d0e4ff", ac: "#ffc600", cv: "#001b33", nav: "#000c17", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "filled", font: "system", lines: 1, shadow: 0 },
+  "phosphor": { b1: "#0a0f0a", b2: "#111a11", f1: "#7cff7c", f2: "#4fcf4f", ac: "#33ff33", cv: "#152015", nav: "#000000", hov: 12, ring: 2, rad: 0, h: 34, fs: 14, style: "ghost", font: "mono", lines: 1, shadow: 0 },
+  "amber": { b1: "#120c02", b2: "#1c1405", f1: "#ffb000", f2: "#d99a1c", ac: "#ffcc4d", cv: "#21170a", nav: "#000000", hov: 12, ring: 2, rad: 0, h: 34, fs: 14, style: "ghost", font: "mono", lines: 1, shadow: 0 },
+  "neon": { b1: "#262335", b2: "#34294f", f1: "#f8f8ff", f2: "#d6c4f0", ac: "#ff7edb", cv: "#1e1a2b", nav: "#13111a", hov: 12, ring: 2, rad: 10, h: 34, fs: 14, style: "filled", font: "system", lines: 1, shadow: 0 },
+  "deep-sea": { b1: "#0f111a", b2: "#1a1c25", f1: "#d7dae5", f2: "#a6accd", ac: "#84ffff", cv: "#1a1d2b", nav: "#000000", hov: 12, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 0 },
+  "arctic-day": { b1: "#eceff4", b2: "#e5e9f0", f1: "#2e3440", f2: "#434c5e", ac: "#5e81ac", cv: "#d8dee9", nav: "#dddfe4", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "harvest-light": { b1: "#fbf1c7", b2: "#ebdbb2", f1: "#282828", f2: "#504945", ac: "#af3a03", cv: "#ebdbb2", nav: "#e4dbb5", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
   "solar-light": { b1: "#fdf6e3", b2: "#eee8d5", f1: "#073642", f2: "#4f646a", ac: "#268bd2", cv: "#eee8d5", nav: "#eee8d5", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
-  "latte": { b1: "#eff1f5", b2: "#e6e9ef", f1: "#4c4f69", f2: "#5c5f77", ac: "#8839ef", cv: "#dce0e8", nav: "#e6e9ef", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
-  "meadow": { b1: "#fdf6e3", b2: "#f4f0d9", f1: "#3f4a50", f2: "#5c6a72", ac: "#2f86b5", cv: "#efebd4", nav: "#f4f0d9", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
-  "dawn": { b1: "#faf4ed", b2: "#fffaf3", f1: "#4a4568", f2: "#6a6684", ac: "#b4637a", cv: "#f2e9e1", nav: "#fffaf3", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "serif", lines: 1, shadow: 1 },
-  "tango": { b1: "#ffffff", b2: "#eeeeec", f1: "#2e3436", f2: "#555753", ac: "#3465a4", cv: "#d3d7cf", nav: "#eeeeec", hov: 8, ring: 2, rad: 3, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
-  "clean": { b1: "#ffffff", b2: "#f6f8fa", f1: "#1f2328", f2: "#59636e", ac: "#0969da", cv: "#eaeef2", nav: "#f6f8fa", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "inter", lines: 1, shadow: 1 },
-  "sepia": { b1: "#f4ecd8", b2: "#e9dfc4", f1: "#3b2f20", f2: "#5f4b32", ac: "#8b4513", cv: "#e4d8bb", nav: "#ede3c9", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "ghost", font: "serif", lines: 0, shadow: 1 },
-  "lotus": { b1: "#f2ecbc", b2: "#e7dba0", f1: "#43434f", f2: "#5c5c6b", ac: "#4d699b", cv: "#e5ddb0", nav: "#e7dba0", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "latte": { b1: "#eff1f5", b2: "#e6e9ef", f1: "#4c4f69", f2: "#5c5f77", ac: "#8839ef", cv: "#dce0e8", nav: "#d9dbdf", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "meadow": { b1: "#fdf6e3", b2: "#f4f0d9", f1: "#3f4a50", f2: "#5c6a72", ac: "#2f86b5", cv: "#efebd4", nav: "#eee7d5", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "dawn": { b1: "#faf4ed", b2: "#fffaf3", f1: "#4a4568", f2: "#6a6684", ac: "#b4637a", cv: "#f2e9e1", nav: "#efe9e2", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "outline", font: "serif", lines: 1, shadow: 1 },
+  "tango": { b1: "#ffffff", b2: "#eeeeec", f1: "#2e3436", f2: "#555753", ac: "#3465a4", cv: "#d3d7cf", nav: "#e8e8e8", hov: 8, ring: 2, rad: 3, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
+  "clean": { b1: "#ffffff", b2: "#f6f8fa", f1: "#1f2328", f2: "#59636e", ac: "#0969da", cv: "#eaeef2", nav: "#e8e8e8", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "inter", lines: 1, shadow: 1 },
+  "sepia": { b1: "#f4ecd8", b2: "#e9dfc4", f1: "#3b2f20", f2: "#5f4b32", ac: "#8b4513", cv: "#e4d8bb", nav: "#ddd6c3", hov: 8, ring: 2, rad: 10, h: 34, fs: 14, style: "ghost", font: "serif", lines: 0, shadow: 1 },
+  "lotus": { b1: "#f2ecbc", b2: "#e7dba0", f1: "#43434f", f2: "#5c5c6b", ac: "#4d699b", cv: "#e5ddb0", nav: "#ddd8ac", hov: 8, ring: 2, rad: 6, h: 34, fs: 14, style: "outline", font: "system", lines: 1, shadow: 1 },
 };
 // the presets' names and kinds, in the order the lab shows them
 export const PRESET_NAMES = {
@@ -107,7 +108,7 @@ export const PRESET_NAMES = {
 };
 export const FONTS = { system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', inter: "Inter,system-ui,sans-serif", serif: '"Source Serif 4",Georgia,serif', mono: "ui-monospace,Menlo,monospace" };
 
-export const DEFTREE = { d: "col", c: [{ bar: [...TOPMENU] }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { bar: [...LIBBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
+export const DEFTREE = { d: "col", c: [{ bar: [...TOPMENU], anchor: true }, { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: [...ALLBTN] }, { bar: [...LIBBTN] }, { d: "row", c: [{ p: "thumbs" }, { p: "pages" }, { p: "props" }] }] }] }] };
 export const DEF_LAYOUT = {
   tree: DEFTREE,
   size: { ...WIDTHS },
@@ -174,8 +175,23 @@ export function allOf(n, test, out = []) {
 export const allBars = (n) => allOf(n, (k) => !!k.bar);
 export const allNamed = (n) => allOf(n, (k) => !!(k.name && k.c));
 
+// The anchor (#328): a property of every block (a part, a toolbar, a block made in the lab), on
+// for exactly one in a layout: the block that takes the place of the top menu. Not for Pages,
+// nor for a block that holds them: the other blocks sit around them or float over them.
+export const canAnchor = (n) => !!(n.p || n.bar || (n.c && n.name)) && !hasPart(n, "pages");
+export const anchorOf = (tree) => allOf(tree, (n) => n.anchor === true)[0] || null;
+export function setAnchor(tree, n) {
+  allOf(tree, (k) => !!k.anchor).forEach((k) => delete k.anchor);
+  if (n) n.anchor = true;
+}
+// a tree from outside: the first block that says it is the anchor and can be; else the toolbar
+// with the name and version (a layout saved before the anchor existed); else none
+const settleAnchor = (tree) => setAnchor(tree, allOf(tree, (n) => n.anchor === true && canAnchor(n))[0] || allBars(tree).find((b) => b.bar.includes("brand")));
+// the anchor's toolbar, or the first one in it: where items without a place go (null: none)
+export const anchorBar = (tree) => { const a = anchorOf(tree); return (a && allBars(a)[0]) || null; };
+
 // no empty boxes, no box of one, no row inside a row (or column in a column); sizes go when
-// a box's children change
+// a box's children change. The anchor stays, also when empty
 export function tidy(n) {
   if (!n.c) return n;
   const c = [];
@@ -183,7 +199,7 @@ export function tidy(n) {
   for (let k of n.c) {
     k = tidy(k);
     // a block made in the lab (named) stays as it is: empty, of one block, beside its parent
-    if ((k.c && !k.c.length && !k.name) || (k.bar && !k.bar.length)) { same = false; continue; }
+    if ((k.c && !k.c.length && !k.name) || (k.bar && !k.bar.length && !k.anchor)) { same = false; continue; }
     if (k.c && k.c.length === 1 && !k.name) k = k.c[0];
     if (k.d && k.d === n.d && !k.name) { c.push(...k.c); same = false; } else c.push(k);
   }
@@ -202,11 +218,11 @@ export function sortBars(n, align) {
 export const cleanTree = (t) => cleanTreeAdding(t, {}).tree;
 
 // what the user took out of a layout: the menu items, the library's buttons and the made items that are in no
-// toolbar and in no menu. Not the name and version: the toolbar holding it is the top menu
+// toolbar and in no menu
 export function hiddenOf(layout) {
   const menus = obj(layout.menus);
   const placed = new Set([...allBars(layout.tree).flatMap((b) => b.bar), ...Object.values(menus).flatMap((m) => m.items)]);
-  return [...MENU, ...LIBBTN, ...Object.keys(menus).filter(isDropdown)].filter((i) => i !== "brand" && !placed.has(i));
+  return [...MENU, ...LIBBTN, ...Object.keys(menus).filter(isDropdown)].filter((i) => !placed.has(i));
 }
 
 // the ways out that no button of a layout leads to, by name: signing out, the lab, the layout
@@ -219,12 +235,21 @@ export function noWayOut(layout) {
   return [["logout", "logout"], ["lab", "lab"], ["layout", "use-default"]].filter(([id, f]) => !there(id) && !called(f)).map(([id]) => ITEMS[id]);
 }
 
+// what a toolbar and a block made in the lab keep alike: floating and where, hide while reading
+// (#251), the anchor (#328)
+function overAndHide(n, o) {
+  if (n.o === "float") o.o = "float";
+  if (n.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
+  if (typeof n.hide === "boolean") o.hide = n.hide;
+  if (n.anchor === true) o.anchor = true;
+}
+
 // the tree, and the menu items it had to add (none placed, or a tree that fell back to the
 // default): cleanLayout puts an added account menu on the right, as the top menu had it
 function cleanTreeAdding(t, menus, hidden) {
   const seenP = new Set(), seenB = new Set(), fromNav = new Set();
   const src = obj(menus), dds = new Set(Object.keys(src).filter(isDropdown));
-  const taken = new Set(Array.isArray(hidden) ? hidden.filter((i) => i !== "brand") : []); // taken out by the user
+  const taken = new Set(Array.isArray(hidden) ? hidden : []); // taken out by the user
   const walk = (n, depth) => {
     n = obj(n);
     if (n.p === "nav") { // before LAB step 3: the top menu as one part
@@ -239,6 +264,7 @@ function cleanTreeAdding(t, menus, hidden) {
       if (OVER[n.p] && typeof n.o === "string" && Object.hasOwn(OVER[n.p], n.o)) o.o = n.o;
       if (o.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
       if (n.p !== "pages" && typeof n.hide === "boolean") o.hide = n.hide; // hide while reading (#251)
+      if (n.anchor === true) o.anchor = true;
       if (HUG.has(n.p) && intIn(n.across, 2, THUMB.most)) o.across = n.across; // thumbnails across (LAB step 5k); one: not kept
       return o;
     }
@@ -251,11 +277,9 @@ function cleanTreeAdding(t, menus, hidden) {
       // a named toolbar (second version of LAB step 3): a named block holding it
       const name = cleanName(n.name);
       const o = { bar: ids };
-      if (n.o === "float") o.o = "float";
-      if (n.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
-      if (typeof n.hide === "boolean") o.hide = n.hide; // hide while reading (#251)
+      overAndHide(n, o);
       if (name) return { d: "col", name, c: ids.length ? [o] : [] };
-      if (!ids.length) return null;
+      if (!ids.length && !o.anchor) return null;
       return o;
     }
     if ((n.d === "row" || n.d === "col") && Array.isArray(n.c) && depth < 8) {
@@ -264,6 +288,7 @@ function cleanTreeAdding(t, menus, hidden) {
       if (!c.length && !name) return null;
       const o = { d: n.d, c };
       if (name) o.name = name;
+      if (name && !hasPart(o, "pages")) overAndHide(n, o);
       if (Array.isArray(n.sz) && n.sz.length === c.length && c.length === n.c.length && n.sz.every((v) => intIn(v, 0, 100000))) o.sz = [...n.sz];
       return o;
     }
@@ -302,15 +327,17 @@ function cleanTreeAdding(t, menus, hidden) {
   const gone = (n) => { if (n.bar) n.bar = n.bar.filter((i) => !isDropdown(i) || out[i]); (n.c || []).forEach(gone); };
   gone(r);
   const missing = MENU.filter((i) => !seenB.has(i) && !taken.has(i));
-  return { tree: tidy(keepMenu(r, missing)), added: [...missing, ...fromNav], menus: out };
+  const tree = keepMenu(r, missing);
+  settleAnchor(tree);
+  return { tree: tidy(tree), added: [...missing, ...fromNav], menus: out };
 }
 
-// a menu item that is nowhere, and that the user did not take out, goes back into the toolbar
-// holding the name, or into a new toolbar at the top
+// a menu item that is nowhere, and that the user did not take out, goes back into the anchor's
+// toolbar, the one holding the name, or a new toolbar at the top
 function keepMenu(r, missing) {
   if (!missing.length) return r;
   const bars = allBars(r);
-  const home = bars.find((b) => b.bar.includes("brand")) || bars.find((b) => b.bar.some((i) => MENU.includes(i)));
+  const home = anchorBar(r) || bars.find((b) => b.bar.includes("brand")) || bars.find((b) => b.bar.some((i) => MENU.includes(i)));
   if (home) home.bar.push(...missing);
   else r = r.d === "col" ? { ...r, c: [{ bar: missing }, ...r.c] } : { d: "col", c: [{ bar: missing }, r] };
   return r;
@@ -400,11 +427,11 @@ export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narr
 // pages) or a toolbar folds away while the reader scrolls the pages down. The block's own
 // choice (`hide`); with none, on a phone screen the docked toolbars (the top menu is one)
 // and the Path hide, as the app did before the choice existed (#180)
-// A row or column (a named block too) hides when every block in it does: else it would
-// keep its room, empty. A part opened on demand over the pages (drawer, card, cover) is not
+// A row or column hides when every block in it does: else it would keep its room, empty. A
+// block made in the lab can also be told to, as a whole; not one that holds the pages. A part opened on demand over the pages (drawer, card, cover) is not
 // part of the reading view and does not take the choice.
 export const hidesOn = (n, narrow) => {
-  if (n.c) return n.c.length > 0 && n.c.every((k) => hidesOn(k, narrow));
+  if (n.c) return n.name && n.hide === true && !hasPart(n, "pages") ? true : n.c.length > 0 && n.c.every((k) => hidesOn(k, narrow));
   if (!(n.p || n.bar) || n.p === "pages") return false;
   const over = overOn(n, narrow);
   if (over && over !== "float") return false;
@@ -414,7 +441,9 @@ export const hidesOn = (n, narrow) => {
 // screen that takes its layout from another keeps its own default
 export const setHide = (n, on, narrow) => {
   delete n.hide;
-  if (hidesOn(n, narrow) !== on) n.hide = on;
+  if (hidesOn(n, narrow) === on) return;
+  if (n.c && !on) n.c.forEach((k) => setHide(k, false, narrow)); // it hid because all it holds did
+  else n.hide = on;
 };
 // on a phone screen Thumbnails beside the pages are not drawn (no room)
 export const hiddenOn = (n, k, ctx) => !!ctx.narrow && n.d === "row" && k.p === "thumbs";

@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
-import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
+import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,allOf,cleanName,isDropdown,PLACES,placeOf,
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE,canAnchor,anchorOf,setAnchor,anchorBar} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName,SORT_NAMES} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {installFieldStyle,layFields} from '../layout/fields.js';
@@ -43,6 +43,13 @@ const narrow=()=>S.vp==='phone';
 
 /* ---------- the tree: find, take out, put in ---------- */
 const has=hasPart; // shared (schema.js)
+const isMade=n=>!!(n.name&&n.c); // a block made in the lab
+// a block's name on its handle and in the controls: its own or its part's; a toolbar: what it holds
+const blockName=n=>n.p?NAMES[n.p]:n.bar?barName(n):n.name;
+// a block's handle says that it is the anchor (a toolbar that is, is named so)
+const handleName=n=>esc(blockName(n))+(n.anchor&&!n.bar?': anchor':'');
+// how a block may go over the pages (blocks.js): a block made in the lab, as a toolbar
+const overs=n=>OVER[n.p||'bar'];
 // where a block sits (its row or column, its place there): parentOf, shared with the app (schema.js)
 function takeOut(node){const f=parentOf(S.tree,node);if(f){f[0].c.splice(f[1],1);delete f[0].sz}}
 function putAt(target,edge,node){
@@ -72,20 +79,21 @@ function locOf(id){
 /* ---------- renaming a dropdown or a block made in the lab, in place ---------- */
 let renaming=null; // a dropdown id, or a named block
 // the × of a block, in Edit, inside its handle (a part's own buttons stay free): its place in LEAF
-const removeBtn=(k,name)=>S.edit?`<button type="button" class="rmb rmx" data-rm="${k}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">×</button>`:'';
+const removeBtn=(k,name)=>S.edit&&canRemove(LEAF[k])?`<button type="button" class="rmb rmx" data-rm="${k}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">×</button>`:'';
 // removing a block: a toolbar's buttons go to Hidden buttons, its menu items and dropdowns
-// back into the top menu; a part is hidden; a block made in the lab is
-// undone, what it holds staying in place. Not the top menu, not Pages.
+// into the anchor's toolbar; a part is hidden; a block made in the lab is
+// undone, what it holds staying in place. Not the anchor (#328), not Pages.
+const canRemove=n=>!n.anchor&&n.p!=='pages';
 function removeBlock(n){
-  if(n.p){if(n.p!=='pages')takeOut(n);return}
+  if(!canRemove(n))return;
+  if(n.p){takeOut(n);return}
   if(n.bar){
-    if(n.bar.includes('brand'))return;
     const keep=n.bar.filter(i=>MENU.includes(i)||isMenu(i));
     takeOut(n);
-    const top=barOf('brand');if(top)top.bar.push(...keep);
+    const home=anchorBar(S.tree);if(home)home.bar.push(...keep);
     return;
   }
-  if(n.name&&n.c)delete n.name; // tidy then merges or drops the plain row or column
+  if(isMade(n)){delete n.name;delete n.o;delete n.at;delete n.hide} // tidy then merges or drops the plain row or column
 }
 // the ✎ beside a name: a dropdown's id, or a named block's place in LEAF
 const renameBtn=(what,name)=>`<button type="button" class="rmb rnb" data-rnm="${what}" title="Rename ${esc(name)}" aria-label="Rename ${esc(name)}">✎</button>`;
@@ -249,15 +257,16 @@ function runsHTML(ids){
   return h;
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
-// a toolbar's name: its own (a block made in the lab), or what it holds
-const barName=n=>n.bar.includes('brand')?'Top menu':n.bar.some(i=>LIBBTN.includes(i))&&!n.bar.some(i=>ALLBTN.includes(i))?'Library toolbar':'Toolbar';
+// a toolbar's name: the anchor (#328), or what it holds
+const barName=n=>n.anchor?'Anchor':barKind(n);
+const barKind=n=>n.bar.some(i=>LIBBTN.includes(i))&&!n.bar.some(i=>ALLBTN.includes(i))?'Library toolbar':'Toolbar';
 function barHTML(n,vertical,cls){
   const ids=shownIn(n.bar);if(!ids.length&&n.bar.length&&(S.screen==='library'||isLibraryBar(n)))return ''; // only buttons of the other screen
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
   const hide=cls&&hidesOn(n,narrow())?' data-hide':''; // over the pages: the block itself folds (reading.js)
-  cls=(cls||'')+menu;
+  cls=(cls||'')+menu+(n.anchor?' anchored':'');
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
-  const name=esc(barName(n)),rm=n.bar.includes('brand')?'':removeBtn(k,barName(n));
+  const name=esc(barName(n)),rm=removeBtn(k,barName(n));
   return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"${hide}><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
 }
 
@@ -304,12 +313,14 @@ function live(p){
 const ovOf=n=>overOn(n,narrow()); // the phone's rule, shared with the app (schema.js)
 let OVL=[]; // blocks drawn over the pages, collected on every render
 let FLOATS=[]; // the floating blocks, as listed in the controls
+let ANCHORS=[]; // the blocks that can be the anchor, as listed in the controls
 let HIDES=[]; // the blocks that can hide while reading, as listed in the controls
 const reader=makeReader(h=>{$('app').dataset.viewerBars=h?'hidden':'shown'}); // the rule shared with the app (reading.js)
 $('app').dataset.viewerBars='shown';
 function ovHTML(n){
   const o=ovOf(n);
   if(n.bar)return barHTML(n,false,'ov ov-float');
+  if(n.c)return nodeHTML(n,null,false,false,undefined,0,0,'ov ov-float');
   if(o==='drawer'&&!UI.side)return '';
   if(!live(n.p))return '';
   return leafHTML(n,n.p==='thumbs'&&o==='float'?'strip':'ov',false,false,'ov ov-'+o);
@@ -329,7 +340,7 @@ function leafHTML(n,dir,withPages,sized,ovCls,pw=0,ph=0){
   // never larger than the room their box gives them
   let run='',at=null;
   if(HUG.has(p)){at=hugAt(S.tree,n,ovCls?ovOf(n):null,SCTX());run=` data-run="${at.along?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,at.across,at.along)).map(([a,v])=>`${a}:${v}`).join(';')}
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${NAMES[p]}${p==='pages'?'':removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages,!!at&&at.along)}</div>`;
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''}${n.anchor?' anchored':''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${NAMES[p]}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}"><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${handleName(n)}${removeBtn(k,NAMES[p])}</span>${partInner(p,dir,withPages,!!at&&at.along)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
@@ -337,25 +348,26 @@ const SCTX=()=>({size:S.size,over:ovOf,shown:live,narrow:narrow(),bar:barWidth()
 const partWidth=p=>partWidthOf(S.size,p,1,barWidth());
 // on the phone screen there is no room side by side: rows are stacked as columns
 const dirOf=n=>dirOfS(n,SCTX());
-// blocks whose size can be dragged: parts other than the top menu and the path, and
+// blocks whose size can be dragged: parts other than the path, and
 // rows or columns holding such a part (toolbars keep their own size)
 // a block takes a resize line unless it keeps its size (FIXED, blocks.js) or floats
 const sizable=k=>isSizable(k,ovOf); // the rule shared with the app (schema.js), with the lab's own "over the pages"
 const stripRowOf=n=>stripRow(n,SCTX()); // a row of strips only (schema.js)
 let BOX=[]; // DOM index -> row or column node, rebuilt on every render
-function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
-  if((n.p||n.bar)&&ovOf(n)){OVL.push(n);return ''}
-  if(n.name&&n.c&&!framed){ // a block made in the lab: its frame, handle and name
+function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0,ovCls=''){
+  if((n.p||n.bar||isMade(n))&&ovOf(n)&&!framed&&!ovCls){OVL.push(n);return ''}
+  if(isMade(n)&&!framed){ // a block made in the lab: its frame, handle and name
     const k=LEAF.push(n)-1,name=esc(n.name),rm=removeBtn(k,n.name);
     const inner=n.c.length?nodeHTML(n,dir,withPages,sized,true):'<span class="note nb-empty">Drop blocks or items here</span>';
-    const floats=n.c.length&&n.c.every(c=>(c.p||c.bar)&&ovOf(c))?' nb-floats':'';
-    return `<div class="nbox nb-${dirOf(n)}${floats}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}">${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${name}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
+    const floats=n.c.length&&n.c.every(c=>(c.p||c.bar||isMade(c))&&ovOf(c))?' nb-floats':'';
+    const hide=ovCls&&hidesOn(n,narrow())?' data-hide':''; // over the pages: the block itself folds (reading.js)
+    return `<div class="nbox nb-${dirOf(n)}${floats}${ovCls?' '+ovCls:''}${n.anchor?' anchored':''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"${hide}>${renaming===n?renameBox(n.name):`<span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place; double-click or F2 renames it">⠿ ${handleName(n)}</span>`}${S.edit?renameBtn(k,n.name):''}${rm}${inner}</div>`;
   }
   if(n.p)return leafHTML(n,dir,withPages,sized,'',pw,ph);
   if(n.bar)return barHTML(n,dir==='row');
   const d=dirOf(n),bi=BOX.push(n)-1;
-  // a row of only toolbars, the top menu and the path sets no height of its own: it stays
-  // one strip (nothing turns vertical), the top menu and the path fill what is left
+  // a row of only toolbars and the path sets no height of its own: it stays
+  // one strip (nothing turns vertical), and they fill what is left
   const stripRow=stripRowOf(n),cd=stripRow?'strip':d;
   const out=[];
   n.c.forEach((k,i)=>{
@@ -411,10 +423,12 @@ function render(){
     const tog=drawerOn()&&!(findPart(S.tree,'crumbs')&&!ovOf(findPart(S.tree,'crumbs')))?`<button class="btn ov-tog" data-a="side" title="Folders" aria-label="Folders">${ICON.folder}</button>`:'';
     pl.classList.toggle('has-tog',!!tog);
     // floating blocks: in one stack per place (later ones above), as wide as what they hold
+    // drawn first: a floating block may hold floating ones, which join the list (OVL)
+    const html=new Map();for(const n of OVL)html.set(n,ovHTML(n));
     const st={};OVL.filter(n=>ovOf(n)==='float').forEach(n=>(st[placeOf(n)]=st[placeOf(n)]||[]).push(n));
-    const fl=Object.entries(st).map(([a,ns])=>{const [v,h]=a.split('-');return `<div class="fl v-${v} h-${h}${ns.some(n=>n.p==='thumbs')?' wide':''}" data-at="${a}">${ns.map(ovHTML).join('')}</div>`}).join('');
+    const fl=Object.entries(st).map(([a,ns])=>{const [v,h]=a.split('-');return `<div class="fl v-${v} h-${h}${ns.some(n=>n.p==='thumbs')?' wide':''}" data-at="${a}">${ns.map(n=>html.get(n)).join('')}</div>`}).join('');
     const grid=fdrag&&fdrag.on?`<div class="flgrid">${PLACES.map(a=>`<span class="${a===placeOf(fdrag.node)?'on':''}" data-at="${a}"></span>`).join('')}</div>`:'';
-    pl.insertAdjacentHTML('beforeend',tog+OVL.filter(n=>ovOf(n)!=='float').map(ovHTML).join('')+fl+grid);
+    pl.insertAdjacentHTML('beforeend',tog+OVL.filter(n=>ovOf(n)!=='float').map(n=>html.get(n)).join('')+fl+grid);
   }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
   app.querySelectorAll('[data-some]').forEach(x=>{x.indeterminate=true});
@@ -534,20 +548,22 @@ const zonesOn=()=>zones.classList.contains('on');
 function pick(what){
   picked=what;render();
   const fr=$('frame').getBoundingClientRect(),moving=what.node;
-  const movingName=esc(moving.p?NAMES[moving.p]:moving.name||barName(moving));
+  const movingName=esc(blockName(moving)),a=anchorOf(S.tree);
   let h='';
   // a compass per block, shown on the block under the pointer (or tapped, or focused)
   app.querySelectorAll('[data-leaf]').forEach(el=>{
-    const n=LEAF[+el.dataset.leaf];if(inside(moving,n)||ovOf(n))return; // not on itself or what is in it
+    const n=LEAF[+el.dataset.leaf],over=!!ovOf(n);if(inside(moving,n)||over&&!isMade(n))return; // not on itself or what is in it
+    // the pages never go into the anchor: the others sit around the pages (canAnchor, schema.js)
+    const shut=!!a&&inside(a,n)&&has(moving,'pages');if(shut&&n!==a)return;
     const r=el.getBoundingClientRect(),x=r.left-fr.left,y=r.top-fr.top,w=r.width,hh=r.height,name=esc(el.dataset.name),k=+el.dataset.leaf; // dataset gives the text back unescaped
     const b=(edge,sym,label)=>`<button type="button" class="zn${edge==='into'?' into':''}" data-e="${edge}" data-to="${k}:${edge}" data-box="${x},${y},${w},${hh}" title="${label}" aria-label="${label}">${sym}</button>`;
     const flat=hh<100||w<100;
     // inside: a block made in the lab takes any block; a toolbar takes a toolbar's items
-    const into=n.name&&n.c||n.bar&&moving.bar?b('into','◎','Inside '+name):'';
+    const into=!shut&&(isMade(n)||n.bar&&moving.bar)?b('into','◎','Inside '+name):'';
     // over the pages: the choices of the block being moved, each with its words
-    const ovs=n.p==='pages'&&(moving.bar||S.screen==='viewer')?OVER[moving.bar?'bar':moving.p]:null;
+    const ovs=n.p==='pages'&&(!moving.p||S.screen==='viewer')?overs(moving):null;
     const ovb=ovs?`<div class="ovs">${Object.entries(ovs).map(([o,l])=>`<button type="button" class="zn ovz" data-e="into" data-to="ov:${o}" data-box="${x},${y},${w},${hh}" title="${l}" aria-label="${l}" aria-pressed="${ovOf(moving)===o}">${l}</button>`).join('')}</div>`:'';
-    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${b('left','←','Left of '+name)}${b('top','↑','Above '+name)}${into}${b('bottom','↓','Below '+name)}${b('right','→','Right of '+name)}</div>${ovb}</div>`;
+    h+=`<div class="tgt" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"><div class="cmp${flat?' flat':''}">${over?into:b('left','←','Left of '+name)+b('top','↑','Above '+name)+into+b('bottom','↓','Below '+name)+b('right','→','Right of '+name)}</div>${ovb}</div>`;
   });
   zones.innerHTML=h+`<div class="shade" id="shade"></div><div class="hint">Moving ${movingName}: point at the block it goes next to and pick an arrow. Esc or a click outside the blocks cancels.</div>`;
   zones.classList.add('on');
@@ -573,7 +589,7 @@ function dropOn(to){
   picked=null;
   change(()=>{
     const node=what.node;
-    if(edge==='into'&&target.bar&&node.bar){takeOut(node);target.bar.push(...node.bar);return} // its items join the toolbar
+    if(edge==='into'&&target.bar&&node.bar){takeOut(node);target.bar.push(...node.bar);if(node.anchor)setAnchor(S.tree,target);return} // its items join the toolbar; the anchor goes with them
     takeOut(node);delete node.o;delete node.at;
     if(edge==='into'&&target.c){target.c.push(node);return} // at the end of a block made in the lab
     putAt(target,edge,node);
@@ -689,7 +705,7 @@ function noteList(id){
 function placeAt(x,y){
   const m=drag.map;if(!m)return null;
   const hit=b=>x>=b.l&&x<b.r&&y>=b.t&&y<b.b,other=e=>e.id!==drag.id;
-  if(hit(m.tray))return drag.id==='brand'?null:{tray:true}; // the name and version stay: they mark the top menu
+  if(hit(m.tray))return {tray:true};
   // into a dropdown: on its list, at the place under the pointer; on its name, at the end
   // (not the name and version, nor the account menu; an item made in the lab goes into a menu too,
   // but not onto a drawn button that runs one function, nor into its own list; the edges of a menu's
@@ -780,7 +796,7 @@ document.addEventListener('keydown',e=>{
   const t=e.target.closest&&e.target.closest('#tray .it');
   if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=t.dataset.id;change(()=>showButton(id));return}
   if(!S.edit||drag||(e.target.closest&&e.target.closest('.rename')))return;const it=e.target.closest&&e.target.closest('#app .it');if(!it)return;
-  if(e.key==='Delete'&&it.dataset.id!=='brand'){e.preventDefault();const id=it.dataset.id;change(()=>takeItem(id));return}
+  if(e.key==='Delete'){e.preventDefault();const id=it.dataset.id;change(()=>takeItem(id));return}
   const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;
   e.preventDefault();
   const id=it.dataset.id,bar=barOf(id);if(!bar)return;
@@ -803,7 +819,7 @@ const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${String(v)
 // a part's place: in the layout, over the pages (a group of its own, where the part has one), or hidden
 function partChoices(p){
   const n=findPart(S.tree,p),v=n?ovOf(n)||'on':'off';
-  return opt({on:'Shown'},v)+(OVER[p]?`<optgroup label="Over the pages">${opt(OVER[p],v)}</optgroup>`:'')+opt({off:'Hidden'},v);
+  return opt({on:'Shown'},v)+(OVER[p]?`<optgroup label="Over the pages">${opt(OVER[p],v)}</optgroup>`:'')+(n&&!canRemove(n)?'':opt({off:'Hidden'},v));
 }
 // the theme presets: a card each, its name and colours, dark ones then light ones; the one
 // in use is marked
@@ -837,11 +853,16 @@ function controls(){
     return `<div class="row"><label for="g-${g}">${n}</label><select id="g-${g}" data-g="${g}">${opt(o,S.groups[g])}</select></div>`}).join('');
   // hide while reading: every part but the pages, every toolbar (the property: schema.js hidesOn)
   // (not a part this screen does not draw, or opens on demand over the pages: hiddenOn, overOn)
-  const label=n=>n.p?NAMES[n.p]:esc(barName(n))+(n.bar.includes('brand')?'':' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')');
-  const hs=[];const each=(n,box)=>{const ov=ovOf(n);if(((n.p&&n.p!=='pages')||n.bar&&!isLibraryBar(n))&&(!ov||ov==='float')&&!(box&&hiddenOn(box,n,SCTX())))hs.push(n);(n.c||[]).forEach(k=>each(k,n))};each(S.tree);HIDES=hs;
+  const held=n=>' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')';
+  const label=n=>n.bar&&!n.anchor?esc(barName(n))+held(n):esc(blockName(n));
+  const hs=[];const each=(n,box)=>{const ov=ovOf(n);if(((n.p||isMade(n))&&!has(n,'pages')||n.bar&&!isLibraryBar(n))&&(!ov||ov==='float')&&!(box&&hiddenOn(box,n,SCTX())))hs.push(n);(n.c||[]).forEach(k=>each(k,n))};each(S.tree);HIDES=hs;
   $('hides').innerHTML=hs.map((n,i)=>`<div class="row"><label for="hw${i}">${label(n)}</label><input type="checkbox" id="hw${i}" data-hw="${i}"${hidesOn(n,narrow())?' checked':''}></div>`).join('');
-  const fls=[];const all=n=>{if((n.p||n.bar)&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
-  $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${label(n)}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
+  // the anchor (#328): one block of those that can be it, a radio button each
+  ANCHORS=allOf(S.tree,canAnchor);
+  $('anchors').innerHTML=ANCHORS.map((n,i)=>`<div class="row"><label for="an${i}">${n.bar?esc(barKind(n))+(n.bar.length?held(n):' (empty)'):esc(blockName(n))}</label><input type="radio" name="anchor" id="an${i}" data-an="${i}"${n.anchor?' checked':''}></div>`).join('');
+  $('noanchor').textContent=anchorOf(S.tree)?'':'This design has no anchor: pick one.';
+  const fls=[];const all=n=>{if((n.p||n.bar||isMade(n))&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
+  $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${label(n)}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar, a block of your own or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
   $('tray').innerHTML=[...hiddenOf(S),...ALLBTN.filter(id=>!barOf(id)&&!menuOf(id))].map(id=>`<span class="it" data-id="${id}" tabindex="0" aria-label="${esc(nameOf(id))}: hidden, drag into a toolbar to show">${esc(nameOf(id))}</span>`).join('')||'<span class="note">No hidden buttons.</span>';
   // each item: where it is, dragged from here into the preview, its name shows it there
   $('items').innerHTML=[...madeIds(),...ALLIDS].map(id=>
@@ -853,17 +874,17 @@ function controls(){
   const t=S.theme,num=(k,l,min,max)=>`<div class="row"><label for="t-${k}">${l}</label><input type="number" id="t-${k}" data-t="${k}" min="${min}" max="${max}" value="${t[k]}"></div>`;
   const col=(k,l)=>`<div class="row"><label for="t-${k}">${l}</label><input type="color" id="t-${k}" data-t="${k}" value="${t[k]}"></div>`;
   const sel=(k,l,o)=>`<div class="row"><label for="t-${k}">${l}</label><select id="t-${k}" data-t="${k}">${opt(o,t[k])}</select></div>`;
-  $('theme').innerHTML='<h3>Colours</h3>'+col('b1','Background')+col('nav','Top menu')+col('cv','Behind the pages')+col('b2','Background, deep')+col('f1','Text')+col('f2','Text, quiet; borders')+col('ac','Accent (hover, focus, on)')+
+  $('theme').innerHTML='<h3>Colours</h3>'+col('b1','Background')+col('nav','Anchor')+col('cv','Behind the pages')+col('b2','Background, deep')+col('f1','Text')+col('f2','Text, quiet; borders')+col('ac','Accent (hover, focus, on)')+
    '<h3>Shape and type</h3>'+sel('font','Font',{system:'System',inter:'Inter',serif:'Serif',mono:'Monospace'})+num('fs','Text size, px',12,18)+num('h','Button height, px',24,48)+num('rad','Corner radius, px',0,18)+
    sel('style','Buttons',{outline:'Outlined',filled:'Filled',ghost:'No border'})+sel('lines','Dividing lines',{1:'Shown',0:'None'})+sel('shadow','Page shadow',{0:'None',1:'Soft'})+num('hov','Hover fill, %',0,40)+num('ring','Focus ring, px',1,5);
   $('out').textContent=output();
   $('undo').disabled=!hist.length;
   if(had&&focusKey()!==had){const el=document.getElementById(had);if(el&&ctl.contains(el))el.focus({preventScroll:true})}
 }
-// where an item is: its menu, a group of its toolbar, or Hidden (not the name and version)
+// where an item is: its menu, a group of its toolbar, or Hidden
 function placeSelect(id,attrs=''){
   const m=menuOf(id),where=m?{in:'In '+esc(nameOf(m))+' ▾'}:{};
-  return `<select data-b="${id}" ${attrs||`aria-label="${esc(nameOf(id))}"`}>${opt({...where,left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',...(id==='brand'?{}:{off:'Hidden'})},m?'in':barOf(id)?alignOf(id):'off')}</select>`;
+  return `<select data-b="${id}" ${attrs||`aria-label="${esc(nameOf(id))}"`}>${opt({...where,left:'Toolbar, left',center:'Toolbar, centre',right:'Toolbar, right',off:'Hidden'},m?'in':barOf(id)?alignOf(id):'off')}</select>`;
 }
 /* the settings of an item made in the lab (#256): its name, look, icon and functions */
 let made=null; // the item whose settings are shown
@@ -895,9 +916,9 @@ function noWayText(){
   return all+' The lab stays at /ui-lab.html; Reset all brings the default back.';
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
-function treeText(n){const o=n.o?' ('+(OVER[n.bar?'bar':n.p][n.o]).toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'';if(n.p)return NAMES[n.p]+o;
+function treeText(n){const o=(n.o?' ('+overs(n)[n.o].toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'')+(n.anchor&&!n.bar?' (anchor)':'');if(n.p)return NAMES[n.p]+o;
   const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(it).join(', ')}]`:nameOf(i);
-  if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }';return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
+  if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
   const t=S.theme;
   return `Layout: ${treeText(S.tree)}
@@ -914,7 +935,7 @@ $foreground2: ${t.f2};
 $action: ${t.ac};
 $app-hover-fill: rgba(255, 255, 255, ${(t.hov/100).toFixed(2)});
 $app-focus-ring-width: ${t.ring}px;
-// new: top menu ${t.nav}, behind the pages ${t.cv}, radius ${t.rad}px, control ${t.h}px, text ${t.fs}px,
+// new: anchor ${t.nav}, behind the pages ${t.cv}, radius ${t.rad}px, control ${t.h}px, text ${t.fs}px,
 // font ${t.font}, buttons ${t.style}, lines ${t.lines?'on':'off'}, page shadow ${t.shadow?'on':'off'}
 
 ${JSON.stringify({tree:S.tree,size:S.size,groups:S.groups,lib:S.lib,align:S.align,theme:S.theme})}`;
@@ -924,12 +945,12 @@ function showPart(p){const pages=findPart(S.tree,'pages');putAt(pages,BACK[p],{p
 // a new block: an empty toolbar with its own name, above the pages; items are dragged into it
 // a new block or menu: made with a plain name, its name box open at once (Esc keeps it)
 function newBlock(){change(()=>putAt(findPart(S.tree,'pages'),'top',{d:'col',name:'Block',c:[]}));startRename(allNamed(S.tree).filter(n=>n.name==='Block'&&!n.c.length).pop())}
-// an item in the top menu (the toolbar holding the name), at the end of its left group: a menu
+// an item in the anchor's toolbar (else the first one), at the end of its left group: a menu
 // starts as text, a button as an icon; the same item, with the same settings (#256)
 function newItem(name,look){
   let k=1;while(S.menus['dd'+k])k++;if(k>MOST_MADE)return;
   const id='dd'+k;
-  change(()=>{S.menus[id]={name,items:[],...look};const b=barOf('brand')||allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})});
+  change(()=>{S.menus[id]={name,items:[],...look};const b=anchorBar(S.tree)||allBars(S.tree)[0];if(b)b.bar.push(id);else putAt(findPart(S.tree,'pages'),'top',{bar:[id]})});
   made=id;startRename(id);
 }
 const newMenu=()=>newItem('Menu',{}),newButton=()=>newItem('Button',{look:'icon',icon:'grid'});
@@ -1013,6 +1034,7 @@ ctl.addEventListener('change',e=>{
   if(el.id==='editmode')return change(()=>{S.edit=el.checked;picked=null});
   if(d.pt)return change(()=>{let n=findPart(S.tree,d.pt);if(el.value==='off'){if(n)takeOut(n);return}if(!n){showPart(d.pt);n=findPart(S.tree,d.pt)}if(OVER[d.pt]&&Object.hasOwn(OVER[d.pt],el.value)){n.o=el.value;if(el.value==='drawer')UI.side=true;if(d.pt==='props')UI.props=true}else delete n.o});
   if(d.hw!==undefined){const n=HIDES[+d.hw];return change(()=>setHide(n,el.checked,narrow()))}
+  if(d.an!==undefined){const n=ANCHORS[+d.an];return change(()=>setAnchor(S.tree,n))}
   if(d.fl!==undefined){const n=FLOATS[+d.fl],a=el.value;return change(()=>{if(a==='bottom-center')delete n.at;else n.at=a})}
   if(el.id==='mk-id'){made=el.value;return render()}
   if(el.id==='mk-name'){const v=cleanName(el.value)||S.menus[made].name;el.value=v;

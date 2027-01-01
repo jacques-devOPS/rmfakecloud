@@ -128,7 +128,7 @@ test("a preset with unsafe values is cleaned: nothing runs, defaults stay", asyn
   const kept0 = JSON.parse(await page.evaluate(() => localStorage.getItem("rmf-ui-lab-3")));
   // a layout without the menu items gets them back at the top, and without the library's buttons gets
   // their toolbar above the pages: nothing is ever lost
-  expect(kept0.tree).toEqual({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] }, { bar: ["upload", "newfolder", "selectall", "rename", "move", "trash", "list", "grid"] }, { p: "pages" }, { bar: ["next"] }] });
+  expect(kept0.tree).toEqual({ d: "col", c: [{ bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"], anchor: true }, { bar: ["upload", "newfolder", "selectall", "rename", "move", "trash", "list", "grid"] }, { p: "pages" }, { bar: ["next"] }] });
   await expect(page.locator("#s-props")).toHaveValue("300");
   await expect(page.locator("img[src=x]")).toHaveCount(0);
   // the cleaned state is what the browser keeps
@@ -215,7 +215,7 @@ test("the centre button puts a block inside: a block made in the lab, a toolbar'
   await page.keyboard.press("Escape");
   // the viewer's toolbar inside the top menu: its buttons join it, the toolbar goes
   await page.locator("#app .bar:not(.topmenu) .hd").first().click();
-  await (await arrow(page, "Inside Top menu")).click();
+  await (await arrow(page, "Inside Anchor")).click();
   await expect(page.locator("#app .bar")).toHaveCount(1);
   await expect(page.locator('#app .bar.topmenu .it[data-id="export"]')).toHaveCount(1);
 });
@@ -440,8 +440,8 @@ test("the items list: where each item is, a click shows it, a row drags into the
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
   const loc = (id) => page.locator(`#items .it[data-id="${id}"] .loc`);
-  await expect(loc("brand")).toHaveText("Top menu, left");
-  await expect(loc("account")).toHaveText("Top menu, right");
+  await expect(loc("brand")).toHaveText("Anchor, left");
+  await expect(loc("account")).toHaveText("Anchor, right");
   await expect(loc("next")).toHaveText("Toolbar, left");
   await expect(loc("profile")).toHaveText("in Account menu ▾");
   await expect(page.locator('#items select[data-b="profile"]')).toHaveValue("in");
@@ -552,10 +552,10 @@ test("a row of strips has resize lines: the Path and a toolbar share the row; a 
   await expect(page.locator("#out")).toContainText("row[ Path, Toolbar(");
 });
 
-// every block can be removed in Edit, but the top menu and Pages; nothing is lost
+// every block can be removed in Edit, but the anchor and Pages; nothing is lost
 test("removing blocks: a toolbar's buttons are hidden, its menu items go back; a part is hidden; undo", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await expect(page.getByRole("button", { name: "Remove Top menu", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove Anchor", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove Pages", exact: true })).toHaveCount(0);
   // Documents into the viewer's toolbar, then that toolbar removed
   await dragItem(page, page.locator('#app .it[data-id="documents"]'), at(page, '#app .it[data-id="export"]', "end"));
@@ -660,10 +660,10 @@ test("a button put aside comes back later by dragging; the name and version is n
   await expect(page.locator("#out")).toContainText("Zoom out");
   const order = await page.locator("#app .bar:not(.topmenu) .it").evaluateAll((e) => e.map((x) => x.dataset.id));
   expect(order.indexOf("rotate")).toBe(order.indexOf("zminus") - 1);
-  // the name and version dropped on the tray goes back where it was: it marks the top menu
+  // the name and version is an item like any other (#328): hidden, the anchor stays
   await dragItem(page, page.locator('#app .it[data-id="brand"]'), at(page, "#tray"));
-  await expect(page.locator('#app .bar.topmenu .it[data-id="brand"]')).toHaveCount(1);
-  await expect(page.locator('#tray .it[data-id="brand"]')).toHaveCount(0);
+  await expect(page.locator('#tray .it[data-id="brand"]')).toHaveCount(1);
+  await expect(page.locator("#app .bar.anchored")).toHaveCount(1);
   // dropped outside any toolbar: back where it was, nothing changed
   const before = await page.locator("#out").textContent();
   await dragItem(page, page.locator('#app .it[data-id="export"]'), at(page, "#app .pages"));
@@ -940,7 +940,7 @@ test("the drawer closes with the path hidden; choices do not cover the arrows; a
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
   await page.locator("#app .bar:not(.topmenu) .hd").first().click();
   await expect(page.locator("#zones .zn.ovz")).toHaveText(["Float over the pages"]); // the toolbar's only choice
-  await (await arrow(page, "Below Top menu")).click();
+  await (await arrow(page, "Below Anchor")).click();
   await expect(page.locator("#zones .zn")).toHaveCount(0);
 
   // the empty centre group shows while dragging, so a button goes into it
@@ -1048,14 +1048,14 @@ test("picking a theme colour updates the preview live, without errors", async ({
 });
 
 // LAB step 3: the top menu is a toolbar of menu items; they move, and the app follows their
-// order and groups. All but the name and version can be hidden (#256)
+// order and groups. All can be hidden (#256, #328)
 test("the top menu's items move, and the app follows their order and groups", async ({ page }) => {
   await login(page);
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
   const connect = page.locator('#items select[data-b="connect"]');
   await expect(connect.locator("option")).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
-  await expect(page.locator('#items select[data-b="brand"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right"]); // no Hidden
+  await expect(page.locator('#items select[data-b="brand"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
   await expect(page.locator('#items select[data-b="rotate"] option')).toHaveText(["Toolbar, left", "Toolbar, centre", "Toolbar, right", "Hidden"]);
   await connect.selectOption("center");
   await expect(page.locator('#app .bar.topmenu .bz-center [data-id="connect"]')).toHaveCount(1);
@@ -1117,7 +1117,7 @@ test("Use in the app: the lab's theme colours the app; Default takes it off (#16
   await expect(page.locator(".navbar")).toBeVisible();
   await expect.poll(async () => (await look()).bg).toBe("rgb(250, 248, 243)"); // Paper's background
   const paper = await look();
-  expect(paper.nav).toBe("rgb(241, 236, 225)"); // Paper's top menu
+  expect(paper.nav).toBe("rgb(227, 226, 221)"); // Paper's anchor
   expect(paper.scheme).toBe("light");
   expect(paper.font).toContain("Georgia");
 
@@ -1309,7 +1309,7 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
   // a desktop screen: nothing hides until chosen; the Phone screen hides its bars by itself
   await expect(page.locator("#hides input:checked")).toHaveCount(0);
   await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
-  await expect(box("Top menu")).toBeChecked();
+  await expect(box("Anchor")).toBeChecked();
   await expect(box("Path")).toBeChecked();
   await expect(rows.filter({ hasText: "Folder tree" })).toHaveCount(0); // a drawer there: opened on demand
   await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
@@ -1410,8 +1410,6 @@ test("any entry can be hidden, stays hidden, and the lab says when no way out is
   await dragItem(page, page.locator('#app .it[data-id="screenshare"]'), at(page, "#tray"));
   await expect(page.locator("#tray")).toHaveText("Screen Share");
   await expect(page.locator("#noway")).toHaveText("");
-  await page.locator('#app .it[data-id="brand"]').focus();
-  await page.keyboard.press("Delete"); // the name and version stay
   await page.locator('#app .it[data-id="account"]').focus();
   await page.keyboard.press("Delete");
   await expect(page.locator("#noway")).toContainText("No button for Log out, Appearance lab, Layout");
@@ -2285,4 +2283,74 @@ test("the app: the folder tree, Thumbnails and Properties are open at the start 
   await page.reload();
   await expect(page.locator("canvas").first()).toBeVisible();
   await expect(props).toHaveCount(0);
+});
+
+// The anchor (#328): a property of every block, on for exactly one, in place of the top menu
+test("the anchor: one block, picked from the list, red in Edit, its own colour in Try; it cannot be removed (#328)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const on = page.locator("#anchors input:checked"), pick = (name) => page.locator("#anchors .row").filter({ hasText: name }).locator("input");
+  const red = page.locator("#app .anchored");
+  const css = (l, k) => l.evaluate((e, k) => getComputedStyle(e)[k], k);
+  await expect(on).toHaveCount(1);
+  await expect(page.locator('#app .bar.anchored .it[data-id="documents"]')).toHaveCount(1);
+  await expect(page.locator("#anchors")).not.toContainText("Pages");
+  // the folder tree instead: still one, and the toolbar before it is a plain one that can go
+  await pick("Folder tree").check();
+  await expect(on).toHaveCount(1);
+  await expect(red).toHaveCount(1);
+  await expect(page.locator('#app [data-part="side"].anchored > .hd')).toContainText("Folder tree: anchor");
+  expect(await css(red, "outlineColor")).toBe("rgb(224, 36, 36)");
+  await expect(page.getByRole("button", { name: "Remove Folder tree", exact: true })).toHaveCount(0);
+  await expect(page.locator("#pt-side option", { hasText: "Hidden" })).toHaveCount(0);
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  expect(await css(red, "outlineStyle")).toBe("none");
+  expect(await css(red, "backgroundColor")).toBe("rgb(15, 15, 15)");
+  await page.reload(); // kept
+  await expect(page.locator('#app [data-part="side"].anchored')).toHaveCount(1);
+});
+
+test("the anchor goes anywhere: below the pages, floating, in a block of one's own; never around the pages (#328)", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.goto("/ui-lab.html");
+  const bar = page.locator("#app .bar.anchored"), pages = page.locator('#app [data-part="pages"]');
+  await bar.locator(".hd").click();
+  await (await arrow(page, "Below Pages")).click();
+  const a = await bar.boundingBox(), p = await pages.boundingBox();
+  expect(a.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
+  await bar.locator(".hd").click();
+  await page.locator('#zones .tgt:has(.ovz)').hover({ position: { x: 4, y: 4 } });
+  await page.locator("#zones .ovz").click();
+  await expect(page.locator('#app .fl[data-at="bottom-center"] .bar.anchored')).toHaveCount(1);
+  // wider than the pages (Thumbnails and Properties beside them): no name over another
+  const r = await page.locator("#app .bar.anchored .it").evaluateAll((e) => e.map((x) => x.getBoundingClientRect()).map((b) => ({ l: b.left, r: b.right, t: b.top, b: b.bottom })));
+  for (let i = 1; i < r.length; i++) expect(r[i].l >= r[i - 1].r - 1 || r[i].t >= r[i - 1].b - 1, `item ${i}`).toBe(true);
+  // a block of one's own floats too, with what is in it, and is the anchor as a whole
+  await make(page, "#newblock", "Dock");
+  await dragItem(page, page.locator('#app .it[data-id="rotate"]'), at(page, '#app .nbox[data-name="Dock"]'));
+  await page.locator('#app .nbox[data-name="Dock"] > .hd').click();
+  await page.locator('#zones .tgt:has(.ovz)').hover({ position: { x: 4, y: 4 } });
+  await page.locator("#zones .ovz").click();
+  await page.locator("#floats .row").filter({ hasText: "Dock" }).locator("select").selectOption("top-right");
+  await expect(page.locator('#app .fl[data-at="top-right"] .nbox[data-name="Dock"] .it[data-id="rotate"]')).toBeVisible();
+  await page.locator("#anchors .row").filter({ hasText: "Dock" }).locator("input").check();
+  await expect(page.locator("#app .anchored")).toHaveCount(1);
+  await expect(page.locator('#app .nbox[data-name="Dock"].anchored > .hd')).toContainText("Dock: anchor");
+  // the pages are not offered a place in it, and another block is
+  await pages.locator("> .hd").click();
+  await expect(page.locator('#zones .zn[title="Inside Dock"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator('#app [data-part="crumbs"] > .hd').click();
+  await expect(page.locator('#zones .zn[title="Inside Dock"]')).toHaveCount(1);
+});
+
+test("a toolbar dropped into another takes the anchor with it; a removed toolbar's items go to the anchor (#328)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await page.locator("#app .bar.anchored .hd").click();
+  await (await arrow(page, "Inside Toolbar")).click();
+  await expect(page.locator("#app .bar")).toHaveCount(1);
+  await expect(page.locator('#app .bar.anchored .it[data-id="rotate"]')).toHaveCount(1);
+  await page.locator("#undo").click();
+  await page.locator("#anchors .row").filter({ hasText: "Thumbnails toggle" }).locator("input").check();
+  await page.getByRole("button", { name: "Remove Toolbar", exact: true }).click(); // the one with the menu items
+  await expect(page.locator('#app .bar.anchored .it[data-id="documents"]')).toHaveCount(1);
 });
