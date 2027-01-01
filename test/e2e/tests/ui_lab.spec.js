@@ -215,7 +215,7 @@ test("the centre button puts a block inside: a block made in the lab, a toolbar'
   await page.keyboard.press("Escape");
   // the viewer's toolbar inside the top menu: its buttons join it, the toolbar goes
   await page.locator("#app .bar:not(.topmenu) .hd").first().click();
-  await (await arrow(page, "Inside Anchor")).click();
+  await (await arrow(page, "Inside Top menu")).click();
   await expect(page.locator("#app .bar")).toHaveCount(1);
   await expect(page.locator('#app .bar.topmenu .it[data-id="export"]')).toHaveCount(1);
 });
@@ -440,8 +440,8 @@ test("the items list: where each item is, a click shows it, a row drags into the
   await page.goto("/ui-lab.html");
   await page.locator("summary", { hasText: "Toolbar buttons and menu items" }).click();
   const loc = (id) => page.locator(`#items .it[data-id="${id}"] .loc`);
-  await expect(loc("brand")).toHaveText("Anchor, left");
-  await expect(loc("account")).toHaveText("Anchor, right");
+  await expect(loc("brand")).toHaveText("Top menu, left");
+  await expect(loc("account")).toHaveText("Top menu, right");
   await expect(loc("next")).toHaveText("Toolbar, left");
   await expect(loc("profile")).toHaveText("in Account menu ▾");
   await expect(page.locator('#items select[data-b="profile"]')).toHaveValue("in");
@@ -555,7 +555,7 @@ test("a row of strips has resize lines: the Path and a toolbar share the row; a 
 // every block can be removed in Edit, but the anchor and Pages; nothing is lost
 test("removing blocks: a toolbar's buttons are hidden, its menu items go back; a part is hidden; undo", async ({ page }) => {
   await page.goto("/ui-lab.html");
-  await expect(page.getByRole("button", { name: "Remove Anchor", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove Top menu", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove Pages", exact: true })).toHaveCount(0);
   // Documents into the viewer's toolbar, then that toolbar removed
   await dragItem(page, page.locator('#app .it[data-id="documents"]'), at(page, '#app .it[data-id="export"]', "end"));
@@ -940,7 +940,7 @@ test("the drawer closes with the path hidden; choices do not cover the arrows; a
   await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
   await page.locator("#app .bar:not(.topmenu) .hd").first().click();
   await expect(page.locator("#zones .zn.ovz")).toHaveText(["Float over the pages"]); // the toolbar's only choice
-  await (await arrow(page, "Below Anchor")).click();
+  await (await arrow(page, "Below Top menu")).click();
   await expect(page.locator("#zones .zn")).toHaveCount(0);
 
   // the empty centre group shows while dragging, so a button goes into it
@@ -1309,7 +1309,7 @@ test("hide while reading: a block's choice in the lab; in Try, scrolling the pag
   // a desktop screen: nothing hides until chosen; the Phone screen hides its bars by itself
   await expect(page.locator("#hides input:checked")).toHaveCount(0);
   await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
-  await expect(box("Anchor")).toBeChecked();
+  await expect(box("Top menu")).toBeChecked();
   await expect(box("Path")).toBeChecked();
   await expect(rows.filter({ hasText: "Folder tree" })).toHaveCount(0); // a drawer there: opened on demand
   await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
@@ -2294,6 +2294,7 @@ test("the anchor: one block, picked from the list, red in Edit, its own colour i
   await expect(on).toHaveCount(1);
   await expect(page.locator('#app .bar.anchored .it[data-id="documents"]')).toHaveCount(1);
   await expect(page.locator("#anchors")).not.toContainText("Pages");
+  await expect(red.locator("> .hd")).toContainText("Top menu: anchor"); // a property beside the name
   // the folder tree instead: still one, and the toolbar before it is a plain one that can go
   await pick("Folder tree").check();
   await expect(on).toHaveCount(1);
@@ -2351,6 +2352,6 @@ test("a toolbar dropped into another takes the anchor with it; a removed toolbar
   await expect(page.locator('#app .bar.anchored .it[data-id="rotate"]')).toHaveCount(1);
   await page.locator("#undo").click();
   await page.locator("#anchors .row").filter({ hasText: "Thumbnails toggle" }).locator("input").check();
-  await page.getByRole("button", { name: "Remove Toolbar", exact: true }).click(); // the one with the menu items
+  await page.getByRole("button", { name: "Remove Top menu", exact: true }).click();
   await expect(page.locator('#app .bar.anchored .it[data-id="documents"]')).toHaveCount(1);
 });

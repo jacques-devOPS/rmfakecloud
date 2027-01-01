@@ -46,8 +46,8 @@ const has=hasPart; // shared (schema.js)
 const isMade=n=>!!(n.name&&n.c); // a block made in the lab
 // a block's name on its handle and in the controls: its own or its part's; a toolbar: what it holds
 const blockName=n=>n.p?NAMES[n.p]:n.bar?barName(n):n.name;
-// a block's handle says that it is the anchor (a toolbar that is, is named so)
-const handleName=n=>esc(blockName(n))+(n.anchor&&!n.bar?': anchor':'');
+// a block's handle says that it is the anchor
+const handleName=n=>esc(blockName(n))+(n.anchor?': anchor':'');
 // how a block may go over the pages (blocks.js): a block made in the lab, as a toolbar
 const overs=n=>OVER[n.p||'bar'];
 // where a block sits (its row or column, its place there): parentOf, shared with the app (schema.js)
@@ -257,9 +257,9 @@ function runsHTML(ids){
   return h;
 }
 // a toolbar has three groups, left (or top), centre and right (or bottom); each button says which
-// a toolbar's name: the anchor (#328), or what it holds
-const barName=n=>n.anchor?'Anchor':barKind(n);
-const barKind=n=>n.bar.some(i=>LIBBTN.includes(i))&&!n.bar.some(i=>ALLBTN.includes(i))?'Library toolbar':'Toolbar';
+// a toolbar's name: what it holds, mostly menu items: the top menu. The anchor (#328) is a
+// property, never a name
+const barName=n=>n.bar.filter(i=>MENU.includes(i)).length*2>n.bar.length?'Top menu':n.bar.some(i=>LIBBTN.includes(i))&&!n.bar.some(i=>ALLBTN.includes(i))?'Library toolbar':'Toolbar';
 function barHTML(n,vertical,cls){
   const ids=shownIn(n.bar);if(!ids.length&&n.bar.length&&(S.screen==='library'||isLibraryBar(n)))return ''; // only buttons of the other screen
   const k=LEAF.push(n)-1,menu=ids.some(i=>MENU.includes(i))?' topmenu':'';
@@ -267,7 +267,7 @@ function barHTML(n,vertical,cls){
   cls=(cls||'')+menu+(n.anchor?' anchored':'');
   const h=Object.keys(ALIGN).map(a=>{const g=ids.filter(i=>alignOf(i)===a);return g.length||(drag&&drag.on)?`<span class="bz bz-${a}" data-g="${a}">${runsHTML(g)}</span>`:''}).join('');
   const name=esc(barName(n)),rm=removeBtn(k,barName(n));
-  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"${hide}><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${name}${rm}</span>${h}</div>`;
+  return `<div class="bar${vertical?' v':''}${cls?' '+cls:''}${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${name}"${hide}><span class="hd" draggable="true" data-hd="${k}" role="button" tabindex="0" title="Drag onto any edge, or click and pick a place">⠿ ${handleName(n)}${rm}</span>${h}</div>`;
 }
 
 /* ---------- parts ---------- */
@@ -854,12 +854,12 @@ function controls(){
   // hide while reading: every part but the pages, every toolbar (the property: schema.js hidesOn)
   // (not a part this screen does not draw, or opens on demand over the pages: hiddenOn, overOn)
   const held=n=>' ('+n.bar.slice(0,3).map(i=>esc(nameOf(i))).join(', ')+(n.bar.length>3?'…':'')+')';
-  const label=n=>n.bar&&!n.anchor?esc(barName(n))+held(n):esc(blockName(n));
+  const label=n=>esc(blockName(n))+(n.bar&&n.bar.length?held(n):'');
   const hs=[];const each=(n,box)=>{const ov=ovOf(n);if(((n.p||isMade(n))&&!has(n,'pages')||n.bar&&!isLibraryBar(n))&&(!ov||ov==='float')&&!(box&&hiddenOn(box,n,SCTX())))hs.push(n);(n.c||[]).forEach(k=>each(k,n))};each(S.tree);HIDES=hs;
   $('hides').innerHTML=hs.map((n,i)=>`<div class="row"><label for="hw${i}">${label(n)}</label><input type="checkbox" id="hw${i}" data-hw="${i}"${hidesOn(n,narrow())?' checked':''}></div>`).join('');
   // the anchor (#328): one block of those that can be it, a radio button each
   ANCHORS=allOf(S.tree,canAnchor);
-  $('anchors').innerHTML=ANCHORS.map((n,i)=>`<div class="row"><label for="an${i}">${n.bar?esc(barKind(n))+(n.bar.length?held(n):' (empty)'):esc(blockName(n))}</label><input type="radio" name="anchor" id="an${i}" data-an="${i}"${n.anchor?' checked':''}></div>`).join('');
+  $('anchors').innerHTML=ANCHORS.map((n,i)=>`<div class="row"><label for="an${i}">${label(n)}</label><input type="radio" name="anchor" id="an${i}" data-an="${i}"${n.anchor?' checked':''}></div>`).join('');
   $('noanchor').textContent=anchorOf(S.tree)?'':'This design has no anchor: pick one.';
   const fls=[];const all=n=>{if((n.p||n.bar||isMade(n))&&ovOf(n)==='float')fls.push(n);(n.c||[]).forEach(all)};all(S.tree);FLOATS=fls;
   $('floats').innerHTML=fls.length?fls.map((n,i)=>`<div class="row"><label for="fl${i}">${label(n)}</label><select id="fl${i}" data-fl="${i}">${PLACES.map(a=>`<option value="${a}"${a===placeOf(n)?' selected':''}>${PLACE_NAME(a)[0].toUpperCase()+PLACE_NAME(a).slice(1)}</option>`).join('')}</select></div>`).join(''):'<p class="note">No floating block. Pick a toolbar, a block of your own or Thumbnails, then “Float over the pages” under the arrows of Pages.</p>';
@@ -916,7 +916,7 @@ function noWayText(){
   return all+' The lab stays at /ui-lab.html; Reset all brings the default back.';
 }
 const PLACE_NAME=a=>{const [v,h]=a.split('-');return (v==='middle'?'middle':v)+' '+(h==='center'?'centre':h)};
-function treeText(n){const o=(n.o?' ('+overs(n)[n.o].toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'')+(n.anchor&&!n.bar?' (anchor)':'');if(n.p)return NAMES[n.p]+o;
+function treeText(n){const o=(n.o?' ('+overs(n)[n.o].toLowerCase()+(n.at?', '+PLACE_NAME(n.at):'')+')':'')+(n.anchor?' (anchor)':'');if(n.p)return NAMES[n.p]+o;
   const it=i=>isMenu(i)&&S.menus[i]?`${nameOf(i)} ▾[${S.menus[i].items.map(it).join(', ')}]`:nameOf(i);
   if(n.bar)return barName(n)+'('+n.bar.map(it).join(', ')+')'+o;if(n.name)return n.name+'{ '+n.c.map(treeText).join(', ')+' }'+o;return (n.d==='row'?'row[ ':'column[ ')+n.c.map(treeText).join(', ')+' ]'}
 function output(){
