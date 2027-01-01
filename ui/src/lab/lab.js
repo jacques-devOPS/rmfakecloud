@@ -2,40 +2,20 @@
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,cleanName,isDropdown,PLACES,placeOf,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
-import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName} from '../layout/functions.js';
+import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName,SORT_NAMES} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {layFields} from '../layout/fields.js';
+import ICON from 'virtual:icon-text'; // the app's icons (icons.js), as text
+import {DEFAULT_SORT,nextSort,sortItems} from '../pages/Documents/sort.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
 import {useInApp} from '../layout/store.js';
 import {NAMES,PARTS,SIZES,ALLBTN,LIBBTN,OVER,ITEMS,FIXED,BACK,MENU,ALLIDS,HUG} from '../layout/blocks.js';
 
 // the build this lab came with (#186): the version the app's top bar shows
 const BUILD=import.meta.env.VITE_APP_VERSION||'dev';
-const ICON={
- thumbs:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="16" rx="1"/><path d="M13 4h8M13 9h8M13 14h8M13 19h8"/></svg>',
- prev:'<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>', next:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
- minus:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>', plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
- rotate:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
- eye:'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
- info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
- dl:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
- up:'<svg viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
- fit:'<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
- lay:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/></svg>',
- folder:'<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>', file:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
- back:'<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
- side:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
- newf:'<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.5 14.5h5"/></svg>', move:'<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3zM10 14h6M13 11l3 3-3 3"/></svg>',
- edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
- list:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>', grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>',
- docs:'<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>', plug:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
- link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>', screen:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>',
- check:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>', checked:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg>',
- cog:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>'};
-
 // the lab's own view of the mock, around the layout
 const DEF={screen:'viewer',vp:'desktop',edit:true,...DEF_LAYOUT};
-const UI={fit:'page',margin:MARGINS[0],layout:'spread',rot:0,thumbs:true,props:true,page:1,side:false,sel:[]};
+const UI={fit:'page',margin:MARGINS[0],layout:'spread',rot:0,thumbs:true,props:true,page:1,side:false,sel:[],sort:DEFAULT_SORT};
 const KEY='rmf-ui-lab-3';
 // a lab state from outside (storage): its view settings, then the layout, checked
 function clean(src){
@@ -180,9 +160,9 @@ function item(id){
    case 'export':return b('menu:export','anchor','Export')+ICON.dl+'</button>';
    // the library's buttons: each calls the function of its id (functions.js), as a made item does
    case 'upload':case 'newfolder':case 'selectall':case 'rename':case 'move':case 'trash':case 'list':case 'grid':{
-    const f=fnOf(callOf(id)),n=UI.sel.length,sw=id==='list'||id==='grid';
-    const t=id==='selectall'&&n?n+' selected':ITEMS[id],i={upload:'up',newfolder:'newf',selectall:n?'checked':'check',rename:'edit'}[id]||id;
-    return `<button class="btn${id==='selectall'?' chk':''}" data-fn="${id}" title="${ITEMS[id]}" aria-label="${t}"${sw?` aria-pressed="${isOn(f)}"`:''}${can(f)?'':' aria-disabled="true"'}>${ICON[i]}${sw||narrow()&&id!=='selectall'?'':' '+t}</button>`}
+    const f=fnOf(callOf(id)),n=UI.sel.length,sw=id==='list'||id==='grid',off=can(f)?'':' aria-disabled="true"',t=ITEMS[id];
+    if(id==='selectall')return `<label class="btn chk" data-fn="selectall"${off}>${tickBox(n===FILES.length,'',n>0&&n<FILES.length)}${n?n+' selected':t}</label>`; // as SelectAll.jsx
+    return `<button class="btn" data-fn="${id}" title="${t}" aria-label="${t}"${sw?` aria-pressed="${isOn(f)}"`:''}${off}>${ICON[{upload:'up',rename:'edit'}[id]||id]}${sw||narrow()?'':' '+t}</button>`}
    // the menu items (LAB step 3): text in a row, icon and short name when stacked
    case 'brand':return `<span class="mi"><b>rmfakecloud</b><span class="ver">${esc(BUILD)}</span></span>`;
    case 'account':return `<span class="mi me" data-dd="account">Account ▾</span>`;
@@ -191,9 +171,11 @@ function item(id){
     const m=MENUICON[id];if(!m)return '';return `<span class="mi${id==='documents'?' on':''}">${m[0]}<span class="nm">${m[1]}</span></span>`}
   }
 }
+// a checkbox, as the app's: ticked, or with a dash when only some are (set once it is drawn, render)
+const tickBox=(on,more,some)=>`<input type="checkbox" class="tick"${on?' checked':''}${some?' data-some':''} ${more}>`;
 // can a function work now: the rule is canRun's (functions.js); here, what the mock shows: a
-// document open, or the list with what is selected in it (documents only; it has no Trash)
-const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,page:open,list:!open,selected:open?0:UI.sel.length,parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
+// document open, or the list with what is selected in it (it has no Trash)
+const can=f=>{const open=S.screen==='viewer';return canRun(f,{open,page:open,list:!open,selected:open?0:UI.sel.length,folders:UI.sel.some(i=>!FILES[i].isLeaf),parts:PARTS.filter(p=>findPart(S.tree,p)&&S.groups[p]!=='hidden')})};
 // an item made in the lab, as its look says: text like the menu items, or a drawn button. An
 // arrow when it opens a list; pressed in while the part it shows is there; grey when the one
 // function it runs cannot work now
@@ -221,8 +203,10 @@ function faceHTML(f){
 // in a list: its name and the value; the version says what it is by itself
 const valueRow=f=>`<div class="fnrow val"${can(f)?'':' aria-disabled="true"'}>${f.id==='version'?valueText(f):`${f.name}<span>${f.id==='pagenumber'?pageBox(!can(f)):valueText(f)}</span>`}</div>`;
 // is this function a choice that is on now (ticked in a list)
-const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',(!drawerOn()||UI.side)&&'tree',S.lib.view].includes(f.id);
-const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${isOn(f)?'✓':''}</span></button>`;
+const isOn=f=>[`fit-${UI.fit}`,`margin-${UI.margin}`,`layout-${UI.layout}`,UI.thumbs&&'thumbs',UI.props&&'props',(!drawerOn()||UI.side)&&'tree',S.lib.view,`sort-${UI.sort.id}`].includes(f.id);
+const fnRow=(f,name)=>`<button type="button" class="fnrow" data-fn="${f.id}"${can(f)?'':' aria-disabled="true"'}>${name||f.name}<span>${!isOn(f)?'':SORTS.includes(f.id)?sortArrow():'✓'}</span></button>`;
+// the order's direction, as the arrow in the list's headings
+const SORTS=Object.keys(SORT_NAMES).map(k=>`sort-${k}`),sortArrow=()=>UI.sort.desc?'↓':'↑';
 // what an item calls, in its open list: a set of choices under its heading
 const callHTML=f=>f.value?valueRow(f):f.set?`<h6>${f.heading}</h6>${f.set.map(k=>fnOf(callOf(k))).map(c=>fnRow(c,c.choice)).join('')}`:fnRow(f);
 const MENUICON={profile:[ICON.info,'Profile'],lab:[ICON.grid,'Appearance lab'],layout:[ICON.lay,'Layout'],logout:[ICON.back,'Log out'],documents:[ICON.docs,'Documents'],integrations:[ICON.plug,'Integrations'],connect:[ICON.link,'Connect'],screenshare:[ICON.screen,'Screen Share'],admin:[ICON.cog,'Admin']};
@@ -398,14 +382,18 @@ function nodeHTML(n,dir,withPages,sized,framed,pw=0,ph=0){
 }
 
 /* ---------- library ---------- */
-const FILES=[['f','Folder A','—','2026-11-02'],['f','Folder B','—','2026-10-21'],['d','Sample document','8.85 MB','2026-03-08'],['d','Notes, week 12','1.2 MB','2026-11-30'],['d','Sample book','3.4 MB','2026-09-14'],['d','Meeting notebook','640 KB','2026-12-01'],['d','Reading list','95 KB','2026-08-19'],['d','Sketches','4.1 MB','2026-07-05']];
+// sample items, in the shape the app's are in: sorted by the app's own code (sort.js)
+const MB=2**20,FILES=[[0,'Folder A',3,'2026-11-02'],[0,'Folder B',12,'2026-10-21'],[1,'Sample document',8.85*MB,'2026-03-08'],[1,'Notes, week 12',1.2*MB,'2026-11-30'],[1,'Sample book',3.4*MB,'2026-09-14'],[1,'Meeting notebook',.63*MB,'2026-12-01'],[1,'Reading list',.09*MB,'2026-08-19'],[1,'Sketches',4.1*MB,'2026-07-05']]
+  .map(([leaf,name,size,lastModified],i)=>({i,isLeaf:!!leaf,children:leaf?undefined:Array(size),data:{name,size,lastModified}}));
+const sizeOf=f=>!f.isLeaf?f.children.length:f.data.size<MB?Math.round(f.data.size/1024)+' KB':+(f.data.size/MB).toFixed(2)+' MB';
+// the list or the grid, as the app's (FileList.jsx): a checkbox on every item selects it, a click
+// beside it opens it, a click on a heading sorts
 function libraryHTML(){
-  const sel=i=>UI.sel.includes(i);
-  const items=S.lib.view==='list'
-   ?`<div class="lrow lhead bd"><span></span><span>Name</span><span>Size</span><span class="d">Modified</span></div>`+FILES.map(([k,n,s,d],i)=>`<div class="lrow bd ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${ICON[k==='f'?'folder':'file']}<span class="n">${n}</span><span class="m">${s}</span><span class="m d">${d}</span></div>`).join('')
-   :`<div class="lgrid" style="--card:${S.lib.card}px">`+FILES.map(([k,n],i)=>`<div class="card ${sel(i)?'sel':''}" data-a="${k==='d'?'pick:'+i:'noop'}" data-open="${k==='d'?1:''}">${k==='f'?`<div class="fold">${ICON.folder}</div>`:pageHTML(i===2?1:i,S.lib.card,0)}<span>${n}</span></div>`).join('')+'</div>';
-  return `<div class="lib r">${items}</div>
-   <p style="font-size:.8em;color:var(--f2);opacity:.7;margin:6px 0 0">Click to select a document; double-click to open it.</p>`;
+  const files=sortItems(FILES,UI.sort),list=S.lib.view==='list';
+  const row=(f,cls,inner)=>{const on=UI.sel.includes(f.i);return `<div class="${cls}${on?' sel':''}" data-a="${f.isLeaf?'open-doc':'noop'}">${tickBox(on,`data-a="pick:${f.i}" aria-label="Select ${f.data.name}"`)}${inner}</div>`};
+  const head=Object.entries(SORT_NAMES).map(([k,n])=>`<span class="${k==='lastModified'?'d':''}" data-a="sort:${k}">${n} ${UI.sort.id===k?sortArrow():'⇅'}</span>`).join('');
+  return `<div class="lib r">${list?`<div class="lrow lhead bd"><span></span><span></span>${head}</div>`+files.map(f=>row(f,'lrow bd',`${ICON[f.isLeaf?'file':'folder']}<span class="n">${f.data.name}</span><span class="m">${sizeOf(f)}</span><span class="m d">${f.data.lastModified}</span>`)).join('')
+   :`<div class="lgrid" style="--card:${S.lib.card}px">${files.map(f=>row(f,'card',`${f.isLeaf?pageHTML(Math.max(1,f.i-1),S.lib.card,0):`<div class="fold">${ICON.folder}</div>`}<span>${f.data.name}</span>`)).join('')}</div>`}</div>`;
 }
 
 /* ---------- render ---------- */
@@ -428,6 +416,7 @@ function render(){
     pl.insertAdjacentHTML('beforeend',tog+OVL.filter(n=>ovOf(n)!=='float').map(ovHTML).join('')+fl+grid);
   }
   const pg=app.querySelector('.pages');if(pg)pg.innerHTML=pagesHTML();
+  app.querySelectorAll('[data-some]').forEach(x=>{x.indeterminate=true});
   fitList();
   watchFields();
   controls();
@@ -482,7 +471,7 @@ app.addEventListener('click',e=>{
   const hd=e.target.closest('.hd');if(hd){if(fdragged)return;const n=LEAF[+hd.dataset.hd];if(n&&n.name&&n.c&&twice(n)){dropPick();return startRename(n)}pick({node:n});return}
   const rb=e.target.closest('[data-rnm]');if(rb){const w=rb.dataset.rnm;return startRename(isDropdown(w)?w:LEAF[+w])}
   const rd=e.target.closest('[data-rmdd]');if(rd)return removeMade(rd.dataset.rmdd); 
-  const fr=e.target.closest('[data-fn]');if(fr){if(!S.edit&&fr.getAttribute('aria-disabled')!=='true'){openDD=null;runFn(fnOf(callOf(fr.dataset.fn)))}return}
+  const fr=e.target.closest('[data-fn]');if(fr){e.preventDefault();if(!S.edit&&fr.getAttribute('aria-disabled')!=='true'){openDD=null;runFn(fnOf(callOf(fr.dataset.fn)))}return}
   if(!S.edit&&e.target.closest('.pin'))return; // typed in
   const dd=e.target.closest('[data-dd]');if(dd){if(S.edit&&isDropdown(dd.dataset.dd)&&twice(dd.dataset.dd)){openDD=null;return startRename(dd.dataset.dd)}
     const id=dd.dataset.dd,{run:f,opens}=isDropdown(id)?pressOf(S.menus[id]):{opens:true};
@@ -492,7 +481,7 @@ app.addEventListener('click',e=>{
     openDD=openDD===dd.dataset.dd?null:dd.dataset.dd;render();return}
   const ln=S.edit&&e.target.closest('.it.line');if(ln&&!e.target.closest('.rename')){const id=ln.dataset.id;if(twice(id))return startRename(id);made=id;render();return}
   if(S.edit&&e.target.closest('.it')&&!e.target.closest('.menu'))return; // moved by dragging, not by a click
-  const el=e.target.closest('[data-a]');if(!el||el.tagName==='INPUT')return;
+  const el=e.target.closest('[data-a]');if(!el||el.matches('.pin'))return;
   const a=el.dataset.a;
   if(a.startsWith('menu:')){const was=open&&open.dataset.for===a;closeMenu();if(!was){showMenu(el,a.slice(5));if(open)open.dataset.for=a}return}
   act(a);
@@ -518,13 +507,14 @@ function act(a){
   else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
-  else if(k==='all'){const all=FILES.map((_,i)=>i).filter(i=>FILES[i][0]==='d');UI.sel=UI.sel.length===all.length?[]:all} // all, or none when all are
-  else if(k==='clear')UI.sel=[];else if(k==='lv'){S.lib.view=v;save()}
+  else if(k==='all')UI.sel=UI.sel.length===FILES.length?[]:FILES.map(f=>f.i) // all, or none when all are
+  else if(k==='clear')UI.sel=[];else if(k==='sort')UI.sort=nextSort(UI.sort,v);else if(k==='open-doc'){S.screen='viewer';UI.sel=[];save()}
+  else if(k==='lv'){S.lib.view=v;save()}
   closeMenu();render();
 }
 // a function called from an item made in the lab: the mock does it where it can; for the
 // others (open a page, log out, download, …) the lab says which function the app would run
-const MOCK={documents:'open-lib',back:'open-lib',tree:'side',zoomin:'zplus',zoomout:'zminus',refit:'fit:page',list:'lv:list',grid:'lv:grid',selectall:'all',
+const MOCK={documents:'open-lib',myfiles:'open-lib',back:'open-lib',tree:'side',zoomin:'zplus',zoomout:'zminus',refit:'fit:page',list:'lv:list',grid:'lv:grid',selectall:'all',
   ...Object.fromEntries(['prev','next','rotate','thumbs','props','clear'].map(k=>[k,k])),
   ...Object.fromEntries(FUNCTIONS.filter(f=>f.choice).map(f=>[f.id,f.id.replace('-',':')]))};
 let sayT=0;
@@ -534,7 +524,6 @@ function runFn(f){
   const el=$('said');el.textContent=`In the app: ${f.name}`;el.classList.add('on');
   clearTimeout(sayT);sayT=setTimeout(()=>el.classList.remove('on'),2500);
 }
-app.addEventListener('dblclick',e=>{const el=e.target.closest('[data-open="1"]');if(el){S.screen='viewer';UI.sel=[];save();render()}});
 document.addEventListener('click',e=>{if(open&&!e.target.closest('.menu')&&!e.target.closest('[data-a^="menu:"]'))closeMenu()});
 
 /* ---------- moving blocks: drop places on every edge of every block ---------- */

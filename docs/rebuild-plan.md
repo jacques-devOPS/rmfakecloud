@@ -843,8 +843,8 @@ the viewer is drawn from the layout; (4) the library's action bar and menus foll
    - On a phone, the phone rules of the lab apply to them as to any block (strips and
      drawers).
    - Admin shows only to admin accounts, wherever it is placed, as today.
-   - As built (pull request of step 2): the lab's icons stay in `lab.js`, since they draw
-     the mock and most are not blocks; each button's icon is still chosen there. The
+   - As built (pull request of step 2): the lab's icons stayed in `lab.js`; since #305 they
+     are the app's own (`icons.js`). Each button's icon is still chosen in `lab.js`. The
      default place of each block stays the default tree in `schema.js`, checked against
      the list by a test, since a place is a position in a tree. The resize report: not
      reproduced with the maintainer's preset (all three lines move); a browser test now

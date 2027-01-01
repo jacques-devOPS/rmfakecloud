@@ -7,29 +7,20 @@ import { Fragment } from "react";
 import { Button, Dropdown, Nav, NavDropdown, Spinner } from "react-bootstrap";
 import { NavLink, useHistory } from "react-router-dom";
 import { FaCheck } from "react-icons/fa6";
-import {
-  BsArrowClockwise, BsArrowLeft, BsArrowsAngleExpand, BsBoxArrowUp, BsChevronLeft, BsChevronRight, BsDash, BsDisplay, BsDownload, BsEye, BsFileEarmark,
-  BsFileText, BsFolder, BsFolderPlus, BsFolderSymlink, BsGear, BsGrid, BsInfoCircle, BsLayoutSidebar, BsLayoutSidebarInset, BsLayoutSplit, BsLink45Deg, BsListUl, BsPencil, BsPlug, BsPlus, BsTrash,
-} from "react-icons/bs";
 
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
 import { useActions } from "../layout/actions";
 import { ITEMS, LIBBTN } from "../layout/blocks";
 import { callOf, canRun, fnOf, runsAlone } from "../layout/functions";
+import { ICON } from "../layout/icons";
 import { isDropdown } from "../layout/schema";
 import { setUse } from "../layout/store";
 import SelectAll from "./SelectAll";
 import styles from "./MenuItems.module.scss";
 
-// the app's icon for each name a made item can have (ICONS, functions.js)
-const ICON = {
-  grid: BsGrid, list: BsListUl, eye: BsEye, info: BsInfoCircle, cog: BsGear, plus: BsPlus, minus: BsDash, prev: BsChevronLeft, next: BsChevronRight, up: BsBoxArrowUp, dl: BsDownload,
-  back: BsArrowLeft, rotate: BsArrowClockwise, fit: BsArrowsAngleExpand, lay: BsLayoutSplit, thumbs: BsLayoutSidebar, side: BsLayoutSidebarInset, folder: BsFolder, file: BsFileEarmark,
-  docs: BsFileText, move: BsFolderSymlink, edit: BsPencil, trash: BsTrash, plug: BsPlug, link: BsLink45Deg, screen: BsDisplay,
-};
 // the library's buttons: the icon, and in the Trash the function that takes the place of theirs
-const LIBRARY = { upload: BsBoxArrowUp, newfolder: BsFolderPlus, rename: BsPencil, move: BsFolderSymlink, trash: BsTrash, list: BsListUl, grid: BsGrid, emptytrash: BsTrash };
+const LIBRARY = { upload: ICON.up, newfolder: ICON.newfolder, rename: ICON.edit, move: ICON.move, trash: ICON.trash, list: ICON.list, grid: ICON.grid, emptytrash: ICON.trash };
 const IN_TRASH = { move: "restore", trash: "delete" };
 const TRASH_NAMES = { restore: "Restore", delete: "Delete permanently", emptytrash: "Empty Trash" };
 const PAGES = { documents: "/documents", integrations: "/integrations", connect: "/connect", screenshare: "/screenshare", admin: "/admin", profile: "/profile" };

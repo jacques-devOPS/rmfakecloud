@@ -24,6 +24,10 @@ export function sortItems(items, { id, desc }) {
   return [...items].sort((a, b) => (a.isLeaf - b.isLeaf) || dir * cmp(a, b) || byName(a, b));
 }
 
+// the order after a column is picked, as the list's headings do it: the same column again turns
+// the order around; another one starts from A to Z, or with the largest or newest first
+export const nextSort = ({ id, desc }, to) => ({ id: to, desc: to === id ? !desc : to !== "name" });
+
 // browser storage can be missing or refuse (private windows): the default then
 export function loadSort() {
   try {

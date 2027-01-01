@@ -1588,8 +1588,54 @@ test("Download is one function: a button for it works on the open document and o
   await expect(page.locator("#said")).toHaveText("In the app: Download PDF");
   await screen(page, "Library");
   await expect(button).toHaveAttribute("aria-disabled", "true"); // no document yet
-  await page.locator('#app [data-a^="pick:"]').first().click();
+  await page.locator("#app").getByLabel("Select Folder A").click(); // a folder cannot be downloaded
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await page.locator("#app").getByLabel("Select Folder A").click();
+  await page.locator("#app").getByLabel("Select Sample document").click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("the lab's list works as the app's: checkboxes select, a click opens, headings and a made button sort (#316)", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  await make(page, "#newbutton", "Order");
+  await add(page, "sort");
+  await make(page, "#newbutton", "Home");
+  await page.locator("#mk-look").selectOption("icon");
+  await page.locator("#mk-i-home").click();
+  await add(page, "myfiles");
+  await mode(page, "Try");
+  await screen(page, "Library");
+  const app = page.locator("#app"), names = () => app.locator(".lrow .n").allTextContents();
+  const all = app.locator(".chk input"), state = () => all.evaluate((i) => [i.checked, i.indeterminate]);
+  // nothing, some, all: folders count too
+  expect(await state()).toEqual([false, false]);
+  await app.getByLabel("Select Folder A").click();
+  await app.getByLabel("Select Sketches").click();
+  await expect(app.locator(".chk")).toHaveText("2 selected");
+  expect(await state()).toEqual([false, true]);
+  await all.click();
+  await expect(app.locator(".chk")).toHaveText("8 selected");
+  expect(await state()).toEqual([true, false]);
+  await app.locator(".chk").click();
+  await expect(app.locator(".chk")).toHaveText("Select all");
+  // folders first, by name; then by size, largest first; the same again turns it around
+  expect((await names()).slice(0, 3)).toEqual(["Folder A", "Folder B", "Meeting notebook"]);
+  const size = app.locator(".ddl").getByRole("button", { name: "Size" });
+  await app.locator('[data-dd="dd1"]').click();
+  await size.click();
+  expect((await names()).slice(0, 3)).toEqual(["Folder B", "Folder A", "Sample document"]);
+  await app.locator('[data-dd="dd1"]').click();
+  await expect(size).toContainText("\u2193");
+  await size.click();
+  expect((await names()).slice(0, 3)).toEqual(["Folder A", "Folder B", "Reading list"]);
+  await app.locator(".lhead").getByText("Name").click(); // the heading, the same order
+  expect((await names())[2]).toBe("Meeting notebook");
+  // a click beside the checkbox opens the document; the made button goes back to the list
+  await app.locator(".lrow", { hasText: "Sample book" }).click();
+  await expect(app.locator(".pages")).toBeVisible();
+  await expect(app.locator('[data-dd="dd2"] svg')).toBeVisible();
+  await app.locator('[data-dd="dd2"]').click();
+  await expect(app.locator(".lrow").first()).toBeVisible();
 });
 
 test("the app: a text menu or button looks like the entries beside it, whatever the theme's buttons (#256)", async ({ page }) => {
@@ -1850,14 +1896,14 @@ test("the library's toolbar in Try: a selection's buttons come with a selection;
   await expect(said).toHaveText("In the app: Upload");
   await bar.getByRole("button", { name: "Upload" }).click();
   await expect(said).toHaveText("In the app: Upload");
-  await page.locator("#app .lrow", { hasText: "Sample document" }).click();
-  await expect(bar.getByRole("button", { name: "1 selected" })).toBeVisible();
+  await page.locator("#app").getByLabel("Select Sample document").click();
+  await expect(bar.getByRole("checkbox", { name: "1 selected" })).toBeVisible();
   await bar.getByRole("button", { name: "Rename", exact: true }).click();
   await expect(said).toHaveText("In the app: Rename the document");
-  await bar.getByRole("button", { name: "1 selected" }).click(); // all, then none
-  await expect(bar.getByRole("button", { name: "6 selected" })).toBeVisible();
+  await bar.getByRole("checkbox", { name: "1 selected" }).click(); // all, then none
+  await expect(bar.getByRole("checkbox", { name: "8 selected" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Rename", exact: true })).toHaveAttribute("aria-disabled", "true"); // one at a time
-  await bar.getByRole("button", { name: "6 selected" }).click();
+  await bar.getByRole("checkbox", { name: "8 selected" }).click();
   await expect(bar.getByRole("button", { name: "Move to Trash" })).toHaveCount(0);
   await made.click();
   await row("Show as grid").click();
