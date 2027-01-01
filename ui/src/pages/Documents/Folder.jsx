@@ -18,6 +18,8 @@ import { useProvide } from "../../layout/actions";
 import { FloatingBars, useFloatRoom } from "./LayoutBars";
 import viewer from "./Viewer.module.scss";
 import { Fill } from "./LayoutTree";
+import { SORT_NAMES } from "../../layout/functions";
+import { loadSort, nextSort, saveSort } from "./sort";
 
 // A folder on show. What the documents page does for any button (Upload, New folder, Empty
 // Trash) comes as `library`; what it does with its own items (the selection, list or grid) is
@@ -37,6 +39,14 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
   const setView = (v) => (lab ? keepView(kind, { ...lab, lib: { ...lab.lib, view: v } }) : setListStyle(v));
   const [selectedIds, setSelectedIds] = useState([]);
   const [renamingId, setRenamingId] = useState(null); // item whose name is being edited
+
+  // the order of the items, kept in the browser; a heading or a made button picks the column
+  const [sort, setSort] = useState(loadSort);
+  const onSort = (column) => {
+    const next = nextSort(sort, column);
+    setSort(next);
+    saveSort(next);
+  };
 
   const folder = selection
   const children = folder?.children || [];
@@ -70,10 +80,11 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
   const renameSelected = () => setRenamingId(selectedItems[0].id);
   const acts = useItemActions({ items: selectedItems, entries, currentFolderId: folder?.id, onDone: onActionDone });
   useProvide("folder", {
-    now: { selected: selectedItems.length, total: children.length, folders: selectedItems.some((i) => !i.isLeaf) },
-    on: [view],
+    now: { selected: selectedItems.length, total: children.length, folders: selectedItems.some((i) => !i.isLeaf), sortDesc: sort.desc },
+    on: [view, `sort-${sort.id}`],
     off: [...(acts.busy ? ["rename", ...Object.keys(acts.run)] : []), ...(children.length ? [] : ["selectall"])],
-    run: { selectall: toggleAll, clear: () => setSelectedIds([]), rename: renameSelected, ...acts.run, list: () => setView("list"), grid: () => setView("grid") },
+    run: { selectall: toggleAll, clear: () => setSelectedIds([]), rename: renameSelected, ...acts.run, list: () => setView("list"), grid: () => setView("grid"),
+      ...Object.fromEntries(Object.keys(SORT_NAMES).map((column) => [`sort-${column}`, () => onSort(column)])) },
   });
   // the lab's floating toolbars at the bottom: the last items scroll above them
   const [floats, room] = useFloatRoom();
@@ -129,6 +140,8 @@ export default function Folder({ selection, lead, entries, onSelect, onUpdate, o
       card={lab ? lab.lib.card : null}
       listStyle={view}
       files={children}
+      sort={sort}
+      onSort={onSort}
       onSelect={onSelect}
       selectedIds={selectedIds}
       onSelectItem={handleSelectItem}

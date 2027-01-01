@@ -50,12 +50,13 @@ export default function useMenuItems({ menus = {}, use, hasLab, onPick }) {
   const pick = (id) => () => { onPick?.(); run[id](); };
   const mine = (f) => !f.admin || isAdmin; // Admin for admins only
 
-  // a function in a list: a choice or a part that is on is ticked
+  // a function in a list: a choice or a part that is on is ticked; the order of the list shows its
+  // direction, as the list's headings do
   const row = (f, name = f.name) => {
     const tick = f.choice ? "menuitemradio" : f.part ? "menuitemcheckbox" : null;
     return (
       <Dropdown.Item key={callOf(f.id)} as="button" type="button" role={tick || "menuitem"} aria-checked={tick ? isOn(f) : undefined} className={styles.row} disabled={!can(f)} onClick={pick(f.id)}>
-        <span>{name}</span>{isOn(f) && <FaCheck aria-hidden="true" />}
+        <span>{name}</span>{isOn(f) && (f.id.startsWith("sort-") ? <span aria-hidden="true">{actions.now.sortDesc ? "↓" : "↑"}</span> : <FaCheck aria-hidden="true" />)}
       </Dropdown.Item>
     );
   };

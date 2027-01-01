@@ -236,16 +236,16 @@ export default function DocumentList() {
   const inLayout = use === "lab" && selected;
   const host = useLayoutHostState();
   const menu = useBarItems(lab);
-  // what the documents page does, for any button (actions.js): the folder tree, uploads, a new
-  // folder, Empty Trash. What is there now: the list of a folder, the Trash, the parts this layout
+  // what the documents page does, for any button (actions.js): the folder tree and its search, My
+  // Files, the Trash, uploads, a new folder, Empty Trash. What is there now: the list of a folder, the Trash, the parts this layout
   // can show (Properties: #155)
   useProvide("documents", {
     // `bars`: the layout's toolbars are on the screen, or about to be (the top menu then leaves
     // them their items); not when the library cannot be loaded
     now: { bars: use === "lab" && !failed, list: !!selected && !viewing, inTrash: inTrash(selectedId), emptying: selectedId === "trash", uploading: uploads > 0, parts: inLayout ? ["side", "thumbs"].filter((p) => hasPart(lab.tree, p) && lab.groups[p] !== "hidden") : [] },
     on: sidebar.shown ? ["tree"] : [],
-    off: [...(!selected ? ["upload", "newfolder"] : uploads > 0 ? ["upload"] : []), ...(selectedId === "trash" && selected?.children.length ? [] : ["emptytrash"])],
-    run: { tree: sidebar.toggle, ...library },
+    off: [...(entries ? [] : ["myfiles", "gotrash"]), ...(!selected ? ["upload", "newfolder"] : uploads > 0 ? ["upload"] : []), ...(selectedId === "trash" && selected?.children.length ? [] : ["emptytrash"])],
+    run: { tree: sidebar.toggle, search: sidebar.search, myfiles: () => onSelect("root"), gotrash: () => onSelect("trash"), ...library },
   });
   const side = <Sidebar sidebar={sidebar} user={user} entries={entries} selectedId={selectedId} openIds={openIds} onSelect={onSelect} onDrop={onDrop} />;
   if (inLayout) {
