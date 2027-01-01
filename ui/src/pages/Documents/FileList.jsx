@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,7 +7,7 @@ import {
 import FileIcon from "./FileIcon";
 import moment from "moment";
 import { dragItems, dragEnd, dropTarget } from "./dnd";
-import { loadSort, saveSort, sortItems } from "./sort";
+import { sortItems } from "./sort";
 import RenameInput from "./Rename";
 import "./FileList.scss";
 
@@ -44,9 +44,10 @@ function Name({ item, renamingId, onRename, onRenamed, className }) {
 // `head` (the action bar) and the list's column headers form the head, pinned while the
 // items scroll: in the wide layout only the items scroll, so `top` stays too; on a phone
 // the page scrolls and `top` goes away. `room`: px kept free under the items, so the last
-// ones scroll above the lab's floating toolbars; `card`: the grid's card width (the lab's). Column places and widths are in FileList.scss: on
+// ones scroll above the lab's floating toolbars; `card`: the grid's card width (the lab's). `sort`, `onSort`: the
+// order, and a column picked (Folder.jsx: a made button picks one too). Column places and widths are in FileList.scss: on
 // a phone a row is the name, then size and date on a small line below.
-export default function FileListViewer({ top, head, room = 0, card, listStyle, files, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
+export default function FileListViewer({ top, head, room = 0, card, listStyle, files, sort, onSort, onSelect, selectedIds = [], onSelectItem, onDrop, renamingId, onRename, onRenamed, lastViewed }) {
   // the document just viewed: marked (accent bar), scrolled into view when the folder
   // opens and when switching list/grid, before the browser paints
   // (below the head, pinned over the top of the items)
@@ -68,7 +69,6 @@ export default function FileListViewer({ top, head, room = 0, card, listStyle, f
   const lastProps = (file) =>
     file.id === lastViewed ? { ref: lastRef, "data-last-viewed": true } : {};
 
-  const [sort, setSort] = useState(loadSort);
   const sorted = useMemo(() => sortItems(files, sort), [files, sort]);
 
   const onClickItem = (file) => {
@@ -149,7 +149,6 @@ export default function FileListViewer({ top, head, room = 0, card, listStyle, f
             {moment(row.original.data.lastModified).format('LT')}
           </div>
         ),
-        sortDescFirst: true, // newest first on the first click
       },
     ],
     []
@@ -165,14 +164,7 @@ export default function FileListViewer({ top, head, room = 0, card, listStyle, f
     // the rows come sorted (sortItems, shared with the grid); the table only keeps
     // the headers' state
     manualSorting: true,
-    enableMultiSort: false,
-    enableSortingRemoval: false, // always a sort direction
     state: { sorting: [sort] },
-    onSortingChange: (updater) => {
-      const next = (typeof updater === "function" ? updater([sort]) : updater)[0] || sort;
-      setSort(next);
-      saveSort(next);
-    },
   });
 
   // the grid in the same order as the list: folders, then documents
@@ -216,7 +208,7 @@ export default function FileListViewer({ top, head, room = 0, card, listStyle, f
                 <div
                   key={header.id}
                   className={`filelist-header-cell ${cellClass(header.column)} ${header.column.getCanSort() ? 'sortable' : ''}`}
-                  onClick={header.column.getToggleSortingHandler()}
+                  onClick={header.column.getCanSort() ? () => onSort(header.column.id) : undefined}
                 >
                   {header.isPlaceholder
                     ? null

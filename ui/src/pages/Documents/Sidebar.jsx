@@ -39,12 +39,21 @@ export function useSidebar() {
   const [saved, setSaved] = useState(load);
   const [drawer, setDrawer] = useState(false);
   const [fit, setFit] = useState(null); // px: the longest folder name, once per page open
+  const [searching, setSearching] = useState(false); // the search box of the folder tree
+  const opener = useRef(null); // what had the focus when the drawer was opened
   const latest = useRef(saved);
   latest.current = saved;
   const fold = () => {
     const next = { ...saved, folded: !saved.folded };
     setSaved(next);
     save(next);
+    setSearching(false);
+  };
+  const shown = isWide() ? !saved.folded : drawer; // is the folder tree on the screen
+  const toggle = () => {
+    if (isWide()) return fold();
+    opener.current = document.activeElement;
+    setDrawer(true);
   };
   return {
     // the width in use: dragged (kept in the browser), else fitted to the names
@@ -53,8 +62,15 @@ export function useSidebar() {
     setFit,
     folded: saved.folded,
     drawer,
-    shown: isWide() ? !saved.folded : drawer, // is the folder tree on the screen
-    toggle: () => (isWide() ? fold() : setDrawer(true)),
+    shown,
+    opener,
+    toggle,
+    searching,
+    // the search box: shown or not; asked for with the folder tree hidden, both show
+    search: () => {
+      if (!shown) toggle();
+      setSearching(!shown || !searching);
+    },
     close: () => setDrawer(false),
     // while the edge moves; kept in the browser once it is let go (keepWidth)
     resize: (width) => setSaved((prev) => ({ ...prev, width })),
@@ -81,7 +97,6 @@ export function SidebarButton({ sidebar }) {
 
 export default function Sidebar({ sidebar, user, entries, selectedId, openIds, onSelect, onDrop }) {
   const [term, setTerm] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
   const panel = useRef(null);
   const tree = useRef(null);
   const [dragging, setDragging] = useState(null); // { left, max, grab } while the edge is dragged
@@ -90,13 +105,16 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
   // goes back where it was (the Folders button)
   useEffect(() => {
     if (!sidebar.drawer) return;
-    const before = document.activeElement;
+    const before = sidebar.opener.current;
     tree.current.scrollTop = 0;
-    panel.current.focus();
+    if (!panel.current.contains(document.activeElement)) panel.current.focus(); // (the search box took it)
     return () => {
       if (panel.current?.contains(document.activeElement) || document.activeElement === document.body) before?.focus?.();
     };
   }, [sidebar.drawer]);
+
+  // the search starts and ends with every folder
+  useEffect(() => setTerm(""), [sidebar.searching]);
 
   // The width that shows every folder name whole: the longest row (indent, icon, name)
   // plus the sidebar's own padding and a small margin. Rows are measured with the font
@@ -228,11 +246,11 @@ export default function Sidebar({ sidebar, user, entries, selectedId, openIds, o
       >
         <div className={styles.sidebartop}>
           <div className={styles.userid}>{user.UserID}</div>
-          <Button variant="outline" aria-label="Search folders" onClick={() => { setShowSearch(!showSearch); setTerm(""); }}><BsSearch /></Button>
+          <Button variant="outline" aria-label="Search folders" onClick={sidebar.search}><BsSearch /></Button>
           <CloseButton className={styles.drawerclose} aria-label="Close folders" onClick={sidebar.close} />
         </div>
 
-        {showSearch && (
+        {sidebar.searching && (
           <InputGroup size="sm" className={styles.search}>
             <InputGroup.Text>
               <BsSearch />

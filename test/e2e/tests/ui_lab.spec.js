@@ -1486,6 +1486,65 @@ test("the app: a made menu of viewer functions, grey in the library, works on th
   await expect(page.getByTestId("viewer-thumbnails")).toBeVisible();
 });
 
+test("the app: made buttons sort the list, search the folders, and open My Files and the Trash (#316)", async ({ page }) => {
+  await useInApp(page, async () => {
+    for (const [name, f] of [["Order", "sort"], ["Find", "search"], ["Home", "myfiles"], ["Bin", "gotrash"]]) {
+      await make(page, "#newbutton", name);
+      await add(page, f);
+    }
+  });
+  await page.goto("/documents");
+  const press = (name) => topbar(page).getByRole("button", { name, exact: true }).click();
+  const row = (name) => topbar(page).locator(".dropdown-menu.show .dropdown-item", { hasText: name });
+  const stamp = Date.now(), b = `order-b-${stamp}`, c = `order-c-${stamp}`;
+  await upload(page, b, c);
+  const names = async () => (await page.locator(".filelist-item .filename").allTextContents()).filter((n) => n.includes(stamp));
+  const heading = (name) => page.locator(".filelist-header-cell", { hasText: name });
+  await expect.poll(names).toEqual([b, c]);
+  // the order that is on, picked again: turned around; the headings and the button say the same
+  await press("Order");
+  await expect(row("Name")).toHaveAttribute("aria-checked", "true");
+  await expect(row("Name")).toContainText("\u2191");
+  await row("Name").click();
+  await expect.poll(names).toEqual([c, b]);
+  await expect(heading("Name")).toContainText("\u2193");
+  await heading("Last Modified").click();
+  await expect(heading("Last Modified")).toContainText("\u2193"); // newest first
+  await press("Order");
+  await expect(row("Last Modified")).toHaveAttribute("aria-checked", "true");
+  await row("Name").click();
+  await expect.poll(names).toEqual([b, c]);
+  // the Trash and back; from an open document too, where there is no list to sort
+  await press("Bin");
+  await expect(page).toHaveURL(/\/documents\/trash$/);
+  await press("Home");
+  await expect(page).toHaveURL(/\/documents$/);
+  await page.getByText(b).first().click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await press("Order");
+  await expect(row("Name")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await press("Home");
+  await expect(page.locator(".filelist-item").first()).toBeVisible();
+  // the search: with the folder tree hidden, the tree and its search box, ready to type in
+  const box = page.getByRole("textbox", { name: "Folder name" }), tree = page.getByTestId("sidebar");
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  await expect(tree).toHaveCount(0);
+  await press("Find");
+  await expect(box).toBeFocused();
+  await press("Find"); // and away again, as with the tree's own button
+  await expect(box).toHaveCount(0);
+  await expect(tree).toBeVisible();
+  // on a phone the folder tree is a drawer
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator(".navbar-toggler").click();
+  await press("Find");
+  await expect(tree).toHaveAttribute("data-open", "true");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(tree).not.toHaveAttribute("data-open", "true");
+});
+
 test("the app: items placed in a toolbar are drawn there, on both pages; elsewhere in the top menu (#256)", async ({ page }) => {
   await useInApp(page, async () => {
     await make(page, "#newbutton", "Turn");
