@@ -5,6 +5,7 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/app/hub"
 	"github.com/ddvk/rmfakecloud/internal/storage"
+	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/google/uuid"
 )
@@ -28,6 +29,10 @@ func (b *backend15) Export(uid, docid, exporttype string, opt storage.ExportOpti
 	}
 	r, err = b.blobHandler.Export(uid, docid)
 	return
+}
+
+func (b *backend15) DocumentInfo(uid, docID string) (*models.DocInfo, error) {
+	return b.blobHandler.DocumentInfo(uid, docID)
 }
 
 func (b *backend15) CreateDocument(uid, filename, parent string, stream io.Reader) (doc *storage.Document, err error) {

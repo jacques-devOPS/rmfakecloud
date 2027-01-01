@@ -15,6 +15,7 @@ import { allOf, dockedBars, findPart, hasPart, hidesOn, overOn, hugAt, partWidth
 import { barWidth } from "../../layout/scrollbar";
 import { makeReader } from "../../layout/reading";
 import { Fill, useLayoutHost } from "./LayoutTree";
+import Properties from "./Properties";
 import PageView, { PdfPage, useNear, usePageInfo } from "./PageView";
 import { FITS, LAYOUTS, MARGINS, MAX, MIN, hasNext, hasPrev, pageSize, step, viewStart, zoomIn, zoomOut } from "./zoom";
 import styles from "./Documents.module.scss"
@@ -307,6 +308,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const [zoom, setZoom] = useState(null); // the zoom in use, 1 = real size (PageView reports it)
   const [rotation, setRotation] = useState(0);
   const [thumbnails, setThumbnails] = useState(false);
+  const [properties, setProperties] = useState(false);
 
   const prev = () => goto(step(view.layout, page, pages, -1));
   const next = () => goto(step(view.layout, page, pages, 1));
@@ -390,14 +392,21 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const thumbsEl = source && thumbnails && <Thumbnails source={source} pages={pages} shownPages={shownPages} size={thumbSize}
     across={thumbsAt.across} run={thumbsAt.along ? "along" : "down"} style={lab ? undefined : thumbsOwn} onPage={goto} />;
   const thumbsInPart = !!(lab && thumbsEl && !overThumbs);
+  // Properties (#155): a part of the lab's layout, where it puts it; over the pages it is a card
+  // as wide as the layout says, or covers them (always on a phone)
+  const propsPart = lab && findPart(lab.tree, "props");
+  const overProps = propsPart && overOn(propsPart, narrow);
+  const propsEl = propsPart && properties && <Properties file={file} onClose={() => setProperties(false)} />;
+  const propsInPart = !!(propsEl && !overProps);
   // one effect, keyed on the stable setter (not on the host, new on each page render); each
   // update returns the same state when nothing changes, so the page does not render again
   const setShown = host && host.setShown;
   useEffect(() => {
     if (!setShown) return undefined;
-    setShown((s) => (s.thumbs === thumbsInPart ? s : { ...s, thumbs: thumbsInPart }));
-    return () => setShown((s) => (s.thumbs ? { ...s, thumbs: false } : s));
-  }, [setShown, thumbsInPart]);
+    const say = (thumbs, props) => setShown((s) => (s.thumbs === thumbs && s.props === props ? s : { ...s, thumbs, props }));
+    say(thumbsInPart, propsInPart);
+    return () => say(false, false);
+  }, [setShown, thumbsInPart, propsInPart]);
   const body = source && (
     <>
       {!lab && thumbsEl}
@@ -417,6 +426,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
     layout: view.layout, onLayout: (layout) => { changeView({ layout }); setManual(null); goto(page); },
     onRotate: () => setRotation((r) => (r + 90) % 360),
     thumbnails, onThumbnails: () => setThumbnails((t) => !t),
+    properties, onProperties: () => setProperties((p) => !p),
     onDownloadPdf, onDownloadRmdoc,
   };
   // the same, by function, for any button that calls them, wherever it is (#256, actions.js)
@@ -429,10 +439,10 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
   const named = !lab || hasPart(lab.tree, "crumbs"); // it is renamed in the Path
   useProvide("viewer", {
     now: { open: true, page: !!source },
-    on: [`fit-${bar.fit}`, `margin-${bar.margin}`, `layout-${bar.layout}`, ...(thumbnails ? ["thumbs"] : [])],
+    on: [`fit-${bar.fit}`, `margin-${bar.margin}`, `layout-${bar.layout}`, ...(thumbnails ? ["thumbs"] : []), ...(properties ? ["props"] : [])],
     off: [!bar.canPrev && "prev", !bar.canNext && "next", !bar.canZoomIn && "zoomin", !bar.canZoomOut && "zoomout", !named && "rename", ...(acts.busy ? Object.keys(acts.run) : [])].filter(Boolean),
     run: {
-      prev, next, back, refit, rotate: bar.onRotate, thumbs: bar.onThumbnails, pdf: onDownloadPdf, rmdoc: onDownloadRmdoc,
+      prev, next, back, refit, rotate: bar.onRotate, thumbs: bar.onThumbnails, props: bar.onProperties, pdf: onDownloadPdf, rmdoc: onDownloadRmdoc,
       zoomin: actions.current.zoomIn, zoomout: actions.current.zoomOut,
       rename: () => setAskName(true), ...acts.run,
       ...each("fit", Object.keys(FIT_NAMES), bar.onFit), ...each("margin", MARGINS, bar.onMargin), ...each("layout", Object.keys(LAYOUT_NAMES), bar.onLayout),
@@ -474,6 +484,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
       <>
         {acts.dialog}
         <Fill name="crumbs">{topline}</Fill>
+        {propsInPart && <Fill name="props">{propsEl}</Fill>}
         {dockedBars(lab).map(({ bar: b, key }) => <Fill key={key} name={key}><Bar layout={lab} bar={b} v={bar} /></Fill>)}
       </>
     );
@@ -484,6 +495,7 @@ export default function FileViewer({ file, entries, lead, onSelect, onUpdate }) 
           <div ref={viewerRef} className={viewer.stage}>
             <div className={viewer.body}>{shows}</div>
             {overThumbs && thumbsEl && <div className={`${viewer.tover} ${viewer["tover_" + overThumbs]}`} style={thumbsOwn} data-hide={hidesOn(findPart(lab.tree, "thumbs") || {}, narrow) ? "" : undefined}>{thumbsEl}</div>}
+            {overProps && propsEl && <div className={`${viewer.tover} ${viewer["pover_" + overProps]}`} style={overProps === "card" ? { width: partWidth(lab.size, "props") } : undefined} data-hide={hidesOn(propsPart, narrow) ? "" : undefined}>{propsEl}</div>}
             <FloatingBars layout={lab} v={bar} narrow={narrow} />
           </div>
         </Fill>

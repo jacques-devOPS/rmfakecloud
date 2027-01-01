@@ -148,7 +148,7 @@ test("with the lab's layout: its toolbars, order and groups; the page turn float
   await fl.getByRole("button", { name: "Next page" }).click();
   await expect(fl.getByRole("textbox", { name: "Page" })).toHaveValue("2");
   // the Menus choices: Fit opens from the zoom %, Layout from the page count, Properties
-  // in the View menu (not drawn yet: Properties comes with #155), Rotate its own button
+  // in the View menu, Rotate its own button
   await tb.getByRole("button", { name: "Fit" }).click();
   await expect(page.getByRole("menu", { name: "Fit" })).toContainText("Whole page");
   await page.keyboard.press("Escape");
@@ -236,7 +236,7 @@ test("one sizing rule: Thumbnails closed during a resize come back at their size
     { bar: ["brand", "documents", "integrations", "connect", "screenshare", "admin", "account"] },
     { d: "row", c: [{ p: "side" }, { d: "col", c: [{ p: "crumbs" }, { bar: ["thumbs", "zoom"] }, { p: "pages" }] }, { p: "thumbs" }, { d: "col", c: [{ p: "props" }] }] },
   ] } });
-  // the column holding only Properties (not drawn) takes no room: the column of the pages
+  // the column holding only Properties (not open) takes no room: the column of the pages
   // (its toolbar as wide as it) reaches the edge
   const view = page.viewportSize(), col = await page.getByTestId("layout-toolbar").boundingBox();
   expect(col.x + col.width).toBeGreaterThan(view.width - 30);

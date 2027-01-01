@@ -1,6 +1,6 @@
 // How the fields of Properties are laid out (#155): name and value side by side, in as many
 // columns as the block's width allows. Letters and spacing never change; only the number of
-// columns does. Shared by the lab and (later) the app.
+// columns does. Shared by the lab and the app.
 //
 // The rule, for groups of fields (Document, PDF file):
 // - the columns of a group are filled from the top down and are equally long, or the last
@@ -90,4 +90,35 @@ export function layFields(box) {
   const bar = () => scroller.offsetWidth - scroller.clientWidth - parseFloat(line.borderLeftWidth) - parseFloat(line.borderRightWidth);
   lay(box.clientWidth + Math.max(0, bar()));
   if (bar() > 1) lay(box.clientWidth);
+}
+
+// The look, once, for the lab and the app: name and value side by side, filled from the top
+// down, each field two cells. Groups one above the other share their columns, so their values
+// line up; next to each other each has its own. The columns fill the width. The colour of the
+// names: `--fields-name`; letters: those around it.
+export const FIELDS_CSS = `
+.fields,.fields section,.fields dl{display:grid;align-content:start;column-gap:.5em}
+.fields{grid-template-columns:repeat(var(--most,1),max-content minmax(0,auto));padding-bottom:6px}
+.fields section,.fields dl,.fields h4{grid-column:1/-1}
+.fields section,.fields dl,.fields dl>div{grid-template-columns:subgrid;min-width:0}
+.fields h4{font-size:.75em;font-weight:700;line-height:inherit;margin:12px 0 2px;text-transform:uppercase}
+.fields h4,.fields dt{color:var(--fields-name,inherit);opacity:.8}
+.fields dl{margin:0;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,1),auto)}
+.fields[data-beside]{grid-auto-flow:column;grid-template-columns:none;column-gap:2em}
+.fields[data-beside]>section{grid-column:auto;grid-template-columns:none}
+.fields[data-beside] dl{grid-template-columns:repeat(var(--cols),max-content minmax(0,auto))}
+.fields dl>div{display:grid;grid-column:span 2;align-items:baseline}
+.fields dt{font-size:.9em;font-weight:400}
+.fields dd{margin:0;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.fields dt,.fields dd{white-space:nowrap}
+.fields dl[data-cut] dd{max-width:8.5em}
+.fields dl>.next dt{margin-left:.78em} /* .7em of the text around, as dt is .9em: with the gap, 1.2em between columns */
+`;
+
+export function installFieldStyle(doc = document) {
+  if (doc.getElementById("fields-look")) return;
+  const el = doc.createElement("style");
+  el.id = "fields-look";
+  el.textContent = FIELDS_CSS;
+  doc.head.appendChild(el);
 }

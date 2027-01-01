@@ -24,6 +24,7 @@ import (
 type backend interface {
 	GetDocumentTree(uid string) (tree *viewmodel.DocumentTree, err error)
 	Export(uid, doc, exporttype string, opt storage.ExportOption) (stream io.ReadCloser, err error)
+	DocumentInfo(uid, docID string) (*models.DocInfo, error)
 	CreateDocument(uid, name, parent string, stream io.Reader) (doc *storage.Document, err error)
 	CreateFolder(uid, name, parent string) (doc *storage.Document, err error)
 	// UpdateDocuments renames (one id) and/or moves documents; nil leaves a field unchanged
@@ -58,6 +59,7 @@ type blobHandler interface {
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
+	DocumentInfo(uid, docid string) (*models.DocInfo, error)
 	// PageSource opens a stored document for display (internal/doorway)
 	PageSource(uid, docid string) (doorway.PageSource, error)
 	// PageSources opens every document of the library at one moment, for display

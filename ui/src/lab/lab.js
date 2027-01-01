@@ -4,7 +4,7 @@ import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,
   HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName,SORT_NAMES} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
-import {layFields} from '../layout/fields.js';
+import {installFieldStyle,layFields} from '../layout/fields.js';
 import ICON from 'virtual:icon-text'; // the app's icons (icons.js), as text
 import {DEFAULT_SORT,nextSort,sortItems} from '../pages/Documents/sort.js';
 import {makeReader,installHideStyle} from '../layout/reading.js';
@@ -422,6 +422,7 @@ function render(){
   controls();
 }
 // Properties: its columns follow the width of its block, also while a line is dragged (fields.js)
+installFieldStyle();
 const fieldsRo=new ResizeObserver(es=>es.forEach(e=>layFields(e.target.querySelector('.fields'))));
 function watchFields(){
   fieldsRo.disconnect();

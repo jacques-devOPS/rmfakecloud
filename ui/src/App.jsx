@@ -26,7 +26,9 @@ import useAppLayout from "./layout/useAppLayout";
 import { applyTheme, clearTheme } from "./layout/applyTheme";
 import useSettingsSync from "./layout/useSettingsSync";
 import { installHideStyle } from "./layout/reading";
+import { installFieldStyle } from "./layout/fields";
 
+installFieldStyle(); // Properties (#155): the same
 installHideStyle(); // hide while reading (#251): the one look, shared with the lab
 
 // the settings follow the signed-in user's account (LAB step 5g)
