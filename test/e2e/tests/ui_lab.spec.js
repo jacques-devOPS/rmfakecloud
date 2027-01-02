@@ -1246,7 +1246,9 @@ test("views: each kind of screen keeps its own layout; the theme is shared; a vi
   // after a reload: the same
   await page.reload();
   await expect(page.locator("#l-view")).toHaveValue("grid");
-  // Undo goes back across a view switch: Desktop shown, then Phone again
+  // Undo goes back to the view its change was made on
+  await page.locator("summary", { hasText: /^Library$/ }).click();
+  await page.locator("#l-view").selectOption("list");
   await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator('#vp button[data-v="phone"]')).toHaveAttribute("aria-pressed", "true");
@@ -2431,4 +2433,81 @@ test("in Try the menu opens a page in every Page viewer; only these and the anch
   await go("documents");
   await expect(page.locator("#app .lib")).toHaveCount(2);
   await expect(page.locator('#app [data-part="side"]')).toHaveCount(1);
+});
+
+test("Undo and Redo step through the design only; the keys too; what is looked at is no step", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const undo = page.locator("#undo"), redo = page.locator("#redo"), admin = page.locator('#app [data-part="admin"]'), ask = page.locator("#app .leaf.empty");
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await page.locator("#newblock").click();
+  await ask.locator("select").selectOption("admin");
+  // Edit or Try, the screen, the kind of screen
+  await page.locator("#mode").getByRole("button", { name: "Try" }).click();
+  await screen(page, "Library");
+  await page.locator("#vp").getByRole("button", { name: "Phone" }).click();
+  await page.locator("#vp").getByRole("button", { name: "Desktop" }).click();
+  await page.locator("#mode").getByRole("button", { name: "Edit" }).click();
+  await expect(redo).toBeDisabled();
+  await undo.click(); // one press: the last change of the design
+  await expect(admin).toHaveCount(0);
+  await expect(ask).toHaveCount(1);
+  await page.keyboard.press("Control+z");
+  await expect(ask).toHaveCount(0);
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press("Control+y");
+  await expect(ask).toHaveCount(1);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(admin).toHaveCount(1);
+  await expect(redo).toBeDisabled();
+  // Reset all is a step; a new change ends Redo
+  await page.locator("#reset").click();
+  await expect(admin).toHaveCount(0);
+  await undo.click();
+  await expect(admin).toHaveCount(1);
+  await expect(redo).toBeEnabled();
+  await page.locator("#newblock").click();
+  await expect(redo).toBeDisabled();
+});
+
+test("Thumbnails that cover the pages close when a page is picked (plan 5l, B); else they stay; Edit opens them again", async ({ page }) => {
+  await page.goto("/ui-lab.html");
+  const thumbs = page.locator('#app [data-part="thumbs"]'), box = page.locator("#app .pin").first();
+  const mode = (name) => page.locator("#mode").getByRole("button", { name }).click();
+  const pick = async (n, left) => {
+    await page.locator(`#app [data-a="goto:${n}"]`).first().click();
+    await expect(box).toHaveValue(String(n));
+    await expect(thumbs).toHaveCount(left);
+  };
+  await pick(3, 1);
+  await putOver(page, "Thumbnails", "Cover the pages");
+  await pick(4, 1); // in Edit
+  await mode("Try");
+  await pick(5, 0);
+  await page.locator('#app .it[data-id="thumbs"] .btn').click(); // its button opens it again
+  await expect(thumbs).toHaveCount(1);
+  await pick(2, 0);
+  await mode("Edit");
+  await expect(thumbs).toHaveCount(1);
+  for (const way of ["card", "top-left"]) {
+    await overRow(page, "Thumbnails").selectOption(way);
+    await mode("Try");
+    await pick(3, 1);
+    await mode("Edit");
+  }
+});
+
+test("a folder tree above the Page viewer fills the height given by its line", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.goto("/ui-lab.html");
+  await page.locator(`${block("Folder tree")} > .hd`).click();
+  await (await arrow(page, "Above Page viewer")).click();
+  const line = page.locator('#app .split[aria-label="Resize Folder tree and Page viewer"]'), l = await line.boundingBox();
+  await page.mouse.move(l.x + l.width / 2, l.y + l.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(l.x + l.width / 2, l.y + 200, { steps: 4 });
+  await page.mouse.up();
+  const t = await page.locator('#app [data-part="side"]').boundingBox(), p = await page.locator('#app [data-part="pages"]').boundingBox();
+  expect(t.height).toBeGreaterThan(300);
+  expect(p.y - (t.y + t.height)).toBeLessThan(12); // no empty band between them
 });

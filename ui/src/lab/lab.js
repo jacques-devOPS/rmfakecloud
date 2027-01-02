@@ -1,7 +1,7 @@
 // The UI lab (#165): the controls and the mock of the app. The layout's data, its checks and
 // its defaults are shared with the app (../layout/schema.js), so a preset means the same in both.
 import {ALIGN,GROUPS,WHERE,PRESET,PRESET_NAMES,FONTS,GORD,PRESET_FORMAT,shownOn,isLibraryBar,isPagesBox,menuSections,sizable as isSizable,moveShare,cellOf,weightsOf,minOf,partWidth as partWidthOf,hasPart,dirOf as dirOfS,stripRow,allBars,allNamed,allOf,cleanName,isDropdown,PLACES,placeOf,
-  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE,isBlock,blocksOf,showsOf,showIn,anchorOf,setAnchor,anchorBar} from '../layout/schema.js';
+  HEX,clone,tidy,findPart,sortBars,cleanLayout,fromPreset,presetOf,DEF_LAYOUT,cleanSettings,settingsOf,layoutFor,withView,viewOf,overOn,hiddenOn,hidesOn,setHide,thumbVars,thumbBox,hugSize,linesOf,moveSteps,acrossOf,hugAt,parentOf,THUMB,hiddenOf,noWayOut,MOST_MADE,isBlock,blocksOf,closesOnPick,showsOf,showIn,anchorOf,setAnchor,anchorBar} from '../layout/schema.js';
 import {FUNCTIONS,callOf,fnOf,canRun,runsAlone,pressOf,LOOKS,ICONS,FIT_NAMES,LAYOUT_NAMES,MARGINS,marginName,SORT_NAMES} from '../layout/functions.js';
 import {barWidth} from '../layout/scrollbar.js';
 import {installFieldStyle,layFields} from '../layout/fields.js';
@@ -152,7 +152,7 @@ function takeItem(id){const b=barOf(id);if(b)b.bar=b.bar.filter(x=>x!==id);const
 const inside=(a,b)=>a===b||!!(a.c&&a.c.some(k=>inside(k,b))); // b is a or in a
 
 /* ---------- state ---------- */
-let S=clean(null),hist=[],picked=null;
+let S=clean(null),hist=[],fut=[],picked=null; // hist, fut: the designs before and after this one (Undo, Redo)
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=clean(s)}catch(e){}
 // opened on a phone: its Phone view, as the app picks it (LAB step 5e, #239)
 // (`auto`: chosen by the width, not by a button; on a wider screen next time, the view of
@@ -161,7 +161,18 @@ if(viewOf(window.innerWidth)==='phone'&&S.vp!=='phone'){showView('phone');S.auto
 else if(S.auto&&viewOf(window.innerWidth)!=='phone'){showView(viewOf(window.innerWidth));S.auto=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,hidden:hiddenOf(S)}))}catch(e){}};
 const dropPick=()=>{if(picked||zones.classList.contains('on')){picked=null;zones.classList.remove('on');zones.innerHTML=''}};
-const change=f=>{dropPick();hist.push(clone(S));if(hist.length>60)hist.shift();f();finish();save();render()};
+// what is looked at (the screen, Edit or Try, the kind of screen): not a step of Undo
+const look=f=>{dropPick();f();finish();save();render()};
+// Edit shows every block: what was closed in Try opens
+const editMode=on=>look(()=>{S.edit=on;UI.site=null;if(on)UI.thumbs=UI.props=true});
+// a change of the design: one step of Undo; a change that changes nothing is none
+const change=f=>{const was=clone(S),before=JSON.stringify(S);look(()=>{f();finish();if(JSON.stringify(S)!==before){hist.push(was);if(hist.length>60)hist.shift();fut=[]}})};
+// one step back or forward: the design and the screen it was made on; Edit or Try stays
+function step(from,to){
+  if(!from.length)return;
+  const edit=S.edit;to.push(clone(S));look(()=>{S=from.pop();S.edit=edit});
+}
+const undo=()=>step(hist,fut),redo=()=>step(fut,hist);
 
 /* ---------- buttons ---------- */
 // the items of a toolbar that show on this screen: the rule shared with the app (schema.js); in
@@ -373,7 +384,7 @@ function leafHTML(n,dir,withPages,sized,ovCls,pw=0,ph=0){
   // never larger than the room their box gives them
   let run='',at=null;
   if(HUG.has(p)){at=hugAt(S.tree,n,ovCls?ovOf(n):null,SCTX());run=` data-run="${at.along?'along':'down'}"`;style+=';max-width:100%;max-height:100%;'+Object.entries(thumbVars(S.size,at.across,at.along)).map(([a,v])=>`${a}:${v}`).join(';')}
-  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${ovCls?' '+ovCls:''}${n.anchor?' anchored':''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${esc(blockName(n))}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}">${handle(n,k)}${partInner(n,!!at&&at.along)}</div>`;
+  return `<div class="leaf ${cls} ${p!=='pages'?(strip?'l-strip':'l-col'):'pagesleaf'}${sized?' sized':''}${ovCls?' '+ovCls:''}${n.anchor?' anchored':''} bd${picked&&picked.node===n?' picked':''}" data-leaf="${k}" data-name="${esc(blockName(n))}" data-part="${p}"${run}${ovCls&&hidesOn(n,narrow())?' data-hide':''} style="${style}">${handle(n,k)}${partInner(n,!!at&&at.along)}</div>`;
 }
 // the sizing rule is shared with the app (schema.js, LAB step 5f A); the lab's context:
 // its sizes, its own "over the pages", the parts shown now, the phone screen
@@ -555,7 +566,9 @@ function act(a){
   else if(k==='thumbs')UI.thumbs=!UI.thumbs;else if(k==='props')UI.props=!UI.props;else if(k==='side')UI.side=!UI.side;
   else if(k==='prev')UI.page=Math.max(1,UI.page-(UI.layout==='spread'?2:1));else if(k==='next'){const two=UI.layout==='spread'?1:0;UI.page=Math.max(UI.page,Math.min(PAGES-two,UI.page+1+two))} // two pages: the last pair
  
-  else if(k==='goto')UI.page=+v;else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
+  // a thumbnail: its page; Thumbnails that cover the pages close, to show it (plan 5l, B). In Edit
+  // they stay: there every block stays in reach
+  else if(k==='goto'){UI.page=+v;if(!S.edit&&blocksOf(S.tree).some(n=>n.p==='thumbs'&&closesOnPick(ovOf(n))))UI.thumbs=false}else if(k==='zplus'||k==='zminus')UI.fit=k==='zplus'?'width':'page';
   else if(k==='open-lib'){S.screen='library';UI.site=null;UI.side=false;save()}
   else if(k==='pick'){const i=+v;UI.sel=UI.sel.includes(i)?UI.sel.filter(x=>x!==i):[...UI.sel,i]}
   else if(k==='all')UI.sel=UI.sel.length===FILES.length?[]:FILES.map(f=>f.i) // all, or none when all are
@@ -925,7 +938,7 @@ function controls(){
    '<h3>Shape and type</h3>'+sel('font','Font',{system:'System',inter:'Inter',serif:'Serif',mono:'Monospace'})+num('fs','Text size, px',12,18)+num('h','Button height, px',24,48)+num('rad','Corner radius, px',0,18)+
    sel('style','Buttons',{outline:'Outlined',filled:'Filled',ghost:'No border'})+sel('lines','Dividing lines',{1:'Shown',0:'None'})+sel('shadow','Page shadow',{0:'None',1:'Soft'})+num('hov','Hover fill, %',0,40)+num('ring','Focus ring, px',1,5);
   $('out').textContent=output();
-  $('undo').disabled=!hist.length;
+  $('undo').disabled=!hist.length;$('redo').disabled=!fut.length;
   if(had&&focusKey()!==had){const el=document.getElementById(had);if(el&&ctl.contains(el))el.focus({preventScroll:true})}
 }
 // where an item is: its menu, a group of its toolbar, or Hidden
@@ -1001,8 +1014,16 @@ const newMenu=()=>newItem('Menu',{}),newButton=()=>newItem('Button',{look:'icon'
 function showButton(id){const b=allBars(S.tree)[0];if(b)b.bar.push(id);else addBlock({bar:[id]})}
 document.querySelector('.stagebar').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.m)return change(()=>{S.edit=b.dataset.m==='edit';UI.site=null});
+  if(b.dataset.m)return editMode(b.dataset.m==='edit');
+  if(b.id==='undo')return undo();
+  if(b.id==='redo')return redo();
   if(b.id==='full'){document.body.classList.toggle('full');render()}
+});
+// Ctrl or Cmd with Z: Undo, with Shift Z or Y: Redo; a box being typed in keeps its own
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||drag||fdrag||e.target.matches('input:not([type=checkbox],[type=radio],[type=range]):enabled,textarea'))return;
+  const k=e.key.toLowerCase();if(k!=='z'&&k!=='y')return;
+  e.preventDefault();if(k==='y'||e.shiftKey)redo();else undo();
 });
 /* ---------- resizing: the line between two blocks ---------- */
 // sizes of a row's or column's blocks, in pixels as drawn now (sizable blocks only)
@@ -1075,7 +1096,7 @@ function slideEnd(){
 ['pointerup','pointercancel','focusout'].forEach(t=>ctl.addEventListener(t,slideEnd));
 ctl.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
-  if(el.id==='editmode')return change(()=>{S.edit=el.checked;UI.site=null});
+  if(el.id==='editmode')return editMode(el.checked);
   if(d.shows!==undefined)return setShows(ROWS[+d.shows],el.value);
   if(d.hw!==undefined){const n=HIDES[+d.hw];return change(()=>setHide(n,el.checked,narrow()))}
   if(d.an!==undefined){const n=ROWS[+d.an];return change(()=>setAnchor(S.tree,n))}
@@ -1108,8 +1129,8 @@ ctl.addEventListener('input',e=>{const el=e.target;if(el.type==='color'&&HEX.tes
 ctl.addEventListener('click',e=>{
   const li=e.target.closest('#items .it');if(li){const id=li.dataset.id;if(isDropdown(id)){made=id;render()}flash(id);return}
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.s)return change(()=>{S.screen=b.dataset.s;UI.site=null});
-  if(b.dataset.v)return change(()=>{showView(b.dataset.v);S.auto=false});
+  if(b.dataset.s)return look(()=>{S.screen=b.dataset.s;UI.site=null});
+  if(b.dataset.v)return look(()=>{showView(b.dataset.v);S.auto=false});
   if(b.dataset.p){const p=b.dataset.p;change(()=>S.theme={...PRESET[p]});const c=$('presets').querySelector(`[data-p="${p}"]`);if(c)c.focus();return} // the cards are drawn again: focus back on the one picked
   if(b.id==='reset')return change(()=>{const vp=S.vp,sc=S.screen;S=clean(null);S.vp=vp;S.screen=sc;picked=null});
   if(b.id==='newblock')return newBlock();
@@ -1119,7 +1140,6 @@ ctl.addEventListener('click',e=>{
   if(b.dataset.mu||b.dataset.md){const d=b.dataset.mu?-1:1,i=+(b.dataset.mu||b.dataset.md),c=S.menus[made].items.filter(fnOf)[i];change(()=>moveCall(i,d));return focusCall(c,d)}
   if(b.id==='mk-rm'){removeMade(made);return $('newbutton').focus()}
   if(b.dataset.mx){change(()=>{const m=S.menus[made],c=m.items.filter(fnOf)[+b.dataset.mx];m.items=m.items.filter(i=>i!==c)});$('mk-add').focus();return}
-  if(b.id==='undo'&&hist.length){dropPick();S=hist.pop();save();render();return}
   if(b.id==='copy')navigator.clipboard.writeText(output()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy settings',1400)},()=>{b.textContent='Select the text below';setTimeout(()=>b.textContent='Copy settings',2000)});
 });
 

@@ -98,7 +98,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
     <div id="presets" class="themes" role="group" aria-label="Theme presets"></div>
     <div id="theme"></div></details>
   <details open><summary>Result</summary>
-    <div class="acts"><button id="undo">Undo</button><button id="reset">Reset all</button></div>
+    <div class="acts"><button id="reset">Reset all</button></div>
     <div class="row"><label for="pname">Preset name</label><input id="pname" value="my-preset" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:16px;max-width:150px"></div>
     <div class="acts"><button id="useapp">Use in the app</button></div>
     <div class="acts"><button id="savep">Save preset</button><button id="loadp">Load preset…</button><input type="file" id="presetfile" accept=".json,application/json" hidden></div>
@@ -191,7 +191,7 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 
 /* ---------- above the preview: Edit or Try, full screen ---------- */
 .stagebar{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 8px;width:100%}
-.stagebar .seg{margin:0;min-width:180px}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+.stagebar .seg{margin:0;min-width:180px}.stagebar .sb:disabled{opacity:.4;cursor:default}.stagebar .sb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
 body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)}body.full .stage{padding:8px}body.full .frame:not(.phone):not(.tablet){height:calc(100vh - 70px)}
 /* ---------- blocks: the layout is a tree of rows and columns ---------- */
 .split{flex:none;position:relative;z-index:6;background:transparent;touch-action:none}
@@ -238,6 +238,8 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .thumbs[data-run=down]{grid-template-columns:repeat(auto-fill,var(--t-cw));overflow:hidden scroll}
 .thumbs[data-run=along]{grid-auto-flow:column;grid-template-rows:repeat(var(--t-n),var(--t-ch));grid-auto-columns:var(--t-cw);justify-content:start;overflow:scroll hidden}
 .props.l-col{border-left-width:var(--ln)}.props.l-strip{border-top-width:var(--ln);padding:6px 12px 0;max-height:240px}
+/* a size given by a dragged line: the part fills it, no cap */
+.leaf.l-strip.sized{max-height:none;flex:1 1 auto}
 .edit .leaf{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px}
 .leaf.picked,.bar.picked,.it.picked{outline:2px solid var(--ac)!important}
 .hd{position:absolute;z-index:40;top:2px;left:2px;background:var(--ac);color:#111;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;cursor:grab;user-select:none;white-space:nowrap}
@@ -327,7 +329,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 </style>
 <main class="stage">
   <div>
-    <div class="stagebar"><button id="ctltoggle" class="sb ctltoggle" aria-expanded="false">Settings</button><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="full" class="sb">Full screen</button></div>
+    <div class="stagebar"><button id="ctltoggle" class="sb ctltoggle" aria-expanded="false">Settings</button><div class="seg" id="mode"><button data-m="edit">Edit</button><button data-m="try">Try</button></div><button id="undo" class="sb" title="Undo (Ctrl+Z)">Undo</button><button id="redo" class="sb" title="Redo (Ctrl+Y)">Redo</button><button id="full" class="sb">Full screen</button></div>
     <div class="frame" id="frame"><div class="app" id="app"></div><div class="zones" id="zones"></div><div class="said" id="said" role="status"></div></div>
     <p class="samp">Sample library and document, for layout only.</p>
   </div>

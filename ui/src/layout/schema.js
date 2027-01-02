@@ -180,6 +180,9 @@ export const allNamed = (n) => allOf(n, (k) => !!(k.name && k.c));
 // The blocks of a tree, in drawing order: the leaves, and the groups (named boxes)
 export const isBlock = (n) => !!(n.p || n.bar || (n.c && n.name));
 export const blocksOf = (tree) => allOf(tree, isBlock);
+// does a block over the pages (`o`) close when something is picked in it: a cover hides what was
+// picked, a card or a floating block does not (plan step 5l, part B)
+export const closesOnPick = (o) => o === "cover";
 // what a block shows: an id of blocks.js, "bar" for buttons (none: a row, a column, a group)
 export const showsOf = (n) => (n.bar ? "bar" : n.p);
 // a block made to show something else: its name, its anchor and its place stay, but a way over
