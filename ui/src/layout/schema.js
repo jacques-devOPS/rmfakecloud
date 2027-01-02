@@ -3,12 +3,14 @@
 // preset means the same in both and is checked the same way. Pure: no DOM, no storage.
 //
 // A layout: { tree, size, groups, lib, align, theme }.
-// - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are parts
-//   ({p:'side'|'crumbs'|'pages'|'thumbs'|'props', o?:over-the-pages}) and toolbars
-//   ({bar:[button or menu item ids, or dropdown ids], o?:'float'}). A block made in the lab
-//   is a row or column with its own name ({d, c, name}): it holds blocks and stays when
-//   empty, and floats and hides like a toolbar. `anchor: true`: the one block that takes the
-//   place of the top menu (#328). Dropdowns (menus): the account menu and the items made in the lab ("dd1".."dd99":
+// - tree: rows and columns ({d:'row'|'col', c:[...], sz?:[weights]}) whose leaves are blocks.
+//   There is one kind of block (#328): what it shows, `p` (a part, a page, or "empty":
+//   blocks.js) or, for buttons, `bar` ([button or menu item ids, or dropdown ids]); and its
+//   properties, the same for all: `name` (its own; none: it is called by what it shows), `o`
+//   and `at` (over the pages, where), `hide` (while reading), `anchor: true` (on for one
+//   block: it stays when another page opens). Blocks may show the same thing. A group made
+//   before this is a row or column with a name ({d, c, name}) of two blocks or more; it has
+//   the same properties. Dropdowns (menus): the account menu and the items made in the lab ("dd1".."dd99":
 //   "+ New menu", "+ New button", #256), in layout.menus ({account:{items}, dd1:{name, items,
 //   look?, icon?}}). `items`: the entries it holds and the functions it calls ("fn:rotate",
 //   functions.js); look: text when absent. The top menu is a toolbar of menu items
@@ -21,7 +23,7 @@
 //   align: each button's group in its toolbar (left by default); theme: colours and sizes.
 // Values reach HTML and CSS on the app's origin: nothing unchecked may pass.
 
-import { NAMES, PARTS, SIZES, ALLBTN, LIBBTN, SELBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG, ITEMS } from "./blocks.js";
+import { NAMES, PARTS, SIZES, ALLBTN, LIBBTN, SELBTN, OVER, WIDTHS, MENU, ALLIDS, TOPMENU, ACCOUNT_OWN, FIXED, HUG, ITEMS, FILL } from "./blocks.js";
 import { callOf, fnOf, LOOKS, ICONS } from "./functions.js";
 
 // the blocks themselves are in blocks.js, the one list of them
@@ -171,14 +173,29 @@ export function allOf(n, test, out = []) {
   (n.c || []).forEach((k) => allOf(k, test, out));
   return out;
 }
-// every toolbar; every block made in the lab (a named row or column)
+// every toolbar; every group (a named row or column)
 export const allBars = (n) => allOf(n, (k) => !!k.bar);
 export const allNamed = (n) => allOf(n, (k) => !!(k.name && k.c));
 
-// The anchor (#328): a property of every block (a part, a toolbar, a block made in the lab), on
-// for exactly one in a layout: the block that takes the place of the top menu. Not for Pages,
-// nor for a block that holds them: the other blocks sit around them or float over them.
-export const canAnchor = (n) => !!(n.p || n.bar || (n.c && n.name)) && !hasPart(n, "pages");
+// The blocks of a tree, in drawing order: the leaves, and the groups (named boxes)
+export const isBlock = (n) => !!(n.p || n.bar || (n.c && n.name));
+export const blocksOf = (tree) => allOf(tree, isBlock);
+// what a block shows: an id of blocks.js, "bar" for buttons (none: a row, a column, a group)
+export const showsOf = (n) => (n.bar ? "bar" : n.p);
+// a block made to show something else: its name, its anchor and its place stay, but a way over
+// the pages that the new thing does not have. `bar`: the buttons, when it shows buttons
+export function showIn(n, what, bar = []) {
+  delete n.p;
+  delete n.bar;
+  delete n.across;
+  if (what === "pages") delete n.hide;
+  if (what === "bar") n.bar = [...bar];
+  else n.p = what;
+  if (n.o && !Object.hasOwn(OVER[what] || {}, n.o)) { delete n.o; delete n.at; }
+}
+
+// The anchor (#328): a property of every block, on for exactly one in a layout: that block stays
+// when another page opens, as the top menu of the original does.
 export const anchorOf = (tree) => allOf(tree, (n) => n.anchor === true)[0] || null;
 export function setAnchor(tree, n) {
   allOf(tree, (k) => !!k.anchor).forEach((k) => delete k.anchor);
@@ -186,20 +203,30 @@ export function setAnchor(tree, n) {
 }
 // a tree from outside: the first block that says it is the anchor and can be; else the toolbar
 // with the name and version (a layout saved before the anchor existed); else none
-const settleAnchor = (tree) => setAnchor(tree, allOf(tree, (n) => n.anchor === true && canAnchor(n))[0] || allBars(tree).find((b) => b.bar.includes("brand")));
+const settleAnchor = (tree) => setAnchor(tree, allOf(tree, (n) => n.anchor === true && isBlock(n))[0] || allBars(tree).find((b) => b.bar.includes("brand")));
 // the anchor's toolbar, or the first one in it: where items without a place go (null: none)
 export const anchorBar = (tree) => { const a = anchorOf(tree); return (a && allBars(a)[0]) || null; };
 
+// a group left with one block is that block, with the group's properties; with none, an empty one
+function lone(g) {
+  const k = g.c[0] || { p: "empty" };
+  const { d, c, sz, ...own } = g;
+  const o = { ...k, ...own };
+  return o.p === "pages" ? { p: "pages", name: o.name, ...(o.anchor ? { anchor: true } : {}) } : o;
+}
+
 // no empty boxes, no box of one, no row inside a row (or column in a column); sizes go when
-// a box's children change. The anchor stays, also when empty
+// a box's children change. A block stays, also when it shows nothing
 export function tidy(n) {
   if (!n.c) return n;
   const c = [];
   let same = true;
   for (let k of n.c) {
     k = tidy(k);
-    // a block made in the lab (named) stays as it is: empty, of one block, beside its parent
-    if ((k.c && !k.c.length && !k.name) || (k.bar && !k.bar.length && !k.anchor)) { same = false; continue; }
+    // a group (named) of several blocks stays as it is, beside its parent
+    if (k.c && k.name && (!k.c.length || (k.c.length === 1 && isBlock(k.c[0]) && !k.c[0].name))) k = lone(k);
+    if (k.c && !k.c.length) { same = false; continue; }
+    if (k.name && k.c && hasPart(k, "pages")) { delete k.o; delete k.at; delete k.hide; } // the Page viewer neither floats nor hides
     if (k.c && k.c.length === 1 && !k.name) k = k.c[0];
     if (k.d && k.d === n.d && !k.name) { c.push(...k.c); same = false; } else c.push(k);
   }
@@ -235,19 +262,23 @@ export function noWayOut(layout) {
   return [["logout", "logout"], ["lab", "lab"], ["layout", "use-default"]].filter(([id, f]) => !there(id) && !called(f)).map(([id]) => ITEMS[id]);
 }
 
-// what a toolbar and a block made in the lab keep alike: floating and where, hide while reading
-// (#251), the anchor (#328)
-function overAndHide(n, o) {
-  if (n.o === "float") o.o = "float";
-  if (n.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
-  if (typeof n.hide === "boolean") o.hide = n.hide;
+// the properties every block has (#328), read from outside onto `o`: its name, the ways over the
+// pages of what it shows (`over`) and where, hide while reading (#251; never with the Page
+// viewer in it), the anchor
+function properties(n, o, over = {}) {
+  const name = cleanName(n.name);
+  if (name) o.name = name;
+  if (typeof n.o === "string" && Object.hasOwn(over, n.o)) o.o = n.o;
+  if (o.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
+  if (typeof n.hide === "boolean" && !hasPart(o, "pages")) o.hide = n.hide;
   if (n.anchor === true) o.anchor = true;
+  return o;
 }
 
 // the tree, and the menu items it had to add (none placed, or a tree that fell back to the
 // default): cleanLayout puts an added account menu on the right, as the top menu had it
 function cleanTreeAdding(t, menus, hidden) {
-  const seenP = new Set(), seenB = new Set(), fromNav = new Set();
+  const seenB = new Set(), fromNav = new Set();
   const src = obj(menus), dds = new Set(Object.keys(src).filter(isDropdown));
   const taken = new Set(Array.isArray(hidden) ? hidden : []); // taken out by the user
   const walk = (n, depth) => {
@@ -258,13 +289,8 @@ function cleanTreeAdding(t, menus, hidden) {
       return walk({ bar: ids }, depth);
     }
     if (typeof n.p === "string") {
-      if (!Object.hasOwn(NAMES, n.p) || seenP.has(n.p)) return null;
-      seenP.add(n.p);
-      const o = { p: n.p };
-      if (OVER[n.p] && typeof n.o === "string" && Object.hasOwn(OVER[n.p], n.o)) o.o = n.o;
-      if (o.o === "float" && PLACES.includes(n.at) && n.at !== "bottom-center") o.at = n.at;
-      if (n.p !== "pages" && typeof n.hide === "boolean") o.hide = n.hide; // hide while reading (#251)
-      if (n.anchor === true) o.anchor = true;
+      if (!Object.hasOwn(NAMES, n.p)) return null;
+      const o = properties(n, { p: n.p }, OVER[n.p]);
       if (HUG.has(n.p) && intIn(n.across, 2, THUMB.most)) o.across = n.across; // thumbnails across (LAB step 5k); one: not kept
       return o;
     }
@@ -274,28 +300,23 @@ function cleanTreeAdding(t, menus, hidden) {
         seenB.add(i);
         return true;
       });
-      // a named toolbar (second version of LAB step 3): a named block holding it
-      const name = cleanName(n.name);
-      const o = { bar: ids };
-      overAndHide(n, o);
-      if (name) return { d: "col", name, c: ids.length ? [o] : [] };
-      if (!ids.length && !o.anchor) return null;
-      return o;
+      // saved without buttons: a block that waits for them; nothing left of what it had: none
+      if (!ids.length && n.bar.length && n.anchor !== true) return null;
+      return properties(n, { bar: ids }, OVER.bar);
     }
     if ((n.d === "row" || n.d === "col") && Array.isArray(n.c) && depth < 8) {
       const c = n.c.slice(0, 24).map((k) => walk(k, depth + 1)).filter(Boolean);
-      const name = cleanName(n.name); // a block made in the lab: kept when empty
+      const name = cleanName(n.name);
       if (!c.length && !name) return null;
       const o = { d: n.d, c };
-      if (name) o.name = name;
-      if (name && !hasPart(o, "pages")) overAndHide(n, o);
+      if (name) properties(n, o, OVER.bar);
       if (Array.isArray(n.sz) && n.sz.length === c.length && c.length === n.c.length && n.sz.every((v) => intIn(v, 0, 100000))) o.sz = [...n.sz];
       return o;
     }
     return null;
   };
   let r = walk(t, 0);
-  if (!r || !seenP.has("pages")) return { tree: clone(DEFTREE), added: [...MENU], menus: clone(DEF_LAYOUT.menus) };
+  if (!r) return { tree: clone(DEFTREE), added: [...MENU], menus: clone(DEF_LAYOUT.menus) };
   if (!r.d) r = { d: "col", c: [r] };
   // the dropdowns in the tree, and what they hold: items not placed elsewhere
   const out = {};
@@ -350,7 +371,7 @@ function keepMenu(r, missing) {
 // (`old.sel`): it keeps its look.
 function withLibrary(o, old, src) {
   const all = () => allBars(o.tree);
-  if (!src.tree && (["bottom", "float"].includes(old.bar) || old.sel === "none")) all().forEach((b) => (b.bar = b.bar.filter((i) => !LIBBTN.includes(i))));
+  if (!src.tree && (["bottom", "float"].includes(old.bar) || old.sel === "none")) all().filter(isLibraryBar).forEach((b) => { const [box, i] = parentOf(o.tree, b); box.c.splice(i, 1); });
   const placed = new Set([...all().flatMap((b) => b.bar), ...Object.values(o.menus).flatMap((m) => m.items)]);
   const out = new Set(Array.isArray(src.hidden) ? src.hidden : []);
   let ids = LIBBTN.filter((i) => !placed.has(i) && !out.has(i));
@@ -360,11 +381,11 @@ function withLibrary(o, old, src) {
   if (home) { home.bar.push(...ids); return; }
   if (old.sel === "none") ids = ids.filter((i) => i !== "selectall" && !SELBTN.includes(i));
   const pages = findPart(o.tree, "pages"), bar = { bar: ids, ...(old.bar === "float" ? { o: "float" } : {}) };
-  const [box, at] = parentOf(o.tree, pages), after = old.bar === "bottom";
-  if (box.d === "col") {
+  const [box, at] = (pages && parentOf(o.tree, pages)) || [], after = old.bar === "bottom";
+  if (box && box.d === "col") {
     box.c.splice(after ? at + 1 : at, 0, bar);
     if (box.sz) box.sz.splice(after ? at + 1 : at, 0, 0); // a toolbar has no share
-  } else if (depthOf(o.tree, pages) < 8) box.c[at] = { d: "col", c: after ? [pages, bar] : [bar, pages] };
+  } else if (box && depthOf(o.tree, pages) < 8) box.c[at] = { d: "col", c: after ? [pages, bar] : [bar, pages] };
   else o.tree = { d: "col", c: o.tree.d === "col" ? [...o.tree.c, bar] : [o.tree, bar] };
   o.tree = tidy(o.tree);
 }
@@ -420,6 +441,8 @@ export function moveShare(sz, a, b, delta, mins = [60, 60]) {
 // `ctx`: { size: the layout's sizes, over(n): drawn over the pages, shown(p): the part is
 // drawn now, narrow: the lab's phone screen (rows stacked as columns) }.
 export const hasPart = (n, p) => n.p === p || (n.c || []).some((k) => hasPart(k, p));
+// it is, or holds, something that takes the room left (the Page viewer, another page)
+export const fills = (n) => FILL.has(n.p) || (n.c || []).some(fills);
 // on a phone screen (LAB step 5e, shared by the lab and the app): the folder tree is a drawer
 // and Properties a cover over the pages, whatever the layout says; else the block's own
 export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narrow && n.p === "props" ? "cover" : n.o || null);
@@ -428,7 +451,7 @@ export const overOn = (n, narrow) => (narrow && n.p === "side" ? "drawer" : narr
 // choice (`hide`); with none, on a phone screen the docked toolbars (the top menu is one)
 // and the Path hide, as the app did before the choice existed (#180)
 // A row or column hides when every block in it does: else it would keep its room, empty. A
-// block made in the lab can also be told to, as a whole; not one that holds the pages. A part opened on demand over the pages (drawer, card, cover) is not
+// group can also be told to, as a whole; not one that holds the pages. A part opened on demand over the pages (drawer, card, cover) is not
 // part of the reading view and does not take the choice.
 export const hidesOn = (n, narrow) => {
   if (n.c) return n.name && n.hide === true && !hasPart(n, "pages") ? true : n.c.length > 0 && n.c.every((k) => hidesOn(k, narrow));
@@ -534,11 +557,11 @@ export function cellOf(n, k, i, ctx) {
   const hug = hugs(n, k, ctx) && ctx.shown(k.p);
   const share = sz && !ctx.narrow && resizes(n, k, ctx) ? Math.max(1, sz[i] || 0) : 0;
   const width = share || !row || strip ? 0
-    : k.c ? (hasPart(k, "pages") ? 0 : widest(k, ctx))
+    : k.c ? (fills(k) ? 0 : widest(k, ctx))
     : k.p && ctx.shown(k.p) ? partWidth(ctx.size, k.p, acrossIn(n, k, ctx), ctx.bar) : 0;
   const height = hug && !row ? hugSize(ctx.size, acrossIn(n, k, ctx), true, ctx.bar) : 0;
-  const grow = !hug && (!!share || hasPart(k, "pages")
-    || (strip ? FIXED.has(k.p) : !ctx.narrow && !hasPart(n, "pages") && (!!k.c || Object.hasOwn(SIZES, k.p || ""))));
+  const grow = !hug && (!!share || fills(k)
+    || (strip ? FIXED.has(k.p) : !ctx.narrow && !fills(n) && (!!k.c || k.p === "empty" || Object.hasOwn(SIZES, k.p || ""))));
   // how the block is drawn, in this order for the lab and the app: its share; else it grows
   // (a part with a width keeps that width inside, as the lab draws it); else its width;
   // else its height; else its content's size

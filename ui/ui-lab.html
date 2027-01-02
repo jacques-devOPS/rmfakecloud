@@ -82,13 +82,12 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
   <div class="news"><button type="button" class="sb" id="newblock">+ New block</button><button type="button" class="sb" id="newmenu">+ New menu</button><button type="button" class="sb" id="newbutton">+ New button</button></div>
   <section id="made" aria-label="Settings of a made menu or button"></section>
 
-  <details open><summary>Parts: shown or hidden, sizes</summary><div id="parts"></div>
-    <p class="note">A hidden part comes back next to the pages when shown again; then move it.</p></details>
-  <details open><summary>Anchor: the block that works as the top menu</summary><div id="anchors" role="radiogroup" aria-label="Anchor"></div>
-    <p class="note">Pick one block. It is red in Edit and has its own colour in Try (Theme, Anchor). Each screen (Desktop, Tablet, Phone) has its own.</p><p class="note warn" id="noanchor" role="status"></p></details>
+  <details open><summary>Blocks</summary><div id="blocks" role="radiogroup" aria-label="Anchor"></div>
+    <p class="note"><b>Shows:</b> what is in the block. The menu opens a page in the <b>Page viewer</b>. A block with <b>Anchor</b> stays when another page opens. Each screen (Desktop, Tablet, Phone) has its own.</p><p class="note warn" id="blockwarn" role="status"></p></details>
+  <details open><summary>Sizes</summary><div id="sizes"></div></details>
   <details><summary>Hide while reading</summary><div id="hides"></div>
     <p class="note">A checked block folds away while the pages scroll down, and comes back on scrolling up, at the top, or with a tap on the pages. Set for the screen shown (Desktop, Tablet, Phone). Try it: switch to Try, pick the Continuous layout from the page count, and scroll the pages. A block opened on demand (a drawer, a card) is not listed.</p></details>
-  <details open><summary>Floating: where each sits over the pages</summary><div id="floats"></div>
+  <details open><summary>Over the pages: how and where</summary><div id="floats"></div>
     <p class="note">Or drag a floating block by its handle: it snaps to the nearest of nine places. Arrow keys on its handle move it one place.</p></details>
   <details><summary>Menus: where each choice opens from</summary><div id="groups"></div>
     <p class="note">"Zoom %" opens the choices from the zoom box; "Page count" from "/ 288"; "Own button" makes a button of its own, placed like any other.</p></details>
@@ -277,8 +276,14 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .dragging .bar.topmenu:not(.v) .bz-center:empty+.bz-right{margin-left:-16px}
 .rmb{border:0;background:none;color:var(--f2);cursor:pointer;font-size:1.1em;padding:0 4px}
 .nbox{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:44px;min-width:0}.nbox.nb-row{flex-direction:row}
-.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.nbox>.rmb{position:absolute;top:0;right:4px;z-index:3}.hd>.rmx{margin-left:6px;padding:0 3px;color:inherit;font:inherit;line-height:1}.nbox>.rnb{right:26px}
-.nb-empty{margin:auto;padding:8px;opacity:.6}
+.edit .nbox{outline:1px dashed color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:-1px;padding-top:18px}.hd>.rmb{margin-left:6px;padding:0 3px;color:inherit;font:inherit;line-height:1}
+.hdname{position:absolute;z-index:41;top:2px;left:2px}
+/* an empty block asks what it shows; room for that and its handle */
+.leaf.empty,.box:has(>.leaf.empty){min-height:88px}.nb-empty{margin:auto;padding:22px 8px 8px;text-align:center}.nb-empty select{display:block;margin:6px auto 0;font:inherit;max-width:100%}
+/* the other pages of rmfakecloud, as samples */
+.site{flex:1;min-height:0;overflow:auto;padding:26px 16px 16px}.site h2{margin:0 0 14px;font-size:1.4em}.site table{width:100%;border-collapse:collapse}.site :is(th,td){text-align:left;padding:10px 8px;border-bottom:1px solid color-mix(in srgb,var(--f2) 25%,transparent)}
+.site .code{font-size:2em;letter-spacing:4px}.site .shot{display:grid;place-items:center;min-height:200px;border:1px solid var(--f2);border-radius:var(--rad)}
+.app .pointed{outline:3px solid #3b8eea!important;outline-offset:-3px}
 .ddw{position:relative;display:inline-flex}.mi[data-dd]{cursor:pointer}.ddl{position:absolute;top:100%;left:0;z-index:20;min-width:170px;display:flex;flex-direction:column;gap:2px;padding:6px;margin-top:4px;background:var(--b1);color:var(--f1);border:1px solid color-mix(in srgb,var(--f2) 30%,transparent);border-radius:var(--rad);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .bz-right .ddl{left:auto;right:0}.ddl .it{padding:4px 6px}.ddl .mi svg{display:none}.ddl .own{padding:4px 6px;opacity:.6}.ddl hr{width:100%;border:0;border-top:1px solid color-mix(in srgb,var(--f2) 30%,transparent);margin:3px 0}
 .ovs{position:absolute;left:50%;top:calc(50% + 52px);transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;z-index:2;opacity:0;pointer-events:none}.tgt:hover .ovs,.tgt:focus-within .ovs,.tgt.show .ovs{opacity:1;pointer-events:auto}
@@ -288,6 +293,7 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .fl.h-left{left:12px;align-items:flex-start}.fl.h-right{right:12px;align-items:flex-end}.fl.h-center{left:50%;--tx:-50%}
 /* placed from its middle it would get half the pages' width only */
 .app:not(.narrow) .fl.h-center:not(.wide){width:max-content}
+.fl .leaf.ov-float{gap:0}
 .fl.wide{left:12px;right:12px;--tx:0}.fl.wide>.thumbs{align-self:stretch}.narrow .fl{left:8px;right:8px;--tx:0}
 .fl .ov.ov-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;max-width:100%}
 /* Thumbnails over the pages: the room around them is the rule's (--t-edge, thumbVars), as in the app, where a 1 px border takes one of those px; no height limit of the stylesheet's own */
@@ -299,6 +305,8 @@ body.full .ctl{display:none}body.full .bench{grid-template-columns:minmax(0,1fr)
 .leaf.thumbs.ov.ov-cover{padding:var(--t-edge)}
 .tray{margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.tray h2{margin:0 0 6px;font-size:13px}
 #tray{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}#tray .it{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:grab;touch-action:none}
+.blk{display:grid;grid-template-columns:minmax(0,1fr) 146px 46px;gap:6px;align-items:center;padding:4px 0;font-size:13px}.blk input{justify-self:center}.blk>:first-child{overflow-wrap:anywhere}.blk.head{font-weight:600;border-bottom:1px solid var(--line)}
+.blk select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-height:36px}
 .warn:not(:empty){color:var(--ink);border-left:3px solid #EE7B30;padding-left:8px}
 .news{display:flex;flex-wrap:wrap;gap:6px}.news .sb{flex:1 1 auto}
 #made:not(:empty){margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}#made svg{width:18px;height:18px}

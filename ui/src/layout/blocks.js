@@ -1,7 +1,8 @@
 // The block list (#165, LAB design step 2): every block the interface has, in one place.
 // The lab and the app read it; nothing else names blocks. Pure data: no DOM, no storage.
 //
-// - kind: "part" (a block of a page), "toolbar" (a row of buttons or menu items, a block
+// - kind: "part" (a part of the documents pages), "site" (another page of rmfakecloud, as a
+//   block shows it), "empty" (a block that shows nothing yet), "toolbar" (a row of buttons or menu items, a block
 //   of its own), "button" (a toolbar button of the viewer, or of the library) or "item" (a menu item: the top
 //   menu's parts, LAB step 3). Buttons and items go in toolbars, in any order and place.
 //   Menu items are the original entries of rmfakecloud, with fixed names: the default layout
@@ -16,16 +17,23 @@
 //   whole thumbnails, LAB step 5k). `resize` is then the range of one item's size, `width`
 //   that size by default. It takes no share of its row; the line beside it steps whole items.
 // - back: the side of the pages it comes back on when shown again after being hidden.
-// - over: how it may go over the pages instead of in the layout.
+// - over: how it may go over the pages instead of in the layout (every block but the Page
+//   viewer can float, OVER).
 // Where each block sits in the default layout is DEFTREE (schema.js): a place is a
 // position in a tree, not a field; a test checks that the two hold the same blocks.
 
 export const BLOCKS = [
-  { id: "side", kind: "part", page: "documents", name: "Folder tree", resize: [160, 360], width: 220, back: "left", over: { drawer: "Drawer over the pages" } },
-  { id: "crumbs", kind: "part", page: "documents", name: "Path", resize: "fixed", back: "top" },
-  { id: "pages", kind: "part", page: "documents", name: "Pages", resize: "fill" },
-  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, hug: true, back: "left", over: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" } },
-  { id: "props", kind: "part", page: "documents", name: "Properties", resize: [180, 400], width: 240, back: "right", over: { card: "Card over the pages", cover: "Cover the pages" } },
+  { id: "side", kind: "part", page: "documents", name: "Folder tree", resize: [160, 360], width: 220, over: { drawer: "Drawer over the pages" } },
+  { id: "crumbs", kind: "part", page: "documents", name: "Path", resize: "fixed" },
+  { id: "pages", kind: "part", page: "documents", name: "Page viewer", resize: "fill" },
+  { id: "thumbs", kind: "part", page: "documents", name: "Thumbnails", resize: [60, 180], width: 92, hug: true, over: { float: "Float over the pages", card: "Card over the pages", cover: "Cover the pages" } },
+  { id: "props", kind: "part", page: "documents", name: "Properties", resize: [180, 400], width: 240, over: { card: "Card over the pages", cover: "Cover the pages" } },
+  { id: "integrations", kind: "site", page: "all", name: "Integrations", resize: "fill" },
+  { id: "connect", kind: "site", page: "all", name: "Connect", resize: "fill" },
+  { id: "screenshare", kind: "site", page: "all", name: "Screen Share", resize: "fill" },
+  { id: "admin", kind: "site", page: "all", name: "Admin", resize: "fill" },
+  { id: "profile", kind: "site", page: "all", name: "Profile", resize: "fill" },
+  { id: "empty", kind: "empty", page: "all", name: "Empty block" },
   { id: "bar", kind: "toolbar", page: "documents", name: "Toolbar", resize: "fixed", over: { float: "Float over the pages" } },
   { id: "thumbs", kind: "button", page: "documents", name: "Thumbnails toggle" },
   { id: "prev", kind: "button", page: "documents", name: "Previous page" },
@@ -66,8 +74,13 @@ export const BLOCKS = [
 const of = (kind) => BLOCKS.filter((b) => b.kind === kind);
 
 // what the rest of the code reads, all from the list above
-export const NAMES = Object.fromEntries(of("part").map((b) => [b.id, b.name]));
-export const PARTS = Object.keys(NAMES);
+export const PARTS = of("part").map((b) => b.id);
+export const SITES = of("site").map((b) => b.id);
+// what a block can show, but buttons, by name
+export const NAMES = Object.fromEntries([...of("part"), ...of("site"), ...of("empty")].map((b) => [b.id, b.name]));
+// the choices of a block's "Shows" (#328), by group: id and name; "bar": buttons
+const choices = (ids) => Object.fromEntries(ids.map((i) => [i, NAMES[i]]));
+export const SHOWS = { Pages: choices(["pages", ...SITES]), Parts: { bar: "Buttons", ...choices(PARTS.filter((p) => p !== "pages")) } };
 export const SIZES = Object.fromEntries(of("part").filter((b) => Array.isArray(b.resize)).map((b) => [b.id, b.resize]));
 export const WIDTHS = Object.fromEntries(of("part").filter((b) => b.width).map((b) => [b.id, b.width]));
 export const ALLBTN = of("button").filter((b) => b.page !== "library").map((b) => b.id); // the viewer's
@@ -80,10 +93,10 @@ export const ACCOUNT_OWN = of("item").filter((b) => b.home === "account").map((b
 // what a toolbar may hold: the viewer's buttons, the library's and the menu items
 export const ALLIDS = [...MENU, ...ALLBTN, ...LIBBTN];
 export const ITEMS = Object.fromEntries([...of("button"), ...of("item")].map((b) => [b.id, b.name]));
-export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.over && b.kind !== "button").map((b) => [b.kind === "toolbar" ? "bar" : b.id, b.over]));
-// the side of the pages a hidden part comes back on
-export const BACK = Object.fromEntries(of("part").filter((b) => b.back).map((b) => [b.id, b.back]));
+export const OVER = Object.fromEntries(BLOCKS.filter((b) => b.kind !== "button" && b.kind !== "item" && b.id !== "pages").map((b) => [b.id, { float: "Float over the pages", ...b.over }]));
 // parts that keep their size: no resize line beside them
 export const FIXED = new Set(of("part").filter((b) => b.resize === "fixed").map((b) => b.id));
+// what takes the room left: the Page viewer and the other pages
+export const FILL = new Set(BLOCKS.filter((b) => b.resize === "fill").map((b) => b.id));
 // parts as large as the items they hold (hug, above)
 export const HUG = new Set(of("part").filter((b) => b.hug).map((b) => b.id));
