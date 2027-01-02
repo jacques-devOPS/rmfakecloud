@@ -33,15 +33,17 @@ test("cleanLayout: unknown keys and bad values keep the default", () => {
   assert.deepEqual(o.align, { rotate: "center", account: "right", list: "right", grid: "right" });
 });
 
-test("cleanTree: unknown parts, repeated parts and buttons go; a tree without pages is the default", () => {
+test("cleanTree: unknown parts and repeated buttons go; a part may show twice; nothing left is the default", () => {
   const t = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { p: "pages" }, { p: "pages" }, { p: "evil" }, { bar: ["next", "next", "<x>"], o: "float" }, { p: "props", o: "evil" }] });
-  assert.deepEqual(t, { d: "col", c: [{ bar: [...TOPMENU] }, { p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
-  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }] }), DEFTREE);
+  assert.deepEqual(t, { d: "col", c: [{ bar: [...TOPMENU], anchor: true }, { p: "pages" }, { p: "pages" }, { bar: ["next"], o: "float" }, { p: "props" }] });
+  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "evil" }] }), DEFTREE);
+  // no Page viewer: kept, the lab warns (#328)
+  assert.deepEqual(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { p: "side" }] }).c[1], { p: "side" });
   assert.deepEqual(cleanTree("x"), DEFTREE);
 });
 
 test("cleanTree: sizes kept only when whole and in range; a lone part becomes a column", () => {
-  const menu = { bar: [...TOPMENU] };
+  const menu = { bar: [...TOPMENU], anchor: true };
   assert.deepEqual(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1, 2] }] }).c[1].sz, [1, 2]);
   assert.equal(cleanTree({ d: "col", c: [menu, { d: "row", c: [{ p: "side" }, { p: "pages" }], sz: [1.5, 2] }] }).c[1].sz, undefined);
   assert.deepEqual(cleanTree({ p: "pages" }), { d: "col", c: [menu, { p: "pages" }] });
@@ -50,7 +52,7 @@ test("cleanTree: sizes kept only when whole and in range; a lone part becomes a 
 // LAB step 3: the top menu is a toolbar of menu items
 test("cleanTree: a layout from before step 3 reads its top menu as the toolbar of menu items", () => {
   const old = { d: "col", c: [{ p: "nav" }, { d: "row", c: [{ p: "side" }, { p: "pages" }] }] };
-  assert.deepEqual(cleanTree(old).c[0], { bar: [...TOPMENU] });
+  assert.deepEqual(cleanTree(old).c[0], { bar: [...TOPMENU], anchor: true });
   const o = cleanLayout({ tree: old, align: { props: "right" } });
   assert.equal(o.align.account, "right");
   // a layout of this step keeps the account menu where it was put (left: no entry)
@@ -67,7 +69,7 @@ test("cleanTree: a menu item is never lost; one may sit in any toolbar", () => {
   assert.deepEqual(u.c[1].bar, ["prev", "admin"]);
   assert.ok(!u.c[0].bar.includes("admin"));
   // no menu item at all: a top menu is added at the top
-  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }] }).c[0], { bar: [...TOPMENU] });
+  assert.deepEqual(cleanTree({ d: "row", c: [{ p: "side" }, { p: "pages" }] }).c[0], { bar: [...TOPMENU], anchor: true });
 });
 
 test("cleanLayout: toolbars follow their groups' order", () => {
@@ -116,7 +118,9 @@ test("one layout per kind of screen, one theme (LAB step 5e): views, widths, che
 
 // theme presets: every one named, complete, readable (WCAG contrast): text 7:1 on its
 // background; text and secondary text 4.5:1 on the background, the panels and the top menu;
-// the accent 3:1 on each of them
+// the accent 3:1 on each of them; the anchor's colour is told from the background: darker, and
+// clearly so (1.2:1) or as far as the theme allows: black, or the limits above for the accent
+// and the secondary text (#328)
 test("theme presets: named, complete, readable", () => {
   assert.equal(Object.keys(PRESET).length, 34);
   assert.deepEqual(Object.keys(PRESET_NAMES), Object.keys(PRESET));
@@ -124,6 +128,9 @@ test("theme presets: named, complete, readable", () => {
     assert.deepEqual(Object.keys(t).sort(), Object.keys(PRESET.app).sort(), k);
     assert.deepEqual(cleanLayout({ theme: t }).theme, t, k); // every value allowed
     assert.ok(contrast(t.f1, t.b1) >= 7, `${k}: text`);
+    const black = "#000000", told = contrast(t.nav, t.b1);
+    assert.ok(contrast(t.nav, black) < contrast(t.b1, black), `${k}: the anchor is darker`);
+    assert.ok(told >= 1.2 || t.nav === black || contrast(t.ac, t.nav) < 3.3 || contrast(t.f2, t.nav) < 4.7, `${k}: the anchor is told from the background (${told.toFixed(2)})`);
     for (const bg of ["b1", "b2", "nav"]) {
       assert.ok(contrast(t.f1, t[bg]) >= 4.5 && contrast(t.f2, t[bg]) >= 4.5, `${k}: text on ${bg}`);
       assert.ok(contrast(t.ac, t[bg]) >= 3, `${k}: accent on ${bg}`);
@@ -142,23 +149,26 @@ test("menuGroups: the default is today's top menu; moved items keep their order 
 test("cleanLayout: a broken tree falls back with the account menu right; a /2 preset reads", () => {
   assert.equal(cleanLayout({ tree: { d: "row", c: [{ p: "side" }] }, align: { rotate: "center" } }).align.account, "right");
   const r = { layout: layoutFor(fromPreset({ format: "rmfakecloud-ui-lab/2", tree: { d: "col", c: [{ p: "nav" }, { p: "pages" }] }, align: { export: "right" }, theme: {} }).settings, "desktop") };
-  assert.deepEqual(r.layout.tree.c[0], { bar: [...TOPMENU] });
+  assert.deepEqual(r.layout.tree.c[0], { bar: [...TOPMENU], anchor: true });
   assert.equal(r.layout.align.account, "right");
   assert.deepEqual(menuGroups(r.layout).right, ["account"]);
 });
 
 // a block made in the lab: a row or column with its own name, text only and short; it
 // holds blocks and stays when empty; a named toolbar (second version) is read as one
-test("cleanTree: a named block holds blocks, stays empty; its name is cleaned", () => {
-  const t = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: "  Tools\u0000<b>  " }, { bar: [] }, { p: "pages" }] });
-  assert.deepEqual(t.c[1], { d: "col", c: [], name: "Tools<b>" }); // drawn as text by the lab
-  assert.equal(t.c.length, 3);
-  // of one block, beside a parent of the same direction: kept as it is
-  const u = cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", name: "Side", c: [{ p: "side" }] }, { p: "pages" }] });
-  assert.deepEqual(u.c[1], { d: "col", name: "Side", c: [{ p: "side" }] });
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: "x".repeat(60) }, { p: "pages" }] }).c[1].name.length, 40);
-  assert.equal(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { d: "col", c: [], name: 7 }, { p: "pages" }] }).c.length, 2);
-  assert.deepEqual(cleanTree({ d: "col", c: [{ bar: [...TOPMENU] }, { bar: ["export"], name: "Tools" }, { p: "pages" }] }).c[1], { d: "col", name: "Tools", c: [{ bar: ["export"] }] });
+// (#328: one kind of block; before, a named one held others)
+test("cleanTree: a named group of none is an empty block, of one that block; of several it stays; names are cleaned", () => {
+  const menu = { bar: [...TOPMENU] }, at1 = (n) => cleanTree({ d: "col", c: [menu, n, { p: "pages" }] }).c[1];
+  assert.deepEqual(at1({ d: "col", c: [], name: "  Tools\u0000<b>  " }), { p: "empty", name: "Tools<b>" }); // drawn as text by the lab
+  assert.deepEqual(at1({ d: "col", name: "Side", o: "float", at: "top-left", hide: true, c: [{ p: "side" }] }), { p: "side", name: "Side", o: "float", at: "top-left", hide: true });
+  assert.deepEqual(at1({ d: "col", name: "Main", o: "float", hide: true, anchor: true, c: [{ p: "pages" }] }), { p: "pages", name: "Main", anchor: true });
+  const two = { d: "col", name: "Both", c: [{ p: "side" }, { bar: ["next"] }] };
+  assert.deepEqual(at1(two), two);
+  assert.equal(at1({ d: "col", c: [], name: "x".repeat(60) }).name.length, 40);
+  assert.deepEqual(at1({ d: "col", c: [], name: 7 }), { p: "pages" }); // no name: nothing there
+  assert.deepEqual(at1({ bar: ["export"], name: "Tools" }), { bar: ["export"], name: "Tools" });
+  assert.deepEqual(at1({ bar: [] }), { bar: [] }); // waits for buttons
+  assert.deepEqual(at1({ bar: ["<x>"] }), { p: "pages" }); // nothing of it is known
 });
 
 // dropdowns: the account menu and ones made in the lab hold items; a menu item in one is

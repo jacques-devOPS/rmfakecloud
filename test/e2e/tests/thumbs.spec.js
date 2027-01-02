@@ -304,7 +304,7 @@ test("lab: a line beside a block next to Thumbnails still resizes that block aga
   // the maintainer's stacked layout (2026-12-19): a column, Thumbnails, the pages, in one row
   const tree = { d: "col", c: [NAV, { d: "row", c: [{ d: "col", c: [{ p: "side" }, { p: "props" }] }, { p: "thumbs" }, { p: "pages" }] }] };
   await openLab(page, info, { ...layoutOf([]), tree });
-  const line = page.locator('#app .split[aria-label="Resize blocks and Pages"]');
+  const line = page.locator('#app .split[aria-label="Resize blocks and Page viewer"]');
   const column = page.locator('#app [data-part="side"]');
   const before = (await column.boundingBox()).width, thumbs = (await labThumbs(page)).width;
   const b = await line.boundingBox();
